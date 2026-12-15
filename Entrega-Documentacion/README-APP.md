@@ -1,0 +1,340 @@
+> Copia del manual de la aplicación para el paquete de entrega. Los documentos de esta carpeta son autocontenidos.
+
+# Rodal · Marqueo forestal (PWA)
+
+App web instalable y **offline** para marqueo de árboles en campo, adaptada al contexto
+de Durango a partir del flujo presentado en el video:
+
+> **“El SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal”**
+> Academia Nacional de Ciencias Forestales · <https://youtu.be/cwfifr8s7Gw>
+
+No es el software oficial SiMarFor: es una adaptación web independiente del mismo
+flujo de trabajo (marcar por categoría diamétrica y de altura, volumen automático,
+control de volumen autorizado, rodales georreferenciados, mapas, GPS, informes y
+registro de fauna).
+
+## Cómo abrirla
+
+```powershell
+cd forestal-pwa
+python -m http.server 8123
+# abrir http://localhost:8123
+```
+
+Para publicarla en internet con HTTPS, GPS y base de datos Supabase, sigue
+**[DESPLIEGUE-GITHUB-SUPABASE.md](DESPLIEGUE-GITHUB-SUPABASE.md)**.
+GitHub Pages sirve la carpeta `forestal-pwa` mediante
+`.github/workflows/pages.yml` y Supabase se configura con `supabase/schema.sql`.
+
+Documentos de apoyo:
+
+- **[MEMORIA-GESTION.md](MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
+- **[GUIA-DE-USO-Rodal.pptx](GUIA-DE-USO-Rodal.pptx)** — guía de uso paso a paso en PowerPoint.
+- **[PASO-A-PASO-IMPLEMENTACION.md](PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
+- **Esta carpeta** - paquete fechado con todos los documentos.
+
+También se puede abrir `index.html` directamente, pero el service worker (uso offline
+instalado), el GPS y la caché de mapas solo funcionan al servirla por HTTP/HTTPS.
+El GPS exige un **contexto seguro**: `localhost` o HTTPS. En una red local por HTTP
+sin certificado el navegador no entrega la ubicación.
+
+En el navegador: menú → **Instalar app**. Queda a pantalla completa y funciona sin señal.
+
+## Flujo implementado
+
+| Etapa | Dónde | Qué hace |
+|---|---|---|
+| Predio | Inicio → + | Nombre, municipio, estado, anualidad, superficie |
+| Rodal | Predio → + | Número, anualidad, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
+| Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
+| Geometría | Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa |
+| Marqueo | Rodal → Marqueo | Grupo de especie → categoría diamétrica → categoría de altura. El volumen se calcula al tocar y se acumula |
+| Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
+| GPS | Mapa → botón de ubicación | Muestra el punto, la precisión y el rodal en el que estás; si estás fuera, indica el más cercano |
+| Control | Panel superior | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles |
+| Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
+| Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
+| Autorización SEMARNAT | Inicio → “Cargar autorización SEMARNAT” | Lee el QR del oficio, el PDF o el texto; llena la ficha (oficio, vigencia, superficies, 10 anualidades, especies, vértices), dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
+| Fauna | Rodal → Fauna | Aves, mamíferos y reptiles: avistamiento o indicio, especie, nota, fecha y rodal |
+| Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
+| Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, respaldo/importación, caché de mapas |
+
+## Módulo geográfico
+
+### Importar rodales (KML, KMZ, SHP, GeoJSON)
+
+- **KML/KMZ**: lee `Placemark` con `Polygon`, nombre, descripción y `ExtendedData`.
+- **Shapefile**: acepta un `.zip` con `.shp`, `.shx`, `.dbf` y `.prj`, o seleccionar los
+  archivos sueltos. Se usa la proyección del `.prj` cuando está disponible.
+- **GeoJSON**: `FeatureCollection`, `Feature`, `Polygon` o `MultiPolygon`.
+
+El asistente muestra una vista previa editable por polígono. Reconoce, entre otros, estos
+campos (sin distinguir mayúsculas, acentos ni separadores):
+
+| Dato | Alias habituales |
+| --- | --- |
+| Número de rodal | `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID` |
+| Superficie | `SUPERFICIE`, `SUP_HA`, `AREA_HA`, `HECTAREAS` |
+| Volumen autorizado | `VOL_AUT_PINO`, `AUT_PINO`, `PINO_AUT`, `VOLUMEN_AUTORIZADO_PINO`, `VOL_AUT`, `AUTORIZADO` |
+| Existencias reales | `EXIST_PINO`, `EXIST_OCONIF`, `EXIST_HOJOSA`, `VOL_REAL_PINO`, `PINO_EXIST`, `EXISTENCIAS` |
+| Intensidad | `INTENSIDAD`, `INT_PCT` |
+
+Los grupos de especie se configuran en **Ajustes → Grupos**. Si el archivo sólo trae un
+total autorizado o de existencias, se asigna al grupo **Pino** y puedes redistribuirlo en
+la vista previa. Si no hay superficie, se calcula del polígono. Los campos nativos del
+shapefile se truncan a 10 caracteres, por eso también se aceptan formas cortas como
+`EXIST_OCON`, `AUT_PINO` o `EXIST_HOJ`.
+
+Al importar puedes **crear un predio nuevo** o agregar los rodales a uno existente.
+Los polígonos se guardan como GeoJSON `Polygon`/`MultiPolygon` en WGS84.
+
+#### Validación contra la poligonal autorizada
+
+Si el predio destino tiene una autorización SEMARNAT vinculada, cada polígono se compara
+con la poligonal del oficio antes de importar:
+
+- **Dentro**: todos los vértices y el centroide caen en la poligonal.
+- **Parcial**: sólo una parte de los vértices cae dentro.
+- **Fuera**: ningún vértice ni el centroide cae dentro; el rodal se **desactiva** por
+  defecto y requiere una confirmación explícita para importarse.
+
+El resultado se guarda en `rodal.validacion` y puede recalcularse desde
+**Predio → Validar rodales** o desde la ficha del rodal. La validación es geométrica
+(punto en polígono sobre vértices y centroide), no una intersección catastral; para
+casos limítrofes conviene revisar el rodal en el mapa.
+
+### GPS dentro del rodal
+
+El botón de ubicación activa `watchPosition` con alta precisión. La tarjeta inferior
+indica:
+
+- **Dentro del rodal N**: predio, superficie, intensidad, volumen marcado/autorizado y avance.
+- **Fuera de rodal**: distancia y rumbo al rodal más cercano.
+- Precisión estimada del fix y acceso directo al marqueo del rodal.
+
+Los árboles marcados mientras el GPS está dentro del rodal guardan latitud, longitud y
+precisión. Se pueden mostrar como puntos en el mapa desde **Capas → Árboles marcados**.
+
+### Marqueos parciales y anualidades
+
+Un mismo rodal puede tener **varios marqueos parciales** (por campaña, brigada, fecha o
+autorización). Cada marqueo guarda nombre, folio, fecha, estado (en captura / cerrado) y su
+propio conjunto de marcas; el volumen autorizado del rodal se comparte entre todos.
+
+- En **Rodal → Marqueo**, la barra superior permite elegir el marqueo activo o ver todo el rodal.
+- En **Rodal → Marqueos** se crean, editan, cierran, reactivan y eliminan marqueos parciales.
+- En **Rodal → Resumen** el informe y las exportaciones usan el marqueo activo; el botón
+  “Informe de todo el rodal” genera el consolidado.
+- Cada **rodal tiene su propia anualidad** (por defecto la del predio). El predio agrupa los
+  rodales por anualidad y permite filtrar y generar un **reporte consolidado de anualidad**.
+
+El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
+anualidades para probar la búsqueda, los filtros y el reporte consolidado.
+
+### Autorización SEMARNAT por QR
+
+En **Inicio → “Cargar autorización SEMARNAT”** (o **Predio → Vincular autorización**)
+la app lee el oficio resolutivo y llena una ficha editable:
+
+1. **Cámara** o **Imagen**: decodifica el QR con jsQR, sin enviar nada a internet.
+2. **PDF**: extrae el texto con pdf.js y lo analiza localmente.
+3. **Texto**: pega el contenido del oficio si el PDF es escaneado.
+
+El QR de los resolutivos solo contiene el enlace al PDF oficial
+(`sngf.semarnat.gob.mx`). Ese servidor no permite leer el archivo desde la app (sin CORS y
+HTTP), así que el flujo guiado es: leer el QR → abrir/descargar el oficio → cargarlo en la
+pestaña **PDF**. Luego la app reconoce:
+
+- nombre del predio, municipio, estado y titular;
+- oficio, bitácora, fecha y vigencia;
+- turno, ciclo de corta, sistema silvícola y método;
+- superficies total, forestal, a aprovechar y a intervenir, y volumen total;
+- las 20 filas de volumen por anualidad y especie;
+- responsable técnico, registro forestal, martillo, monograma y código;
+- especies, normas citadas y superficies segregadas;
+- los vértices de la poligonal (datum WGS84).
+
+Los vértices del oficio se interpretan como coordenadas **UTM en metros** (zona 13N por
+defecto, editable en la ficha) y se convierten a WGS84. Así la app puede dibujar la
+poligonal autorizada, calcular su superficie, exportarla y usarla como área de descarga.
+
+Antes de guardar puedes corregir cualquier campo. La autorización queda en
+`db.autorizaciones[]` con el **texto completo del oficio** y se vincula a un predio
+(`autorizacionId`). Desde la ficha se puede **editar**, **descargar el SQL** listo para
+Supabase o **eliminar** (sin tocar rodales ni marcas). La sección **Polígono autorizado**
+abre el mapa con los vértices numerados, descarga la poligonal en **KML** y calcula la
+descarga de **mapas sin conexión** recortada al polígono. El informe MRV usa esa misma
+poligonal como croquis cuando el rodal todavía no tiene geometría. También agrega una hoja
+“Respaldo de la autorización SEMARNAT” con la ficha y la tabla de volúmenes anuales.
+
+El SQL generado usa las tablas `rodal_autorizaciones`, `rodal_autorizacion_anualidades` y
+`rodal_autorizacion_vertices`. Para el oficio de ejemplo ya está listo
+`supabase/carga_autorizacion_quebrada_cebollas.sql`.
+
+### Mapas sin conexión
+
+La imagen base es satelital de **Esri World Imagery**, con capas alternativas de calles
+(OpenStreetMap) y terreno (OpenTopoMap). Para campo:
+
+1. Conéctate y abre **Mapa → Descargar zona** (o Ajustes → Descargar mapas).
+2. Elige el nivel de detalle (rápido, detalle o máximo) y un margen alrededor.
+   La app calcula teselas, MB y espacio libre antes de descargar.
+3. Descarga y listo: las teselas quedan en Cache Storage (`rodal-tiles-v1`).
+   Si se interrumpe, vuelve a lanzar la descarga: se reanuda y omite lo ya guardado.
+
+Para **50 000 ha** el nivel “Rápido” (z14–16) ocupa del orden de **60 MB** (2 300–2 500
+teselas); “Campo” (z15–17) ronda **230 MB** y “Detalle” (z16–18) unos **900 MB**. La app
+limita la descarga al espacio libre real del dispositivo (pide almacenamiento persistente
+y mantiene la pantalla activa cuando el navegador lo permite). La guía de despliegue
+incluye la tabla completa y el procedimiento recomendado.
+
+La app incluye un mosaico de ejemplo para los predios sembrados (El Cajón y La Ciénega)
+en `vendor/offline/`. En producción conviene usar una fuente de imágenes licenciada;
+el uso de Esri/OSM/OpenTopoMap queda sujeto a sus términos.
+
+### Nube (Supabase, opcional)
+
+La app sigue siendo local-first. En **Ajustes → Nube · Supabase** puedes guardar una
+copia del estado en un proyecto de Supabase:
+
+- URL del proyecto + clave `anon` + espacio de trabajo.
+- Inicio de sesión con correo y contraseña (Supabase Auth).
+- **Subir** envía el estado completo; **Bajar** lo restaura en otro dispositivo.
+- **Sincronización automática** (activada por defecto): guarda unos segundos después de
+  cada cambio y sube al recuperar internet.
+- La función SQL `rodal_sync` actualiza en una sola llamada las tablas normalizadas
+  (`rodal_predios`, `rodal_rodales`, `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`,
+  `rodal_autorizaciones`, `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`)
+  y la copia exacta.
+- RLS: cada usuario solo ve sus propios datos.
+
+El esquema y las instrucciones están en `supabase/schema.sql` y
+`DESPLIEGUE-GITHUB-SUPABASE.md`.
+
+## Informe institucional / MRV
+
+En **Rodal → Resumen → “Informe SEMARNAT / MRV”** se abre `informe.html`, un documento
+imprimible (A4) que se arma con los datos reales del rodal o del marqueo parcial activo.
+También se puede generar el **consolidado de una anualidad** desde el predio.
+
+- Portada, datos generales, volumen autorizado, **existencias reales** y marcado por grupo y por producto.
+- Matriz Ø × altura con árboles y volumen por celda.
+- Gráficas SVG de distribución diamétrica, de altura y de productos.
+- Bloque **MRV**: indicadores de calidad, cobertura y precisión GPS, huella SHA-256 del
+  conjunto, cadena de custodia, lista de verificación y firmas.
+- Croquis SVG generado desde el polígono y las coordenadas GPS de las marcas.
+- **Respaldo de la autorización SEMARNAT**: ficha del oficio, vigencia, superficies,
+  especies, normas, áreas segregadas y tabla de volúmenes por anualidad.
+- Variantes: **rodal completo**, **marqueo parcial** (con su folio) y **anualidad**
+  (tabla por rodal, totales, MRV y croquis con todos los polígonos).
+
+Es un **documento de apoyo**, no un formato oficial de la SEMARNAT. El detalle del formato,
+la correspondencia con las plantillas de La Soledad y la lógica MRV están en
+`../INFORME-MRV-SEMARNAT.md`. La plantilla institucional en Excel con datos reales de
+ejemplo está en `../informes/`.
+
+El botón imprime a PDF desde el navegador; también funciona sin conexión porque
+`informe.html` queda en la caché del service worker.
+
+## Cálculo del volumen
+
+```
+V = (π / 4) · (D / 100)² · H · f
+```
+
+`D` en cm, `H` en m y `f` el coeficiente mórfico del grupo (editable en Ajustes).
+Con D = 30 cm, H = 15 m y f = 0.50 → ≈ 0.530 m³, el orden del ejemplo del video.
+
+En producción, `f` se sustituye por la tabla de volumen del género que se carga desde
+el sistema central; aquí el coeficiente cumple ese papel y queda visible y auditable.
+
+## Categorías por defecto
+
+- Diámetros: 10, 15, 20, …, 60 cm (configurables, cualquier paso).
+- Alturas: 5, 10, 15, 20, 25 m (configurables).
+- Grupos: Pino, Otras coníferas, Hojosas (coeficiente propio).
+
+## Datos
+
+Todo se guarda primero en `localStorage` del dispositivo (`rodal.marqueo.v1`, formato
+interno versión 4). La app funciona sin cuentas ni servidor. Opcionalmente puedes
+conectar **Supabase** para respaldar y sincronizar; aun así el dispositivo conserva su
+copia local y sigue operando sin señal. Los datos existentes de la versión anterior se
+migran automáticamente y reciben la geometría de demostración cuando corresponde.
+
+- **CSV de árboles**: una fila por marca (predio, rodal, grupo, Ø, altura, volumen,
+  latitud, longitud, precisión, marcador y fecha).
+- **Respaldo JSON**: estado completo, reimportable desde Ajustes.
+- **GeoJSON**: polígono del rodal con volumen autorizado y marcado.
+- **Supabase**: copia exacta + tablas normalizadas (`rodal_predios`, `rodal_rodales`,
+  `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`, `rodal_autorizaciones`,
+  `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`) para consultas y reportes.
+
+## Estructura
+
+```
+forestal-pwa/
+  index.html            app shell
+  styles.css            sistema visual (claro/oscuro, móvil primero)
+  app.js                estado, cálculos, vistas, mapa, GPS, importación y nube
+  sw.js                 caché offline de la app y de las teselas
+  manifest.webmanifest  instalación PWA
+  icon.svg / icon-maskable.svg  íconos vectoriales
+  icon-192.png / icon-512.png  íconos estándar
+  icon-maskable-192.png / icon-maskable-512.png  íconos maskable
+  apple-touch-icon.png  ícono para iPhone/iPad
+  .nojekyll             compatibilidad con GitHub Pages
+  cloud-config.example.json  plantilla opcional de Supabase
+  cloud-config.json     configuración opcional (viene vacía)
+  vendor/leaflet/       motor de mapas Leaflet 1.9.4
+  vendor/shpjs/         lector de shapefiles + JSZip
+  vendor/jsqr/          lector de QR offline (jsQR)
+  vendor/pdfjs/         extracción de texto de PDF offline (pdf.js)
+  vendor/offline/       mosaico satelital de ejemplo y manifiesto de teselas
+  fuente/transcripcion_simarfor.txt   transcripción usada como fuente
+```
+
+En la raíz del repositorio:
+
+```
+.github/workflows/pages.yml   publicación automática en GitHub Pages
+supabase/schema.sql           tablas, RLS, vistas y función rodal_sync
+DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
+```
+
+## Correspondencia con el video
+
+| Momento | Idea del video | Implementación |
+|---|---|---|
+| 30:46 | Definición de marqueo: aplicar tratamientos silvícolas señalando el arbolado a cortar | Flujo completo de marqueo por rodal |
+| 40:03 | Evitar tarjetas de marqueo, lápiz y captura posterior | Registro digital directo en la app |
+| 43:08 | Cálculo manual de volúmenes por categoría → cálculo automático | Volumen por árbol y acumulado en vivo |
+| 54:08 | Informes: relación de marqueo y por rodal | Pestaña Resumen + exportación CSV/JSON/GeoJSON |
+| 59:25 | Interfaz: pino / otras coníferas / hojosas, superficie, volumen autorizado y marcado, intensidad | Panel de marqueo y chips por grupo |
+| 66:10 | Selección de categoría diamétrica y luego de altura | Pasos 1 y 2 con grilla de botones |
+| 68:54 | Revertir un marqueo equivocado con confirmación | “Revertir último” + hoja de confirmación |
+| 71:22 | Comparar árboles autorizados vs. removidos y avance del volumen | Panel marcado/autorizado e intensidad aplicada |
+| 78:31 | Categorías configurables según la región | Ajustes: diámetros y alturas editables |
+| 80:29 | Módulo de fauna (aves, mamíferos, reptiles) | Pestaña Fauna con avistamiento o indicio |
+| 83:02 | Uso offline y transferencia por archivo | PWA offline + respaldo JSON/CSV |
+| 91:16 | Ahorro de hasta 75 % en tiempos de captura e informes | Sin recaptura: el informe sale del mismo registro |
+
+## Límites conocidos
+
+- La sincronización con Supabase es por espacio de trabajo y “gana la última subida”;
+  no mezcla cambios concurrentes de varios dispositivos.
+- El volumen usa coeficiente mórfico, no una tabla de volumen por género importada.
+- Los informes son de campo (CSV/JSON/GeoJSON), no el formato oficial de la Secretaría.
+- El registro de fauna es local y en la nube; no incluye coordenadas GPS.
+- La importación vectorial usa WGS84 o la proyección declarada en el `.prj`; geometrías
+  en coordenadas proyectadas sin `.prj` pueden quedar fuera de lugar.
+- Las teselas satelitales de ejemplo son un mosaico de demostración; para producción
+  usa una fuente de imágenes con licencia y cobertura para Durango.
+- El servidor de resolutivos de SEMARNAT no permite leer el PDF desde la app (sin CORS y
+  sobre HTTP); el QR se usa como referencia y el oficio se carga desde el dispositivo.
+- La extracción de texto depende de que el PDF tenga capa de texto; si es un escaneo,
+  hay que capturar los datos manualmente o pegar el texto.
+- La descarga offline de rodales usa el rectángulo que los contiene; en polígonos muy
+  irregulares puede bajar algunas teselas de más. La poligonal autorizada sí se recorta
+  al contorno del oficio (salvo cuando se pide un margen de navegación).
+

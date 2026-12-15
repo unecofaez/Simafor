@@ -1,0 +1,25 @@
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Entornos y credenciales locales
+.env
+.env.*
+!.env.example
+
+# Dependencias y temporales
+node_modules/
+*.log
+*.tmp
+
+# Respaldos pesados y datos personales
+AppMarqueo1
+*.bak
+*.zip
+
+# Muestras locales con documentos de terceros
+forestal-pwa/Samples/
+
+# Documentos de trabajo internos
+Entrega-Documentacion/*.zip

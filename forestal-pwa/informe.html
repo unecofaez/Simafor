@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1f4e3d" />
+<title>Informe de marqueo · MRV</title>
+<style>
+  :root{
+    --green:#1f4e3d; --green-d:#143528; --green-l:#e8f1e9; --green-m:#d3e5d7;
+    --gold:#b08d3c; --ink:#1f2a24; --muted:#6e786f; --line:#d5ddd5;
+    --grey-l:#f3f5f1; --red:#b04034; --ok:#2c7a4b; --warn:#b08d3c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    color:var(--ink); background:#e9ece6; font-size:12px; line-height:1.42;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  .toolbar{
+    position:fixed; top:0; left:0; right:0; z-index:50; display:flex; flex-wrap:wrap;
+    align-items:center; gap:10px; padding:10px 16px; background:var(--green-d); color:#eaf5ee;
+    box-shadow:0 4px 16px rgba(0,0,0,.25); font-size:12px;
+  }
+  .toolbar b{font-weight:700; letter-spacing:.02em}
+  .toolbar .grow{flex:1}
+  .toolbar select{
+    font:inherit; padding:6px 10px; border-radius:8px; border:1px solid rgba(255,255,255,.3);
+    background:rgba(255,255,255,.1); color:#fff; max-width:min(60vw,420px);
+  }
+  .toolbar select option{color:#143528}
+  .toolbar button{
+    font:inherit; font-weight:700; cursor:pointer; border:0; border-radius:9px;
+    padding:8px 16px; background:#3f9d68; color:#fff;
+  }
+  .toolbar button:hover{background:#4bb478}
+  .doc{max-width:920px; margin:64px auto 40px; padding:0 10px}
+  .sheet{
+    background:#fff; padding:34px 40px; margin:0 0 18px;
+    box-shadow:0 10px 30px rgba(20,40,30,.14); position:relative;
+  }
+  .sheet:last-child{margin-bottom:0}
+
+  /* Portada */
+  .cover{padding:0; overflow:hidden}
+  .cover .band{background:var(--green); color:#fff; padding:26px 38px 20px; text-align:center}
+  .cover .band .pais{font-size:10px; letter-spacing:.14em; font-weight:700; opacity:.94}
+  .cover .band .dependencia{font-size:12px; font-weight:700; margin-top:2px}
+  .cover .band .sub{font-size:9px; letter-spacing:.06em; opacity:.82; margin-top:2px}
+  .cover .band .gold{height:4px; background:var(--gold); margin:16px -38px -20px}
+  .cover .inner{padding:30px 38px 26px}
+  .cover h1{font-size:30px; line-height:1.12; margin:0; color:var(--green); text-align:center; letter-spacing:-.01em}
+  .cover .tagline{text-align:center; color:var(--gold); font-weight:700; font-size:13px; margin-top:6px}
+  .cover .subline{text-align:center; color:var(--muted); font-size:10px; margin-top:4px}
+  .cover .rule{height:1px; background:var(--line); margin:22px 0 18px}
+  .cover h2{font-size:12px; color:var(--green); margin:0 0 8px; padding-bottom:6px; border-bottom:2px solid var(--green)}
+  .cover dl{display:grid; grid-template-columns:auto 1fr auto 1fr; gap:2px 12px; margin:0 0 16px}
+  .cover dt{color:var(--muted); font-weight:700; font-size:10.5px}
+  .cover dd{margin:0; font-size:10.5px; padding-bottom:6px; border-bottom:1px solid #eef1ec}
+  .cards{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0 18px}
+  .card{border:1.5px solid var(--green); border-radius:8px; background:var(--green-l); padding:10px 8px; text-align:center}
+  .card .lab{font-size:8px; font-weight:700; color:var(--green); letter-spacing:.04em; text-transform:uppercase}
+  .card .big{font-size:20px; font-weight:800; color:var(--green); font-variant-numeric:tabular-nums; margin-top:2px}
+  .card .unit{font-size:9px; color:var(--muted)}
+  .card .sub{font-size:8px; color:var(--muted); margin-top:2px}
+  .toc{margin:4px 0 14px}
+  .toc h2{font-size:12px; color:var(--green); margin:0 0 8px; padding-bottom:6px; border-bottom:2px solid var(--green)}
+  .toc ol{list-style:none; margin:0; padding:0; counter-reset:toc}
+  .toc li{display:flex; gap:10px; padding:3px 0; font-size:10.5px; border-bottom:1px solid #eef1ec}
+  .toc li b{color:var(--gold); width:16px; flex:none}
+  .toc li span{color:var(--muted); margin-left:auto}
+  .disclaimer{
+    background:var(--grey-l); border-left:3px solid var(--gold); padding:9px 12px;
+    font-size:9px; color:var(--muted); border-radius:0 6px 6px 0; margin-top:14px;
+  }
+  .cover .foot{display:flex; justify-content:space-between; font-size:9px; color:var(--muted); margin-top:16px; padding-top:10px; border-top:1px solid var(--line)}
+
+  /* Secciones */
+  .shead{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 4px}
+  .shead h2{font-size:14px; color:var(--green); margin:0}
+  .shead .hint{font-size:9px; color:var(--muted)}
+  .ssub{font-size:9px; color:var(--muted); margin:0 0 12px}
+  .bar{height:3px; background:var(--green); margin:6px 0 16px}
+  h3.sec{font-size:11px; font-weight:700; color:var(--green); background:var(--green-l);
+    border-bottom:2px solid var(--green); padding:6px 9px; margin:18px 0 0; border-radius:4px 4px 0 0}
+  h3.sec:first-of-type{margin-top:0}
+
+  table{width:100%; border-collapse:collapse; font-size:10px}
+  th,td{border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:middle}
+  thead th{background:var(--green-d); color:#fff; font-weight:700; font-size:9px; text-align:center}
+  tbody tr:nth-child(even) td{background:#fafbf9}
+  td.num,th.num{text-align:right; font-variant-numeric:tabular-nums}
+  td.c,th.c{text-align:center}
+  tr.total td{background:var(--green)!important; color:#fff; font-weight:700; border-color:var(--green)}
+  tr.total td.num{color:#fff}
+  .muted{color:var(--muted)}
+
+  .kvrow{display:grid; grid-template-columns:1fr 1fr; gap:0 26px}
+  .kv{display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid #eef1ec; font-size:10.5px}
+  .kv span{color:var(--muted)}
+  .kv b{text-align:right; font-weight:600}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  .three{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+  .chartbox{border:1px solid var(--line); border-radius:8px; padding:10px; background:#fff}
+  .chartbox h4{margin:0 0 4px; font-size:10.5px; color:var(--green)}
+  .chartbox svg{width:100%; height:auto; display:block}
+
+  .statuspill{display:inline-block; font-weight:700; font-size:9px; padding:2px 8px; border-radius:20px; color:#fff}
+  .s-ok{background:var(--ok)} .s-warn{background:var(--warn)} .s-bad{background:var(--red)} .s-na{background:var(--muted)}
+
+  .callout{background:var(--green-l); border:1px solid var(--green-m); border-radius:8px; padding:10px 12px; font-size:10px; color:#2b3a30; margin:12px 0}
+  .callout b{color:var(--green)}
+  .note{font-size:8.5px; color:var(--muted); margin-top:8px}
+
+  .signgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:22px; margin-top:22px}
+  .sign{text-align:center; font-size:10px}
+  .sign .role{font-weight:700; color:var(--green); font-size:9px; letter-spacing:.05em}
+  .sign .cargo{color:var(--muted); font-size:9px; min-height:22px}
+  .sign .line{border-top:1px solid var(--ink); margin:36px 4px 4px; padding-top:4px; font-weight:600}
+  .sign .cap{color:var(--muted); font-size:8px}
+
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:9px; color:var(--muted); margin-top:6px}
+  .legend i{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:-1px}
+
+  @media (max-width:720px){
+    .doc{margin-top:76px; padding:0 6px}
+    .sheet{padding:22px 18px}
+    .cover .band,.cover .inner{padding-left:20px; padding-right:20px}
+    .cover .band .gold{margin-left:-20px; margin-right:-20px}
+    .cards{grid-template-columns:repeat(2,1fr)}
+    .cover dl{grid-template-columns:auto 1fr}
+    .two,.three{grid-template-columns:1fr}
+    .kvrow{grid-template-columns:1fr}
+    .signgrid{grid-template-columns:1fr; gap:26px}
+  }
+  @media print{
+    body{background:#fff}
+    .toolbar{display:none!important}
+    .doc{max-width:none; margin:0; padding:0}
+    .sheet{box-shadow:none; margin:0; padding:12mm 13mm; break-after:page; page-break-after:always}
+    .sheet:last-child{break-after:auto; page-break-after:auto}
+    @page{size:A4; margin:0}
+    .avoid{break-inside:avoid; page-break-inside:avoid}
+    thead{display:table-header-group}
+    tr{break-inside:avoid; page-break-inside:avoid}
+    h2,h3,h4{break-after:avoid; page-break-after:avoid}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+  <b>Informe de marqueo · MRV</b>
+  <label class="muted" for="pick">Rodal</label>
+  <select id="pick" aria-label="Elegir predio y rodal"></select>
+  <span class="grow"></span>
+  <button type="button" id="printbtn">Imprimir / Guardar PDF</button>
+  <button type="button" id="backbtn" style="background:rgba(255,255,255,.14)">Volver a la app</button>
+</div>
+
+<div class="doc" id="report"></div>
+
+<script>
+'use strict';
+var LS = 'rodal.marqueo.v1';
+
+function $(s, r){ return (r||document).querySelector(s); }
+function num(v){ if(typeof v==='number') return isFinite(v)?v:0; var n=parseFloat(String(v==null?'':v).trim().replace(',','.')); return isFinite(n)?n:0; }
+function sum(a,f){ f=f||function(x){return x;}; return a.reduce(function(t,b){return t+num(f(b));},0); }
+function fmt(n,d){ n=num(n); try{ return n.toLocaleString('es-MX',{minimumFractionDigits:d||0,maximumFractionDigits:d||0}); }catch(e){ return n.toFixed(d||0); } }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function slug(s){ return String(s||'x').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toUpperCase(); }
+function round(n,d){ var p=Math.pow(10,d||3); return Math.round(num(n)*p)/p; }
+
+function areaHa(geom){
+  if(!geom) return 0;
+  var polys = geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
+  var R=6378137, m2=0;
+  function ringArea(ring){
+    if(!ring||ring.length<3) return 0; var a=0;
+    for(var i=0;i<ring.length;i++){
+      var p1=ring[i],p2=ring[(i+1)%ring.length];
+      a += (p2[0]-p1[0])*Math.PI/180*(2+Math.sin(p1[1]*Math.PI/180)+Math.sin(p2[1]*Math.PI/180));
+    }
+    return Math.abs(a*R*R/2);
+  }
+  for(var k=0;k<polys.length;k++){ var poly=polys[k]; if(!poly||!poly.length) continue;
+    m2 += ringArea(poly[0]); for(var h=1;h<poly.length;h++) m2 -= ringArea(poly[h]); }
+  return Math.max(0,m2/10000);
+}
+function geometryRings(geom){
+  if(!geom) return [];
+  var polys = geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
+  var out=[]; for(var i=0;i<polys.length;i++){ var poly=polys[i]; for(var j=0;j<poly.length;j++) out.push({ring:poly[j],outer:j===0}); }
+  return out;
+}
+function geometryBounds(geom){
+  var s=90,w=180,n=-90,e=-180, any=false;
+  geometryRings(geom).forEach(function(r){ r.ring.forEach(function(p){ any=true;
+    s=Math.min(s,p[1]); n=Math.max(n,p[1]); w=Math.min(w,p[0]); e=Math.max(e,p[0]); }); });
+  return any?{south:s,west:w,north:n,east:e}:null;
+}
+function geometryCenter(geom){
+  var ring = geometryRings(geom).filter(function(r){return r.outer;})[0];
+  if(!ring) return null; var x=0,y=0,k=0;
+  ring.ring.forEach(function(p){ x+=p[0]; y+=p[1]; k++; });
+  return k?{lng:x/k,lat:y/k}:null;
+}
+
+function stats(r, marqueoId){
+  var cfg = db.config || {};
+  var grupos = cfg.grupos || [];
+  var marks = marqueoId ? (r.marcas||[]).filter(function(m){return m.marqueoId===marqueoId;}) : (r.marcas||[]);
+  var byGrupo={}, byDiam={}, byAlt={}, byCell={}, byProd={};
+  grupos.forEach(function(g){ byGrupo[g.id]={n:0,vol:0,aut:num((r.autorizado||{})[g.id]),exi:num((r.existencias||{})[g.id])}; });
+  (cfg.productos||[]).forEach(function(p){ byProd[p.nombre]={n:0,vol:0}; });
+  (cfg.diametros||[]).forEach(function(d){ byDiam[d]={n:0,vol:0}; });
+  (cfg.alturas||[]).forEach(function(h){ byAlt[h]={n:0,vol:0}; });
+  var vol=0, ab=0, gps=0, accSum=0, accN=0, dup=0, seen={};
+  marks.forEach(function(m){
+    var d=num(m.diametro), h=num(m.altura), v=num(m.vol);
+    vol+=v; ab+=(Math.PI/4)*Math.pow(d/100,2);
+    if(byGrupo[m.grupo]){ byGrupo[m.grupo].n++; byGrupo[m.grupo].vol+=v; }
+    if(byDiam[d]){ byDiam[d].n++; byDiam[d].vol+=v; }
+    if(byAlt[h]){ byAlt[h].n++; byAlt[h].vol+=v; }
+    var key=d+'|'+h; byCell[key]=(byCell[key]||0)+1;
+    var prod=(cfg.productos||[]).filter(function(p){return d>=num(p.min)&&d<=num(p.max);})[0];
+    if(prod){ byProd[prod.nombre].n++; byProd[prod.nombre].vol+=v; }
+    if(m.lat!=null && m.lng!=null){ gps++; if(m.acc!=null){accSum+=num(m.acc); accN++;} }
+    var dk=[m.grupo,m.diametro,m.altura,m.vol,m.lat,m.lng,m.ts].join('|');
+    if(seen[dk]) dup++; else seen[dk]=1;
+  });
+  var aut = sum(grupos.map(function(g){return byGrupo[g.id].aut;}));
+  var exist = sum(grupos.map(function(g){return byGrupo[g.id].exi;}));
+  var sup = num(r.superficieHa);
+  var pct = aut>0?vol/aut:0;
+  return {n:marks.length,vol:vol,aut:aut,exist:exist,sup:sup,pct:pct,
+    abHa:sup>0?ab/sup:0, nHa:sup>0?marks.length/sup:0,
+    byGrupo:byGrupo,byDiam:byDiam,byAlt:byAlt,byCell:byCell,byProd:byProd,
+    gps:gps, accAvg:accN?accSum/accN:null, dup:dup,
+    sobrepasado:aut>0&&vol>aut};
+}
+
+/* ---------- carga ---------- */
+var db=null;
+try{ db=JSON.parse(localStorage.getItem(LS)||'null'); }catch(e){ db=null; }
+
+/* Compatibilidad con datos anteriores sin marqueos parciales. */
+function migrateMarqueos(){
+  if(!db || !db.predios) return;
+  db.predios.forEach(function(p){
+    (p.rodales||[]).forEach(function(r){
+      if(!Array.isArray(r.marqueos)) r.marqueos=[];
+      if(!r.anualidad) r.anualidad=p.anualidad;
+      var marks=r.marcas||[];
+      if(!r.marqueos.length && marks.length){
+        var first=marks[0];
+        marks.forEach(function(m){ if(new Date(m.ts)<new Date(first.ts)) first=m; });
+        r.marqueos=[{id:'mq-'+(r.id||'r'), nombre:'Marqueo 1', folio:'', fecha:first.ts||new Date().toISOString(), estado:'abierto', nota:'Marqueo migrado', creado:first.ts||new Date().toISOString()}];
+      }
+      if(r.marqueos.length){
+        var ids={}; r.marqueos.forEach(function(mq){ ids[mq.id]=1; });
+        var fb=r.marqueos[0].id;
+        marks.forEach(function(m){ if(!m.marqueoId || !ids[m.marqueoId]) m.marqueoId=fb; });
+      }
+      r.marcas=marks;
+    });
+  });
+}
+migrateMarqueos();
+
+/* ---------- autorización SEMARNAT vinculada ---------- */
+function autorizacionDe(p){
+  if(!p) return null;
+  var list=(db&&db.autorizaciones)||[];
+  var a=list.filter(function(x){return x.id&&x.id===p.autorizacionId;})[0];
+  if(!a) a=list.filter(function(x){return x.predioId&&x.predioId===p.id;})[0];
+  if(!a){
+    var n=String(p.nombre||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    if(n) a=list.filter(function(x){return String(x.predio||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()===n;})[0];
+  }
+  return a||null;
+}
+/* Vértices del oficio en UTM (WGS84). Se convierten para dibujar la poligonal
+   autorizada cuando el rodal todavía no tiene su propio polígono. */
+function utmToLatLng(easting, northing, zone){
+  var x=num(easting)-500000, y=num(northing), z=Math.round(num(zone))||13;
+  if(!x&&!y) return null;
+  var a=6378137, f=1/298.257223563, e2=f*(2-f), k0=0.9996;
+  var lon0=((z-1)*6-180+3)*Math.PI/180;
+  var M=y/k0;
+  var mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2*e2*e2/256));
+  var e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  var phi1=mu+(3*e1/2-27*e1*e1*e1/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1*e1*e1*e1/32)*Math.sin(4*mu)+(151*e1*e1*e1/96)*Math.sin(6*mu)+(1097*e1*e1*e1*e1/512)*Math.sin(8*mu);
+  var C1=e2/(1-e2)*Math.cos(phi1)*Math.cos(phi1);
+  var T1=Math.tan(phi1)*Math.tan(phi1);
+  var N1=a/Math.sqrt(1-e2*Math.sin(phi1)*Math.sin(phi1));
+  var R1=a*(1-e2)/Math.pow(1-e2*Math.sin(phi1)*Math.sin(phi1),1.5);
+  var D=x/(N1*k0);
+  var lat=phi1-(N1*Math.tan(phi1)/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*e2)*D*D*D*D/24+(61+90*T1+298*C1+45*T1*T1-252*e2-3*C1*C1)*D*D*D*D*D*D/720);
+  var lon=lon0+(D-(1+2*T1+C1)*D*D*D/6+(5-2*C1+28*T1-3*C1*C1+8*e2+24*T1*T1)*D*D*D*D*D/120)/Math.cos(phi1);
+  if(!isFinite(lat)||!isFinite(lon)) return null;
+  return {lat:lat*180/Math.PI, lng:lon*180/Math.PI};
+}
+function authGeometry(a){
+  if(!a) return null;
+  var vs=(a.vertices||[]).slice().sort(function(x,y){return num(x.n)-num(y.n);});
+  if(vs.length<3) return null;
+  var grados=vs.every(function(v){return Math.abs(num(v.x))<=180&&Math.abs(num(v.y))<=90;});
+  var ring=[];
+  vs.forEach(function(v){
+    if(grados){ ring.push([num(v.x),num(v.y)]); return; }
+    var ll=utmToLatLng(v.x,v.y,a.zonaUtm||13);
+    if(ll) ring.push([ll.lng,ll.lat]);
+  });
+  if(ring.length<3) return null;
+  var p0=ring[0], pl=ring[ring.length-1];
+  if(p0[0]!==pl[0]||p0[1]!==pl[1]) ring.push([p0[0],p0[1]]);
+  return {type:'Polygon', coordinates:[ring]};
+}
+function authAreaHa(a){
+  if(!a) return 0;
+  var vs=(a.vertices||[]).map(function(v){return {x:num(v&&v.x),y:num(v&&v.y)};});
+  var grados=vs.length>=3&&vs.every(function(v){return Math.abs(v.x)<=180&&Math.abs(v.y)<=90;});
+  if(vs.length>=3&&!grados){
+    var s=0;
+    for(var i=0;i<vs.length;i++){
+      var p1=vs[i], p2=vs[(i+1)%vs.length];
+      s+=p1.x*p2.y-p2.x*p1.y;
+    }
+    var ha=Math.abs(s)/2/10000;
+    if(ha>0) return ha;
+  }
+  return areaHa(authGeometry(a));
+}
+function authAnualidadNum(a, year){
+  var rows=(a&&a.anualidades)||[];
+  if(!rows.length) return null;
+  var y=num(year);
+  if(rows.some(function(r){return num(r.anualidad)===y;})) return y;
+  var ranges={};
+  rows.forEach(function(r){
+    var ini=parseInt(String(r.inicio||'').slice(0,4),10)||0;
+    var fin=parseInt(String(r.fin||'').slice(0,4),10)||0;
+    var k=num(r.anualidad);
+    if(ini&&fin&&y>=ini&&y<=fin&&!ranges[k]) ranges[k]={ini:ini,fin:fin};
+  });
+  var keys=Object.keys(ranges).map(Number);
+  if(!keys.length) return null;
+  var pick=keys.filter(function(k){return ranges[k].fin===y;})[0];
+  if(pick==null) pick=keys.filter(function(k){return ranges[k].ini===y;})[0];
+  if(pick==null) pick=keys[0];
+  return pick;
+}
+function authAnualidadData(a, n){
+  var rows=((a&&a.anualidades)||[]).filter(function(r){return num(r.anualidad)===num(n);});
+  if(!rows.length) return null;
+  return {
+    year:num(n), rows:rows,
+    total:sum(rows,function(r){return r.volumenM3;}),
+    superficieHa:Math.max.apply(null,rows.map(function(r){return num(r.superficieHa);}).concat([0])),
+    inicio:rows[0].inicio||'', fin:rows[0].fin||''
+  };
+}
+function authFicha(a){
+  var f=function(s){ return s==null||s===''?'—':String(s); };
+  var areas=a.areasProteccion||{};
+  var areaNames={fauna:'Protección a la fauna', riberena:'Franjas protectoras de vegetación ribereña', caminos:'Franjas protectoras de caminos', conservacionSuelo:'Conservación del suelo'};
+  var areaRows=Object.keys(areaNames).filter(function(k){return num(areas[k])>0;}).map(function(k){
+    return '<tr><td>'+esc(areaNames[k])+'</td><td class="num">'+fmt(areas[k],2)+'</td><td>ha</td></tr>';
+  }).join('');
+  var especies=(a.especies||[]).map(function(e){return esc(e);}).join(', ');
+  var normas=(a.normas||[]).map(function(e){return esc(e);}).join(' · ');
+  return {
+    areas: areaRows,
+    especies: especies||'—',
+    normas: normas||'—'
+  };
+}
+function authSheet(a, no, year){
+  if(!a) return '';
+  var extra=authFicha(a);
+  var rows=(a.anualidades||[]).slice().sort(function(x,y){return num(x.anualidad)-num(y.anualidad)||String(x.especie||'').localeCompare(String(y.especie||''));});
+  var target=authAnualidadNum(a, year);
+  var body=rows.map(function(r){
+    var hl=target!=null&&num(r.anualidad)===num(target);
+    return '<tr'+(hl?' style="background:#f1f6ef;font-weight:600"':'')+'>'+
+      '<td class="c">'+esc(r.anualidad)+'</td>'+
+      '<td class="c">'+esc((r.inicio||'—')+' – '+(r.fin||'—'))+'</td>'+
+      '<td>'+esc(r.especie||'—')+'</td>'+
+      '<td class="num">'+(r.superficieHa!=null?fmt(r.superficieHa,2):'—')+'</td>'+
+      '<td class="num">'+fmt(r.volumenM3,3)+'</td>'+
+      '<td>'+esc(r.unidad||'m³')+'</td></tr>';
+  }).join('');
+  var years={};
+  rows.forEach(function(r){ years[num(r.anualidad)]=1; });
+  var anios=Object.keys(years).length;
+  return '<section class="sheet">'+
+    shead(no+'. RESPALDO DE LA AUTORIZACIÓN SEMARNAT', (a.oficio||a.resolutivoId||'Autorización')+' · '+anios+' anualidades')+
+    '<div class="bar"></div>'+
+    '<h3 class="sec">A. FICHA DEL OFICIO DE AUTORIZACIÓN</h3>'+
+    '<div class="kvrow">'+
+      kv('Predio autorizado', a.predio||'—')+
+      kv('Municipio', a.municipio||'—')+
+      kv('Estado', a.estado||'—')+
+      kv('Titular', a.titular||'—')+
+      kv('Oficio', a.oficio||'—')+
+      kv('Bitácora', a.bitacora||'—')+
+      kv('Fecha del oficio', a.fecha||'—')+
+      kv('Vigencia al', a.vigencia||'—')+
+      kv('Resolutivo / folio digital', a.resolutivoId||'—')+
+      kv('Turno', a.turno?fmt(a.turno)+' años':'—')+
+      kv('Ciclo de corta', a.cicloCorta?fmt(a.cicloCorta)+' años':'—')+
+      kv('Sistema silvícola', a.sistemaSilvicola||'—')+
+      kv('Método de manejo', a.metodo||'—')+
+      kv('Superficie total', a.superficieTotalHa!=null?fmt(a.superficieTotalHa,2)+' ha':'—')+
+      kv('Superficie forestal', a.superficieForestalHa!=null?fmt(a.superficieForestalHa,2)+' ha':'—')+
+      kv('Superficie a aprovechar', a.superficieAprovecharHa!=null?fmt(a.superficieAprovecharHa,2)+' ha':'—')+
+      kv('Superficie a intervenir', a.superficieIntervenirHa!=null?fmt(a.superficieIntervenirHa,2)+' ha':'—')+
+      kv('Volumen total autorizado', a.volumenTotalM3!=null?fmt(a.volumenTotalM3,3)+' m³':'—')+
+      kv('Responsable técnico', a.responsable||'—')+
+      kv('Registro forestal', a.registroForestal||'—')+
+      kv('Martillo / monograma', [(a.martillo||''),(a.monograma||'')].filter(Boolean).join(' ')||'—')+
+      kv('Código de identificación', a.codigoIdentificacion||'—')+
+      kv('Datum', a.datum||'—')+
+    '</div>'+
+    '<h3 class="sec">B. VOLÚMENES AUTORIZADOS POR ANUALIDAD</h3>'+
+    '<div class="avoid" style="overflow-x:auto"><table><thead><tr><th class="c">Anualidad</th><th class="c">Periodo</th><th>Especie</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th><th>Unidad</th></tr></thead><tbody>'+
+      (body || '<tr><td colspan="6" class="muted">La autorización no tiene anualidades capturadas.</td></tr>')+
+      '<tr class="total"><td class="c" colspan="4">TOTAL AUTORIZADO</td><td class="num">'+fmt(a.volumenTotalM3||sum(rows,function(r){return r.volumenM3;}),3)+'</td><td>m³</td></tr>'+
+    '</tbody></table></div>'+
+    (target!=null ? '<div class="note">La anualidad <b>'+esc(target)+'</b> corresponde al periodo de este informe y aparece resaltada en la tabla.</div>' : '<div class="note">No se pudo asociar la anualidad del informe con un periodo de la autorización; verifica las fechas en la app.</div>')+
+    '<h3 class="sec">C. ESPECIES, NORMAS Y ÁREAS SEGREGADAS</h3>'+
+    '<div class="kvrow">'+
+      kv('Especies autorizadas', extra.especies)+
+      kv('Normas citadas', extra.normas)+
+    '</div>'+
+    (extra.areas?'<table style="margin-top:8px"><thead><tr><th>Área segregada</th><th class="num">Superficie</th><th>Unidad</th></tr></thead><tbody>'+extra.areas+'</tbody></table>':'')+
+    '<div class="note">Datos tomados del oficio de autorización cargado en la app (origen: '+esc(a.origen||'manual')+'). El texto completo del oficio se conserva en el dispositivo y debe cotejarse con el documento original antes de su entrega.</div>'+
+  '</section>';
+}
+
+if(!db || !db.predios || !db.predios.length){
+  document.getElementById('report').innerHTML =
+    '<div class="sheet"><div class="shead"><h2>No hay datos de marqueo en este dispositivo</h2></div>'+
+    '<p class="muted">Abre la aplicación <b>Sistema para el · Marqueo forestal</b>, captura o restablece los datos de ejemplo y vuelve a generar el informe.</p>'+
+    '<p><a href="./index.html" style="color:#1f4e3d;font-weight:700">Ir a la aplicación →</a></p></div>';
+  document.getElementById('pick').style.display='none';
+  document.getElementById('printbtn').style.display='none';
+}else{
+  boot();
+}
+
+function boot(){
+  var params = new URLSearchParams(location.search);
+  var pid = params.get('predio');
+  var rid = params.get('rodal');
+  var mqid = params.get('marqueo') || '';
+  var year = params.get('anualidad') || '';
+
+  function findPredio(){
+    var p = db.predios.filter(function(x){return x.id===pid;})[0];
+    if(!p) p = db.predios.filter(function(x){return (x.rodales||[]).some(function(r){return (r.marcas||[]).length;});})[0] || db.predios[0];
+    return p;
+  }
+  var predio = findPredio();
+
+  function findSelection(){
+    if(year && predio){
+      return {kind:'anualidad', p:predio, y:num(year)||predio.anualidad};
+    }
+    var p = predio;
+    var list = p.rodales||[];
+    var r = list.filter(function(x){return x.id===rid;})[0];
+    if(!r) r = list.filter(function(x){return (x.marcas||[]).length;})[0] || list[0];
+    if(!r) return {kind:'none', p:p};
+    var mq = mqid ? (r.marqueos||[]).filter(function(x){return x.id===mqid;})[0] : null;
+    if(mq) return {kind:'marqueo', p:p, r:r, mq:mq};
+    return {kind:'rodal', p:p, r:r};
+  }
+  var sel = findSelection();
+
+  /* selector: anualidad, rodal y marqueos parciales */
+  var pick = document.getElementById('pick');
+  var opts='';
+  db.predios.forEach(function(p){
+    var years = {};
+    (p.rodales||[]).forEach(function(r){ years[r.anualidad||p.anualidad]=1; });
+    Object.keys(years).sort(function(a,b){return b-a;}).forEach(function(y){
+      var selected = (sel.kind==='anualidad' && sel.p.id===p.id && String(sel.y)===String(y));
+      opts += '<option value="A|'+esc(p.id)+'|'+esc(y)+'"'+(selected?' selected':'')+'>'+esc(p.nombre)+' · Anualidad '+esc(y)+' (todos los rodales)</option>';
+    });
+    (p.rodales||[]).forEach(function(r){
+      var n=(r.marcas||[]).length;
+      var selected = (sel.kind==='rodal' && sel.p.id===p.id && sel.r.id===r.id);
+      opts += '<option value="R|'+esc(p.id)+'|'+esc(r.id)+'"'+(selected?' selected':'')+'>'+esc(p.nombre)+' · Rodal '+esc(r.numero)+' ('+n+' marcas)</option>';
+      (r.marqueos||[]).forEach(function(mq){
+        var mn=(r.marcas||[]).filter(function(m){return m.marqueoId===mq.id;}).length;
+        var selM=(sel.kind==='marqueo' && sel.p.id===p.id && sel.r.id===r.id && sel.mq.id===mq.id);
+        opts += '<option value="M|'+esc(p.id)+'|'+esc(r.id)+'|'+esc(mq.id)+'"'+(selM?' selected':'')+'>'+esc(p.nombre)+' · Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+' ('+mn+' marcas)</option>';
+      });
+    });
+  });
+  pick.innerHTML=opts;
+  pick.onchange=function(){
+    var v=pick.value.split('|');
+    if(v[0]==='A') location.search='?predio='+encodeURIComponent(v[1])+'&anualidad='+encodeURIComponent(v[2]);
+    else if(v[0]==='M') location.search='?predio='+encodeURIComponent(v[1])+'&rodal='+encodeURIComponent(v[2])+'&marqueo='+encodeURIComponent(v[3]);
+    else location.search='?predio='+encodeURIComponent(v[1])+'&rodal='+encodeURIComponent(v[2]);
+  };
+  document.getElementById('printbtn').onclick=function(){ window.print(); };
+  document.getElementById('backbtn').onclick=function(){ location.href='./index.html'; };
+
+  if(sel.kind==='none'){ document.getElementById('report').innerHTML='<div class="sheet"><p>Este predio no tiene rodales.</p></div>'; return; }
+  if(sel.kind==='anualidad'){ renderAnualidad(sel.p, sel.y); return; }
+  render(sel.p, sel.r, sel.mq || null);
+}
+
+function render(p, r, mq){
+  var cfg = db.config || {};
+  var marks = mq ? (r.marcas||[]).filter(function(m){return m.marqueoId===mq.id;}) : (r.marcas||[]);
+  var s = stats(r, mq ? mq.id : null);
+  var auth = autorizacionDe(p);
+  var authGeom = auth ? authGeometry(auth) : null;
+  var geomR = r.geometria || authGeom;
+  var geoArea = r.geometria ? areaHa(geomR) : (authGeom ? authAreaHa(auth) : 0);
+  var center = geometryCenter(geomR);
+  var groups = cfg.grupos || [];
+  var dias = marks;
+  var scopeName = mq ? mq.nombre : 'Todo el rodal';
+  var authNum = auth ? authAnualidadNum(auth, r.anualidad || p.anualidad) : null;
+  var authY = auth && authNum != null ? authAnualidadData(auth, authNum) : null;
+  var sinAuth = !auth;
+
+  var fechas = dias.map(function(m){return new Date(m.ts).getTime();}).filter(function(t){return isFinite(t);});
+  var tMin = fechas.length?Math.min.apply(null,fechas):null;
+  var tMax = fechas.length?Math.max.apply(null,fechas):null;
+  function fdate(t){ if(t==null) return '—'; try{ return new Date(t).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return '—'; } }
+  function fdt(t){ if(t==null) return '—'; try{ return new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '—'; } }
+  function fdateRange(a,b){
+    if(a==null) return '—';
+    try{
+      var da=new Date(a), dbx=new Date(b);
+      if(a===b || (da.toDateString()===dbx.toDateString())) return fdate(a);
+      return fdate(a)+' – '+fdate(b);
+    }catch(e){ return fdate(a); }
+  }
+  var marcadores = Array.from(new Set(dias.map(function(m){return (m.marcador||'').trim();}).filter(Boolean)));
+
+  var now = new Date();
+  var mqTag = mq ? '-' + slug(mq.nombre).slice(0,12).replace(/-+$/,'') : '';
+  var folio = 'MRV-' + (p.nombre||'PREDIO').replace(/[^A-Za-z0-9]/g,'').slice(0,6).toUpperCase() + '-' + (r.numero||'1') + mqTag + '-' + now.getFullYear();
+  var gpsPct = s.n ? s.gps/s.n : 0;
+
+  /* ---------- portada ---------- */
+  var cards =
+    card('Volumen marcado', fmt(s.vol,3), 'm³', fmt(s.pct*100,1)+' % del autorizado') +
+    card('Árboles marcados', fmt(s.n), 'árboles', fmt(s.nHa,1)+' árboles/ha') +
+    card('Superficie', fmt(s.sup,2), 'ha', (geomR?(r.geometria?'polígono georreferenciado':'polígono autorizado'):'sin polígono')) +
+    card('Remoción', fmt(s.sup?s.vol/s.sup:0,2), 'm³/ha', 'marqueo selectivo');
+
+  var portada =
+  '<section class="sheet cover">'+
+    '<div class="band">'+
+      '<div class="pais">ESTADOS UNIDOS MEXICANOS</div>'+
+      '<div class="dependencia">SECRETARÍA DE MEDIO AMBIENTE Y RECURSOS NATURALES</div>'+
+      '<div class="sub">DOCUMENTO DE APOYO · NO ES UN FORMATO OFICIAL DE LA SEMARNAT</div>'+
+      '<div class="gold"></div>'+
+    '</div>'+
+    '<div class="inner">'+
+      '<h1>INFORME DE MARQUEO SILVÍCOLA</h1>'+
+      '<div class="tagline">con enfoque de Monitoreo, Reporte y Verificación (MRV)</div>'+
+      '<div class="subline">Documento de apoyo para la integración de documentación forestal</div>'+
+      '<div class="rule"></div>'+
+      '<h2>DATOS DEL APROVECHAMIENTO</h2>'+
+      '<dl>'+
+        dt('Predio')+dd(p.nombre)+
+        dt('Municipio')+dd(p.municipio||'—')+
+      '</dl>'+
+      '<dl>'+
+        dt('Estado')+dd(p.estado||'—')+
+        dt('Anualidad')+dd(p.anualidad||'—')+
+      '</dl>'+
+      '<dl>'+
+        dt('Rodal')+dd(r.numero)+
+        dt('Marqueo parcial')+dd(scopeName)+
+      '</dl>'+
+      '<dl>'+
+        dt('Superficie del rodal')+dd(fmt(s.sup,2)+' ha')+
+        dt('Anualidad del rodal')+dd(r.anualidad||p.anualidad||'—')+
+      '</dl>'+
+      '<dl>'+
+        dt('Periodo de marqueo')+dd(fdateRange(tMin,tMax))+
+        dt('Responsable de marqueo')+dd(marcadores.join(', ')||'—')+
+      '</dl>'+
+      '<div class="cards">'+cards+'</div>' +
+      '<div class="toc">'+
+        '<h2>CONTENIDO DEL INFORME</h2>'+
+        '<ol>'+
+          toc('1','Datos generales del aprovechamiento','Identificación y responsables')+
+          toc('2','Volumen autorizado y marcado','Control volumétrico por grupo')+
+          toc('3','Matriz de categorías diamétricas y de altura','Árboles y volumen por celda')+
+          toc('4','Gráficas del marqueo','Distribución diamétrica, de altura y por producto')+
+          toc('5','Monitoreo, Reporte y Verificación (MRV)','Indicadores, trazabilidad y verificación')+
+          toc('6','Croquis de localización','Anexo cartográfico del rodal')+
+          (auth ? toc('7','Respaldo de la autorización SEMARNAT','Oficio, vigencia y volumen anual') : '')+
+          toc(auth?'8':'7','Anexos técnicos','Metodología, marco legal y glosario')+
+        '</ol>'+
+      '</div>'+
+      '<div class="disclaimer">Este formato es una herramienta independiente de apoyo al trámite. <b>No sustituye los formatos oficiales de la SEMARNAT</b> ni acredita por sí mismo la verificación de la autoridad. La información debe cotejarse con el programa de manejo y la autorización vigente.</div>'+
+      '<div class="foot"><span>Folio '+esc(folio)+'</span><span>Versión 1.0</span><span>Generado '+now.toLocaleDateString('es-MX')+'</span></div>'+
+    '</div>'+
+  '</section>';
+
+  /* ---------- 1 datos ---------- */
+  var autorizadoGrupos = groups.map(function(g){ return g.nombre+': '+fmt(s.byGrupo[g.id].aut,1)+' m³'; }).join(' · ');
+  var datos =
+  '<section class="sheet">'+
+    shead('1. DATOS GENERALES DEL APROVECHAMIENTO', esc(p.nombre)+' · Rodal '+esc(r.numero)+' · '+esc(scopeName))+
+    '<div class="bar"></div>'+
+    '<h3 class="sec">A. IDENTIFICACIÓN Y AUTORIZACIÓN</h3>'+
+    '<div class="kvrow">'+
+      kv('Predio', p.nombre)+
+      kv('Municipio', p.municipio||'—')+
+      kv('Estado', p.estado||'—')+
+      kv('Anualidad', r.anualidad||p.anualidad||'—')+
+      kv('Rodal', r.numero)+
+      kv('Marqueo parcial', scopeName)+
+      kv('Folio del marqueo', mq&&mq.folio?mq.folio:'—')+
+      kv('Superficie del rodal', fmt(s.sup,2)+' ha')+
+      kv('Superficie del polígono', geomR?fmt(geoArea,2)+' ha'+(r.geometria?'':' (autorizado)'):'Sin polígono')+
+      kv('Intensidad autorizada', fmt(r.intensidad,1)+' %')+
+      kv('Centroide', center?(fmt(center.lat,6)+', '+fmt(center.lng,6)):'—')+
+      kv('Volumen autorizado del rodal', fmt(s.aut,3)+' m³')+
+      kv('Existencias reales del rodal', s.exist?fmt(s.exist,3)+' m³':'—')+
+      kv('Autorización SEMARNAT', auth?(auth.oficio||auth.resolutivoId||'Vinculada'):'Sin vincular')+
+      kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (anualidad '+authNum+')':'—')+
+      kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'—')+
+    '</div>'+
+    '<h3 class="sec">B. DATOS DEL CONJUNTO MARCADO</h3>'+
+    '<div class="kvrow">'+
+      kv('Árboles marcados', fmt(s.n))+
+      kv('Volumen marcado', fmt(s.vol,3)+' m³')+
+      kv('Avance del volumen', fmt(s.pct*100,1)+' %')+
+      kv('Remoción promedio', fmt(s.sup?s.vol/s.sup:0,2)+' m³/ha')+
+      kv('Densidad de marqueo', fmt(s.nHa,2)+' árboles/ha')+
+      kv('Área basal removida', fmt(s.abHa,3)+' m²/ha')+
+      kv('Marcas con GPS', fmt(s.gps)+' de '+fmt(s.n)+' ('+fmt(gpsPct*100,1)+' %)')+
+      kv('Precisión GPS media', s.accAvg!=null?fmt(s.accAvg,1)+' m':'—')+
+      kv('Periodo de marqueo', fdateRange(tMin,tMax))+
+      kv('Responsable(s)', marcadores.join(', ')||'—')+
+    '</div>'+
+    '<h3 class="sec">C. DISTRIBUCIÓN POR GRUPO DE ESPECIE</h3>'+
+    grupoTable(groups, s)+
+    '<div class="note">El volumen autorizado corresponde a la anualidad y al grupo de especie. Los grupos y coeficientes mórficos son configurables en la aplicación.</div>'+
+    '<h3 class="sec">D. CONTROL DOCUMENTAL Y METADATOS MRV</h3>'+
+    '<div class="kvrow">'+
+      kv('Folio del informe', folio)+
+      kv('Fecha de generación', now.toLocaleString('es-MX'))+
+      kv('Sistema de captura', 'Sistema para el · Marqueo forestal')+
+      kv('Versión del formato', '1.0')+
+      kv('Cobertura GPS por árbol', fmt(gpsPct*100,1)+' %')+
+      kv('Estado del documento', 'Borrador para revisión')+
+    '</div>'+
+    '<div class="callout">Los indicadores con estatus <b>parcial</b> se completan al capturar el marqueo en campo con la app Rodal, que registra coordenadas GPS, sello de tiempo y huella digital del conjunto de datos.</div>'+
+  '</section>';
+
+  /* ---------- 2 autorizado ---------- */
+  var prodRows = (cfg.productos||[]).map(function(pr){
+    var st = s.byProd[pr.nombre]||{n:0,vol:0};
+    var pct = s.vol>0?st.vol/s.vol:0;
+    return '<tr><td>'+esc(pr.nombre)+' <span class="muted">('+pr.min+'–'+(pr.max>1000?'+':pr.max)+' cm)</span></td>'+
+      '<td class="num">'+fmt(st.n)+'</td><td class="num">'+fmt(st.vol,3)+'</td><td class="num">'+fmt(pct*100,1)+' %</td></tr>';
+  }).join('');
+
+  var autorizado =
+  '<section class="sheet">'+
+    shead('2. VOLUMEN AUTORIZADO Y DISTRIBUCIÓN DE PRODUCTOS', esc(p.nombre)+' · Rodal '+esc(r.numero)+' · '+esc(scopeName))+
+    '<div class="bar"></div>'+
+    '<h3 class="sec">A. CONTROL VOLUMÉTRICO POR GRUPO DE ESPECIE</h3>'+
+    grupoTable(groups, s, true)+
+    '<h3 class="sec">B. DISTRIBUCIÓN DEL VOLUMEN MARCADO POR PRODUCTO</h3>'+
+    '<table><thead><tr><th>Producto</th><th class="num">Árboles</th><th class="num">Volumen (m³)</th><th class="num">% del marcado</th></tr></thead><tbody>'+
+      (prodRows || '<tr><td colspan="4" class="muted">Sin productos configurados</td></tr>')+
+      '<tr class="total"><td>Total</td><td class="num">'+fmt(s.n)+'</td><td class="num">'+fmt(s.vol,3)+'</td><td class="num">100.0 %</td></tr>'+
+    '</tbody></table>'+
+    '<div class="note">La clasificación por producto se estima a partir de la categoría diamétrica según los rangos configurados en la aplicación y puede sustituirse por la tabla oficial del programa de manejo.</div>'+
+    '<h3 class="sec">C. RESUMEN DEL MARQUEO</h3>'+
+    '<table><thead><tr><th>Concepto</th><th class="num">Valor</th><th>Unidad</th><th>Observación</th></tr></thead><tbody>'+
+      '<tr><td>Volumen autorizado</td><td class="num">'+fmt(s.aut,3)+'</td><td>m³</td><td>Anualidad '+esc(p.anualidad||'—')+'</td></tr>'+
+      '<tr><td>Existencias reales</td><td class="num">'+fmt(s.exist,3)+'</td><td>m³</td><td>Inventario en pie</td></tr>'+
+      '<tr><td>Volumen marcado</td><td class="num">'+fmt(s.vol,3)+'</td><td>m³</td><td>Suma de '+fmt(s.n)+' árboles</td></tr>'+
+      '<tr><td>Volumen por marcar</td><td class="num">'+fmt(Math.max(0,s.aut-s.vol),3)+'</td><td>m³</td><td>Diferencia contra lo autorizado</td></tr>'+
+      '<tr><td>Superficie marcada</td><td class="num">'+fmt(s.sup,2)+'</td><td>ha</td><td>Superficie del rodal</td></tr>'+
+      '<tr><td>Remoción promedio</td><td class="num">'+fmt(s.sup?s.vol/s.sup:0,3)+'</td><td>m³/ha</td><td>Volumen marcado por hectárea</td></tr>'+
+    '</tbody></table>'+
+  '</section>';
+
+  /* ---------- 3 matriz ---------- */
+  var diametros = cfg.diametros||[];
+  var alturas = cfg.alturas||[];
+  var maxTot = Math.max(1, diametros.reduce(function(a,d){return a+s.byDiam[d].n;},0));
+  var mHead = '<tr><th>Ø (cm)</th>'+alturas.map(function(h){return '<th class="c">'+h+' m</th>';}).join('')+'<th class="num">Total</th></tr>';
+  var mBody = diametros.map(function(d){
+    var rowTot=0;
+    var cells = alturas.map(function(h){
+      var n = s.byCell[d+'|'+h]||0; rowTot+=n;
+      if(!n) return '<td class="c muted">—</td>';
+      var vol=0; marks.forEach(function(m){ if(num(m.diametro)===d&&num(m.altura)===h) vol+=num(m.vol); });
+      return '<td class="c"><b>'+n+'</b><br><span class="muted" style="font-size:8px">'+fmt(vol,2)+' m³</span></td>';
+    }).join('');
+    var st = s.byDiam[d]||{n:0,vol:0};
+    return '<tr><td class="c"><b>'+d+'</b></td>'+cells+'<td class="num"><b>'+fmt(st.n)+'</b><br><span class="muted" style="font-size:8px">'+fmt(st.vol,2)+' m³</span></td></tr>';
+  }).join('');
+
+  var alturaRows = alturas.map(function(h){
+    var st=s.byAlt[h]||{n:0,vol:0};
+    return '<tr><td class="c">'+h+' m</td><td class="num">'+fmt(st.n)+'</td><td class="num">'+fmt(st.vol,3)+'</td>'+
+      '<td class="num">'+(s.n?fmt(st.n/s.n*100,1):'0.0')+' %</td><td class="num">'+(s.vol?fmt(st.vol/s.vol*100,1):'0.0')+' %</td></tr>';
+  }).join('');
+
+  var matriz =
+  '<section class="sheet">'+
+    shead('3. MATRIZ DE CATEGORÍAS DIAMÉTRICAS Y DE ALTURA', fmt(s.n)+' árboles · '+fmt(s.vol,3)+' m³')+
+    '<div class="bar"></div>'+
+    '<p class="ssub">Cada celda indica el número de árboles y su volumen (m³) para la combinación de diámetro normal y altura total.</p>'+
+    '<div class="avoid" style="overflow-x:auto"><table><thead>'+mHead+'</thead><tbody>'+mBody+
+      '<tr class="total"><td class="c">TOTAL</td>'+alturas.map(function(h){return '<td class="c">'+fmt(s.byAlt[h].n)+'</td>';}).join('')+
+      '<td class="num">'+fmt(s.n)+'</td></tr>'+
+    '</tbody></table></div>'+
+    '<h3 class="sec">TOTALES POR CATEGORÍA DE ALTURA</h3>'+
+    '<table><thead><tr><th class="c">Altura</th><th class="num">Árboles</th><th class="num">Volumen (m³)</th><th class="num">% árboles</th><th class="num">% volumen</th></tr></thead><tbody>'+
+      alturaRows+
+      '<tr class="total"><td class="c">TOTAL</td><td class="num">'+fmt(s.n)+'</td><td class="num">'+fmt(s.vol,3)+'</td><td class="num">100.0 %</td><td class="num">100.0 %</td></tr>'+
+    '</tbody></table>'+
+    '<div class="note">La matriz resume el conjunto marcado. En el trámite definitivo se sustituye el coeficiente mórfico por la tabla de volumen oficial del género, si el programa de manejo la establece.</div>'+
+  '</section>';
+
+  /* ---------- 4 graficas ---------- */
+  var diamItems = diametros.map(function(d){ return {label:String(d), v:s.byDiam[d].n}; });
+  var altItems = alturas.map(function(h){ return {label:String(h), v:s.byAlt[h].n}; });
+  var prodItems = (cfg.productos||[]).map(function(pr){ return {label:pr.nombre, v:s.byProd[pr.nombre].vol}; });
+
+  var graficas =
+  '<section class="sheet">'+
+    shead('4. GRÁFICAS DEL MARQUEO', esc(p.nombre)+' · Rodal '+esc(r.numero)+' · '+esc(scopeName))+
+    '<div class="bar"></div>'+
+    '<div class="two">'+
+      '<div class="chartbox avoid"><h4>Árboles por categoría diamétrica</h4>'+barChart(diamItems,'#1f4e3d')+'</div>'+
+      '<div class="chartbox avoid"><h4>Árboles por categoría de altura</h4>'+barChart(altItems,'#b08d3c')+'</div>'+
+    '</div>'+
+    '<div class="two" style="margin-top:16px">'+
+      '<div class="chartbox avoid"><h4>Volumen marcado por categoría diamétrica</h4>'+barChart(diametros.map(function(d){return {label:String(d),v:s.byDiam[d].vol};}),'#2c7a4b',true)+'</div>'+
+      '<div class="chartbox avoid"><h4>Distribución del volumen por producto</h4>'+donut(prodItems)+'</div>'+
+    '</div>'+
+  '</section>';
+
+  /* ---------- 5 MRV ---------- */
+  var ind = [];
+  ind.push(indRow('Registros de marqueo', fmt(s.n)+' árboles', '100 % de los árboles marcados', s.n>0?'ok':'bad', s.n>0?'Integrado':'Sin datos'));
+  ind.push(indRow('Volumen marcado', fmt(s.vol,3)+' m³', '≤ '+fmt(s.aut,3)+' m³ autorizados', s.vol<=s.aut?'ok':'bad', s.vol<=s.aut?'Cumple':'Excede'));
+  ind.push(indRow('Avance del volumen autorizado', fmt(s.pct*100,1)+' %', 'Según programa de manejo', s.pct<=1?'ok':'bad', s.pct<=1?'Cumple':'Excede'));
+  ind.push(indRow('Superficie del rodal', fmt(s.sup,2)+' ha', 'Polígono declarado', geomR?'ok':'warn', geomR?(r.geometria?'Georreferenciado':'Polígono autorizado'):'Sin polígono'));
+  ind.push(indRow('Remoción promedio', fmt(s.sup?s.vol/s.sup:0,2)+' m³/ha', 'Según intensidad autorizada', 'ok', 'Calculado'));
+  ind.push(indRow('Cobertura GPS por árbol', fmt(gpsPct*100,1)+' %', '≥ 95 % de las marcas', gpsPct>=0.95?'ok':gpsPct>=0.8?'warn':'bad', gpsPct>=0.95?'Cumple':gpsPct>=0.8?'Parcial':'Baja'));
+  ind.push(indRow('Precisión GPS media', s.accAvg!=null?fmt(s.accAvg,1)+' m':'—', '≤ 10 m', s.accAvg==null?'na':s.accAvg<=10?'ok':'warn', s.accAvg==null?'Sin GPS':s.accAvg<=10?'Cumple':'Revisar'));
+  ind.push(indRow('Integridad del conjunto', '<span id="hash-val">calculando…</span>', 'SHA-256 verificable', 'ok', 'Calculada'));
+  ind.push(indRow('Duplicados detectados', fmt(s.dup), '0 registros duplicados', s.dup===0?'ok':'warn', s.dup===0?'Cumple':'Revisar'));
+  ind.push(indRow('Consistencia volumétrica', s.vol<=s.aut?'Sí':'No', 'Marcado ≤ autorizado', s.vol<=s.aut?'ok':'bad', s.vol<=s.aut?'Cumple':'Excede'));
+  ind.push(indRow('Periodo de marqueo', fdateRange(tMin,tMax), 'Dentro de la vigencia', 'ok', 'Registrado'));
+  ind.push(indRow('Densidad de marqueo', fmt(s.nHa,2)+' árboles/ha', 'Según intensidad', 'ok', 'Calculado'));
+
+  var eventos =
+    evRow(fdt(tMin),'Inicio del marqueo en campo', marcadores.join(', ')||'Brigada de marqueo','GPS / brújula / cinta','Primer registro')+
+    evRow(fdt(tMax),'Último registro de marqueo', marcadores.join(', ')||'Brigada de marqueo','App Rodal','Última marca capturada')+
+    evRow(fdt(tMax),'Cálculo automático de volumen', 'Sistema','App Rodal','Base digital individual')+
+    evRow(now.toLocaleString('es-MX'),'Generación del informe MRV','Sistema','App Rodal','Documento HTML/PDF')+
+    evRow('Pendiente','Firma y entrega del informe','Representante legal','—','Por integrar');
+
+  var checklist = [
+    ['Polígono del rodal georreferenciado', geomR?'Sí':'No', geomR?(r.geometria?'Polígono: '+fmt(geoArea,2)+' ha':'Polígono autorizado: '+fmt(geoArea,2)+' ha'):'Integrar KML/SHP'],
+    ['Base individual de árboles (Ø, altura, volumen)', s.n?'Sí':'No', fmt(s.n)+' registros'],
+    ['Coordenadas GPS por árbol', gpsPct>=0.95?'Sí':gpsPct>0?'Parcial':'No', fmt(s.gps)+' de '+fmt(s.n)],
+    ['Ecuación o tabla de volumen documentada','Parcial','Coeficiente mórfico por grupo'],
+    ['Control de volumen marcado vs. autorizado', s.vol<=s.aut?'Sí':'No', fmt(s.pct*100,1)+' % de avance'],
+    ['Distribución por producto', 'Sí', 'Ver sección 2'],
+    ['Especies y tratamiento silvícola declarados', 'Sí', groups.map(function(g){return g.nombre;}).join(', ')],
+    ['Registro de fauna (cuando aplique)', (r.fauna&&r.fauna.length)?'Sí':'N/A', (r.fauna&&r.fauna.length)?r.fauna.length+' registros':'No reportado'],
+    ['Firmas de responsable técnico y propietario','Pendiente','Al cierre del informe'],
+    ['Cadena de custodia e integridad digital', 'Sí', 'Huella del conjunto calculada']
+  ].map(function(x,i){
+    var cls = x[1]==='Sí'?'ok':x[1]==='Parcial'?'warn':x[1]==='No'?'bad':'na';
+    return '<tr><td class="c">'+(i+1)+'</td><td>'+esc(x[0])+'</td><td class="c">'+pill(cls,x[1])+'</td><td>'+esc(x[2])+'</td></tr>';
+  }).join('');
+
+  var mrv =
+  '<section class="sheet">'+
+    shead('5. MONITOREO, REPORTE Y VERIFICACIÓN (MRV)', 'Indicadores · trazabilidad · verificación')+
+    '<div class="bar"></div>'+
+    '<div class="callout">El enfoque MRV permite demostrar que el marqueo reportado corresponde a un levantamiento verificable: <b>qué</b> se midió, <b>quién</b> lo hizo, con qué <b>dispositivo</b>, <b>cuándo</b> y con qué <b>integridad</b>. Esta sección debe completarse y firmarse antes de la entrega.</div>'+
+    '<h3 class="sec">A. INDICADORES DE CALIDAD DEL DATO</h3>'+
+    '<table><thead><tr><th>Indicador</th><th>Valor reportado</th><th>Meta / referencia</th><th class="c">Estado</th></tr></thead><tbody>'+ind.join('')+'</tbody></table>'+
+    '<h3 class="sec">B. CADENA DE CUSTODIA Y TRAZABILIDAD</h3>'+
+    '<table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Responsable</th><th>Dispositivo / medio</th><th>Evidencia</th></tr></thead><tbody>'+
+      eventos+
+    '</tbody></table>'+
+    '<h3 class="sec">C. LISTA DE VERIFICACIÓN</h3>'+
+    '<table><thead><tr><th class="c">#</th><th>Requisito verificable</th><th class="c">Cumple</th><th>Evidencia / observación</th></tr></thead><tbody>'+
+      checklist+
+    '</tbody></table>'+
+    '<div class="signgrid avoid">'+
+      sign('ELABORÓ','Responsable de marqueo', marcadores[0]||'')+
+      sign('REVISÓ','Responsable técnico','')+
+      sign('AUTORIZÓ','Representante legal','')+
+    '</div>'+
+  '</section>';
+
+  /* ---------- 6 croquis ---------- */
+  var croquis =
+  '<section class="sheet">'+
+    shead('6. CROQUIS DE LOCALIZACIÓN', 'Anexo cartográfico del rodal')+
+    '<div class="bar"></div>'+
+    '<div class="chartbox avoid" style="padding:14px">'+croquisSVG({geometria:geomR, marcas:marks}, s)+'</div>'+
+    '<div class="two" style="margin-top:14px">'+
+      '<div>'+
+        '<h3 class="sec" style="margin-top:0">DATOS CARTOGRÁFICOS</h3>'+
+        '<div class="kv"><span>Superficie del polígono</span><b>'+(geomR?fmt(geoArea,2)+' ha'+(r.geometria?'':' (autorizado)'):'Sin polígono')+'</b></div>'+
+        '<div class="kv"><span>Centroide</span><b>'+(center?fmt(center.lat,6)+', '+fmt(center.lng,6):'—')+'</b></div>'+
+        '<div class="kv"><span>Marcas con GPS</span><b>'+fmt(s.gps)+' de '+fmt(s.n)+'</b></div>'+
+        '<div class="kv"><span>Precisión media</span><b>'+(s.accAvg!=null?fmt(s.accAvg,1)+' m':'—')+'</b></div>'+
+        '<div class="kv"><span>Datum</span><b>WGS 84</b></div>'+
+      '</div>'+
+      '<div class="callout" style="margin:0">El croquis se dibuja a partir del polígono del rodal —o, si aún no existe, de la poligonal autorizada del oficio— y de las coordenadas GPS de cada marca. En el expediente definitivo se anexa el plano cartográfico con escala y acotaciones, generado desde el KML/SHP oficial.</div>'+
+    '</div>'+
+    '<div class="note">Este croquis es ilustrativo y no sustituye el plano topográfico oficial del programa de manejo.</div>'+
+  '</section>';
+
+  /* ---------- 7 anexos ---------- */
+  var anexos =
+  '<section class="sheet">'+
+    shead((auth?'8':'7')+'. ANEXOS TÉCNICOS', 'Metodología, marco legal y glosario')+
+    '<div class="bar"></div>'+
+    '<h3 class="sec">A. METODOLOGÍA DE CÁLCULO</h3>'+
+    '<div class="callout">Volumen por árbol: <b>V = (π / 4) · (D / 100)² · H · f</b><br>'+
+      'D = diámetro normal en centímetros; H = altura total en metros; f = coeficiente mórfico del grupo de especie.<br>'+
+      'Grupos y coeficientes: '+groups.map(function(g){return esc(g.nombre)+' (f = '+num(g.coef).toFixed(2)+')';}).join(' · ')+'.<br>'+
+      'En el trámite definitivo se sustituye el coeficiente por la tabla de volumen oficial del género, si el programa de manejo la establece.</div>'+
+    '<h3 class="sec">B. MARCO LEGAL Y NORMATIVO (REFERENCIAL)</h3>'+
+    '<ul style="margin:0;padding-left:18px;font-size:10px;line-height:1.7">'+
+      '<li>Ley General de Desarrollo Forestal Sustentable (LGDFS) y su Reglamento.</li>'+
+      '<li>Ley General del Equilibrio Ecológico y la Protección al Ambiente (LGEEPA).</li>'+
+      '<li>NOM-152-SEMARNAT-2006: contenidos de los programas de manejo forestal.</li>'+
+      '<li>NOM-060-SEMARNAT-1994: afectación de ecosistemas forestales por aprovechamiento.</li>'+
+      '<li>Autorización forestal vigente y programa de manejo registrado ante la SEMARNAT.</li>'+
+    '</ul>'+
+    '<h3 class="sec">C. GLOSARIO</h3>'+
+    '<table><tbody>'+
+      glos('Rodal','Superficie homogénea en especies, edad y densidad, delimitada para el manejo.')+
+      glos('UMM','Unidad mínima de manejo; superficie base para la planeación y el marqueo.')+
+      glos('Marqueo','Selección y marcado físico de los árboles a aprovechar.')+
+      glos('Remoción','Volumen extraído por unidad de superficie (m³/ha).')+
+      glos('MRV','Monitoreo, Reporte y Verificación: evidencia trazable del dato reportado.')+
+      glos('SHA-256','Huella digital que permite comprobar que el conjunto de datos no cambió.')+
+    '</tbody></table>'+
+    '<h3 class="sec">D. CONTROL DOCUMENTAL</h3>'+
+    '<div class="kvrow">'+
+      kv('Formato','Informe de marqueo silvícola con enfoque MRV')+
+      kv('Versión','1.0 · '+now.getFullYear())+
+      kv('Base','Datos capturados en la app Rodal')+
+      kv('Uso','Documento de apoyo; no es formato oficial de la SEMARNAT')+
+      kv('Integridad','Huella del conjunto calculada en la sección 5')+
+      kv('Folio', folio)+
+    '</div>'+
+    '<div class="disclaimer" style="margin-top:16px">Anexo fotográfico: insertar aquí las fotografías de campo (inicio, árbol marcado, martillo y cierre), con fecha y coordenadas cuando estén disponibles.</div>'+
+  '</section>';
+
+  document.getElementById('report').innerHTML = portada + datos + autorizado + matriz + graficas + mrv + croquis + (auth?authSheet(auth,'7',r.anualidad||p.anualidad):'') + anexos;
+
+  /* hash async */
+  calcHash(marks, 'hash-val');
+}
+
+/* ---------- informe consolidado por anualidad ---------- */
+function renderAnualidad(p, year){
+  var cfg = db.config || {};
+  var groups = cfg.grupos || [];
+  var diametros = cfg.diametros || [];
+  var alturas = cfg.alturas || [];
+  var rodales = (p.rodales||[]).filter(function(r){return String(r.anualidad||p.anualidad)===String(year);});
+  var allMarks = [];
+  var aut = {};
+  var exi = {};
+  groups.forEach(function(g){ aut[g.id]=0; exi[g.id]=0; });
+  var sup = 0;
+  var polys = [];
+  rodales.forEach(function(r){
+    sup += num(r.superficieHa);
+    groups.forEach(function(g){
+      aut[g.id] += num((r.autorizado||{})[g.id]);
+      exi[g.id] += num((r.existencias||{})[g.id]);
+    });
+    (r.marcas||[]).forEach(function(m){ allMarks.push(m); });
+    if(r.geometria){
+      if(r.geometria.type==='Polygon') polys.push(r.geometria.coordinates);
+      else if(r.geometria.type==='MultiPolygon') polys = polys.concat(r.geometria.coordinates);
+    }
+  });
+  var geom = polys.length ? (polys.length===1?{type:'Polygon',coordinates:polys[0]}:{type:'MultiPolygon',coordinates:polys}) : null;
+  var auth = autorizacionDe(p);
+  if(!geom) geom = auth ? authGeometry(auth) : null;
+  var syn = { numero:'Anualidad '+year, anualidad:year, superficieHa:sup, intensidad:0, autorizado:aut, existencias:exi, geometria:geom, marcas:allMarks, marqueos:[], fauna:[] };
+  var s = stats(syn);
+  var now = new Date();
+  var fechas = allMarks.map(function(m){return new Date(m.ts).getTime();}).filter(function(t){return isFinite(t);});
+  var tMin = fechas.length?Math.min.apply(null,fechas):null;
+  var tMax = fechas.length?Math.max.apply(null,fechas):null;
+  var marcadores = Array.from(new Set(allMarks.map(function(m){return (m.marcador||'').trim();}).filter(Boolean)));
+  var gpsPct = s.n ? s.gps/s.n : 0;
+  var folio = 'MRV-ANUAL-' + (p.nombre||'PREDIO').replace(/[^A-Za-z0-9]/g,'').slice(0,6).toUpperCase() + '-' + year;
+  var authNum = auth ? authAnualidadNum(auth, year) : null;
+  var authY = auth && authNum != null ? authAnualidadData(auth, authNum) : null;
+
+  function fdate(t){ if(t==null) return '—'; try{ return new Date(t).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return '—'; } }
+  function fdt(t){ if(t==null) return '—'; try{ return new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '—'; } }
+  function fdateRange(a,b){
+    if(a==null) return '—';
+    try{ var da=new Date(a), dbx=new Date(b); if(a===b || da.toDateString()===dbx.toDateString()) return fdate(a); return fdate(a)+' – '+fdate(b); }catch(e){ return fdate(a); }
+  }
+
+  var cards =
+    card('Volumen marcado', fmt(s.vol,3), 'm³', fmt(s.pct*100,1)+' % del autorizado') +
+    card('Árboles marcados', fmt(s.n), 'árboles', fmt(s.nHa,1)+' árboles/ha') +
+    card('Superficie', fmt(s.sup,1), 'ha', rodales.length+' rodales en la anualidad') +
+    card('Rodales con marcas', fmt(rodales.filter(function(r){return (r.marcas||[]).length;}).length), 'de '+rodales.length, 'con captura registrada');
+
+  var portada =
+  '<section class="sheet cover">'+
+    '<div class="band">'+
+      '<div class="pais">ESTADOS UNIDOS MEXICANOS</div>'+
+      '<div class="dependencia">SECRETARÍA DE MEDIO AMBIENTE Y RECURSOS NATURALES</div>'+
+      '<div class="sub">DOCUMENTO DE APOYO · NO ES UN FORMATO OFICIAL DE LA SEMARNAT</div>'+
+      '<div class="gold"></div>'+
+    '</div>'+
+    '<div class="inner">'+
+      '<h1>INFORME DE MARQUEO POR ANUALIDAD</h1>'+
+      '<div class="tagline">Resumen consolidado de rodales, marqueos parciales y MRV</div>'+
+      '<div class="subline">Documento de apoyo para la integración de documentación forestal</div>'+
+      '<div class="rule"></div>'+
+      '<h2>DATOS DEL APROVECHAMIENTO</h2>'+
+      '<dl>'+dt('Predio')+dd(p.nombre)+dt('Municipio')+dd(p.municipio||'—')+'</dl>'+
+      '<dl>'+dt('Estado')+dd(p.estado||'—')+dt('Anualidad')+dd(year)+'</dl>'+
+      '<dl>'+dt('Rodales considerados')+dd(rodales.length)+dt('Superficie acumulada')+dd(fmt(sup,2)+' ha')+'</dl>'+
+      '<dl>'+dt('Periodo de marqueo')+dd(fdateRange(tMin,tMax))+dt('Responsable(s)')+dd(marcadores.join(', ')||'—')+'</dl>'+
+      (auth ? '<dl>'+dt('Autorización SEMARNAT')+dd(auth.oficio||auth.resolutivoId||'—')+dt('Volumen anual autorizado')+dd(authY?fmt(authY.total,3)+' m³':'—')+'</dl>' : '')+
+      '<div class="cards">'+cards+'</div>' +
+      '<div class="toc">'+
+        '<h2>CONTENIDO DEL INFORME</h2>'+
+        '<ol>'+
+          toc('1','Resumen por rodal','Superficie, volumen autorizado y marcado')+
+          toc('2','Distribución del volumen','Grupos de especie y productos')+
+          toc('3','Gráficas consolidadas','Categorías diamétricas y de altura')+
+          toc('4','Monitoreo, Reporte y Verificación (MRV)','Indicadores y trazabilidad')+
+          toc('5','Croquis consolidado','Polígonos y marcas GPS de la anualidad')+
+          (auth ? toc('6','Respaldo de la autorización SEMARNAT','Oficio, vigencia y volumen anual') : '')+
+        '</ol>'+
+      '</div>'+
+      '<div class="disclaimer">Este formato es una herramienta independiente de apoyo al trámite. <b>No sustituye los formatos oficiales de la SEMARNAT</b> ni acredita por sí mismo la verificación de la autoridad. La información debe cotejarse con el programa de manejo y la autorización vigente.</div>'+
+      '<div class="foot"><span>Folio '+esc(folio)+'</span><span>Versión 1.0</span><span>Generado '+now.toLocaleDateString('es-MX')+'</span></div>'+
+    '</div>'+
+  '</section>';
+
+  var rodalRows = rodales.map(function(r){
+    var st = stats(r);
+    var mq = (r.marqueos||[]).length;
+    var pct = st.pct*100;
+    return '<tr><td class="c"><b>'+esc(r.numero)+'</b></td>'+
+      '<td class="c">'+esc(r.anualidad||p.anualidad)+'</td>'+
+      '<td class="num">'+fmt(r.superficieHa,2)+'</td>'+
+      '<td class="num">'+fmt(st.aut,3)+'</td>'+
+      '<td class="num">'+fmt(st.exist,3)+'</td>'+
+      '<td class="num">'+fmt(st.vol,3)+'</td>'+
+      '<td class="num">'+fmt(st.n)+'</td>'+
+      '<td class="num">'+fmt(pct,1)+' %</td>'+
+      '<td class="c">'+mq+'</td>'+
+      '<td class="c">'+pill(st.sobrepasado?'bad':(st.n?'ok':'na'), st.sobrepasado?'Excede':(st.n?'Con marcas':'Sin marcas'))+'</td></tr>';
+  }).join('');
+
+  var resumen =
+  '<section class="sheet">'+
+    shead('1. RESUMEN POR RODAL', esc(p.nombre)+' · Anualidad '+esc(year))+
+    '<div class="bar"></div>'+
+    '<table><thead><tr><th class="c">Rodal</th><th class="c">Anualidad</th><th class="num">Superficie (ha)</th><th class="num">Autorizado (m³)</th><th class="num">Existencias reales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">% cupo</th><th class="c">Marqueos</th><th class="c">Estado</th></tr></thead><tbody>'+
+      (rodalRows || '<tr><td colspan="10" class="muted">Sin rodales en esta anualidad</td></tr>')+
+      '<tr class="total"><td class="c" colspan="2">TOTAL</td><td class="num">'+fmt(s.sup,2)+'</td><td class="num">'+fmt(s.aut,3)+'</td><td class="num">'+fmt(s.exist,3)+'</td><td class="num">'+fmt(s.vol,3)+'</td><td class="num">'+fmt(s.n)+'</td><td class="num">'+fmt(s.pct*100,1)+' %</td><td class="c">'+rodales.reduce(function(a,r){return a+(r.marqueos||[]).length;},0)+'</td><td class="c">—</td></tr>'+
+    '</tbody></table>'+
+    '<div class="note">El resumen integra todos los rodales de la anualidad. Cada marqueo parcial conserva su propio reporte individual y su folio.</div>'+
+    '<h3 class="sec">D. CONTROL DOCUMENTAL Y METADATOS MRV</h3>'+
+    '<div class="kvrow">'+
+      kv('Folio del informe', folio)+
+      kv('Autorización SEMARNAT', auth?(auth.oficio||auth.resolutivoId||'Vinculada'):'Sin vincular')+
+      kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (anualidad '+authNum+')':'—')+
+      kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'—')+
+      kv('Fecha de generación', now.toLocaleString('es-MX'))+
+      kv('Sistema de captura', 'Sistema para el · Marqueo forestal')+
+      kv('Versión del formato', '1.0')+
+      kv('Cobertura GPS por árbol', fmt(gpsPct*100,1)+' %')+
+      kv('Estado del documento', 'Borrador para revisión')+
+    '</div>'+
+  '</section>';
+
+  var prodRows = (cfg.productos||[]).map(function(pr){
+    var st = s.byProd[pr.nombre]||{n:0,vol:0};
+    var pct = s.vol>0?st.vol/s.vol:0;
+    return '<tr><td>'+esc(pr.nombre)+' <span class="muted">('+pr.min+'–'+(pr.max>1000?'+':pr.max)+' cm)</span></td>'+
+      '<td class="num">'+fmt(st.n)+'</td><td class="num">'+fmt(st.vol,3)+'</td><td class="num">'+fmt(pct*100,1)+' %</td></tr>';
+  }).join('');
+
+  var distribucion =
+  '<section class="sheet">'+
+    shead('2. DISTRIBUCIÓN DEL VOLUMEN', 'Grupos de especie y productos')+
+    '<div class="bar"></div>'+
+    '<h3 class="sec">A. CONTROL VOLUMÉTRICO POR GRUPO DE ESPECIE</h3>'+
+    grupoTable(groups, s, true)+
+    '<h3 class="sec">B. DISTRIBUCIÓN POR PRODUCTO</h3>'+
+    '<table><thead><tr><th>Producto</th><th class="num">Árboles</th><th class="num">Volumen (m³)</th><th class="num">% del marcado</th></tr></thead><tbody>'+
+      (prodRows || '<tr><td colspan="4" class="muted">Sin productos configurados</td></tr>')+
+      '<tr class="total"><td>Total</td><td class="num">'+fmt(s.n)+'</td><td class="num">'+fmt(s.vol,3)+'</td><td class="num">100.0 %</td></tr>'+
+    '</tbody></table>'+
+    '<div class="note">La clasificación por producto se estima a partir de la categoría diamétrica y puede sustituirse por la tabla oficial del programa de manejo.</div>'+
+  '</section>';
+
+  var graficas =
+  '<section class="sheet">'+
+    shead('3. GRÁFICAS CONSOLIDADAS', esc(p.nombre)+' · Anualidad '+esc(year))+
+    '<div class="bar"></div>'+
+    '<div class="two">'+
+      '<div class="chartbox avoid"><h4>Árboles por categoría diamétrica</h4>'+barChart(diametros.map(function(d){return {label:String(d),v:s.byDiam[d].n};}),'#1f4e3d')+'</div>'+
+      '<div class="chartbox avoid"><h4>Árboles por categoría de altura</h4>'+barChart(alturas.map(function(h){return {label:String(h),v:s.byAlt[h].n};}),'#b08d3c')+'</div>'+
+    '</div>'+
+    '<div class="two" style="margin-top:16px">'+
+      '<div class="chartbox avoid"><h4>Volumen marcado por categoría diamétrica</h4>'+barChart(diametros.map(function(d){return {label:String(d),v:s.byDiam[d].vol};}),'#2c7a4b',true)+'</div>'+
+      '<div class="chartbox avoid"><h4>Distribución del volumen por producto</h4>'+donut((cfg.productos||[]).map(function(pr){return {label:pr.nombre,v:s.byProd[pr.nombre].vol};}))+'</div>'+
+    '</div>'+
+  '</section>';
+
+  var ind = [];
+  ind.push(indRow('Rodales en la anualidad', fmt(rodales.length), 'Incluidos en el reporte', rodales.length?'ok':'na', rodales.length?'Integrado':'Sin datos'));
+  ind.push(indRow('Registros de marqueo', fmt(s.n)+' árboles', '100 % de los árboles marcados', s.n>0?'ok':'bad', s.n>0?'Integrado':'Sin datos'));
+  ind.push(indRow('Volumen marcado', fmt(s.vol,3)+' m³', '≤ '+fmt(s.aut,3)+' m³ autorizados', s.vol<=s.aut?'ok':'bad', s.vol<=s.aut?'Cumple':'Excede'));
+  ind.push(indRow('Avance del volumen autorizado', fmt(s.pct*100,1)+' %', 'Según programa de manejo', s.pct<=1?'ok':'bad', s.pct<=1?'Cumple':'Excede'));
+  ind.push(indRow('Superficie acumulada', fmt(s.sup,2)+' ha', 'Suma de rodales', 'ok', 'Calculado'));
+  ind.push(indRow('Remoción promedio', fmt(s.sup?s.vol/s.sup:0,2)+' m³/ha', 'Según intensidad autorizada', 'ok', 'Calculado'));
+  ind.push(indRow('Cobertura GPS por árbol', fmt(gpsPct*100,1)+' %', '≥ 95 % de las marcas', gpsPct>=0.95?'ok':gpsPct>=0.8?'warn':'bad', gpsPct>=0.95?'Cumple':gpsPct>=0.8?'Parcial':'Baja'));
+  ind.push(indRow('Precisión GPS media', s.accAvg!=null?fmt(s.accAvg,1)+' m':'—', '≤ 10 m', s.accAvg==null?'na':s.accAvg<=10?'ok':'warn', s.accAvg==null?'Sin GPS':s.accAvg<=10?'Cumple':'Revisar'));
+  ind.push(indRow('Integridad del conjunto', '<span id="hash-anualidad">calculando…</span>', 'SHA-256 verificable', 'ok', 'Calculada'));
+  ind.push(indRow('Duplicados detectados', fmt(s.dup), '0 registros duplicados', s.dup===0?'ok':'warn', s.dup===0?'Cumple':'Revisar'));
+  ind.push(indRow('Periodo de marqueo', fdateRange(tMin,tMax), 'Dentro de la vigencia', 'ok', 'Registrado'));
+  ind.push(indRow('Densidad de marqueo', fmt(s.nHa,2)+' árboles/ha', 'Según intensidad', 'ok', 'Calculado'));
+
+  var mrv =
+  '<section class="sheet">'+
+    shead('4. MONITOREO, REPORTE Y VERIFICACIÓN (MRV)', 'Consolidado de la anualidad '+esc(year))+
+    '<div class="bar"></div>'+
+    '<div class="callout">Este consolidado permite verificar que el conjunto de rodales y marqueos parciales de la anualidad es consistente: <b>qué</b> se marcó, <b>dónde</b>, <b>quién</b> lo hizo y con qué <b>integridad</b> digital.</div>'+
+    '<h3 class="sec">A. INDICADORES DE CALIDAD DEL DATO</h3>'+
+    '<table><thead><tr><th>Indicador</th><th>Valor reportado</th><th>Meta / referencia</th><th class="c">Estado</th></tr></thead><tbody>'+ind.join('')+'</tbody></table>'+
+    '<h3 class="sec">B. TRAZABILIDAD CONSOLIDADA</h3>'+
+    '<table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Responsable</th><th>Dispositivo / medio</th><th>Evidencia</th></tr></thead><tbody>'+
+      evRow(fdt(tMin),'Inicio del marqueo en la anualidad', marcadores.join(', ')||'Brigada de marqueo','GPS / brújula / cinta','Primer registro')+
+      evRow(fdt(tMax),'Último registro de la anualidad', marcadores.join(', ')||'Brigada de marqueo','App Rodal','Última marca capturada')+
+      evRow(now.toLocaleString('es-MX'),'Generación del informe consolidado','Sistema','App Rodal','Documento HTML/PDF')+
+      evRow('Pendiente','Firma y entrega del informe','Representante legal','—','Por integrar')+
+    '</tbody></table>'+
+    '<div class="signgrid avoid">'+
+      sign('ELABORÓ','Responsable de marqueo', marcadores[0]||'')+
+      sign('REVISÓ','Responsable técnico','')+
+      sign('AUTORIZÓ','Representante legal','')+
+    '</div>'+
+  '</section>';
+
+  var croquis =
+  '<section class="sheet">'+
+    shead('5. CROQUIS CONSOLIDADO', 'Polígonos y marcas GPS de la anualidad')+
+    '<div class="bar"></div>'+
+    '<div class="chartbox avoid" style="padding:14px">'+croquisSVG(syn, s)+'</div>'+
+    '<div class="two" style="margin-top:14px">'+
+      '<div>'+
+        '<h3 class="sec" style="margin-top:0">DATOS CARTOGRÁFICOS</h3>'+
+        '<div class="kv"><span>Rodales con polígono</span><b>'+rodales.filter(function(r){return r.geometria;}).length+' de '+rodales.length+'</b></div>'+
+        '<div class="kv"><span>Superficie acumulada</span><b>'+fmt(sup,2)+' ha</b></div>'+
+        '<div class="kv"><span>Marcas con GPS</span><b>'+fmt(s.gps)+' de '+fmt(s.n)+'</b></div>'+
+        '<div class="kv"><span>Datum</span><b>WGS 84</b></div>'+
+      '</div>'+
+      '<div class="callout" style="margin:0">El croquis consolidado reúne los polígonos y las marcas GPS de todos los rodales de la anualidad. Para el expediente se anexa el plano cartográfico oficial con escala y acotaciones.</div>'+
+    '</div>'+
+    '<div class="note">Croquis ilustrativo. No sustituye el plano topográfico oficial del programa de manejo.</div>'+
+  '</section>';
+
+  document.getElementById('report').innerHTML = portada + resumen + distribucion + graficas + mrv + croquis + (auth?authSheet(auth,'6',year):'');
+  calcHash(allMarks, 'hash-anualidad');
+}
+
+function calcHash(marks, elId){
+  var payload = JSON.stringify((marks||[]).map(function(m){ return [m.grupo,m.diametro,m.altura,m.vol,m.lat,m.lng,m.ts]; }));
+  function fallback(){
+    var h=0x811c9dc5;
+    for(var i=0;i<payload.length;i++){ h^=payload.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; }
+    return 'fnv1a-'+h.toString(16).padStart(8,'0');
+  }
+  var el=document.getElementById(elId);
+  if(window.crypto && crypto.subtle && window.TextEncoder){
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload)).then(function(buf){
+      var hex=Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+      if(el) el.textContent = hex.slice(0,24)+'…';
+    }).catch(function(){ if(el) el.textContent = fallback(); });
+  }else if(el){ el.textContent = fallback(); }
+}
+
+/* ---------- helpers de marcado ---------- */
+function card(lab,big,unit,sub){ return '<div class="card"><div class="lab">'+esc(lab)+'</div><div class="big">'+esc(big)+'</div><div class="unit">'+esc(unit)+'</div><div class="sub">'+esc(sub)+'</div></div>'; }
+function dt(k,v){ return '<dt>'+esc(k)+'</dt>'; }
+function dd(v){ return '<dd>'+esc(v)+'</dd>'; }
+function toc(n,t,sub){ return '<li><b>'+n+'</b>'+esc(t)+'<span>'+esc(sub)+'</span></li>'; }
+function shead(title,hint){ return '<div class="shead"><h2>'+esc(title)+'</h2><span class="hint">'+esc(hint)+'</span></div>'; }
+function kv(k,v){ return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'; }
+function glos(t,d){ return '<tr><td style="width:24%"><b>'+esc(t)+'</b></td><td>'+esc(d)+'</td></tr>'; }
+function sign(role,cargo,name){
+  return '<div class="sign"><div class="role">'+esc(role)+'</div><div class="cargo">'+esc(cargo)+'</div>'+
+    '<div class="line">'+esc(name||' ')+'</div><div class="cap">Nombre, firma y fecha</div></div>';
+}
+function pill(cls,txt){ return '<span class="statuspill s-'+cls+'">'+esc(txt)+'</span>'; }
+function indRow(ind,val,meta,cls,label){ return '<tr><td><b>'+esc(ind)+'</b></td><td>'+val+'</td><td class="muted">'+esc(meta)+'</td><td class="c">'+pill(cls,label)+'</td></tr>'; }
+function evRow(f,e,resp,dev,ev){ return '<tr><td>'+esc(f)+'</td><td>'+esc(e)+'</td><td>'+esc(resp)+'</td><td>'+esc(dev)+'</td><td>'+esc(ev)+'</td></tr>'; }
+
+function grupoTable(groups,s,withBar){
+  var rows = groups.map(function(g){
+    var st=s.byGrupo[g.id]||{n:0,vol:0,aut:0,exi:0};
+    var pct = st.aut>0?st.vol/st.aut:0;
+    var bar = withBar ? ('<div style="height:6px;background:#e4ebe4;border-radius:4px;overflow:hidden;min-width:70px"><div style="height:6px;width:'+Math.max(0,Math.min(100,pct*100))+'%;background:'+g.color+'"></div></div>') : '';
+    return '<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+g.color+';margin-right:5px;vertical-align:0"></i>'+esc(g.nombre)+'</td>'+
+      '<td class="num">'+fmt(st.aut,3)+'</td><td class="num">'+fmt(st.exi,3)+'</td><td class="num">'+fmt(st.vol,3)+'</td><td class="num">'+fmt(st.n)+'</td>'+
+      '<td class="num">'+fmt(pct*100,1)+' %</td>'+(withBar?'<td>'+bar+'</td>':'')+'</tr>';
+  }).join('');
+  return '<table><thead><tr><th>Grupo de especie</th><th class="num">Autorizado (m³)</th><th class="num">Existencias reales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">% del cupo</th>'+(withBar?'<th style="width:22%">Avance</th>':'')+'</tr></thead><tbody>'+
+    rows+
+    '<tr class="total"><td>TOTAL</td><td class="num">'+fmt(s.aut,3)+'</td><td class="num">'+fmt(s.exist,3)+'</td><td class="num">'+fmt(s.vol,3)+'</td><td class="num">'+fmt(s.n)+'</td><td class="num">'+fmt(s.pct*100,1)+' %</td>'+(withBar?'<td></td>':'')+'</tr>'+
+  '</tbody></table>';
+}
+
+function barChart(items,color,isVol){
+  var W=560,H=220,padL=54,padR=10,padT=14,padB=32;
+  var max=Math.max(1,Math.max.apply(null,items.map(function(i){return i.v;}))||1);
+  var n=items.length, gap=n>1?Math.min(14,220/n):0;
+  var bw=(W-padL-padR-gap*Math.max(0,n-1))/Math.max(1,n);
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="gráfica de barras">';
+  for(var g=0;g<=4;g++){
+    var gy=padT+(H-padT-padB)*g/4;
+    var val=max*(1-g/4);
+    svg+='<line x1="'+padL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+gy.toFixed(1)+'" stroke="#e7ece6" stroke-width="1"/>';
+    svg+='<text x="'+(padL-6)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" font-size="8" fill="#6e786f">'+(isVol?fmt(val,0):fmt(Math.round(val)))+'</text>';
+  }
+  items.forEach(function(it,i){
+    var h=(it.v/max)*(H-padT-padB);
+    var x=padL+i*(bw+gap), y=H-padB-h;
+    svg+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+Math.max(1,bw).toFixed(1)+'" height="'+Math.max(0,h).toFixed(1)+'" rx="2" fill="'+color+'"/>';
+    if(it.v>0 && n<=20){
+      svg+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(y-3).toFixed(1)+'" text-anchor="middle" font-size="7.5" fill="#1f2a24" font-weight="700">'+(isVol?fmt(it.v,1):it.v)+'</text>';
+    }
+    svg+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-padB+13)+'" text-anchor="middle" font-size="8" fill="#6e786f">'+esc(it.label)+'</text>';
+  });
+  svg+='</svg>';
+  return svg;
+}
+
+function donut(items){
+  var total=items.reduce(function(a,b){return a+num(b.v);},0);
+  var colors=['#1f4e3d','#2c7a4b','#b08d3c','#8c9a78','#3f7191','#a5762a'];
+  var cx=92,cy=92,r=58,sw=26,circ=2*Math.PI*r;
+  var svg='<svg viewBox="0 0 380 200" role="img" aria-label="distribución por producto">';
+  if(total<=0){
+    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="#e4ebe4" stroke-width="'+sw+'"/>';
+    svg+='<text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="10" fill="#6e786f">Sin datos</text>';
+  }else{
+    var acc=0;
+    items.forEach(function(it,i){
+      var frac=num(it.v)/total; if(frac<=0) return;
+      var len=frac*circ;
+      svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="'+sw+'" stroke-dasharray="'+len.toFixed(2)+' '+(circ-len).toFixed(2)+'" stroke-dashoffset="'+(-acc).toFixed(2)+'" transform="rotate(-90 '+cx+' '+cy+')"/>';
+      acc+=len;
+    });
+    svg+='<text x="'+cx+'" y="'+(cy+3)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#1f4e3d">'+fmt(total,1)+'</text>';
+    svg+='<text x="'+cx+'" y="'+(cy+15)+'" text-anchor="middle" font-size="7" fill="#6e786f">m³</text>';
+  }
+  var ly=34;
+  items.forEach(function(it,i){
+    var frac=total?num(it.v)/total*100:0;
+    svg+='<rect x="196" y="'+(ly-9)+'" width="10" height="10" rx="2" fill="'+colors[i%colors.length]+'"/>';
+    svg+='<text x="212" y="'+ly+'" font-size="9" fill="#1f2a24">'+esc(it.label)+'</text>';
+    svg+='<text x="368" y="'+ly+'" text-anchor="end" font-size="9" fill="#6e786f">'+fmt(frac,1)+' %</text>';
+    ly+=24;
+  });
+  svg+='</svg>';
+  return svg;
+}
+
+function croquisSVG(r, s){
+  var geom=r.geometria;
+  var bounds=geom?geometryBounds(geom):null;
+  var gps=(r.marcas||[]).filter(function(m){return m.lat!=null&&m.lng!=null;});
+  if(!bounds && gps.length){
+    var s90=90,w180=180,n90=-90,e180=-180;
+    gps.forEach(function(m){ s90=Math.min(s90,m.lat); n90=Math.max(n90,m.lat); w180=Math.min(w180,m.lng); e180=Math.max(e180,m.lng); });
+    bounds={south:s90,west:w180,north:n90,east:e180};
+  }
+  if(!bounds){
+    return '<div style="padding:40px;text-align:center;color:#6e786f">El rodal no tiene polígono ni coordenadas GPS para dibujar el croquis.</div>';
+  }
+  /* margen */
+  var padLat=Math.max(0.0004,(bounds.north-bounds.south)*0.12);
+  var padLng=Math.max(0.0004,(bounds.east-bounds.west)*0.12);
+  bounds={south:bounds.south-padLat,north:bounds.north+padLat,west:bounds.west-padLng,east:bounds.east+padLng};
+
+  var W=760,H=470,pad=42;
+  var latMid=(bounds.south+bounds.north)/2;
+  var mPerLat=111320, mPerLng=111320*Math.cos(latMid*Math.PI/180);
+  var widthM=(bounds.east-bounds.west)*mPerLng;
+  var heightM=(bounds.north-bounds.south)*mPerLat;
+  var scale=Math.min((W-2*pad)/widthM,(H-2*pad)/heightM)||1;
+  var cx=(bounds.west+bounds.east)/2, cy=(bounds.south+bounds.north)/2;
+  function X(lng){ return W/2+(lng-cx)*mPerLng*scale; }
+  function Y(lat){ return H/2-(lat-cy)*mPerLat*scale; }
+
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="croquis del rodal">';
+  svg+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#f4f7f1"/>';
+  /* retícula */
+  for(var i=0;i<=10;i++){
+    var gx=pad+(W-2*pad)*i/10, gy=pad+(H-2*pad)*i/10;
+    svg+='<line x1="'+gx.toFixed(1)+'" y1="'+pad+'" x2="'+gx.toFixed(1)+'" y2="'+(H-pad)+'" stroke="#e2e9df" stroke-width="1"/>';
+    svg+='<line x1="'+pad+'" y1="'+gy.toFixed(1)+'" x2="'+(W-pad)+'" y2="'+gy.toFixed(1)+'" stroke="#e2e9df" stroke-width="1"/>';
+  }
+  /* polígono */
+  if(geom){
+    var rings=geometryRings(geom);
+    var path='';
+    rings.forEach(function(rr){
+      path+='M'+rr.ring.map(function(p){ return X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1); }).join(' L')+' Z ';
+    });
+    svg+='<path d="'+path+'" fill="#d3e5d7" fill-opacity="0.72" stroke="#1f4e3d" stroke-width="2.6" stroke-linejoin="round" fill-rule="evenodd"/>';
+  }
+  /* marcas GPS */
+  gps.forEach(function(m){
+    svg+='<circle cx="'+X(m.lng).toFixed(1)+'" cy="'+Y(m.lat).toFixed(1)+'" r="2.4" fill="#2c7a4b" stroke="#1f4e3d" stroke-width="0.6"/>';
+  });
+  /* centroide */
+  var c=geometryCenter(geom);
+  if(c){
+    var xx=X(c.lng), yy=Y(c.lat);
+    svg+='<path d="M'+xx+' '+(yy-7)+' L'+(xx+7)+' '+yy+' L'+xx+' '+(yy+7)+' L'+(xx-7)+' '+yy+' Z" fill="#b08d3c" stroke="#7a5f22" stroke-width="1"/>';
+  }
+  /* norte */
+  var nx=W-52, ny=44;
+  svg+='<path d="M'+nx+' '+(ny-22)+' L'+(nx-11)+' '+(ny+14)+' L'+nx+' '+(ny+6)+' L'+(nx+11)+' '+(ny+14)+' Z" fill="#1f2a24"/>';
+  svg+='<text x="'+nx+'" y="'+(ny+28)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#1f2a24">N</text>';
+  /* escala gráfica */
+  var metersPerPx=1/scale;
+  var nice=[10,20,25,50,100,200,250,500,1000,2000,5000,10000];
+  var targetPx=140, best=nice[0], bestDiff=Infinity;
+  nice.forEach(function(m){ var d=Math.abs(m*scale-targetPx); if(d<bestDiff){bestDiff=d;best=m;} });
+  var barPx=best*scale;
+  var bx=pad+4, by=H-pad+4;
+  svg+='<line x1="'+bx+'" y1="'+by+'" x2="'+(bx+barPx).toFixed(1)+'" y2="'+by+'" stroke="#1f2a24" stroke-width="3"/>';
+  svg+='<line x1="'+bx+'" y1="'+(by-5)+'" x2="'+bx+'" y2="'+(by+5)+'" stroke="#1f2a24" stroke-width="2"/>';
+  svg+='<line x1="'+(bx+barPx).toFixed(1)+'" y1="'+(by-5)+'" x2="'+(bx+barPx).toFixed(1)+'" y2="'+(by+5)+'" stroke="#1f2a24" stroke-width="2"/>';
+  svg+='<text x="'+bx+'" y="'+(by+18)+'" font-size="9" fill="#1f2a24">0</text>';
+  svg+='<text x="'+(bx+barPx).toFixed(1)+'" y="'+(by+18)+'" text-anchor="end" font-size="9" fill="#1f2a24">'+fmt(best)+' m</text>';
+  /* leyenda */
+  var lx=W-250, ly=H-70;
+  svg+='<rect x="'+lx+'" y="'+ly+'" width="230" height="52" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#d5ddd5"/>';
+  svg+='<circle cx="'+(lx+14)+'" cy="'+(ly+16)+'" r="3.4" fill="#2c7a4b" stroke="#1f4e3d"/>';
+  svg+='<text x="'+(lx+24)+'" y="'+(ly+19)+'" font-size="9" fill="#1f2a24">Marca con GPS ('+gps.length+')</text>';
+  svg+='<line x1="'+(lx+8)+'" y1="'+(ly+34)+'" x2="'+(lx+24)+'" y2="'+(ly+34)+'" stroke="#1f4e3d" stroke-width="2.6"/>';
+  svg+='<text x="'+(lx+30)+'" y="'+(ly+37)+'" font-size="9" fill="#1f2a24">Límite del rodal</text>';
+  svg+='<path d="M'+(lx+204)+' '+(ly+28)+' l5 5 l-5 5 l-5 -5 Z" fill="#b08d3c" stroke="#7a5f22"/>';
+  svg+='<text x="'+(lx+214)+'" y="'+(ly+37)+'" font-size="8" fill="#6e786f">centroide</text>';
+  svg+='</svg>';
+  return svg;
+}
+</script>
+</body>
+</html>

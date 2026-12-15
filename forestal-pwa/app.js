@@ -1,0 +1,5937 @@
+'use strict';
+
+/* =========================================================================
+   Rodal · Marqueo forestal
+   Adaptación web (PWA) del flujo descrito en el video "El SiMarFor, una
+   herramienta tecnológica innovadora para el marqueo forestal"
+   (Academia Nacional de Ciencias Forestales · https://youtu.be/cwfifr8s7Gw)
+
+   Funciona 100 % sin conexión: los datos viven en el dispositivo.
+   ========================================================================= */
+
+const LS_KEY = 'rodal.marqueo.v1';
+const CLOUD_KEY = 'rodal.cloud.v1';
+const DEVICE_KEY = 'rodal.device.v1';
+
+const GRUPOS_BASE = [
+  { id: 'pino',   nombre: 'Pino',         coef: 0.50, color: '#2f7d4f' },
+  { id: 'oconif', nombre: 'Otras coníf.', coef: 0.46, color: '#3f7191' },
+  { id: 'hojosa', nombre: 'Hojosas',      coef: 0.42, color: '#a5762a' }
+];
+
+const PRODUCTOS_BASE = [
+  { nombre: 'Celulosa', min: 0,  max: 19.999 },
+  { nombre: 'Sierra',   min: 20, max: 39.999 },
+  { nombre: 'Chapa',    min: 40, max: 9999 }
+];
+
+const DEFAULT_CONFIG = {
+  diametros: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60],
+  alturas: [5, 10, 15, 20, 25],
+  grupos: GRUPOS_BASE,
+  productos: PRODUCTOS_BASE,
+  noTurno: false
+};
+
+const ICON = {
+  tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 6.2 11h11.6L12 2.8Z"/><path d="M12 8.6 7.6 15h8.8L12 8.6Z"/><path d="M12 15v6.2"/><path d="M8.4 21.2h7.2"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6A2.6 2.6 0 0 0 9.4 4H4v14h5.4A2.6 2.6 0 0 1 12 20.6"/><path d="M12 6.6A2.6 2.6 0 0 1 14.6 4H20v14h-5.4A2.6 2.6 0 0 0 12 20.6"/><path d="M12 6.6v14"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.7 7.7 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.7 7.7 0 0 0 2.6 1.5l.5 2.6h4l.5-2.6a7.7 7.7 0 0 0 2.6-1.5l2.3 1 2-3.4-2-1.5Z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.3-10.3a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M13.5 6.5l3 3"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"/><path d="M4 12h9.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l.8 13h9.4l.8-13"/><path d="M10 11v5M14 11v5"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9"/><path d="m7.5 13.5 4.5-4.5 4.5 4.5"/><path d="M5 4h14"/></svg>',
+  layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
+  paw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="15.6" rx="4.2" ry="3.4"/><circle cx="6.6" cy="10.4" r="1.7"/><circle cx="10.2" cy="7.8" r="1.6"/><circle cx="14.2" cy="7.8" r="1.6"/><circle cx="17.5" cy="10.5" r="1.6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4.4 6 2.1 5-2.1v13.2l-5 2.1-6-2.1-5 2.1V6.5l5-2.1Z"/><path d="M9 4.4v13.2M15 6.5v13.2"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>',
+  sat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 16.5-3 3M6 15l3 3"/><path d="m9.5 12.5 2-2"/><path d="M13 4.5 19.5 11l-5.5 5.5L7.5 10 13 4.5Z"/><path d="m15.5 16.5 2.5 2.5"/><path d="M16 20h4v-4"/></svg>',
+  draw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18.5 8 17l9.5-9.5a2.1 2.1 0 0 0-3-3L5 14l-1.5 4.5Z"/><path d="M13 5.5 18.5 11"/><circle cx="6" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.2 8.8-1.8 4.6-4.6 1.8 1.8-4.6 4.6-1.8Z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.5 4.5"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M8 8h2v2H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2zM12 11h.01M11 12h.01"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5M9 13h6M9 16.5h6"/></svg>'
+};
+
+/* Geometrías de demostración (Sierra Tarahumara, Chihuahua).
+   Sirven para que el mapa y el GPS funcionen desde el primer arranque. */
+const DEMO_GEOM = {
+  'elcajon': {
+    '1': [[-108.185685,29.239682],[-108.186513,29.240986],[-108.187631,29.241617],[-108.189192,29.241505],[-108.189737,29.240466],[-108.189937,29.23908],[-108.188873,29.238343],[-108.187628,29.23786],[-108.186253,29.238404],[-108.185685,29.239682]],
+    '2': [[-108.174707,29.233333],[-108.175419,29.234074],[-108.176559,29.234934],[-108.177746,29.234544],[-108.178637,29.233753],[-108.178427,29.232662],[-108.177741,29.231814],[-108.176358,29.231391],[-108.175248,29.232221],[-108.174707,29.233333]],
+    '3': [[-108.173278,29.241144],[-108.173596,29.242045],[-108.174592,29.242364],[-108.175502,29.242483],[-108.176106,29.241665],[-108.176161,29.240658],[-108.175478,29.240034],[-108.17453,29.240018],[-108.173521,29.240304],[-108.173278,29.241144]]
+  },
+  'lacienega': {
+    '1': [[-107.636965,27.866924],[-107.637396,27.86815],[-107.638469,27.868886],[-107.640344,27.868773],[-107.641003,27.867561],[-107.640998,27.866345],[-107.64011,27.865489],[-107.638681,27.864824],[-107.637069,27.865714],[-107.636965,27.866924]],
+    '2': [[-107.626947,27.861232],[-107.627376,27.862362],[-107.628538,27.86289],[-107.629553,27.862584],[-107.630545,27.86164],[-107.630256,27.860636],[-107.62963,27.859944],[-107.628478,27.859649],[-107.627635,27.860189],[-107.626947,27.861232]]
+  }
+};
+
+/* ---------------- estado ---------------- */
+let db = load();
+let route = { name: 'predios' };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '' };
+let cloudCfg = loadCloudCfg();
+let cloudSyncTimer = null;
+let cloudBusy = false;
+
+/* ---------------- utilidades ---------------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function num(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  const n = parseFloat(String(v ?? '').trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+}
+function fmt(n, d = 0) {
+  n = num(n);
+  return n.toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function sum(arr, f = (x) => x) {
+  return arr.reduce((a, b) => a + num(f(b)), 0);
+}
+function volOf(d, h, coef) {
+  return (Math.PI / 4) * Math.pow(num(d) / 100, 2) * num(h) * num(coef);
+}
+function grupoById(id) {
+  return db.config.grupos.find((g) => g.id === id) || db.config.grupos[0];
+}
+function nowISO() {
+  return new Date().toISOString();
+}
+function fechaCorta(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '—';
+  return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+function round(n, d = 3) {
+  const p = Math.pow(10, d);
+  return Math.round(num(n) * p) / p;
+}
+
+/* ---------------- geometría ---------------- */
+function normKey(s) {
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+function demoGeometry(nombre, numero) {
+  const grupo = DEMO_GEOM[normKey(nombre)];
+  const ring = grupo && grupo[String(numero ?? '').trim()];
+  return ring ? { type: 'Polygon', coordinates: [ring.map((p) => [num(p[0]), num(p[1])])] } : null;
+}
+function validGeometry(g) {
+  if (!g) return null;
+  if (g.type === 'Feature') g = g.geometry;
+  if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) return null;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  if (!Array.isArray(polys) || !polys.length) return null;
+  const clean = [];
+  for (const poly of polys) {
+    if (!Array.isArray(poly) || !poly.length) continue;
+    const rings = [];
+    for (const ring of poly) {
+      if (!Array.isArray(ring) || ring.length < 4) continue;
+      const pts = ring.map((p) => [num(p[0]), num(p[1])]).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if (pts.length < 4) continue;
+      const a = pts[0], b = pts[pts.length - 1];
+      if (a[0] !== b[0] || a[1] !== b[1]) pts.push([a[0], a[1]]);
+      rings.push(pts);
+    }
+    if (rings.length) clean.push(rings);
+  }
+  if (!clean.length) return null;
+  return clean.length === 1 ? { type: 'Polygon', coordinates: clean[0] } : { type: 'MultiPolygon', coordinates: clean };
+}
+function geometryRings(geom) {
+  if (!geom) return [];
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  const out = [];
+  for (const poly of polys) for (const ring of poly) out.push({ ring, outer: poly[0] === ring });
+  return out;
+}
+function geodesicRingArea(ring) {
+  if (!ring || ring.length < 3) return 0;
+  const R = 6378137;
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p1 = ring[i], p2 = ring[(i + 1) % ring.length];
+    area += (p2[0] - p1[0]) * Math.PI / 180 * (2 + Math.sin(p1[1] * Math.PI / 180) + Math.sin(p2[1] * Math.PI / 180));
+  }
+  return Math.abs(area * R * R / 2);
+}
+function areaHa(geom) {
+  if (!geom) return 0;
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  let m2 = 0;
+  for (const poly of polys) {
+    if (!poly || !poly.length) continue;
+    m2 += geodesicRingArea(poly[0]);
+    for (let i = 1; i < poly.length; i++) m2 -= geodesicRingArea(poly[i]);
+  }
+  return Math.max(0, m2 / 10000);
+}
+function geometryBounds(geom) {
+  let s = 90, w = 180, n = -90, e = -180;
+  for (const { ring } of geometryRings(geom)) {
+    for (const p of ring) {
+      s = Math.min(s, p[1]); n = Math.max(n, p[1]);
+      w = Math.min(w, p[0]); e = Math.max(e, p[0]);
+    }
+  }
+  return s <= n ? { south: s, west: w, north: n, east: e } : null;
+}
+function geometryCenter(geom) {
+  const ring = geometryRings(geom).find((r) => r.outer);
+  if (!ring) return null;
+  let x = 0, y = 0, k = 0;
+  for (const p of ring.ring) { x += p[0]; y += p[1]; k++; }
+  return k ? { lng: x / k, lat: y / k } : null;
+}
+function pointInRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function pointInGeometry(lng, lat, geom) {
+  if (!geom) return false;
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  for (const poly of polys) {
+    if (!poly || !poly.length || !pointInRing(lng, lat, poly[0])) continue;
+    let hole = false;
+    for (let i = 1; i < poly.length; i++) if (pointInRing(lng, lat, poly[i])) hole = true;
+    if (!hole) return true;
+  }
+  return false;
+}
+/* Ubicación de un rodal respecto de la poligonal autorizada.
+   Se muestrean todos los vértices del rodal y su centroide: si todos caen
+   dentro se considera “dentro”; si sólo una parte, “parcial”; si ninguno,
+   “fuera”. Así se detectan polígonos que se salen del oficio. */
+function geometryWithin(geom, container) {
+  if (!geom || !container) return { estado: 'sin_autorizacion', pct: 0, n: 0, dentro: 0 };
+  const pts = [];
+  for (const { ring } of geometryRings(geom)) for (const p of ring) pts.push(p);
+  const c = geometryCenter(geom);
+  const centerIn = c ? pointInGeometry(c.lng, c.lat, container) : false;
+  if (c) pts.push([c.lng, c.lat]);
+  let inside = 0;
+  for (const p of pts) if (pointInGeometry(p[0], p[1], container)) inside++;
+  const pct = pts.length ? inside / pts.length : 0;
+  let estado = 'fuera';
+  if (pct >= 0.999) estado = 'dentro';
+  else if (inside > 0 || centerIn) estado = 'parcial';
+  return { estado, pct, n: pts.length, dentro: inside };
+}
+
+function validateRodalesDePredio(p, persist) {
+  const auth = authForPredio(p);
+  const geom = auth ? authGeometry(auth) : null;
+  const out = [];
+  for (const r of (p && p.rodales) || []) {
+    let v;
+    if (!geom) v = { estado: 'sin_autorizacion', pct: 0, n: 0, dentro: 0, authId: auth ? auth.id : '', fecha: nowISO() };
+    else v = { ...geometryWithin(r.geometria, geom), authId: auth.id, fecha: nowISO() };
+    if (persist) r.validacion = v;
+    out.push({ rodal: r, validacion: v });
+  }
+  return { auth, geom, items: out };
+}
+
+function validacionBadge(v, compact) {
+  if (!v) return '';
+  const map = {
+    dentro: ['ok', 'Dentro de la poligonal'],
+    parcial: ['warn', 'Parcialmente dentro'],
+    fuera: ['bad', 'Fuera de la poligonal'],
+    sin_autorizacion: ['muted', 'Sin poligonal vinculada']
+  };
+  const [cls, label] = map[v.estado] || map.sin_autorizacion;
+  const extra = v.estado === 'parcial' && v.n ? ' · ' + fmt(v.pct * 100, 0) + '% de vértices' : '';
+  return '<span class="valid-tag ' + cls + '">' + (compact ? '' : ICON.check) + esc(label + extra) + '</span>';
+}
+
+function validateRodalesSheet(predioId) {
+  const p = getPredio(predioId);
+  if (!p) return;
+  const { auth, geom, items } = validateRodalesDePredio(p, true);
+  save();
+  if (!geom) {
+    openSheet(
+      sheetHead('Validar rodales', 'Este predio no tiene una poligonal autorizada vinculada.') +
+      '<div class="callout warn">Carga el oficio SEMARNAT (QR, PDF o texto) y vincúlalo al predio para comprobar que los rodales quedan dentro del área autorizada.</div>' +
+      '<div class="sheet-actions"><button class="btn" data-action="close-sheet">Cerrar</button>' +
+        '<button class="btn primary" data-action="open-qr" data-predio="' + p.id + '">' + ICON.qr + ' Cargar oficio</button></div>'
+    );
+    return;
+  }
+  const counts = { dentro: 0, parcial: 0, fuera: 0, sin_autorizacion: 0 };
+  for (const it of items) counts[it.validacion.estado]++;
+  const problems = items.filter((it) => it.validacion.estado !== 'dentro');
+  const rows = problems.slice(0, 30).map((it) => {
+    const r = it.rodal;
+    const c = geometryCenter(r.geometria);
+    return '<button class="plot-item compact" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+      '<span class="plot-badge">' + esc(r.numero) + '</span>' +
+      '<span class="plot-body"><span class="plot-name">Rodal ' + esc(r.numero) + '</span>' +
+        '<span class="plot-meta">' + fmt(r.superficieHa, 2) + ' ha' + (c ? ' · ' + fmt(c.lat, 5) + ', ' + fmt(c.lng, 5) : '') + '</span>' +
+        validacionBadge(it.validacion) +
+      '</span><span class="chev">' + ICON.chev + '</span></button>';
+  }).join('');
+  openSheet(
+    sheetHead('Validar rodales', 'Poligonal de ' + (auth.predio || 'la autorización') + ' · ' + fmt(authAreaHa(auth), 2) + ' ha') +
+    '<div class="valid-counts" style="margin-bottom:12px">' +
+      '<span class="valid-tag ok">' + counts.dentro + ' dentro</span>' +
+      '<span class="valid-tag warn">' + counts.parcial + ' parciales</span>' +
+      '<span class="valid-tag bad">' + counts.fuera + ' fuera</span>' +
+    '</div>' +
+    (problems.length
+      ? '<div class="card flush">' + rows + '</div>' +
+        (problems.length > 30 ? '<p class="hint-text">y ' + (problems.length - 30) + ' rodales más con observaciones.</p>' : '')
+      : '<div class="callout ok">Todos los rodales (' + items.length + ') quedan dentro de la poligonal autorizada.</div>') +
+    '<p class="hint-text">La validación se calcula con los vértices y el centroide de cada rodal contra la poligonal del oficio. Los resultados se guardan en la ficha del rodal.</p>' +
+    '<div class="sheet-actions"><button class="btn" data-action="close-sheet">Cerrar</button></div>'
+  );
+}
+
+function distancePointSegment(plat, plng, a, b) {
+  const mPerLat = 111320;
+  const mPerLng = 111320 * Math.cos(plat * Math.PI / 180);
+  const ax = (a[0] - plng) * mPerLng, ay = (a[1] - plat) * mPerLat;
+  const bx = (b[0] - plng) * mPerLng, by = (b[1] - plat) * mPerLat;
+  const dx = bx - ax, dy = by - ay;
+  const len = dx * dx + dy * dy;
+  let t = len ? -(ax * dx + ay * dy) / len : 0;
+  t = Math.max(0, Math.min(1, t));
+  const x = ax + t * dx, y = ay + t * dy;
+  return Math.hypot(x, y);
+}
+function distanceToGeometry(lat, lng, geom) {
+  let min = Infinity;
+  for (const { ring } of geometryRings(geom)) {
+    for (let i = 0; i < ring.length; i++) {
+      min = Math.min(min, distancePointSegment(lat, lng, ring[i], ring[(i + 1) % ring.length]));
+    }
+  }
+  return Number.isFinite(min) ? min : null;
+}
+function geomLatLngs(geom) {
+  return geometryRings(geom).map(({ ring }) => ring.map((p) => [p[1], p[0]]));
+}
+function uniqueNumero(rodales, base) {
+  const used = new Set((rodales || []).map((r) => String(r.numero)));
+  let n = String(base || '').trim() || '1';
+  n = n.replace(/^(rodal|pol[ií]gono|parcela|predio)\s*[#:.\-]?\s*/i, '').trim() || n;
+  if (!used.has(n)) return n;
+  let i = 2;
+  while (used.has(n + '-' + i)) i++;
+  return n + '-' + i;
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => { t.hidden = true; }, 260);
+  }, 2400);
+}
+
+function download(name, text, mime = 'text/csv;charset=utf-8') {
+  const bom = /csv/.test(mime) ? '\ufeff' : '';
+  const blob = new Blob([bom + text], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------------- almacenamiento ---------------- */
+function normalize(d) {
+  d = d || {};
+  d.version = 4;
+  d.config = d.config || {};
+  const cfg = { ...DEFAULT_CONFIG, ...d.config };
+  cfg.diametros = (cfg.diametros || []).map(num).filter((n) => n > 0).sort((a, b) => a - b);
+  cfg.alturas = (cfg.alturas || []).map(num).filter((n) => n > 0).sort((a, b) => a - b);
+  if (!cfg.diametros.length) cfg.diametros = DEFAULT_CONFIG.diametros.slice();
+  if (!cfg.alturas.length) cfg.alturas = DEFAULT_CONFIG.alturas.slice();
+  cfg.grupos = (cfg.grupos && cfg.grupos.length ? cfg.grupos : GRUPOS_BASE).map((g) => ({
+    id: String(g.id),
+    nombre: String(g.nombre || g.id),
+    coef: num(g.coef) || 0.45,
+    color: g.color || '#2f7d4f'
+  }));
+  if (!cfg.grupos.some((g) => g.id === 'pino')) cfg.grupos.unshift(GRUPOS_BASE[0]);
+  d.config = cfg;
+
+  d.predios = (d.predios || []).map((p) => {
+    const predio = {
+      id: p.id || uid(),
+      nombre: String(p.nombre || 'Predio'),
+      municipio: String(p.municipio || ''),
+      estado: String(p.estado || ''),
+      anualidad: num(p.anualidad) || new Date().getFullYear(),
+      superficieHa: num(p.superficieHa),
+      autorizacionId: String(p.autorizacionId || ''),
+      rodales: []
+    };
+    predio.rodales = (p.rodales || []).map((r) => {
+      const geom = validGeometry(r.geometria) || demoGeometry(predio.nombre, r.numero);
+      let sup = num(r.superficieHa);
+      if (!sup && geom) sup = round(areaHa(geom), 2);
+
+      const marqueos = (r.marqueos || []).filter((m) => m && (m.id || m.nombre)).map((m) => ({
+        id: String(m.id || uid()),
+        nombre: String(m.nombre || 'Marqueo'),
+        folio: String(m.folio || ''),
+        fecha: m.fecha || m.creado || nowISO(),
+        estado: m.estado === 'cerrado' ? 'cerrado' : 'abierto',
+        nota: String(m.nota || ''),
+        creado: m.creado || m.fecha || nowISO()
+      }));
+
+      let marcas = (r.marcas || []).map((m) => ({
+        id: m.id || uid(),
+        grupo: m.grupo || 'pino',
+        diametro: num(m.diametro),
+        altura: num(m.altura),
+        vol: num(m.vol),
+        lat: m.lat != null ? num(m.lat) : null,
+        lng: m.lng != null ? num(m.lng) : null,
+        acc: m.acc != null ? num(m.acc) : null,
+        marcador: String(m.marcador || ''),
+        marqueoId: m.marqueoId ? String(m.marqueoId) : '',
+        ts: m.ts || nowISO()
+      }));
+
+      /* Compatibilidad: los datos anteriores no tenían marqueos parciales.
+         Si hay marcas sin marqueo, se agrupan en un “Marqueo 1”. */
+      if (!marqueos.length && marcas.length) {
+        const first = marcas.reduce((a, b) => (new Date(a.ts) <= new Date(b.ts) ? a : b), marcas[0]);
+        marqueos.push({
+          id: 'mq-' + (r.id || uid()),
+          nombre: 'Marqueo 1',
+          folio: '',
+          fecha: first.ts,
+          estado: 'abierto',
+          nota: 'Marqueo migrado de la versión anterior',
+          creado: first.ts
+        });
+      }
+      if (marqueos.length) {
+        const ids = new Set(marqueos.map((m) => m.id));
+        const fallback = marqueos[0].id;
+        marcas = marcas.map((m) => ({ ...m, marqueoId: ids.has(m.marqueoId) ? m.marqueoId : fallback }));
+      } else {
+        marcas = marcas.map((m) => ({ ...m, marqueoId: '' }));
+      }
+
+      let activo = r.activoMarqueo;
+      if (!marqueos.some((m) => m.id === activo)) {
+        activo = marqueos.length ? marqueos[marqueos.length - 1].id : null;
+      }
+
+      const autorizado = {};
+      const existencias = {};
+      for (const g of cfg.grupos) {
+        autorizado[g.id] = num((r.autorizado || {})[g.id]);
+        existencias[g.id] = num((r.existencias || {})[g.id]);
+      }
+      const existTotal = num(r.existTotal) || sum(Object.values(existencias), (x) => x);
+      const v = r.validacion && typeof r.validacion === 'object' ? r.validacion : null;
+
+      return {
+        id: r.id || uid(),
+        numero: String(r.numero || '1'),
+        nombre: String(r.nombre || ''),
+        anualidad: num(r.anualidad) || predio.anualidad,
+        superficieHa: sup,
+        intensidad: num(r.intensidad),
+        autorizado,
+        existencias,
+        existTotal,
+        validacion: v ? {
+          estado: ['dentro', 'parcial', 'fuera', 'sin_autorizacion'].includes(v.estado) ? v.estado : 'sin_autorizacion',
+          pct: num(v.pct),
+          n: num(v.n),
+          dentro: num(v.dentro),
+          authId: String(v.authId || ''),
+          fecha: v.fecha || ''
+        } : null,
+        geometria: geom || null,
+        marqueos,
+        activoMarqueo: activo,
+        marcas,
+        fauna: (r.fauna || []).map((f) => ({
+          id: f.id || uid(),
+          grupo: f.grupo || 'ave',
+          tipo: f.tipo || 'avistamiento',
+          especie: String(f.especie || ''),
+          nota: String(f.nota || ''),
+          fecha: f.fecha || nowISO()
+        }))
+      };
+    });
+    return predio;
+  });
+  d.autorizaciones = (d.autorizaciones || []).map((a) => normalizeAutorizacion(a));
+  /* Enlaza en ambos sentidos y evita autorizaciones huérfanas. */
+  for (const a of d.autorizaciones) {
+    if (!a.predioId) continue;
+    const p = d.predios.find((x) => x.id === a.predioId);
+    if (p) p.autorizacionId = a.id;
+    else a.predioId = '';
+  }
+  return d;
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.predios)) return normalize(parsed);
+    }
+  } catch (e) {
+    console.warn('No se pudo leer el almacenamiento', e);
+  }
+  const seeded = normalize(seed());
+  try { localStorage.setItem(LS_KEY, JSON.stringify(seeded)); } catch (e) { console.warn(e); }
+  return seeded;
+}
+
+/* =========================================================================
+   Autorizaciones SEMARNAT (QR del oficio, PDF o texto)
+   -------------------------------------------------------------------------
+   El QR de los resolutivos de la SEMARNAT contiene la URL del PDF oficial.
+   La app lee el QR, descarga/abre el oficio y extrae de su texto los datos
+   del predio, las superficies, los volúmenes por anualidad, el marqueo y
+   las condicionantes. Todo queda en el dispositivo y, si hay Supabase,
+   se sincroniza con las tablas rodal_autorizaciones*.
+   ========================================================================= */
+
+function stripAccents(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/* Algunos PDF de la SEMARNAT traen la fuente sin mapa Unicode y los acentos
+   llegan como U+FFFD. Se reparan las palabras que aparecen en los campos. */
+function repairAuthText(s) {
+  const map = [
+    ['Mtodo', 'Método'], ['mtodo', 'método'], ['cbicos', 'cúbicos'], ['Cbicos', 'Cúbicos'],
+    ['Pgina', 'Página'], ['Vrtice', 'Vértice'], ['Da-Mes-Ao', 'Día-Mes-Año'],
+    ['aos', 'años'], ['Aos', 'Años'], ['silvcola', 'silvícola'], ['Mxico', 'México'],
+    ['nmero', 'número'], ['Nmero', 'Número'], ['reas', 'áreas'], ['rea', 'área'],
+    ['proteccin', 'protección'], ['conservacin', 'conservación'], ['Ubicacin', 'Ubicación'],
+    ['ejecucin', 'ejecución'], ['tcnica', 'técnica'], ['BITCORA', 'BITÁCORA'],
+    ['Cdigo', 'Código'], ['identificacin', 'identificación'], ['Autorizacin', 'Autorización'],
+    ['Pblico', 'Público'], ['pblico', 'público'], ['Jos', 'José'], ['Mara', 'María']
+  ];
+  let out = String(s || '').replace(/\uFFFD/g, '');
+  for (const [bad, good] of map) {
+    out = out.split(bad).join(good);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function parseAuthDate(v) {
+  const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (!m) return '';
+  const y = m[3].length === 2 ? '20' + m[3] : m[3];
+  return y + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+}
+
+const AUTH_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function authFechaTexto(txt) {
+  const m = String(txt || '').match(/(\d{1,2})\s+de\s+([A-Za-zÁÉÍÓÚáéíóúñ]+)\s+de\s+(\d{4})/);
+  if (!m) return '';
+  const k = AUTH_MESES.indexOf(stripAccents(m[2]).toLowerCase());
+  if (k < 0) return '';
+  return m[3] + '-' + String(k + 1).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+}
+
+/* Extrae la información del texto del resolutivo. Tolera texto copiado de
+   Adobe, de un PDF escaneado con OCR o del propio visor de la SEMARNAT. */
+function parseResolutivo(raw) {
+  const texto = String(raw || '');
+  const t = texto.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim();
+  const out = {
+    texto, origen: 'texto', especies: [], normas: [], vertices: [], anualidades: [],
+    areasProteccion: {}, alertas: []
+  };
+  const grab = (re, i = 1) => {
+    const m = t.match(re);
+    return m ? repairAuthText(m[i]) : '';
+  };
+  const numInt = (v) => parseInt(String(v || '').replace(/[^\d]/g, ''), 10) || 0;
+
+  out.oficio = grab(/OFICIO\s+N[.ºo°]?\s*([^\s]+)/i);
+  out.bitacora = grab(/BIT.CORA:\s*([^\s]+)/i);
+  out.fechaOficio = authFechaTexto(t);
+  out.predio = grab(/([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .,'()\-]{3,})\s+Con fundamento/) ||
+    grab(/Nombre del predio:\s*(.+?)\s+(?:Ubicaci|Datum|V.rtice)/i);
+  if (!out.predio) out.alertas.push('No se encontró el nombre del predio');
+
+  const esc = String(out.predio).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rows = t.slice(t.search(/Nombre del predio\s+Municipio\s+Estado\s+Titular/i));
+  const md = rows.match(new RegExp(esc + '\\s+(.+?)\\s+(Durango|Chihuahua|Jalisco|Zacatecas|Sinaloa|Sonora|Coahuila|Nayarit|Michoac.n|Oaxaca|Guerrero|Puebla|Veracruz|M.xico|Quer.taro|Aguascalientes|Guanajuato|San Luis Potos.)\\s+(POR CONDUCTO[\\s\\S]*?)\\s+Ubicaci.n', 'i'));
+  if (md) {
+    out.municipio = repairAuthText(md[1]);
+    out.estado = repairAuthText(md[2]);
+    out.titular = repairAuthText(md[3]);
+  }
+  out.datum = grab(/Datum:\s*([A-Za-z0-9]+)/i);
+
+  const vStart = t.search(/Latitud Norte\s*\/?\s*Y\s*\(m\)/i);
+  const vEnd = t.indexOf('2. TURNO');
+  if (vStart >= 0) {
+    const seg = t.slice(vStart, vEnd > vStart ? vEnd : vStart + 2500);
+    const re = /(\d{1,3})\s+(\d{4,8})\s+(\d{5,9})/g;
+    let m;
+    while ((m = re.exec(seg))) out.vertices.push({ n: numInt(m[1]), x: numInt(m[2]), y: numInt(m[3]) });
+  }
+
+  const i2 = t.search(/2\. TURNO/i);
+  const i3 = t.search(/3\. SUPERFICIES/i);
+  if (i2 >= 0 && i3 > i2) {
+    const sec2 = t.slice(i2, i3);
+    const m = sec2.match(new RegExp(esc + '\\s+(\\d{1,3})\\s+(\\d{1,3})\\s+([\\s\\S]+?)\\s+(\\d{1,2}\\/\\d{1,2}\\/\\d{2,4})'));
+    if (m) {
+      out.turno = numInt(m[1]);
+      out.cicloCorta = numInt(m[2]);
+      const mid = repairAuthText(m[3]);
+      const sm = mid.match(/^(Combinado o mixto|Selecci.n|Aclareo|Monte alto|Monte bajo|Alto|Bajo)\s+([\s\S]+)$/i);
+      if (sm) { out.sistemaSilvicola = repairAuthText(sm[1]); out.metodo = repairAuthText(sm[2]); }
+      else out.metodo = mid;
+      out.vigencia = parseAuthDate(m[4]);
+    }
+  }
+
+  const i4 = t.search(/4\. El responsable/i);
+  if (i3 >= 0 && i4 > i3) {
+    const sec3 = t.slice(i3, i4);
+    const a = sec3.match(new RegExp(esc + '\\s+([\\d.,]+)\\s+([\\d.,]+)\\s+([\\d.,]+)'));
+    if (a) {
+      out.superficieTotalHa = num(a[1]);
+      out.superficieForestalHa = num(a[2]);
+      out.superficieAprovecharHa = num(a[3]);
+    }
+    const b = sec3.match(/Superficie a intervenir[\s\S]*?Volumen \(metros c.bicos\)\s+[^\d]+?([\d.,]+)\s*\([\s\S]*?\)\s*([\d.,]+)\s*\(/i);
+    if (b) { out.superficieIntervenirHa = num(b[1]); out.volumenTotalM3 = num(b[2]); }
+    const re = /(\d{1,2})\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s+([^\d]+?)\s+([\d.,]+)\s+([\d.,]+)\s+(Metros\s+c.bicos(?:\s+v\.t\.a\.)?)/gi;
+    let m;
+    while ((m = re.exec(sec3))) {
+      out.anualidades.push({
+        anualidad: numInt(m[1]),
+        inicio: parseAuthDate(m[2]),
+        fin: parseAuthDate(m[3]),
+        especie: repairAuthText(m[4]),
+        superficieHa: num(m[5]),
+        volumenM3: num(m[6]),
+        unidad: repairAuthText(m[7])
+      });
+    }
+  }
+
+  out.responsable = grab(/responsable de la ejecuci.n[\s\S]{0,140}?ser.:\s*(.+?),\s*inscrito en el Registro Forestal Nacional/i);
+  out.registroForestal = grab(/inscrito en el Registro Forestal Nacional en\s*(.+?),\s*y ser/i);
+  const mart = t.match(/Monograma\/color\s+([A-Z0-9][A-Z0-9-]{1,20})\s+([A-Z0-9][A-Z0-9-]{1,20})\s+6\./i);
+  out.martillo = mart ? repairAuthText(mart[1]) : '';
+  out.monograma = mart ? repairAuthText(mart[2]) : '';
+  out.codigoIdentificacion = grab(/C.digo de identificaci.n[\s\S]{0,150}?\s([A-Z0-9][A-Z0-9\/.-]{5,})\s*7\./i);
+
+  const esp = grab(/Las especies por aprovechar ser.n las siguientes:\s*(.+?)\.\s*\d+\./i);
+  if (esp) out.especies = esp.split(/\s*,\s*|\s+y\s+/i).map((x) => repairAuthText(x)).filter(Boolean);
+
+  out.normas = Array.from(new Set((t.match(/NOM-\d{3}-SEMARNAT(?:\/[A-Z]+)?-\d{4}/gi) || []).map((x) => x.toUpperCase())));
+
+  const prot = grab(/segregar las siguiente superficie:\s*(.+?)\.\s*13\./i);
+  if (prot) {
+    const re = /([\d]{1,5}-[\d]{2}-[\d]{2})\s*Has?\.?\s*de\s+([^,]+?)(?=(?:\s*,\s*|\s+y\s+[\d]|\.|$))/gi;
+    let m;
+    while ((m = re.exec(prot))) {
+      const key = stripAccents(m[2]).toLowerCase();
+      let k = 'otras';
+      if (/fauna/.test(key)) k = 'fauna';
+      else if (/riber/.test(key)) k = 'riberena';
+      else if (/camino/.test(key)) k = 'caminos';
+      else if (/conservaci/.test(key)) k = 'conservacionSuelo';
+      const p = m[1].split('-').map((x) => String(x).padStart(2, '0'));
+      out.areasProteccion[k] = num(p[0]) + num(p[1]) / 100 + num(p[2]) / 10000;
+    }
+  }
+
+  if (!out.anualidades.length) out.alertas.push('No se encontraron anualidades en el texto');
+  return out;
+}
+
+function parseAuthUrl(url) {
+  const u = String(url || '').trim();
+  const m = u.match(/Resolutivo(\d{4})(\d{2})(\d{2})\d+([A-Z0-9]+)\.pdf/i);
+  return {
+    url: u,
+    resolutivoId: m ? m[0].replace(/\.pdf$/i, '') : '',
+    fechaCarga: m ? m[1] + '-' + m[2] + '-' + m[3] : ''
+  };
+}
+
+function normalizeAutorizacion(a) {
+  a = a || {};
+  const anualidades = (Array.isArray(a.anualidades) ? a.anualidades : []).map((x) => ({
+    anualidad: Math.max(0, Math.round(num(x && x.anualidad))),
+    inicio: String((x && x.inicio) || ''),
+    fin: String((x && x.fin) || ''),
+    especie: String((x && x.especie) || ''),
+    superficieHa: num(x && x.superficieHa),
+    volumenM3: num(x && x.volumenM3),
+    unidad: String((x && x.unidad) || 'Metros cúbicos v.t.a.')
+  })).filter((x) => x.anualidad && (x.especie || x.volumenM3));
+  const vertices = (Array.isArray(a.vertices) ? a.vertices : []).map((v, i) => ({
+    n: Math.round(num(v && v.n)) || i + 1,
+    x: num(v && v.x),
+    y: num(v && v.y)
+  })).filter((v) => v.x || v.y);
+  const totalAnual = sum(anualidades, (x) => x.volumenM3);
+  const zonaUtm = Math.max(1, Math.min(60, Math.round(num(a.zonaUtm)) || 13));
+  const geometria = polygonFromAuthVertices(vertices, zonaUtm) || validGeometry(a.geometria);
+  const resolutivoId = String(a.resolutivoId || '');
+  const id = String(a.id || (resolutivoId ? 'auth-' + slug(resolutivoId).toLowerCase() : 'auth-' + uid()));
+  return {
+    id,
+    predioId: String(a.predioId || ''),
+    resolutivoId,
+    url: String(a.url || ''),
+    folio: String(a.folio || ''),
+    oficio: String(a.oficio || a.folio || ''),
+    bitacora: String(a.bitacora || ''),
+    fecha: String(a.fecha || a.fechaOficio || ''),
+    fechaCarga: String(a.fechaCarga || ''),
+    predio: String(a.predio || ''),
+    municipio: String(a.municipio || ''),
+    estado: String(a.estado || ''),
+    titular: String(a.titular || ''),
+    datum: String(a.datum || 'WGS84'),
+    zonaUtm,
+    turno: num(a.turno),
+    cicloCorta: num(a.cicloCorta),
+    sistemaSilvicola: String(a.sistemaSilvicola || ''),
+    metodo: String(a.metodo || ''),
+    vigencia: String(a.vigencia || ''),
+    superficieTotalHa: num(a.superficieTotalHa),
+    superficieForestalHa: num(a.superficieForestalHa),
+    superficieAprovecharHa: num(a.superficieAprovecharHa),
+    superficieIntervenirHa: num(a.superficieIntervenirHa),
+    volumenTotalM3: num(a.volumenTotalM3) || totalAnual,
+    responsable: String(a.responsable || ''),
+    registroForestal: String(a.registroForestal || ''),
+    martillo: String(a.martillo || ''),
+    monograma: String(a.monograma || ''),
+    codigoIdentificacion: String(a.codigoIdentificacion || ''),
+    especies: (Array.isArray(a.especies) ? a.especies : []).map((x) => String(x)).filter(Boolean),
+    normas: (Array.isArray(a.normas) ? a.normas : []).map((x) => String(x)).filter(Boolean),
+    areasProteccion: a.areasProteccion && typeof a.areasProteccion === 'object' ? a.areasProteccion : {},
+    observaciones: String(a.observaciones || ''),
+    origen: String(a.origen || 'manual'),
+    texto: String(a.texto || ''),
+    geometria,
+    creado: a.creado || nowISO(),
+    actualizado: nowISO(),
+    anualidades,
+    vertices
+  };
+}
+
+/* Los vértices del resolutivo vienen como pares X/Y en UTM (datum WGS84).
+   Aunque el oficio los rotula como latitud/longitud, la magnitud corresponde
+   a metros UTM; se convierten para poder dibujarlos, exportarlos y descargar
+   las imágenes satelitales de esa área. */
+function utmToLatLng(easting, northing, zone, south) {
+  const x = num(easting) - 500000;
+  const y = num(northing) - (south ? 10000000 : 0);
+  const z = Math.max(1, Math.min(60, Math.round(num(zone)) || 13));
+  if (!x && !y) return null;
+  const a = 6378137;
+  const f = 1 / 298.257223563;
+  const e2 = f * (2 - f);
+  const k0 = 0.9996;
+  const lon0 = ((z - 1) * 6 - 180 + 3) * Math.PI / 180;
+  const M = y / k0;
+  const mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256));
+  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const phi1 = mu +
+    (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) +
+    (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) +
+    (151 * e1 ** 3 / 96) * Math.sin(6 * mu) +
+    (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+  const C1 = e2 / (1 - e2) * Math.cos(phi1) ** 2;
+  const T1 = Math.tan(phi1) ** 2;
+  const N1 = a / Math.sqrt(1 - e2 * Math.sin(phi1) ** 2);
+  const R1 = a * (1 - e2) / Math.pow(1 - e2 * Math.sin(phi1) ** 2, 1.5);
+  const D = x / (N1 * k0);
+  const lat = phi1 - (N1 * Math.tan(phi1) / R1) * (
+    D * D / 2 -
+    (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * e2) * D ** 4 / 24 +
+    (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * e2 - 3 * C1 * C1) * D ** 6 / 720
+  );
+  const lon = lon0 + (
+    D -
+    (1 + 2 * T1 + C1) * D ** 3 / 6 +
+    (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * e2 + 24 * T1 * T1) * D ** 5 / 120
+  ) / Math.cos(phi1);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  return { lat: lat * 180 / Math.PI, lng: lon * 180 / Math.PI };
+}
+
+function polygonFromAuthVertices(vertices, zone) {
+  const list = (Array.isArray(vertices) ? vertices : [])
+    .map((v, i) => ({ n: Math.round(num(v && v.n)) || i + 1, x: num(v && v.x), y: num(v && v.y) }))
+    .filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y) && (v.x || v.y));
+  if (list.length < 3) return null;
+  list.sort((a, b) => a.n - b.n);
+  /* Si ya vienen en grados (|x| ≤ 180 y |y| ≤ 90) se respetan; si no, son
+     metros UTM y se convierten a WGS84. */
+  const grados = list.every((v) => Math.abs(v.x) <= 180 && Math.abs(v.y) <= 90);
+  const ring = list.map((v) => {
+    if (grados) return [v.x, v.y];
+    const ll = utmToLatLng(v.x, v.y, zone || 13, false);
+    return ll ? [round(ll.lng, 8), round(ll.lat, 8)] : null;
+  }).filter(Boolean);
+  if (ring.length < 3) return null;
+  return validGeometry({ type: 'Polygon', coordinates: [ring] });
+}
+
+function authGeometry(a) {
+  if (!a) return null;
+  return polygonFromAuthVertices(a.vertices, a.zonaUtm) || validGeometry(a.geometria);
+}
+
+/* Superficie calculada sobre los pares UTM originales (shoelace), para que
+   coincida con la superficie oficial del oficio sin el error de la
+   aproximación geodésica usada para los rodales dibujados en grados. */
+function authAreaHa(a) {
+  if (!a) return 0;
+  const list = (a.vertices || [])
+    .map((v) => ({ x: num(v && v.x), y: num(v && v.y) }))
+    .filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y));
+  const grados = list.length >= 3 && list.every((v) => Math.abs(v.x) <= 180 && Math.abs(v.y) <= 90);
+  if (list.length >= 3 && !grados) {
+    let s = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p1 = list[i], p2 = list[(i + 1) % list.length];
+      s += p1.x * p2.y - p2.x * p1.y;
+    }
+    const ha = Math.abs(s) / 2 / 10000;
+    if (ha > 0) return ha;
+  }
+  return areaHa(authGeometry(a));
+}
+
+function autorizacionById(id) {
+  return (db.autorizaciones || []).find((a) => a.id === id) || null;
+}
+
+function authForPredio(p) {
+  if (!p) return null;
+  const list = db.autorizaciones || [];
+  let a = list.find((x) => x.id === p.autorizacionId);
+  if (!a) a = list.find((x) => x.predioId === p.id);
+  if (!a) {
+    const n = stripAccents(p.nombre || '').toLowerCase().trim();
+    if (n) a = list.find((x) => stripAccents(x.predio || '').toLowerCase().trim() === n);
+  }
+  return a || null;
+}
+
+function authYears(a) {
+  const set = new Set((a && a.anualidades ? a.anualidades : []).map((x) => String(x.anualidad)));
+  return Array.from(set).map(num).filter(Boolean).sort((x, y) => y - x);
+}
+
+function authYear(a, year) {
+  const yearNum = num(year);
+  const rows = (a && a.anualidades ? a.anualidades : []).filter((x) => String(x.anualidad) === String(yearNum));
+  const byGroup = {};
+  for (const g of db.config.grupos) byGroup[g.id] = 0;
+  for (const r of rows) {
+    const g = /^pinus/i.test(stripAccents(r.especie)) ? 'pino' : /^quercus/i.test(stripAccents(r.especie)) ? 'hojosa' : 'oconif';
+    if (!(g in byGroup)) byGroup[g] = 0;
+    byGroup[g] += num(r.volumenM3);
+  }
+  return {
+    year: yearNum,
+    rows,
+    byGroup,
+    total: sum(rows, (r) => r.volumenM3),
+    superficieHa: rows.length ? Math.max(...rows.map((r) => num(r.superficieHa))) : 0,
+    inicio: rows.length ? rows[0].inicio : '',
+    fin: rows.length ? rows[0].fin : ''
+  };
+}
+
+function authCurrentYear(a) {
+  const rows = a && a.anualidades ? a.anualidades : [];
+  const now = new Date().getFullYear();
+  if (!rows.length) return now;
+  if (authAnualidadForYear(a, now)) return now;
+  const ends = rows.map((r) => parseInt(String(r.fin || '').slice(0, 4), 10)).filter((y) => y > 0);
+  return ends.length ? Math.max(...ends) : now;
+}
+
+/* La autorización numera sus anualidades (1, 2, …), mientras la app usa el
+   año calendario del rodal. Devuelve el número de anualidad que cubre el año. */
+function authAnualidadForYear(a, year) {
+  const y = num(year);
+  const rows = a && a.anualidades ? a.anualidades : [];
+  if (!rows.length) return null;
+  if (rows.some((r) => num(r.anualidad) === y)) return y;
+  const ranges = {};
+  for (const r of rows) {
+    const ini = parseInt(String(r.inicio || '').slice(0, 4), 10) || 0;
+    const fin = parseInt(String(r.fin || '').slice(0, 4), 10) || 0;
+    if (ini && y >= ini && y <= fin) {
+      const k = num(r.anualidad);
+      if (!ranges[k]) ranges[k] = { ini, fin };
+    }
+  }
+  const keys = Object.keys(ranges).map(Number);
+  if (!keys.length) return null;
+  let pick = keys.find((k) => ranges[k].fin === y);
+  if (pick == null) pick = keys.find((k) => ranges[k].ini === y);
+  if (pick == null) pick = keys[0];
+  return pick;
+}
+
+/* ---------------- carga del oficio: QR, imagen, PDF o texto ---------------- */
+let qrStream = null, qrRAF = 0;
+let authFormCtx = null;
+
+function ensureScript(src) {
+  return new Promise((resolve, reject) => {
+    const found = Array.from(document.scripts).find((s) => s.src && s.src.indexOf(src) >= 0);
+    if (found) { resolve(); return; }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('No se pudo cargar ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+function stopQrCamera() {
+  if (qrRAF) { cancelAnimationFrame(qrRAF); qrRAF = 0; }
+  if (qrStream) {
+    qrStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
+    qrStream = null;
+  }
+  const v = $('#qr-video');
+  if (v) { try { v.srcObject = null; } catch (e) {} }
+}
+
+function qrTab(tab) {
+  ['camera', 'image', 'pdf', 'text'].forEach((t) => {
+    const panel = $('#qr-panel-' + t);
+    if (panel) panel.hidden = t !== tab;
+    const btn = document.querySelector('[data-action="qr-tab"][data-tab="' + t + '"]');
+    if (btn) btn.classList.toggle('on', t === tab);
+  });
+  if (tab !== 'camera') stopQrCamera();
+}
+
+function qrSheet(mode, predioId) {
+  authFormCtx = { predioId: predioId || '' };
+  const pending = predioId || '';
+  openSheet(
+    sheetHead('Cargar autorización SEMARNAT', 'Escanea el QR del oficio, carga el PDF o pega el texto. Todo se procesa en este dispositivo.') +
+    '<div class="qr-tabs">' +
+      '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="camera">Cámara</button>' +
+      '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="image">Imagen</button>' +
+      '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="pdf">PDF</button>' +
+      '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="text">Texto</button>' +
+    '</div>' +
+    '<div id="qr-panel-camera" class="qr-panel">' +
+      '<div class="qr-frame"><video id="qr-video" playsinline muted></video><span class="qr-frame-hint">Coloca el QR dentro del recuadro</span></div>' +
+      '<div class="row-actions">' +
+        '<button type="button" class="btn primary" data-action="qr-start">' + ICON.qr + ' Iniciar cámara</button>' +
+        '<button type="button" class="btn" data-action="qr-stop">Detener</button>' +
+      '</div>' +
+      '<p class="micro-help" style="text-align:left">La cámara solo se usa para leer el QR; no se graba ni se sube nada.</p>' +
+    '</div>' +
+    '<div id="qr-panel-image" class="qr-panel" hidden>' +
+      '<label class="field"><span>Foto o captura del QR</span><input id="qr-image" type="file" accept="image/*" capture="environment"></label>' +
+      '<p class="micro-help" style="text-align:left">Elige una imagen donde se vea completo el código QR del oficio.</p>' +
+    '</div>' +
+    '<div id="qr-panel-pdf" class="qr-panel" hidden>' +
+      '<label class="field"><span>PDF del oficio</span><input id="qr-pdf" type="file" accept="application/pdf,.pdf"></label>' +
+      '<p class="micro-help" style="text-align:left">El PDF se lee localmente con pdf.js. Si el oficio está escaneado sin texto, usa “Texto” y pega el contenido.</p>' +
+    '</div>' +
+    '<div id="qr-panel-text" class="qr-panel" hidden>' +
+      '<label class="field"><span>Texto del resolutivo</span><textarea id="qr-paste" rows="9" placeholder="Pega aquí el texto completo del oficio: predio, superficies, anualidades, marqueo…"></textarea></label>' +
+      '<div class="row-actions"><button type="button" class="btn primary" data-action="qr-analyze">' + ICON.doc + ' Analizar texto</button></div>' +
+    '</div>' +
+    '<p id="qr-status" class="micro-help" style="text-align:left;margin:10px 0 0"></p>' +
+    '<div id="qr-result"></div>' +
+    (pending ? '<p class="micro-help" style="text-align:left">Al guardar, la autorización se vinculará al predio seleccionado.</p>' : '')
+  );
+  qrTab(mode || 'camera');
+}
+
+async function qrStartCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('Este navegador no permite usar la cámara');
+    return;
+  }
+  const video = $('#qr-video');
+  if (!video) return;
+  const status = $('#qr-status');
+  try {
+    await ensureScript('./vendor/jsqr/jsQR.js');
+    qrStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    video.srcObject = qrStream;
+    await video.play();
+    if (status) status.textContent = 'Buscando el QR…';
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const tick = () => {
+      if (!qrStream) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        let code = null;
+        try {
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          code = window.jsQR ? window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' }) : null;
+        } catch (e) {}
+        if (code && code.data) {
+          stopQrCamera();
+          if (status) status.textContent = 'QR detectado.';
+          handleQrPayload(code.data, 'qr');
+          return;
+        }
+      }
+      qrRAF = requestAnimationFrame(tick);
+    };
+    qrRAF = requestAnimationFrame(tick);
+  } catch (e) {
+    stopQrCamera();
+    if (status) status.textContent = '';
+    toast('No se pudo abrir la cámara. Revisa los permisos o usa una imagen o el PDF.');
+  }
+}
+
+async function qrFromImage(file) {
+  if (!file) return;
+  const status = $('#qr-status');
+  if (status) status.textContent = 'Leyendo la imagen…';
+  try {
+    await ensureScript('./vendor/jsqr/jsQR.js');
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    const code = window.jsQR ? window.jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' }) : null;
+    if (status) status.textContent = code ? 'QR detectado.' : '';
+    if (!code || !code.data) {
+      toast('No se encontró un QR legible en la imagen');
+      return;
+    }
+    handleQrPayload(code.data, 'qr');
+  } catch (e) {
+    if (status) status.textContent = '';
+    toast('No se pudo leer la imagen');
+  }
+}
+
+async function extractPdfText(file) {
+  await ensureScript('./vendor/pdfjs/pdf.min.js');
+  const lib = window.pdfjsLib;
+  if (!lib) throw new Error('pdf.js no está disponible');
+  if (lib.GlobalWorkerOptions) lib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.js';
+  const buf = await file.arrayBuffer();
+  const pdf = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
+  const parts = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    parts.push(content.items.map((it) => it.str + (it.hasEOL ? '\n' : ' ')).join(''));
+  }
+  return parts.join('\n');
+}
+
+async function qrFromPdf(file) {
+  if (!file) return;
+  const status = $('#qr-status');
+  if (status) status.textContent = 'Leyendo el PDF… (puede tardar unos segundos)';
+  try {
+    const text = await extractPdfText(file);
+    if (status) status.textContent = '';
+    if (!text || !text.trim()) {
+      toast('El PDF no tiene texto (parece escaneado). Pega el texto del oficio.');
+      return;
+    }
+    handleAuthText(text, 'pdf');
+  } catch (e) {
+    if (status) status.textContent = '';
+    console.warn(e);
+    toast('No se pudo leer el PDF. Intenta pegar el texto del oficio.');
+  }
+}
+
+function qrResult(html) {
+  const box = $('#qr-result');
+  if (box) box.innerHTML = html;
+}
+
+function handleQrPayload(raw, source) {
+  const text = String(raw || '').trim();
+  const status = $('#qr-status');
+  if (status) status.textContent = '';
+  if (!text) { toast('El QR no contiene datos'); return; }
+
+  const info = parseAuthUrl(text);
+  const looksUrl = /^https?:\/\//i.test(text);
+
+  /* Recuerda el enlace del QR para completar la ficha cuando el usuario
+     cargue después el PDF o pegue el texto del mismo oficio. */
+  if (looksUrl) {
+    authFormCtx = authFormCtx || {};
+    authFormCtx.pendingUrl = text;
+    authFormCtx.pendingResolutivo = info.resolutivoId;
+    authFormCtx.pendingFecha = info.fechaCarga;
+  }
+
+  /* Si el QR ya trae el texto del oficio, se analiza directo. */
+  if (!looksUrl) {
+    handleAuthText(text, source || 'qr');
+    return;
+  }
+
+  const parsed = parseResolutivo(text);
+  if (parsed.predio || parsed.anualidades.length) {
+    authForm(normalizeAutorizacion({
+      ...parsed,
+      url: info.url,
+      resolutivoId: info.resolutivoId,
+      fechaCarga: info.fechaCarga,
+      origen: 'qr',
+      predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : ''
+    }));
+    return;
+  }
+
+  qrResult(
+    '<div class="auth-detected">' +
+      '<span class="auth-detected-label">QR leído · enlace al resolutivo</span>' +
+      '<p class="auth-url">' + esc(text) + '</p>' +
+      '<div class="kv"><span>Resolutivo</span><b>' + esc(info.resolutivoId || '—') + '</b></div>' +
+      '<div class="kv"><span>Fecha del archivo</span><b>' + esc(info.fechaCarga || '—') + '</b></div>' +
+    '</div>' +
+    '<div class="row-actions" style="margin-top:10px">' +
+      '<a class="btn primary" href="' + esc(text) + '" target="_blank" rel="noopener">' + ICON.doc + ' Abrir PDF oficial</a>' +
+      '<button type="button" class="btn" data-action="qr-create" data-url="' + esc(text) + '" data-resolutivo="' + esc(info.resolutivoId) + '" data-fecha="' + esc(info.fechaCarga) + '">' + ICON.edit + ' Crear ficha con el QR</button>' +
+    '</div>' +
+    '<div class="auth-note">El servidor de SEMARNAT no permite leer el PDF desde la app. Abre el enlace, descarga el oficio y cárgalo en la pestaña <b>PDF</b>. También puedes copiar su texto y usar <b>Texto</b>.</div>'
+  );
+}
+
+function handleAuthText(text, source) {
+  const parsed = parseResolutivo(text);
+  const hit = String(text).match(/https?:\/\/[^\s"']+/i);
+  const info = hit ? parseAuthUrl(hit[0]) : { url: '', resolutivoId: '', fechaCarga: '' };
+  const pending = authFormCtx || {};
+  const keepLink = !pending.original;
+  parsed.url = info.url || (keepLink ? (pending.pendingUrl || pending.url || '') : '') || parsed.url || '';
+  parsed.resolutivoId = info.resolutivoId || (keepLink ? (pending.pendingResolutivo || pending.resolutivoId || '') : '') || parsed.resolutivoId || '';
+  parsed.fechaCarga = info.fechaCarga || (keepLink ? (pending.pendingFecha || pending.fechaCarga || '') : '') || '';
+  if (!parsed.predio && !parsed.anualidades.length && !parsed.oficio) {
+    qrResult(
+      '<div class="auth-note warn">No se reconocieron campos del resolutivo. Revisa que el texto incluya “Nombre del predio”, “Anualidad” y los volúmenes.</div>' +
+      '<pre class="auth-snippet">' + esc(String(text).slice(0, 1500)) + '</pre>'
+    );
+    return;
+  }
+  parsed.origen = source || 'texto';
+  parsed.predioId = authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : '';
+  authForm(normalizeAutorizacion(parsed));
+}
+
+/* ---------------- formulario y edición de la autorización ---------------- */
+function authYearRow(y) {
+  y = y || {};
+  const field = (name, label, value, attrs) =>
+    '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';
+  return '<div class="auth-year-edit" data-year-row>' +
+    '<div class="field-row three">' +
+      field('ay_anualidad', 'Anualidad', y.anualidad || '', 'type="number" inputmode="numeric" min="1"') +
+      field('ay_inicio', 'Inicio', y.inicio || '', 'type="date"') +
+      field('ay_fin', 'Fin', y.fin || '', 'type="date"') +
+    '</div>' +
+    '<div class="field-row three">' +
+      field('ay_especie', 'Especie', y.especie || '', 'placeholder="Pinus spp."') +
+      field('ay_superficie', 'Superficie (ha)', y.superficieHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+      field('ay_volumen', 'Volumen (m³)', y.volumenM3 || '', 'type="number" step="0.01" inputmode="decimal"') +
+    '</div>' +
+    '<div class="field-row">' +
+      field('ay_unidad', 'Unidad', y.unidad || 'Metros cúbicos v.t.a.') +
+      '<div class="auth-year-del"><button type="button" class="link-btn danger" data-action="auth-del-year">Quitar</button></div>' +
+    '</div>' +
+  '</div>';
+}
+
+function authForm(a) {
+  const edit = !!(a && a.id && autorizacionById(a.id));
+  a = a || normalizeAutorizacion({});
+  const isNew = !edit;
+  let selectedPredio = a.predioId || '';
+  if (isNew && authFormCtx && authFormCtx.predioId) selectedPredio = authFormCtx.predioId;
+
+  authFormCtx = {
+    original: edit ? autorizacionById(a.id) : null,
+    texto: a.texto || '',
+    url: a.url || '',
+    resolutivoId: a.resolutivoId || '',
+    origen: a.origen || 'manual',
+    fechaCarga: a.fechaCarga || '',
+    vertices: a.vertices || [],
+    predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : ''
+  };
+
+  const field = (name, label, value, attrs) =>
+    '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';
+
+  const predioOpts = ['<option value="">Sin vincular por ahora</option>']
+    .concat((db.predios || []).map((p) => '<option value="' + esc(p.id) + '"' + (p.id === selectedPredio ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + p.anualidad + '</option>'))
+    .concat(['<option value="__new"' + (selectedPredio === '__new' ? ' selected' : '') + '>➕ Crear un predio nuevo con estos datos</option>'])
+    .join('');
+
+  const years = (a.anualidades && a.anualidades.length) ? a.anualidades : [{}];
+  const yearRows = years.map(authYearRow).join('');
+
+  openSheet(
+    sheetHead(edit ? 'Editar autorización' : 'Revisar y guardar autorización', 'Confirma los datos leídos del oficio. Puedes corregir cualquier campo antes de guardar.') +
+    '<form data-form="autorizacion" data-id="' + (edit ? a.id : '') + '">' +
+      '<div class="form-sub">Vinculación</div>' +
+      '<label class="field"><span>Predio</span><select name="predioId">' + predioOpts + '</select></label>' +
+      '<p class="hint-text">Si eliges “Crear un predio nuevo”, se dará de alta con el nombre, municipio y superficie del oficio.</p>' +
+
+      '<div class="form-sub">Datos del oficio</div>' +
+      field('predio', 'Nombre del predio', a.predio, 'placeholder="Ej. EJIDO QUEBRADA DE CEBOLLAS"') +
+      '<div class="field-row">' +
+        field('municipio', 'Municipio', a.municipio) +
+        field('estado', 'Estado', a.estado) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('oficio', 'Oficio', a.oficio) +
+        field('bitacora', 'Bitácora', a.bitacora) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('fecha', 'Fecha del oficio', a.fecha, 'type="date"') +
+        field('vigencia', 'Vigencia al', a.vigencia, 'type="date"') +
+      '</div>' +
+      '<label class="field"><span>Titular</span><input name="titular" value="' + esc(a.titular) + '" placeholder="Titular o representante"></label>' +
+
+      '<div class="form-sub">Superficies y volumen</div>' +
+      '<div class="field-row">' +
+        field('superficieTotalHa', 'Superficie total (ha)', a.superficieTotalHa, 'type="number" step="0.01" inputmode="decimal"') +
+        field('superficieForestalHa', 'Superficie forestal (ha)', a.superficieForestalHa, 'type="number" step="0.01" inputmode="decimal"') +
+      '</div>' +
+      '<div class="field-row">' +
+        field('superficieAprovecharHa', 'A aprovechar (ha)', a.superficieAprovecharHa, 'type="number" step="0.01" inputmode="decimal"') +
+        field('superficieIntervenirHa', 'A intervenir (ha)', a.superficieIntervenirHa, 'type="number" step="0.01" inputmode="decimal"') +
+      '</div>' +
+      field('volumenTotalM3', 'Volumen total autorizado (m³)', a.volumenTotalM3, 'type="number" step="0.01" inputmode="decimal"') +
+
+      '<div class="form-sub">Manejo forestal</div>' +
+      '<div class="field-row">' +
+        field('turno', 'Turno (años)', a.turno, 'type="number" inputmode="numeric"') +
+        field('cicloCorta', 'Ciclo de corta (años)', a.cicloCorta, 'type="number" inputmode="numeric"') +
+      '</div>' +
+      '<div class="field-row">' +
+        field('sistemaSilvicola', 'Sistema silvícola', a.sistemaSilvicola) +
+        field('metodo', 'Método de manejo', a.metodo) +
+      '</div>' +
+      '<label class="field"><span>Responsable técnico</span><input name="responsable" value="' + esc(a.responsable) + '"></label>' +
+      '<div class="field-row">' +
+        field('registroForestal', 'Registro forestal', a.registroForestal) +
+        field('codigoIdentificacion', 'Código de identificación', a.codigoIdentificacion) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('martillo', 'Marqueo / martillo', a.martillo) +
+        field('monograma', 'Monograma', a.monograma) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('datum', 'Datum', a.datum || 'WGS84') +
+        field('zonaUtm', 'Zona UTM', a.zonaUtm || 13, 'type="number" min="1" max="60" inputmode="numeric"') +
+      '</div>' +
+      '<p class="hint-text">Los vértices del oficio se interpretan como UTM (metros) en la zona indicada y se convierten a WGS84 para el mapa y el KML.</p>' +
+
+      '<div class="form-sub">Especies y normas</div>' +
+      '<label class="field"><span>Especies (separadas por coma)</span><textarea name="especies" rows="2">' + esc((a.especies || []).join(', ')) + '</textarea></label>' +
+      '<label class="field"><span>Normas (separadas por coma)</span><textarea name="normas" rows="2">' + esc((a.normas || []).join(', ')) + '</textarea></label>' +
+
+      '<div class="form-sub">Volúmenes por anualidad</div>' +
+      '<div id="auth-years">' + yearRows + '</div>' +
+      '<button type="button" class="btn small" data-action="auth-add-year">' + ICON.plus + ' Agregar anualidad</button>' +
+      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad).</p>' +
+
+      '<div class="form-sub">Observaciones</div>' +
+      '<label class="field"><span>Notas internas</span><textarea name="observaciones" rows="3" placeholder="Condicionantes, aclaraciones o datos por verificar">' + esc(a.observaciones) + '</textarea></label>' +
+      (authFormCtx.texto ? '<p class="hint-text">Se conservará el texto original del oficio (' + authFormCtx.texto.length.toLocaleString('es-MX') + ' caracteres).</p>' : '') +
+
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Guardar autorización') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function setAuthPredio(rec, selected) {
+  for (const p of db.predios) {
+    if (p.autorizacionId === rec.id && p.id !== selected) p.autorizacionId = '';
+  }
+  let p = null;
+  if (selected === '__new' || (!selected && !rec.predioId)) {
+    if (selected === '__new') {
+      p = {
+        id: uid(),
+        nombre: rec.predio || 'Predio SEMARNAT',
+        municipio: rec.municipio || '',
+        estado: rec.estado || '',
+        anualidad: authCurrentYear(rec),
+        superficieHa: rec.superficieAprovecharHa || rec.superficieTotalHa || 0,
+        autorizacionId: rec.id,
+        rodales: []
+      };
+      db.predios.unshift(p);
+    }
+  } else if (selected) {
+    p = getPredio(selected);
+    if (p) p.autorizacionId = rec.id;
+  }
+  rec.predioId = p ? p.id : '';
+}
+
+function linkAuthSheet(predioId) {
+  const p = getPredio(predioId);
+  if (!p) return;
+  const list = db.autorizaciones || [];
+  const rows = list.map((a) => {
+    const other = a.predioId && a.predioId !== p.id ? getPredio(a.predioId) : null;
+    return '<button type="button" class="auth-item" data-action="link-auth-now" data-id="' + a.id + '" data-predio="' + p.id + '">' +
+      '<span class="auth-seal">SEMARNAT</span>' +
+      '<span class="auth-item-body">' +
+        '<strong>' + esc(a.predio || 'Autorización sin predio') + '</strong>' +
+        '<small>' + esc(a.resolutivoId || a.oficio || 'Resolutivo') + ' · ' + fmt(a.volumenTotalM3, 0) + ' m³</small>' +
+        (other ? '<small class="auth-item-link warn">Actualmente vinculada a ' + esc(other.nombre) + '</small>' : '') +
+      '</span>' +
+      '<span class="chev">' + ICON.chev + '</span>' +
+    '</button>';
+  }).join('');
+  openSheet(
+    sheetHead('Vincular autorización', 'Elige la autorización SEMARNAT del predio ' + p.nombre + '.') +
+    (rows ? '<div class="auth-list">' + rows + '</div>' : '<p class="sheet-sub">No hay autorizaciones cargadas todavía.</p>') +
+    '<div class="row-actions" style="margin-top:12px">' +
+      '<button type="button" class="btn primary" data-action="open-qr" data-predio="' + p.id + '">' + ICON.qr + ' Escanear QR del oficio</button>' +
+      '<button type="button" class="btn" data-action="auth-manual" data-predio="' + p.id + '">' + ICON.plus + ' Captura manual</button>' +
+    '</div>'
+  );
+}
+
+function linkAuthNow(authId, predioId) {
+  const a = autorizacionById(authId);
+  const p = getPredio(predioId);
+  if (!a || !p) return;
+  setAuthPredio(a, p.id);
+  a.actualizado = nowISO();
+  save(); closeSheet(); render();
+  toast('Autorización vinculada al predio');
+}
+
+function linkPredioSheet(authId) {
+  const a = autorizacionById(authId);
+  if (!a) return;
+  const rows = (db.predios || []).map((p) => '<button type="button" class="auth-item" data-action="link-auth-now" data-id="' + a.id + '" data-predio="' + p.id + '">' +
+    '<span class="plot-badge">' + esc(p.nombre.charAt(0)) + '</span>' +
+    '<span class="auth-item-body"><strong>' + esc(p.nombre) + '</strong><small>' + esc(p.municipio || 'Sin municipio') + ' · ' + p.anualidad + ' · ' + fmt(p.superficieHa, 1) + ' ha</small></span>' +
+    '<span class="chev">' + ICON.chev + '</span>' +
+  '</button>').join('');
+  openSheet(
+    sheetHead('Vincular a un predio', 'Elige un predio existente o créalo con los datos de la autorización.') +
+    (rows ? '<div class="auth-list">' + rows + '</div>' : '<p class="sheet-sub">Aún no hay predios. Puedes crear uno desde esta autorización.</p>') +
+    '<div class="row-actions" style="margin-top:12px">' +
+      '<button type="button" class="btn primary" data-action="link-auth-new-predio" data-id="' + a.id + '">' + ICON.plus + ' Crear predio con estos datos</button>' +
+    '</div>'
+  );
+}
+
+function createPredioFromAuth(authId) {
+  const a = autorizacionById(authId);
+  if (!a) return;
+  setAuthPredio(a, '__new');
+  save(); closeSheet();
+  toast('Predio creado y vinculado');
+  go({ name: 'predio', id: a.predioId });
+}
+
+/* ---------------- SQL de la autorización ---------------- */
+function sqlText(v) { return "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; }
+function sqlNum(v) { return String(num(v)); }
+function sqlJson(v) { return "'" + JSON.stringify(v == null ? null : v).replace(/'/g, "''") + "'::jsonb"; }
+
+function authSQL(a) {
+  if (!a) return '';
+  const authId = a.id || ('auth-' + slug(a.resolutivoId || a.predio || uid()));
+  const predioId = a.predioId || ('auth-predio-' + slug(a.predio || 'semarnat'));
+  const supPredio = a.superficieAprovecharHa || a.superficieTotalHa || 0;
+  let out = '';
+  out += '-- ============================================================================\n';
+  out += '-- Autorización SEMARNAT cargada desde Rodal · Marqueo forestal\n';
+  out += '-- Predio: ' + (a.predio || '—') + '\n';
+  out += '-- Resolutivo: ' + (a.resolutivoId || a.oficio || '—') + '\n';
+  out += '-- Ejecutar completo en: Supabase → SQL Editor → New query → Run\n';
+  out += '-- Requiere el esquema con tablas rodal_autorizaciones* (supabase/schema.sql).\n';
+  out += '-- ============================================================================\n\n';
+  out += 'do $$\n';
+  out += 'declare\n';
+  out += '  v_user   uuid := (select id from auth.users order by created_at limit 1);\n';
+  out += '  v_predio text := ' + sqlText(predioId) + ';\n';
+  out += '  v_auth   text := ' + sqlText(authId) + ';\n';
+  out += 'begin\n';
+  out += '  if v_user is null then\n';
+  out += "    raise exception 'Crea un usuario en Authentication → Users antes de cargar la autorización';\n";
+  out += '  end if;\n\n';
+  out += '  insert into public.rodal_predios\n';
+  out += '    (user_id, workspace, id, nombre, municipio, estado, anualidad, superficie_ha, autorizacion_id, updated_at)\n';
+  out += '  values (v_user, \'principal\', v_predio, ' + sqlText(a.predio || 'Predio SEMARNAT') + ', ' + sqlText(a.municipio) + ', ' + sqlText(a.estado) + ', ' + sqlNum(authCurrentYear(a)) + ', ' + sqlNum(supPredio) + ', v_auth, now())\n';
+  out += '  on conflict (user_id, workspace, id) do update set\n';
+  out += '    nombre = excluded.nombre, municipio = excluded.municipio, estado = excluded.estado,\n';
+  out += '    anualidad = excluded.anualidad, superficie_ha = excluded.superficie_ha,\n';
+  out += '    autorizacion_id = excluded.autorizacion_id, updated_at = now();\n\n';
+  out += '  insert into public.rodal_autorizaciones\n';
+  out += '    (user_id, workspace, id, predio_id, resolutivo_id, url, folio, oficio, bitacora, fecha, fecha_carga,\n';
+  out += '     predio, municipio, estado, titular, datum, turno, ciclo_corta, sistema_silvicola, metodo, vigencia,\n';
+  out += '     superficie_total_ha, superficie_forestal_ha, superficie_aprovechar_ha, superficie_intervenir_ha,\n';
+  out += '     volumen_total_m3, responsable, registro_forestal, martillo, monograma, codigo_identificacion,\n';
+  out += '     especies, normas, areas_proteccion, observaciones, origen, texto, creado, updated_at)\n';
+  out += '  values (v_user, \'principal\', v_auth, v_predio, ' + sqlText(a.resolutivoId) + ', ' + sqlText(a.url) + ', ' + sqlText(a.folio) + ', ' + sqlText(a.oficio) + ', ' + sqlText(a.bitacora) + ',\n';
+  out += '    ' + (a.fecha ? sqlText(a.fecha) + '::date' : 'null') + ', ' + (a.fechaCarga ? sqlText(a.fechaCarga) + '::date' : 'null') + ',\n';
+  out += '    ' + sqlText(a.predio) + ', ' + sqlText(a.municipio) + ', ' + sqlText(a.estado) + ', ' + sqlText(a.titular) + ', ' + sqlText(a.datum) + ',\n';
+  out += '    ' + sqlNum(a.turno) + ', ' + sqlNum(a.cicloCorta) + ', ' + sqlText(a.sistemaSilvicola) + ', ' + sqlText(a.metodo) + ',\n';
+  out += '    ' + (a.vigencia ? sqlText(a.vigencia) + '::date' : 'null') + ',\n';
+  out += '    ' + sqlNum(a.superficieTotalHa) + ', ' + sqlNum(a.superficieForestalHa) + ', ' + sqlNum(a.superficieAprovecharHa) + ', ' + sqlNum(a.superficieIntervenirHa) + ',\n';
+  out += '    ' + sqlNum(a.volumenTotalM3) + ', ' + sqlText(a.responsable) + ', ' + sqlText(a.registroForestal) + ', ' + sqlText(a.martillo) + ',\n';
+  out += '    ' + sqlText(a.monograma) + ', ' + sqlText(a.codigoIdentificacion) + ', ' + sqlJson(a.especies || []) + ', ' + sqlJson(a.normas || []) + ',\n';
+  out += '    ' + sqlJson(a.areasProteccion || {}) + ', ' + sqlText(a.observaciones) + ', ' + sqlText(a.origen || 'manual') + ', ' + sqlText(a.texto) + ',\n';
+  out += '    ' + (a.creado ? sqlText(a.creado) + '::timestamptz' : 'now()') + ', now())\n';
+  out += '  on conflict (user_id, workspace, id) do update set\n';
+  out += '    predio_id = excluded.predio_id, resolutivo_id = excluded.resolutivo_id, url = excluded.url,\n';
+  out += '    folio = excluded.folio, oficio = excluded.oficio, bitacora = excluded.bitacora, fecha = excluded.fecha, fecha_carga = excluded.fecha_carga,\n';
+  out += '    predio = excluded.predio, municipio = excluded.municipio, estado = excluded.estado, titular = excluded.titular,\n';
+  out += '    datum = excluded.datum, turno = excluded.turno, ciclo_corta = excluded.ciclo_corta,\n';
+  out += '    sistema_silvicola = excluded.sistema_silvicola, metodo = excluded.metodo, vigencia = excluded.vigencia,\n';
+  out += '    superficie_total_ha = excluded.superficie_total_ha, superficie_forestal_ha = excluded.superficie_forestal_ha,\n';
+  out += '    superficie_aprovechar_ha = excluded.superficie_aprovechar_ha, superficie_intervenir_ha = excluded.superficie_intervenir_ha,\n';
+  out += '    volumen_total_m3 = excluded.volumen_total_m3, responsable = excluded.responsable,\n';
+  out += '    registro_forestal = excluded.registro_forestal, martillo = excluded.martillo, monograma = excluded.monograma,\n';
+  out += '    codigo_identificacion = excluded.codigo_identificacion, especies = excluded.especies, normas = excluded.normas,\n';
+  out += '    areas_proteccion = excluded.areas_proteccion, observaciones = excluded.observaciones,\n';
+  out += '    origen = excluded.origen, texto = excluded.texto, updated_at = now();\n\n';
+  out += '  delete from public.rodal_autorizacion_anualidades\n';
+  out += "   where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth;\n";
+  if ((a.anualidades || []).length) {
+    out += '  insert into public.rodal_autorizacion_anualidades\n';
+    out += '    (user_id, workspace, autorizacion_id, anualidad, inicio, fin, especie, superficie_ha, volumen_m3, unidad)\n  values\n';
+    out += (a.anualidades || []).map((y) =>
+      '    (v_user, \'principal\', v_auth, ' + sqlNum(y.anualidad) + ', ' + (y.inicio ? sqlText(y.inicio) + '::date' : 'null') + ', ' + (y.fin ? sqlText(y.fin) + '::date' : 'null') + ', ' +
+      sqlText(y.especie) + ', ' + sqlNum(y.superficieHa) + ', ' + sqlNum(y.volumenM3) + ', ' + sqlText(y.unidad || 'Metros cúbicos v.t.a.') + ')'
+    ).join(',\n') + ';\n\n';
+  }
+  out += '  delete from public.rodal_autorizacion_vertices\n';
+  out += "   where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth;\n";
+  if ((a.vertices || []).length) {
+    out += '  insert into public.rodal_autorizacion_vertices\n';
+    out += '    (user_id, workspace, autorizacion_id, n, x, y)\n  values\n';
+    out += (a.vertices || []).map((v) => '    (v_user, \'principal\', v_auth, ' + sqlNum(v.n) + ', ' + sqlNum(v.x) + ', ' + sqlNum(v.y) + ')').join(',\n') + ';\n\n';
+  }
+  out += '  raise notice \'Autorización % cargada para el predio %\', v_auth, v_predio;\n';
+  out += 'end $$;\n\n';
+  out += '-- Verificación\n';
+  out += 'select a.predio, a.resolutivo_id, a.vigencia, a.volumen_total_m3, count(y.*) as anualidades\n';
+  out += 'from public.rodal_autorizaciones a\n';
+  out += 'left join public.rodal_autorizacion_anualidades y\n';
+  out += '  on y.user_id = a.user_id and y.workspace = a.workspace and y.autorizacion_id = a.id\n';
+  out += 'where a.id = ' + sqlText(authId) + '\n';
+  out += 'group by a.predio, a.resolutivo_id, a.vigencia, a.volumen_total_m3;\n';
+  return out;
+}
+
+
+function save(opts) {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(db));
+  } catch (e) {
+    toast('No se pudo guardar en el dispositivo');
+    console.error(e);
+  }
+  if (!(opts && opts.skipCloud)) scheduleCloudSync();
+}
+
+/* ---------------- nube (Supabase por REST) ----------------
+   Sin SDK: se usa la API REST/Auth de Supabase con fetch. La app sigue
+   siendo local-first; la nube es una copia opcional. */
+function loadCloudCfg() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}') || {};
+    return {
+      url: String(c.url || '').replace(/\/+$/, ''),
+      key: String(c.key || ''),
+      workspace: String(c.workspace || 'principal'),
+      email: String(c.email || ''),
+      token: String(c.token || ''),
+      refresh: String(c.refresh || ''),
+      userId: String(c.userId || ''),
+      auto: c.auto !== false,
+      lastSync: c.lastSync || null
+    };
+  } catch (e) {
+    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', auto: true, lastSync: null };
+  }
+}
+
+function saveCloudCfg() {
+  try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg)); } catch (e) {}
+}
+
+function getDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) { id = 'dev-' + uid(); localStorage.setItem(DEVICE_KEY, id); }
+    return id;
+  } catch (e) { return 'dev-local'; }
+}
+
+function cloudReady() { return !!(cloudCfg.url && cloudCfg.key); }
+function cloudSignedIn() { return !!(cloudCfg.token && cloudCfg.userId); }
+
+async function cloudRequest(path, opts) {
+  opts = opts || {};
+  if (!cloudReady()) throw new Error('Falta la URL o la clave anon de Supabase');
+  const headers = Object.assign({}, opts.headers || {});
+  headers['apikey'] = cloudCfg.key;
+  headers['Content-Type'] = 'application/json';
+  if (!opts.noAuth && cloudCfg.token) headers['Authorization'] = 'Bearer ' + cloudCfg.token;
+  const res = await fetch(cloudCfg.url + path, {
+    method: opts.method || 'GET',
+    headers,
+    body: opts.body
+  });
+  const raw = await res.text();
+  let body = null;
+  if (raw) { try { body = JSON.parse(raw); } catch (e) { body = raw; } }
+  if (res.status === 401 && !opts.retried && !opts.noAuth && cloudCfg.refresh) {
+    const ok = await cloudRefresh();
+    if (ok) return cloudRequest(path, Object.assign({}, opts, { retried: true }));
+  }
+  if (!res.ok) {
+    let msg = body && (body.message || body.error_description || body.msg || body.hint || body.error);
+    if (msg && typeof msg === 'object') msg = JSON.stringify(msg);
+    throw new Error(msg ? String(msg) : 'HTTP ' + res.status);
+  }
+  return body;
+}
+
+async function cloudRefresh() {
+  if (!cloudCfg.refresh) return false;
+  try {
+    const body = await cloudRequest('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      noAuth: true,
+      body: JSON.stringify({ refresh_token: cloudCfg.refresh })
+    });
+    if (body && body.access_token) {
+      cloudCfg.token = body.access_token;
+      if (body.refresh_token) cloudCfg.refresh = body.refresh_token;
+      if (body.user && body.user.id) cloudCfg.userId = body.user.id;
+      saveCloudCfg();
+      return true;
+    }
+  } catch (e) {
+    console.warn('No se pudo renovar la sesión de Supabase', e);
+  }
+  return false;
+}
+
+async function cloudSignIn(email, password) {
+  const body = await cloudRequest('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    noAuth: true,
+    body: JSON.stringify({ email: email, password: password })
+  });
+  if (!body || !body.access_token) throw new Error('Correo o contraseña incorrectos');
+  cloudCfg.token = body.access_token;
+  cloudCfg.refresh = body.refresh_token || '';
+  cloudCfg.userId = (body.user && body.user.id) || '';
+  cloudCfg.email = email;
+  saveCloudCfg();
+  return body;
+}
+
+async function cloudSignOut() {
+  try {
+    if (cloudSignedIn()) {
+      await cloudRequest('/auth/v1/logout', { method: 'POST', body: '' });
+    }
+  } catch (e) {}
+  cloudCfg.token = '';
+  cloudCfg.refresh = '';
+  cloudCfg.userId = '';
+  saveCloudCfg();
+}
+
+async function cloudTest() {
+  if (!cloudReady()) throw new Error('Escribe la URL del proyecto y la clave anon');
+  if (cloudSignedIn()) {
+    const rows = await cloudRequest('/rest/v1/rodal_snapshots?select=workspace&limit=1');
+    return Array.isArray(rows);
+  }
+  await cloudRequest('/auth/v1/settings');
+  return true;
+}
+
+async function cloudPush() {
+  if (!cloudSignedIn()) throw new Error('Inicia sesión con tu usuario de Supabase');
+  if (!navigator.onLine) throw new Error('Sin conexión: no se puede subir');
+  const now = new Date().toISOString();
+  const ws = cloudCfg.workspace || 'principal';
+  const payload = { version: db.version, config: db.config, predios: db.predios, autorizaciones: db.autorizaciones || [], workspace: ws };
+  let viaRpc = true;
+  try {
+    /* Ruta principal: una sola llamada actualiza tablas normalizadas + copia exacta. */
+    await cloudRequest('/rest/v1/rpc/rodal_sync', {
+      method: 'POST',
+      body: JSON.stringify({ payload: payload, p_workspace: ws, p_device: getDeviceId() })
+    });
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e);
+    if (!/PGRST202|function|schema cache|not find|404/i.test(msg)) throw e;
+    /* Compatibilidad: si aún no se ejecutó el SQL nuevo, guarda solo la copia. */
+    viaRpc = false;
+    await cloudRequest('/rest/v1/rodal_snapshots?on_conflict=user_id,workspace', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{
+        user_id: cloudCfg.userId,
+        workspace: ws,
+        data: db,
+        device_id: getDeviceId(),
+        updated_at: now
+      }])
+    });
+  }
+  cloudCfg.lastSync = now;
+  saveCloudCfg();
+  refreshCloudStatus();
+  return { viaRpc: viaRpc };
+}
+
+async function cloudPull() {
+  if (!cloudSignedIn()) throw new Error('Inicia sesión con tu usuario de Supabase');
+  if (!navigator.onLine) throw new Error('Sin conexión: no se puede bajar');
+  const ws = encodeURIComponent(cloudCfg.workspace || 'principal');
+  const rows = await cloudRequest('/rest/v1/rodal_snapshots?workspace=eq.' + ws + '&select=data,updated_at,device_id&limit=1');
+  return rows && rows[0] ? rows[0] : null;
+}
+
+let cloudPullDraft = null;
+
+function refreshCloudStatus() {
+  const el = $('#cloud-status');
+  if (el) {
+    el.textContent = cloudSignedIn() ? 'conectada' : (cloudReady() ? 'configurada' : 'opcional');
+    el.style.color = cloudSignedIn() ? 'var(--accent)' : '';
+  }
+  const last = $('#cloud-last');
+  if (last) {
+    last.textContent = cloudCfg.lastSync
+      ? 'Última subida: ' + fechaCorta(cloudCfg.lastSync) + ' ' + new Date(cloudCfg.lastSync).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+      : 'Aún no se ha subido nada desde este dispositivo.';
+  }
+}
+
+function readCloudForm() {
+  for (const el of $$('[data-cloud]')) {
+    const k = el.dataset.cloud;
+    if (k === 'auto') cloudCfg.auto = !!el.checked;
+    else cloudCfg[k] = String(el.value || '').trim();
+  }
+  cloudCfg.url = cloudCfg.url.replace(/\/+$/, '');
+  if (!cloudCfg.workspace) cloudCfg.workspace = 'principal';
+  saveCloudCfg();
+}
+
+/* Refleja la configuración guardada en el formulario si ya está abierto. */
+function fillCloudForm() {
+  for (const el of $$('[data-cloud]')) {
+    const k = el.dataset.cloud;
+    if (k === 'auto') el.checked = !!cloudCfg.auto;
+    else if (k !== 'key' || !el.value) el.value = cloudCfg[k] || '';
+  }
+}
+
+function scheduleCloudSync() {
+  if (!cloudCfg.auto || !cloudSignedIn() || !navigator.onLine) return;
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => {
+    cloudSyncTimer = null;
+    cloudPush().catch((e) => console.warn('Sincronización automática falló', e));
+  }, 4000);
+}
+
+async function loadCloudDefaults() {
+  try {
+    const res = await fetch('cloud-config.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const cfg = await res.json();
+    let changed = false;
+    if (cfg.url && !cloudCfg.url) { cloudCfg.url = String(cfg.url).replace(/\/+$/, ''); changed = true; }
+    if (cfg.key && !cloudCfg.key) { cloudCfg.key = String(cfg.key); changed = true; }
+    if (cfg.workspace && !cloudCfg.workspace) { cloudCfg.workspace = String(cfg.workspace); changed = true; }
+    if (changed) { saveCloudCfg(); fillCloudForm(); }
+  } catch (e) {}
+}
+
+/* ---------------- datos de ejemplo ---------------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function demoMarks(rnd, n, cfg, geom) {
+  const pool = ['pino', 'pino', 'pino', 'pino', 'oconif', 'hojosa'];
+  const out = [];
+  const base = Date.now() - n * 9 * 60000;
+
+  /* Centro del polígono para ubicar las marcas de ejemplo dentro del rodal. */
+  let cLat = 29.238, cLng = -108.183, dLat = 0.004, dLng = 0.004;
+  if (geom && geom.coordinates && geom.coordinates[0]) {
+    const ring = geom.coordinates[0];
+    let sLat = 0, sLng = 0, minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+    for (const [lng, lat] of ring) {
+      sLat += lat; sLng += lng;
+      minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
+      minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng);
+    }
+    cLat = sLat / ring.length; cLng = sLng / ring.length;
+    dLat = Math.max(0.002, (maxLat - minLat) * 0.9);
+    dLng = Math.max(0.002, (maxLng - minLng) * 0.9);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const gid = pool[Math.floor(rnd() * pool.length)];
+    const g = cfg.grupos.find((x) => x.id === gid) || cfg.grupos[0];
+    const d = cfg.diametros[Math.max(0, cfg.diametros.length - 8) + Math.floor(rnd() * Math.min(8, cfg.diametros.length))] || cfg.diametros[0];
+    const h = cfg.alturas[Math.max(0, cfg.alturas.length - 3) + Math.floor(rnd() * 3)] || cfg.alturas[0];
+    const vol = round(volOf(d, h, g.coef), 3);
+    /* ~88 % de las marcas de ejemplo se toman con GPS; el resto se captura a mano. */
+    const conGps = rnd() < 0.88;
+    out.push({
+      id: uid(), grupo: gid, diametro: d, altura: h, vol,
+      lat: conGps ? round(cLat + (rnd() - 0.5) * dLat, 6) : null,
+      lng: conGps ? round(cLng + (rnd() - 0.5) * dLng, 6) : null,
+      acc: conGps ? Math.round(3 + rnd() * 9) : null,
+      marcador: 'R. Bustillos', ts: new Date(base + i * 9 * 60000).toISOString()
+    });
+  }
+  return out;
+}
+
+function seed() {
+  const rnd = mulberry32(20260214);
+  const cfg = { ...DEFAULT_CONFIG };
+  const g11 = demoGeometry('El Cajón', '1');
+  const g21 = demoGeometry('La Ciénega', '1');
+  const d1 = demoMarks(rnd, 62, cfg, g11);
+  const d2 = demoMarks(rnd, 18, cfg, g21);
+
+  const mq11 = {
+    id: 'mq-elcajon-1a', nombre: 'Marqueo 1 · brigada norte', folio: 'MQ-2026-01',
+    fecha: d1[0].ts, estado: 'cerrado', nota: 'Primera campaña dentro del rodal', creado: d1[0].ts
+  };
+  const mq12 = {
+    id: 'mq-elcajon-1b', nombre: 'Marqueo 2 · brigada sur', folio: 'MQ-2026-02',
+    fecha: d1[34].ts, estado: 'abierto', nota: '', creado: d1[34].ts
+  };
+  const mq21 = {
+    id: 'mq-lacienega-1a', nombre: 'Marqueo 1', folio: '', fecha: d2[0].ts,
+    estado: 'abierto', nota: '', creado: d2[0].ts
+  };
+
+  const d1a = d1.slice(0, 34).map((m) => ({ ...m, marqueoId: mq11.id }));
+  const d1b = d1.slice(34).map((m) => ({ ...m, marqueoId: mq12.id }));
+  const d2a = d2.map((m) => ({ ...m, marqueoId: mq21.id }));
+
+  /* Predio de demostración para probar la escala: 300 rodales en dos anualidades. */
+  const bigRodales = Array.from({ length: 300 }, (_, i) => {
+    const anualidad = i % 3 === 0 ? 2025 : 2026;
+    const sup = round(4 + (i % 17) * 0.7, 2);
+    return {
+      id: 'rodal-demo-' + (i + 1),
+      numero: String(i + 1),
+      anualidad,
+      superficieHa: sup,
+      intensidad: 30,
+      autorizado: { pino: round(sup * 18, 1), oconif: round(sup * 2, 1), hojosa: round(sup * 1.5, 1) },
+      geometria: null,
+      marqueos: [],
+      activoMarqueo: null,
+      marcas: [],
+      fauna: []
+    };
+  });
+
+  /* Algunos rodales del predio grande con marqueo real, para que el reporte
+     consolidado de anualidad sea ilustrativo y no solo una lista de ceros. */
+  const bigRnd = mulberry32(778899);
+  [0, 1, 2, 26, 27, 60].forEach((idx, k) => {
+    const r = bigRodales[idx];
+    if (!r) return;
+    r.geometria = demoGeometry('El Cajón', String((idx % 3) + 1));
+    const marks = demoMarks(bigRnd, 24 + k * 6, cfg, r.geometria);
+    const mq = {
+      id: 'mq-demo-' + (idx + 1) + 'a',
+      nombre: 'Marqueo ' + r.anualidad + ' · brigada ' + (k + 1),
+      folio: 'MQ-' + r.anualidad + '-' + String(idx + 1).padStart(3, '0'),
+      fecha: marks[0].ts, estado: 'abierto', nota: '', creado: marks[0].ts
+    };
+    r.marqueos = [mq];
+    r.activoMarqueo = mq.id;
+    r.marcas = marks.map((m) => ({ ...m, marqueoId: mq.id }));
+  });
+
+  return {
+    version: 3,
+    config: cfg,
+    predios: [
+      {
+        id: uid(), nombre: 'El Cajón', municipio: 'Madera', estado: 'Chihuahua',
+        anualidad: 2026, superficieHa: 48.6,
+        rodales: [
+          {
+            id: uid(), numero: '1', anualidad: 2026, superficieHa: 12.5, intensidad: 35,
+            geometria: g11,
+            autorizado: { pino: 850, oconif: 120, hojosa: 80 },
+            marqueos: [mq11, mq12],
+            activoMarqueo: mq12.id,
+            marcas: d1a.concat(d1b),
+            fauna: [
+              { id: uid(), grupo: 'ave', tipo: 'avistamiento', especie: 'Guajolote silvestre', nota: 'Parvada de 6 individuos', fecha: new Date(Date.now() - 2 * 864e5).toISOString() },
+              { id: uid(), grupo: 'mamifero', tipo: 'indicio', especie: 'Oso negro', nota: 'Huella en vereda', fecha: new Date(Date.now() - 1 * 864e5).toISOString() }
+            ]
+          },
+          {
+            id: uid(), numero: '2', anualidad: 2026, superficieHa: 9.8, intensidad: 30,
+            geometria: demoGeometry('El Cajón', '2'),
+            autorizado: { pino: 640, oconif: 0, hojosa: 40 },
+            marqueos: [], activoMarqueo: null, marcas: [], fauna: []
+          },
+          {
+            id: uid(), numero: '3', anualidad: 2026, superficieHa: 6.2, intensidad: 25,
+            geometria: demoGeometry('El Cajón', '3'),
+            autorizado: { pino: 300, oconif: 60, hojosa: 0 },
+            marqueos: [], activoMarqueo: null, marcas: [], fauna: []
+          }
+        ]
+      },
+      {
+        id: uid(), nombre: 'La Ciénega', municipio: 'Bocoyna', estado: 'Chihuahua',
+        anualidad: 2026, superficieHa: 31.4,
+        rodales: [
+          {
+            id: uid(), numero: '1', anualidad: 2026, superficieHa: 14.2, intensidad: 40,
+            geometria: demoGeometry('La Ciénega', '1'),
+            autorizado: { pino: 910, oconif: 80, hojosa: 120 },
+            marqueos: [mq21],
+            activoMarqueo: mq21.id,
+            marcas: d2a,
+            fauna: [
+              { id: uid(), grupo: 'mamifero', tipo: 'avistamiento', especie: 'Venado cola blanca', nota: 'Macho adulto', fecha: new Date(Date.now() - 3 * 864e5).toISOString() }
+            ]
+          },
+          {
+            id: uid(), numero: '2', anualidad: 2026, superficieHa: 8.6, intensidad: 30,
+            geometria: demoGeometry('La Ciénega', '2'),
+            autorizado: { pino: 420, oconif: 30, hojosa: 60 },
+            marqueos: [], activoMarqueo: null, marcas: [], fauna: []
+          }
+        ]
+      },
+      {
+        id: 'predio-demo-300', nombre: 'Ejido El Refugio (demo)', municipio: 'Tepehuanes', estado: 'Durango',
+        anualidad: 2026, superficieHa: 9000,
+        rodales: bigRodales
+      }
+    ]
+  };
+}
+
+/* ---------------- cálculos ---------------- */
+function marqueoById(r, id) {
+  return (r && r.marqueos || []).find((m) => m.id === id) || null;
+}
+function marksFor(r, marqueoId) {
+  const marks = (r && r.marcas) || [];
+  return marqueoId ? marks.filter((m) => m.marqueoId === marqueoId) : marks;
+}
+function nextMarqueoName(r) {
+  const nums = (r.marqueos || []).map((m) => {
+    const hit = String(m.nombre || '').match(/(\d+)\s*$/);
+    return hit ? num(hit[1]) : 0;
+  });
+  return 'Marqueo ' + (Math.max(0, ...nums) + 1);
+}
+function ensureMarqueo(r, nombre) {
+  if (!Array.isArray(r.marqueos)) r.marqueos = [];
+  let mq = marqueoById(r, r.activoMarqueo);
+  if (mq && mq.estado !== 'cerrado') return mq;
+  if (!mq) {
+    const open = (r.marqueos || []).find((m) => m.estado !== 'cerrado');
+    if (open) { r.activoMarqueo = open.id; return open; }
+  }
+  mq = {
+    id: uid(),
+    nombre: nombre || nextMarqueoName(r),
+    folio: '',
+    fecha: nowISO(),
+    estado: 'abierto',
+    nota: '',
+    creado: nowISO()
+  };
+  r.marqueos.push(mq);
+  r.activoMarqueo = mq.id;
+  return mq;
+}
+function stats(r, marqueoId) {
+  const cfg = db.config;
+  const allMarks = r.marcas || [];
+  const marks = marqueoId ? allMarks.filter((m) => m.marqueoId === marqueoId) : allMarks;
+  const coefs = Object.fromEntries(cfg.grupos.map((g) => [g.id, g.coef]));
+  const autPorGrupo = {};
+  const exiPorGrupo = {};
+  for (const g of cfg.grupos) {
+    autPorGrupo[g.id] = num((r.autorizado || {})[g.id]);
+    exiPorGrupo[g.id] = num((r.existencias || {})[g.id]);
+  }
+
+  let vol = 0, ab = 0;
+  const byGrupo = {}, byDiam = {}, byAlt = {}, byCell = {}, byProd = {};
+  for (const g of cfg.grupos) byGrupo[g.id] = { n: 0, vol: 0, aut: autPorGrupo[g.id] || 0, exi: exiPorGrupo[g.id] || 0 };
+  for (const p of cfg.productos) byProd[p.nombre] = { n: 0, vol: 0 };
+  for (const d of cfg.diametros) byDiam[d] = { n: 0, vol: 0 };
+  for (const h of cfg.alturas) byAlt[h] = { n: 0, vol: 0 };
+
+  for (const m of marks) {
+    const d = num(m.diametro), h = num(m.altura), v = num(m.vol);
+    vol += v;
+    ab += (Math.PI / 4) * Math.pow(d / 100, 2);
+    if (byGrupo[m.grupo]) { byGrupo[m.grupo].n++; byGrupo[m.grupo].vol += v; }
+    if (byDiam[d]) { byDiam[d].n++; byDiam[d].vol += v; }
+    if (byAlt[h]) { byAlt[h].n++; byAlt[h].vol += v; }
+    const key = d + '|' + h;
+    byCell[key] = (byCell[key] || 0) + 1;
+    const prod = cfg.productos.find((p) => d >= p.min && d <= p.max);
+    if (prod) { byProd[prod.nombre].n++; byProd[prod.nombre].vol += v; }
+  }
+
+  const aut = sum(Object.values(autPorGrupo));
+  const exist = sum(Object.values(exiPorGrupo));
+  const sup = num(r.superficieHa);
+  const pct = aut > 0 ? vol / aut : 0;
+  return {
+    n: marks.length,
+    vol,
+    aut,
+    exist,
+    sup,
+    pct,
+    totalN: allMarks.length,
+    totalVol: allMarks.reduce((a, m) => a + num(m.vol), 0),
+    marqueoId: marqueoId || null,
+    intAplicada: num(r.intensidad) * Math.min(pct, 1),
+    abHa: sup > 0 ? ab / sup : 0,
+    nHa: sup > 0 ? marks.length / sup : 0,
+    byGrupo, byDiam, byAlt, byCell, byProd,
+    autPorGrupo,
+    exiPorGrupo,
+    sobrepasado: aut > 0 && vol > aut
+  };
+}
+
+function predioStats(p) {
+  let vol = 0, aut = 0, exist = 0, n = 0, sup = 0, intens = 0;
+  for (const r of p.rodales || []) {
+    const s = stats(r);
+    vol += s.vol; aut += s.aut; exist += s.exist; n += s.n; sup += num(r.superficieHa);
+    intens = Math.max(intens, num(r.intensidad));
+  }
+  return { vol, aut, exist, n, sup, intens, pct: aut > 0 ? vol / aut : 0 };
+}
+
+function globalStats() {
+  const acc = { vol: 0, aut: 0, n: 0, predios: db.predios.length, rodales: 0 };
+  for (const p of db.predios) {
+    acc.rodales += (p.rodales || []).length;
+    for (const r of p.rodales || []) {
+      const s = stats(r);
+      acc.vol += s.vol; acc.aut += s.aut; acc.n += s.n;
+    }
+  }
+  acc.pct = acc.aut > 0 ? acc.vol / acc.aut : 0;
+  return acc;
+}
+
+/* ---------------- navegación / estado ---------------- */
+function getPredio(id) { return db.predios.find((p) => p.id === id); }
+function getRodal(predioId, rodalId) {
+  const p = getPredio(predioId);
+  return p ? (p.rodales || []).find((r) => r.id === rodalId) : null;
+}
+function go(next) {
+  route = next;
+  if (next.name === 'rodal') { ui.tab = 'marqueo'; ui.diam = null; ui.verTodos = false; }
+  ui.editId = null;
+  window.scrollTo(0, 0);
+  render();
+}
+
+/* ---------------- vista ---------------- */
+function render() {
+  const top = $('#topbar');
+  const view = $('#view');
+  const isMap = route.name === 'mapa';
+  view.classList.toggle('map-view', isMap);
+
+  if (isMap) {
+    top.innerHTML = topbarMapa();
+    view.innerHTML = viewMapa();
+  } else if (route.name === 'predios') {
+    top.innerHTML = topbarPredios();
+    view.innerHTML = viewPredios();
+  } else if (route.name === 'predio') {
+    const p = getPredio(route.id);
+    if (!p) { route = { name: 'predios' }; return render(); }
+    top.innerHTML = topbarPredio(p);
+    view.innerHTML = viewPredio(p);
+  } else if (route.name === 'rodal') {
+    const p = getPredio(route.predioId);
+    const r = getRodal(route.predioId, route.id);
+    if (!p || !r) { route = { name: 'predios' }; return render(); }
+    top.innerHTML = topbarRodal(p, r);
+    view.innerHTML = viewRodal(p, r);
+  } else if (route.name === 'autorizacion') {
+    const a = autorizacionById(route.id);
+    if (!a) { route = { name: 'predios' }; return render(); }
+    top.innerHTML = topbarAutorizacion(a);
+    view.innerHTML = viewAutorizacion(a);
+  } else if (route.name === 'guia') {
+    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas y buenas prácticas');
+    view.innerHTML = viewGuia();
+  } else {
+    top.innerHTML = topbarSimple('Ajustes', 'Configuración y respaldo');
+    view.innerHTML = viewAjustes();
+  }
+
+  if (isMap) mountMap();
+  else destroyMap();
+
+  renderTabbar();
+  detectScroll();
+  syncFab();
+  refreshInstall();
+  refreshTileStatus();
+  refreshCloudStatus();
+}
+
+function detectScroll() {
+  const bar = $('#topbar');
+  const onScroll = () => bar.classList.toggle('scrolled', window.scrollY > 6);
+  onScroll();
+  if (!detectScroll._bound) {
+    window.addEventListener('scroll', onScroll, { passive: true });
+    detectScroll._bound = true;
+  }
+}
+
+function brandMark() {
+  return '<div class="brand-mark">' + ICON.tree + '</div>';
+}
+function topbarPredios() {
+  return brandMark() +
+    '<div class="titles"><h1>Sistema para el</h1><p>Marqueo forestal · sin conexión - Desarrollado por TVH</p></div>' +
+    '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Ajustes">' + ICON.gear + '</button>';
+}
+function topbarPredio(p) {
+  return '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>' +
+    '<div class="titles"><h1>' + esc(p.nombre) + '</h1><p>' + esc(p.municipio || 'Sin municipio') + ' · ' + p.anualidad + '</p></div>' +
+    '<button class="icon-btn" data-action="edit-predio" data-id="' + p.id + '" aria-label="Editar predio">' + ICON.edit + '</button>';
+}
+function topbarRodal(p, r) {
+  return '<button class="icon-btn ghost" data-action="nav-predio" data-id="' + p.id + '" aria-label="Volver">' + ICON.back + '</button>' +
+    '<div class="titles"><h1>Rodal ' + esc(r.numero) + '</h1><p>' + esc(p.nombre) + ' · ' + esc(r.anualidad || p.anualidad) + ' · ' + fmt(r.superficieHa, 1) + ' ha</p></div>' +
+    '<button class="icon-btn" data-action="edit-rodal" data-id="' + r.id + '" aria-label="Editar rodal">' + ICON.edit + '</button>';
+}
+function topbarSimple(title, sub) {
+  return '<div class="brand-mark">' + ICON.tree + '</div>' +
+    '<div class="titles"><h1>' + esc(title) + '</h1><p>' + esc(sub) + '</p></div>';
+}
+function topbarAutorizacion(a) {
+  return '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>' +
+    '<div class="titles"><h1>Autorización</h1><p>' + esc(a.predio || 'SEMARNAT') + ' · ' + esc(a.vigencia || 'sin vigencia') + '</p></div>' +
+    '<button class="icon-btn" data-action="edit-autorizacion" data-id="' + a.id + '" aria-label="Editar autorización">' + ICON.edit + '</button>';
+}
+
+function renderTabbar() {
+  const active = route.name === 'guia' ? 'guia' : route.name === 'ajustes' ? 'ajustes' : route.name === 'mapa' ? 'mapa' : 'predios';
+  const item = (id, icon, label) =>
+    '<button data-action="nav-' + id + '"' + (active === id ? ' aria-current="page"' : '') + '>' +
+    icon + '<span>' + label + '</span></button>';
+  $('#tabbar').innerHTML =
+    item('predios', ICON.tree, 'Predios') +
+    item('mapa', ICON.map, 'Mapa') +
+    item('guia', ICON.book, 'Guía') +
+    item('ajustes', ICON.gear, 'Ajustes');
+}
+
+function syncFab() {
+  let old = $('#fab');
+  if (old) old.remove();
+  let action = null, label = '';
+  if (route.name === 'predio') { action = 'add-rodal'; label = 'Nuevo rodal'; }
+  if (!action) return;
+  const b = document.createElement('button');
+  b.id = 'fab';
+  b.className = 'fab';
+  b.setAttribute('data-action', action);
+  b.setAttribute('aria-label', label);
+  b.innerHTML = ICON.plus;
+  document.body.appendChild(b);
+}
+
+/* ---------------- vistas principales ---------------- */
+function progressBar(pct, cls = '') {
+  const w = Math.max(0, Math.min(pct * 100, 100));
+  return '<div class="progress ' + cls + '"><i style="width:' + w.toFixed(2) + '%"></i></div>';
+}
+
+function viewPredios() {
+  if (!db.predios.length) {
+    return '<div class="empty" style="margin-top:28px">' +
+      '<div class="empty-ico">' + ICON.tree + '</div>' +
+      '<h3>Empieza tu primer marqueo</h3>' +
+      '<p>Crea un predio, da de alta sus rodales y marca árboles aunque no tengas señal.</p>' +
+      '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Crear predio</button>' +
+      '<button class="btn" data-action="open-qr" style="margin-top:8px">' + ICON.qr + ' Cargar autorización SEMARNAT</button>' +
+      '</div>';
+  }
+
+  const heroP = db.predios.find((p) => p.id === ui.heroPredioId) || db.predios[0];
+  const hp = predioStats(heroP);
+  const hero =
+    '<section class="hero">' +
+      '<div class="hero-top">' +
+        '<div class="hero-label">Avance por predio · ' + esc(heroP.anualidad) + '</div>' +
+        (db.predios.length > 1
+          ? '<select id="hero-predio" class="hero-select" aria-label="Predio del avance">' +
+              db.predios.map((p) => '<option value="' + p.id + '"' + (p.id === heroP.id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>').join('') +
+            '</select>'
+          : '<span class="hero-predio">' + esc(heroP.nombre) + '</span>') +
+      '</div>' +
+      '<div class="hero-row">' +
+        '<div class="hero-main"><strong>' + fmt(hp.vol, 1) + '</strong><span>m³ marcados</span></div>' +
+        '<div class="hero-side"><strong>' + fmt(hp.aut, 0) + '</strong><span>m³ autorizados</span></div>' +
+      '</div>' +
+      progressBar(hp.pct) +
+      '<div class="hero-facts">' +
+        '<span>' + fmt(hp.n) + ' árboles</span>' +
+        '<span>' + (heroP.rodales || []).length + ' rodales · ' + esc(heroP.anualidad) + '</span>' +
+        '<span>' + fmt(hp.pct * 100, 1) + '% del volumen</span>' +
+      '</div>' +
+    '</section>';
+
+  const list = db.predios.map((p) => {
+    const s = predioStats(p);
+    return '<button class="plot-item" data-action="open-predio" data-id="' + p.id + '">' +
+      '<span class="plot-badge">' + esc((p.nombre || 'P').slice(0, 2).toUpperCase()) + '</span>' +
+      '<span class="plot-body">' +
+        '<span class="plot-name">' + esc(p.nombre) + '</span>' +
+        '<span class="plot-meta">' + esc(p.municipio || 'Sin municipio') + ' · ' + p.anualidad + ' · ' + (p.rodales || []).length + ' rodales</span>' +
+      '</span>' +
+      '<span class="plot-stat"><strong>' + fmt(s.vol, 1) + ' <small>m³</small></strong><span>' + fmt(s.pct * 100, 0) + '% de ' + fmt(s.aut, 0) + '</span></span>' +
+      '<span class="chev">' + ICON.chev + '</span>' +
+      '</button>';
+  }).join('');
+
+  return '<div class="section-head" style="margin-top:0;align-items:center"><h2>Predios</h2>' +
+    '<div class="section-side">' +
+      '<span class="hint">' + db.predios.length + ' registrados</span>' +
+      '<button class="section-add" data-action="add-predio" aria-label="Nuevo predio" title="Nuevo predio">' + ICON.plus + '</button>' +
+    '</div></div>' +
+    '<div class="card flush">' + list + '</div>' +
+    '<div style="margin-top:18px">' + authModuleHTML() + '</div>' +
+    '<div style="margin-top:18px">' + hero + '</div>';
+}
+
+function authModuleHTML() {
+  const list = db.autorizaciones || [];
+  const items = list.map((a) => {
+    const p = a.predioId ? getPredio(a.predioId) : null;
+    return '<button class="auth-item" data-action="open-autorizacion" data-id="' + a.id + '">' +
+      '<span class="auth-seal">SEMARNAT</span>' +
+      '<span class="auth-item-body">' +
+        '<strong>' + esc(a.predio || 'Autorización sin predio') + '</strong>' +
+        '<small>' + esc(a.resolutivoId || a.oficio || 'Resolutivo') + ' · ' + (a.anualidades || []).length + ' registros de anualidad · ' + fmt(a.volumenTotalM3, 0) + ' m³</small>' +
+        '<small class="auth-item-link">' + (p ? 'Vinculada a ' + esc(p.nombre) : 'Sin vincular a un predio') + '</small>' +
+      '</span>' +
+      '<span class="chev">' + ICON.chev + '</span>' +
+    '</button>';
+  }).join('');
+
+  return '<section class="card auth-entry">' +
+    '<div class="auth-entry-head">' +
+      '<span class="auth-qr-ico">' + ICON.qr + '</span>' +
+      '<div><strong>Autorización SEMARNAT</strong><span>Carga el oficio desde el QR, el PDF o el texto y llena los campos automáticamente.</span></div>' +
+    '</div>' +
+    '<div class="row-actions">' +
+      '<button class="btn primary" data-action="open-qr">' + ICON.qr + ' Escanear QR del oficio</button>' +
+      '<button class="btn" data-action="open-qr" data-mode="pdf">' + ICON.upload + ' Cargar PDF o texto</button>' +
+    '</div>' +
+    '<p class="micro-help" style="text-align:left;margin:8px 2px 0">El QR de los resolutivos contiene el enlace al PDF oficial. Si no hay internet, descarga el oficio y cárgalo aquí: todo se procesa en el dispositivo.</p>' +
+    (items ? '<div class="auth-list">' + items + '</div>' : '') +
+    '</section>';
+}
+
+function viewPredio(p) {
+  const ps = predioStats(p);
+  const rodales = p.rodales || [];
+  const years = Array.from(new Set([p.anualidad].concat(rodales.map((r) => r.anualidad)).filter(Boolean)))
+    .sort((a, b) => b - a);
+  if (ui.rodalYear && !years.some((y) => String(y) === String(ui.rodalYear))) ui.rodalYear = '';
+  const conGeo = rodales.filter((r) => r.geometria).length;
+  const conMarcas = rodales.filter((r) => (r.marcas || []).length).length;
+  const reportYear = ui.rodalYear || p.anualidad;
+  const auth = authForPredio(p);
+  const authNum = auth ? authAnualidadForYear(auth, reportYear) : null;
+  const authY = auth && authNum ? authYear(auth, authNum) : null;
+
+  const header =
+    '<section class="card predio-head">' +
+      '<div class="kv"><span>Municipio</span><strong>' + esc(p.municipio || '—') + (p.estado ? ', ' + esc(p.estado) : '') + '</strong></div>' +
+      '<div class="kv"><span>Anualidad base</span><strong>' + p.anualidad + '</strong></div>' +
+      '<div class="kv"><span>Superficie del predio</span><strong>' + fmt(p.superficieHa, 1) + ' ha</strong></div>' +
+      '<div class="kv"><span>Rodales</span><strong>' + rodales.length + ' · ' + years.length + ' anualidad' + (years.length === 1 ? '' : 'es') + '</strong></div>' +
+      '<div class="kv"><span>Volumen autorizado</span><strong>' + fmt(ps.aut, 0) + ' m³</strong></div>' +
+      '<div class="kv"><span>Existencias reales</span><strong>' + fmt(ps.exist, 0) + ' m³</strong></div>' +
+      (authY ? '<div class="kv"><span>Autorizado SEMARNAT ' + esc(reportYear) + '</span><strong>' + fmt(authY.total, 0) + ' m³</strong></div>' : '') +
+      '<div class="kv"><span>Volumen marcado</span><strong>' + fmt(ps.vol, 1) + ' m³</strong></div>' +
+      '<div class="kv"><span>Árboles marcados</span><strong>' + fmt(ps.n) + '</strong></div>' +
+    '</section>' +
+    predioAuthCard(p, auth, reportYear, authY) +
+    '<div class="row-actions" style="margin-top:10px">' +
+      '<button class="btn primary" data-action="add-rodal" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo rodal</button>' +
+      '<button class="btn" data-action="map-predio" data-id="' + p.id + '">' + ICON.map + ' Ver mapa</button>' +
+    '</div>' +
+    '<div class="row-actions" style="margin-top:8px">' +
+      '<button class="btn" data-action="import-geo" data-predio="' + p.id + '">' + ICON.upload + ' Importar KML/SHP</button>' +
+      '<button class="btn" data-action="open-informe-anualidad" data-predio="' + p.id + '" data-year="' + esc(reportYear) + '">' + ICON.book + ' Reporte de anualidad ' + esc(reportYear) + '</button>' +
+    '</div>' +
+    '<p class="micro-help" style="text-align:left;margin:8px 2px 0">' +
+      conGeo + ' de ' + rodales.length + ' rodales con geometría · ' + conMarcas + ' con marcas · ' +
+      'el GPS muestra el rodal al entrar en él.' +
+    '</p>';
+
+  const yearOpts = '<option value="">Todas las anualidades</option>' + years.map((y) =>
+    '<option value="' + y + '"' + (String(ui.rodalYear) === String(y) ? ' selected' : '') + '>' + y + '</option>'
+  ).join('');
+  const filters =
+    '<div class="rodal-filters">' +
+      '<label class="search-field"><span aria-hidden="true">' + ICON.search + '</span>' +
+        '<input id="rodal-search" type="search" inputmode="search" placeholder="Buscar rodal por número…" value="' + esc(ui.rodalQuery) + '" aria-label="Buscar rodal"></label>' +
+      '<div class="field-row">' +
+        '<label class="field compact"><span>Anualidad</span><select id="rodal-year">' + yearOpts + '</select></label>' +
+        '<label class="field compact"><span>Estado</span><select id="rodal-status">' +
+          '<option value="all"' + (ui.rodalStatus === 'all' ? ' selected' : '') + '>Todos</option>' +
+          '<option value="con"' + (ui.rodalStatus === 'con' ? ' selected' : '') + '>Con marcas</option>' +
+          '<option value="sin"' + (ui.rodalStatus === 'sin' ? ' selected' : '') + '>Sin marcas</option>' +
+          '<option value="sobre"' + (ui.rodalStatus === 'sobre' ? ' selected' : '') + '>Cupo excedido</option>' +
+        '</select></label>' +
+      '</div>' +
+    '</div>';
+
+  return header +
+    '<div class="section-head" style="margin-top:20px"><h2>Rodales</h2><span class="hint" id="rodal-count">' + rodales.length + '</span></div>' +
+    filters +
+    '<div id="rodal-list">' + rodalRowsHTML(p) + '</div>' +
+    '<div class="section foot-actions">' +
+      '<button class="btn danger block" data-action="del-predio" data-id="' + p.id + '">' + ICON.trash + ' Eliminar predio</button>' +
+    '</div>';
+}
+
+function rodalYearList(p) {
+  return Array.from(new Set([p.anualidad].concat((p.rodales || []).map((r) => r.anualidad)).filter(Boolean)))
+    .sort((a, b) => b - a);
+}
+
+function rodalFiltered(p) {
+  let list = (p.rodales || []).slice();
+  const q = normKey(ui.rodalQuery);
+  if (ui.rodalYear) list = list.filter((r) => String(r.anualidad) === String(ui.rodalYear));
+  if (ui.rodalStatus === 'con') list = list.filter((r) => (r.marcas || []).length > 0);
+  else if (ui.rodalStatus === 'sin') list = list.filter((r) => !(r.marcas || []).length);
+  else if (ui.rodalStatus === 'sobre') list = list.filter((r) => stats(r).sobrepasado);
+  if (q) {
+    list = list.filter((r) => normKey(r.numero).includes(q) || normKey('rodal ' + r.numero).includes(q));
+  }
+  list.sort((a, b) => {
+    if (Number(a.anualidad) !== Number(b.anualidad)) return Number(b.anualidad) - Number(a.anualidad);
+    return String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true });
+  });
+  return list;
+}
+
+function rodalRowsHTML(p) {
+  const list = rodalFiltered(p);
+  const total = (p.rodales || []).length;
+  const count = document.getElementById('rodal-count');
+  if (count) count.textContent = list.length === total ? String(total) : list.length + ' de ' + total;
+
+  if (!list.length) {
+    return '<div class="empty"><h3>' + (total ? 'Sin rodales para este filtro' : 'Sin rodales') + '</h3>' +
+      '<p>' + (total ? 'Cambia la búsqueda, la anualidad o el estado.' : 'Agrega el primer rodal para empezar a marcar.') + '</p>' +
+      (total ? '' : '<button class="btn primary" data-action="add-rodal" data-predio="' + p.id + '">' + ICON.plus + ' Agregar rodal</button>') +
+      '</div>';
+  }
+
+  let out = '';
+  let lastYear = null;
+  for (const r of list) {
+    if (String(r.anualidad) !== String(lastYear)) {
+      lastYear = r.anualidad;
+      if (out) out += '</div>';
+      out += '<div class="rodal-year-head"><h3>' + esc(lastYear) + '</h3><span>' +
+        fmt(list.filter((x) => String(x.anualidad) === String(lastYear)).length) + ' rodales</span></div><div class="card flush">';
+    }
+    const s = stats(r);
+    const mqCount = (r.marqueos || []).length;
+    out += '<button class="plot-item compact" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+      '<span class="plot-badge">' + esc(r.numero) + '</span>' +
+      '<span class="plot-body">' +
+        '<span class="plot-name">Rodal ' + esc(r.numero) + (String(r.anualidad) !== String(p.anualidad) ? ' <small class="year-tag">' + esc(r.anualidad) + '</small>' : '') + '</span>' +
+        '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ aut. · ' + fmt(s.exist, 0) + ' m³ exist. · ' + fmt(r.intensidad, 0) + '% · ' + (mqCount ? mqCount + ' marqueo' + (mqCount === 1 ? '' : 's') : 'sin marqueos') + '</span>' +
+        progressBar(s.pct, s.sobrepasado ? 'over' : '') +
+        '<span class="plot-meta" style="margin-top:5px">' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%) · ' + fmt(s.n) + ' árboles</span>' +
+        (r.validacion && r.validacion.estado !== 'dentro' ? '<span class="plot-meta">' + validacionBadge(r.validacion, true) + '</span>' : '') +
+      '</span>' +
+      '<span class="chev">' + ICON.chev + '</span>' +
+      '</button>';
+  }
+  out += '</div>';
+  return out;
+}
+
+function predioAuthCard(p, auth, reportYear, authY) {
+  if (!auth) {
+    const any = (db.autorizaciones || []).length;
+    return '<section class="card auth-mini" style="margin-top:10px">' +
+      '<div class="auth-mini-row"><span class="auth-qr-ico">' + ICON.qr + '</span>' +
+        '<div><strong>Autorización SEMARNAT</strong><span>' +
+          (any ? 'Hay ' + any + ' autorización' + (any === 1 ? '' : 'es') + ' cargada' + (any === 1 ? '' : 's') + '; vincula la de este predio.' : 'Escanea el QR del oficio para cargar volúmenes, vigencia y condicionantes.') +
+        '</span></div>' +
+      '</div>' +
+      '<div class="row-actions">' +
+        (any ? '<button class="btn" data-action="link-auth" data-predio="' + p.id + '">' + ICON.doc + ' Vincular autorización</button>' : '') +
+        '<button class="btn ' + (any ? '' : 'primary') + '" data-action="open-qr" data-predio="' + p.id + '">' + ICON.qr + ' Escanear QR</button>' +
+      '</div>' +
+    '</section>';
+  }
+  const grupos = db.config.grupos.map((g) => {
+    const v = authY ? num(authY.byGroup[g.id]) : 0;
+    return v > 0 ? '<span class="auth-group"><i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + ' <b>' + fmt(v, 0) + '</b> m³</span>' : '';
+  }).filter(Boolean).join('');
+  return '<section class="card auth-mini linked" style="margin-top:10px">' +
+    '<div class="auth-mini-row"><span class="auth-seal">SEMARNAT</span>' +
+      '<div class="auth-mini-body">' +
+        '<strong>' + esc(auth.resolutivoId || auth.oficio || 'Autorización') + '</strong>' +
+        '<span>Vigencia ' + esc(auth.vigencia || '—') + ' · Turno ' + fmt(auth.turno) + ' años · Ciclo ' + fmt(auth.cicloCorta) + ' años</span>' +
+        (authY ? '<span class="auth-year">Anualidad ' + authY.year + ' · ' + esc(reportYear) + ': <b>' + fmt(authY.total, 0) + ' m³</b> autorizados' + (authY.superficieHa ? ' en ' + fmt(authY.superficieHa, 2) + ' ha' : '') + '</span>' : '') +
+        (grupos ? '<div class="auth-groups">' + grupos + '</div>' : '') +
+      '</div>' +
+    '</div>' +
+    '<div class="row-actions">' +
+      (authGeometry(auth) ? '<button class="btn small" data-action="auth-map" data-id="' + auth.id + '">' + ICON.map + ' Mapa</button>' : '') +
+      (authGeometry(auth) ? '<button class="btn small" data-action="validate-rodales" data-predio="' + p.id + '">' + ICON.check + ' Validar rodales</button>' : '') +
+      '<button class="btn small" data-action="open-autorizacion" data-id="' + auth.id + '">' + ICON.doc + ' Ver autorización</button>' +
+      '<button class="btn small" data-action="download-auth-sql" data-id="' + auth.id + '">' + ICON.down + ' SQL</button>' +
+    '</div>' +
+  '</section>';
+}
+
+function updateRodalList() {
+  if (route.name !== 'predio') return;
+  const p = getPredio(route.id);
+  const wrap = document.getElementById('rodal-list');
+  if (!p || !wrap) return;
+  wrap.innerHTML = rodalRowsHTML(p);
+}
+
+function viewAutorizacion(a) {
+  const p = a.predioId ? getPredio(a.predioId) : null;
+  const years = authYears(a).sort((x, y) => y - x);
+  const now = new Date().getFullYear();
+  const kvRow = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v || '—') + '</b></div>';
+  const areas = a.areasProteccion || {};
+  const geom = authGeometry(a);
+  const geoHa = geom ? authAreaHa(a) : 0;
+  const areaRows = [
+    ['fauna', 'Áreas de protección a fauna'],
+    ['riberena', 'Franjas protectoras de vegetación ribereña'],
+    ['caminos', 'Franjas protectoras de caminos'],
+    ['conservacionSuelo', 'Áreas de conservación al suelo']
+  ].filter(([k]) => num(areas[k]) > 0)
+    .map(([k, lab]) => kvRow(lab, fmt(areas[k], 2) + ' ha')).join('');
+
+  let annualityRows = '';
+  let total = 0;
+  for (const y of years) {
+    const ay = authYear(a, y);
+    total += ay.total;
+    const isNow = Number(y) === now;
+    annualityRows += '<tr class="auth-year-row' + (isNow ? ' current' : '') + '">' +
+      '<td><b>' + y + '</b>' + (isNow ? ' <span class="tag">actual</span>' : '') + '</td>' +
+      '<td>' + esc(ay.inicio || '—') + ' – ' + esc(ay.fin || '—') + '</td>' +
+      '<td class="num">' + (ay.superficieHa ? fmt(ay.superficieHa, 2) : '—') + '</td>' +
+      '<td class="num"><b>' + fmt(ay.total, 0) + '</b></td>' +
+    '</tr>';
+    for (const row of ay.rows) {
+      annualityRows += '<tr class="auth-species-row">' +
+        '<td></td><td>' + esc(row.especie || '—') + '</td>' +
+        '<td class="num">' + (row.superficieHa ? fmt(row.superficieHa, 2) : '—') + '</td>' +
+        '<td class="num">' + fmt(row.volumenM3, 0) + '</td>' +
+      '</tr>';
+    }
+  }
+
+  const especies = (a.especies || []).map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ');
+  const normas = (a.normas || []).map((x) => '<span class="tag norm">' + esc(x) + '</span>').join(' ');
+
+  return '' +
+    '<section class="card auth-hero">' +
+      '<div class="auth-hero-top">' +
+        '<span class="auth-seal big">SEMARNAT</span>' +
+        '<div><h2>' + esc(a.predio || 'Autorización forestal') + '</h2>' +
+          '<p>' + esc(a.resolutivoId || a.oficio || 'Resolutivo') + '</p></div>' +
+      '</div>' +
+      '<div class="auth-hero-grid">' +
+        kvRow('Oficio', a.oficio) +
+        kvRow('Bitácora', a.bitacora) +
+        kvRow('Fecha del oficio', a.fecha || a.fechaOficio) +
+        kvRow('Vigencia', a.vigencia) +
+        kvRow('Municipio', a.municipio) +
+        kvRow('Estado', a.estado) +
+        kvRow('Datum', a.datum) +
+        kvRow('Predio vinculado', p ? p.nombre : 'Sin vincular') +
+      '</div>' +
+      '<div class="row-actions" style="margin-top:10px">' +
+        (p
+          ? '<button class="btn primary" data-action="nav-predio" data-id="' + p.id + '">' + ICON.tree + ' Abrir predio</button>'
+          : '<button class="btn primary" data-action="link-auth-predio" data-id="' + a.id + '">' + ICON.tree + ' Vincular o crear predio</button>') +
+        '<button class="btn" data-action="download-auth-sql" data-id="' + a.id + '">' + ICON.down + ' Descargar SQL</button>' +
+      '</div>' +
+      (a.url ? '<p class="micro-help" style="text-align:left;margin:8px 2px 0">QR: <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.url) + '</a></p>' : '') +
+    '</section>' +
+
+    '<div class="section-head" style="margin-top:18px"><h2>Superficies y volumen</h2><span class="hint">' + fmt(total, 0) + ' m³ en ' + years.length + ' anualidades</span></div>' +
+    '<section class="card">' +
+      '<div class="auth-kv-grid">' +
+        kvRow('Superficie total', fmt(a.superficieTotalHa, 2) + ' ha') +
+        kvRow('Superficie forestal', fmt(a.superficieForestalHa, 2) + ' ha') +
+        kvRow('Superficie a aprovechar', fmt(a.superficieAprovecharHa, 2) + ' ha') +
+        kvRow('Superficie a intervenir', fmt(a.superficieIntervenirHa, 2) + ' ha') +
+        kvRow('Volumen total autorizado', fmt(a.volumenTotalM3, 0) + ' m³') +
+        kvRow('Titular', a.titular) +
+      '</div>' +
+    '</section>' +
+
+    '<div class="section-head" style="margin-top:18px"><h2>Volúmenes por anualidad</h2><span class="hint">Pinus y Quercus</span></div>' +
+    '<section class="card flush auth-table-wrap">' +
+      '<table class="auth-table"><thead><tr><th>Anualidad</th><th>Periodo</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th></tr></thead><tbody>' +
+        (annualityRows || '<tr><td colspan="4">Sin anualidades capturadas</td></tr>') +
+      '</tbody></table>' +
+    '</section>' +
+
+    '<div class="section-head" style="margin-top:18px"><h2>Manejo y marqueo</h2></div>' +
+    '<section class="card">' +
+      '<div class="auth-kv-grid">' +
+        kvRow('Turno', fmt(a.turno) + ' años') +
+        kvRow('Ciclo de corta', fmt(a.cicloCorta) + ' años') +
+        kvRow('Sistema silvícola', a.sistemaSilvicola) +
+        kvRow('Método de manejo', a.metodo) +
+        kvRow('Responsable técnico', a.responsable) +
+        kvRow('Registro forestal', a.registroForestal) +
+        kvRow('Marqueo', [a.martillo, a.monograma].filter(Boolean).join(' · ')) +
+        kvRow('Código de identificación', a.codigoIdentificacion) +
+      '</div>' +
+    '</section>' +
+
+    (especies || normas
+      ? '<div class="section-head" style="margin-top:18px"><h2>Especies y normas</h2></div>' +
+        '<section class="card">' +
+          (especies ? '<div class="auth-tags"><span class="auth-tags-label">Especies</span>' + especies + '</div>' : '') +
+          (normas ? '<div class="auth-tags" style="margin-top:10px"><span class="auth-tags-label">NOM</span>' + normas + '</div>' : '') +
+        '</section>'
+      : '') +
+
+    (areaRows
+      ? '<div class="section-head" style="margin-top:18px"><h2>Áreas segregadas</h2></div>' +
+        '<section class="card"><div class="auth-kv-grid">' + areaRows + '</div></section>'
+      : '') +
+
+    '<div class="section-head" style="margin-top:18px"><h2>Polígono autorizado</h2>' +
+      '<span class="hint">' + (geom ? 'UTM ' + esc(a.zonaUtm || 13) + 'N → WGS84' : 'sin vértices') + '</span></div>' +
+    (geom
+      ? '<section class="card">' +
+          '<div class="auth-kv-grid">' +
+            kvRow('Superficie del polígono', fmt(geoHa, 2) + ' ha') +
+            kvRow('Superficie oficial', a.superficieTotalHa ? fmt(a.superficieTotalHa, 2) + ' ha' : '—') +
+            kvRow('Vértices', String((a.vertices || []).length)) +
+            kvRow('Datum / zona', (a.datum || 'WGS84') + ' · UTM ' + esc(a.zonaUtm || 13) + 'N') +
+          '</div>' +
+          '<div class="row-actions" style="margin-top:10px">' +
+            '<button class="btn primary" data-action="auth-map" data-id="' + a.id + '">' + ICON.map + ' Ver en el mapa</button>' +
+            '<button class="btn" data-action="auth-kml" data-id="' + a.id + '">' + ICON.down + ' Descargar KML</button>' +
+            '<button class="btn" data-action="auth-tiles" data-id="' + a.id + '">' + ICON.sat + ' Mapas del área</button>' +
+          '</div>' +
+        '</section>'
+      : '<section class="card"><p class="hint-text">El oficio no contiene vértices legibles. Puedes capturarlos al editar la autorización o importar el polígono como rodal.</p></section>') +
+
+    '<div class="section-head" style="margin-top:18px"><h2>Origen y trazabilidad</h2></div>' +
+    '<section class="card">' +
+      '<div class="auth-kv-grid">' +
+        kvRow('Origen', a.origen === 'qr' ? 'QR del oficio' : a.origen === 'pdf' ? 'PDF del oficio' : a.origen === 'texto' ? 'Texto pegado' : 'Captura manual') +
+        kvRow('Resolutivo', a.resolutivoId) +
+        kvRow('Fecha de carga', a.fechaCarga || a.creado) +
+        kvRow('Vértices', String((a.vertices || []).length)) +
+      '</div>' +
+      (a.observaciones ? '<p class="hint-text" style="margin:10px 0 0">' + esc(a.observaciones) + '</p>' : '') +
+    '</section>' +
+
+    '<div class="row-actions" style="margin-top:14px">' +
+      '<button class="btn" data-action="edit-autorizacion" data-id="' + a.id + '">' + ICON.edit + ' Editar datos</button>' +
+      '<button class="btn danger" data-action="delete-autorizacion" data-id="' + a.id + '">' + ICON.trash + ' Eliminar</button>' +
+    '</div>' +
+
+    (a.texto
+      ? '<details class="card auth-fulltext" style="margin-top:14px"><summary>Texto completo del oficio</summary><pre>' + esc(a.texto) + '</pre></details>'
+      : '');
+}
+
+function viewRodal(p, r) {
+  const scope = ui.verTodos ? null : (r.activoMarqueo || null);
+  const s = stats(r, scope);
+  const tabs = [
+    ['marqueo', 'Marqueo'],
+    ['resumen', 'Resumen'],
+    ['marqueos', 'Marqueos'],
+    ['fauna', 'Fauna']
+  ].map(([id, label]) =>
+    '<button role="tab" data-action="tab" data-tab="' + id + '" aria-selected="' + (ui.tab === id) + '">' + label + '</button>'
+  ).join('');
+
+  let body = '';
+  if (ui.tab === 'marqueo') body = tabMarqueo(p, r, s);
+  else if (ui.tab === 'resumen') body = tabResumen(p, r, s);
+  else if (ui.tab === 'marqueos') body = tabMarqueos(p, r);
+  else body = tabFauna(p, r, s);
+
+  return '<div class="segmented four" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) + body;
+}
+
+/* Barra de contexto del marqueo parcial activo. */
+function marqueoBar(p, r) {
+  const mqs = r.marqueos || [];
+  const active = marqueoById(r, r.activoMarqueo);
+  const all = stats(r);
+  const opts = ['<option value="">Todo el rodal · ' + fmt(all.n) + ' marcas · ' + fmt(all.vol, 2) + ' m³</option>']
+    .concat(mqs.map((m) => {
+      const st = stats(r, m.id);
+      const sel = (!ui.verTodos && m.id === r.activoMarqueo) ? ' selected' : '';
+      return '<option value="' + esc(m.id) + '"' + sel + '>' + esc(m.nombre) + ' · ' + fmt(st.n) + ' marcas · ' + fmt(st.vol, 2) + ' m³' + (m.estado === 'cerrado' ? ' · cerrado' : '') + '</option>';
+    })).join('');
+
+  const label = ui.verTodos ? 'Viendo todo el rodal' : (active ? 'Marqueo activo' : 'Sin marqueo parcial');
+  return '<section class="mq-bar' + (ui.verTodos ? ' all' : '') + '">' +
+    '<div class="mq-bar-head">' +
+      '<span class="mq-label">' + esc(label) + '</span>' +
+      '<div class="mq-actions">' +
+        '<button class="link-btn" data-action="add-marqueo" data-predio="' + p.id + '" data-id="' + r.id + '">+ Nuevo marqueo</button>' +
+        '<button class="link-btn" data-action="tab" data-tab="marqueos">Gestionar</button>' +
+      '</div>' +
+    '</div>' +
+    '<select id="mq-select" class="mq-select" aria-label="Elegir marqueo parcial">' + opts + '</select>' +
+    (active && !ui.verTodos
+      ? '<div class="mq-meta"><span class="tag ' + (active.estado === 'cerrado' ? 'tag-closed' : 'tag-open') + '">' + (active.estado === 'cerrado' ? 'Cerrado' : 'En captura') + '</span>' +
+        (active.folio ? '<span class="micro-help">Folio ' + esc(active.folio) + '</span>' : '') +
+        '<span class="micro-help">' + fmt(stats(r, active.id).n) + ' de ' + fmt(all.totalN) + ' marcas del rodal</span></div>'
+      : '') +
+    '</section>';
+}
+
+/* ---------------- marqueo ---------------- */
+function tabMarqueo(p, r, s) {
+  const cfg = db.config;
+  const grupo = cfg.grupos.find((g) => g.id === ui.grupo) || cfg.grupos[0];
+
+  const chips = cfg.grupos.map((g) => {
+    const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0 };
+    const disabled = st.aut === 0;
+    return '<button class="chip' + (g.id === grupo.id ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + g.color + '" data-action="grupo" data-id="' + g.id + '">' +
+      '<i></i>' + esc(g.nombre) +
+      (st.aut > 0 ? '<b>' + fmt(st.vol, 1) + '/' + fmt(st.aut, 0) + '</b>' : '<b>sin cupo</b>') +
+      '</button>';
+  }).join('');
+
+  const diamBtns = cfg.diametros.map((d) =>
+    '<button class="cat' + (ui.diam === d ? ' on' : '') + '" data-action="diam" data-v="' + d + '">' + d + '<small>cm</small></button>'
+  ).join('');
+
+  const altBtns = cfg.alturas.map((h) => {
+    const v = ui.diam ? volOf(ui.diam, h, grupo.coef) : 0;
+    return '<button class="cat' + (ui.diam ? '' : ' off') + '" data-action="altura" data-id="' + r.id + '" data-predio="' + p.id + '" data-v="' + h + '"' + (ui.diam ? '' : ' disabled') + '>' +
+      h + '<small>m</small>' + (ui.diam ? '<em>' + fmt(v, 3) + ' m³</em>' : '') + '</button>';
+  }).join('');
+
+  const pctTxt = s.aut > 0 ? fmt(s.pct * 100, 1) + '%' : '—';
+  const gha = r.geometria ? round(areaHa(r.geometria), 2) : 0;
+  const geoHTML =
+    '<div class="geo-strip">' +
+      '<span class="geo-ico">' + ICON.map + '</span>' +
+      '<span class="geo-info"><b>' + (r.geometria ? 'Rodal georreferenciado' : 'Sin geometría') + '</b>' +
+        '<span>' + (r.geometria ? fmt(gha, 1) + ' ha · GPS y satélite disponibles' : 'Ubica el polígono para usar GPS y mapa satelital') + '</span>' +
+      '</span>' +
+      '<button class="btn small" data-action="map-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.map + (r.geometria ? ' Mapa' : ' Ubicar') + '</button>' +
+    '</div>';
+
+  return '' +
+    '<section class="mark-panel' + (s.sobrepasado ? ' over' : '') + '">' +
+      '<div class="mark-top">' +
+        '<div><span class="label">Marcado</span><strong class="big">' + fmt(s.vol, 2) + '<small> m³</small></strong></div>' +
+        '<div class="right"><span class="label">Autorizado</span><strong class="med">' + fmt(s.aut, 0) + '<small> m³</small></strong></div>' +
+      '</div>' +
+      progressBar(s.pct, s.sobrepasado ? 'over' : '') +
+      '<div class="mark-facts">' +
+        '<span><b>' + pctTxt + '</b> del volumen</span>' +
+        '<span><b>' + fmt(s.n) + '</b> árboles</span>' +
+        '<span><b>' + fmt(s.intAplicada, 1) + '%</b> intensidad aplicada</span>' +
+      '</div>' +
+    '</section>' +
+    geoHTML +
+
+    '<div class="section-head"><h2>Grupo de especie</h2><span class="hint">Cupo por grupo</span></div>' +
+    '<div class="chips">' + chips + '</div>' +
+
+    '<div class="mark-steps">' +
+      '<div class="mark-step">' +
+        '<div class="step-head"><span class="step-num">1</span><span class="step-title">Categoría diamétrica</span>' +
+          (ui.diam ? '<button class="link-btn" data-action="reset-diam">Cancelar</button>' : '<span class="step-hint">Toca el DAP del árbol</span>') +
+        '</div>' +
+        '<div class="cat-grid diam">' + diamBtns + '</div>' +
+      '</div>' +
+      '<div class="mark-step' + (ui.diam ? '' : ' waiting') + '">' +
+        '<div class="step-head"><span class="step-num">2</span><span class="step-title">Categoría de altura</span>' +
+          (ui.diam ? '<span class="step-hint">Se marca al tocar</span>' : '<span class="step-hint">Primero el diámetro</span>') +
+        '</div>' +
+        '<div class="cat-grid alt">' + altBtns + '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="mark-actions">' +
+      '<button class="btn" data-action="undo" data-id="' + r.id + '" data-predio="' + p.id + '"' + (s.n ? '' : ' disabled') + '>' + ICON.undo + ' Revertir último</button>' +
+      '<button class="btn" data-action="tab" data-tab="resumen">' + ICON.layers + ' Ver informe</button>' +
+    '</div>' +
+
+    '<p class="micro-help">' + (ui.diam
+      ? 'Diámetro ' + (ui.diam) + ' cm · elige la altura para registrar el árbol.'
+      : 'Elige el grupo, luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
+}
+
+/* ---------------- resumen ---------------- */
+function tabResumen(p, r, s) {
+  const cfg = db.config;
+  const active = !ui.verTodos ? marqueoById(r, r.activoMarqueo) : null;
+  const scopeName = active ? active.nombre : 'Todo el rodal';
+  const maxD = Math.max(1, ...cfg.diametros.map((d) => (s.byDiam[d] || {}).n || 0));
+  const chart = cfg.diametros.map((d) => {
+    const st = s.byDiam[d] || { n: 0, vol: 0 };
+    const h = st.n ? Math.max(4, (st.n / maxD) * 100) : 0;
+    return '<div class="bar-col" title="' + d + ' cm: ' + st.n + ' árboles, ' + fmt(st.vol, 2) + ' m³">' +
+      '<div class="bar' + (st.n ? '' : ' zero') + '" style="height:' + h + '%">' + (st.n ? '<span class="bar-count">' + st.n + '</span>' : '') + '</div>' +
+      '<span class="bar-label">' + d + '</span></div>';
+  }).join('');
+
+  const filas = cfg.diametros.map((d) => {
+    const st = s.byDiam[d] || { n: 0, vol: 0 };
+    if (!st.n) return '';
+    return '<tr><th>' + d + ' cm</th><td>' + st.n + '</td><td>' + fmt(st.vol, 2) + '</td><td>' + fmt((st.vol / (s.vol || 1)) * 100, 1) + '%</td></tr>';
+  }).join('') || '<tr><td colspan="4" class="empty-cell">Sin árboles marcados</td></tr>';
+
+  const grupos = cfg.grupos.map((g) => {
+    const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0, exi: 0 };
+    return '<div class="kv"><span><i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + '</span>' +
+      '<strong>' + fmt(st.vol, 2) + ' m³ · ' + st.n + ' árb.</strong>' +
+      '<small class="group-sub">Autorizado ' + fmt(st.aut, 0) + ' m³ · Existencias ' + fmt(st.exi, 0) + ' m³</small></div>';
+  }).join('');
+
+  const productos = cfg.productos.map((pr) => {
+    const st = s.byProd[pr.nombre] || { n: 0, vol: 0 };
+    return '<div class="kv"><span>' + esc(pr.nombre) + ' <small>(' + pr.min + '–' + (pr.max > 1000 ? '+' : pr.max) + ' cm)</small></span>' +
+      '<strong>' + fmt(st.vol, 2) + ' m³</strong></div>';
+  }).join('');
+
+  const matrixHead = '<tr><th class="corner">Ø \\ h</th>' + cfg.alturas.map((h) => '<th>' + h + '</th>').join('') + '<th class="tot">Total</th></tr>';
+  const matrixBody = cfg.diametros.map((d) => {
+    const cells = cfg.alturas.map((h) => {
+      const n = s.byCell[d + '|' + h] || 0;
+      return '<td class="' + (n ? 'on' : '') + '">' + (n || '') + '</td>';
+    }).join('');
+    const tot = cfg.alturas.reduce((a, h) => a + (s.byCell[d + '|' + h] || 0), 0);
+    return '<tr><th>' + d + '</th>' + cells + '<td class="tot">' + (tot || '') + '</td></tr>';
+  }).join('');
+
+  return '' +
+    '<div class="metric-grid">' +
+      '<div class="metric accent"><div class="label">Volumen marcado</div><div class="value">' + fmt(s.vol, 2) + '<small>m³</small></div><div class="sub">' + fmt(s.pct * 100, 1) + '% de ' + fmt(s.aut, 1) + ' m³</div></div>' +
+      '<div class="metric"><div class="label">Árboles</div><div class="value">' + fmt(s.n) + '</div><div class="sub">' + fmt(s.nHa, 1) + ' por ha</div></div>' +
+      '<div class="metric"><div class="label">Existencias reales</div><div class="value">' + fmt(s.exist, 0) + '<small>m³</small></div><div class="sub">inventario en pie</div></div>' +
+      '<div class="metric"><div class="label">Área basal</div><div class="value">' + fmt(s.abHa, 2) + '<small>m²/ha</small></div><div class="sub">removida</div></div>' +
+      '<div class="metric"><div class="label">Intensidad</div><div class="value">' + fmt(s.intAplicada, 1) + '<small>%</small></div><div class="sub">autorizada ' + fmt(r.intensidad, 0) + '%</div></div>' +
+    '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Distribución diamétrica</h2><span class="hint">n.º de árboles</span></div>' +
+    '<div class="card"><div class="chart">' + chart + '</div></div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Por categoría</h2><span class="hint">volumen</span></div>' +
+    '<div class="card flush"><table class="table">' +
+      '<thead><tr><th>Ø</th><th>Árboles</th><th>m³</th><th>%</th></tr></thead>' +
+      '<tbody>' + filas + '</tbody>' +
+    '</table></div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Por grupo</h2><span class="hint">marcado / autorizado</span></div>' +
+    '<div class="card">' + grupos + '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Distribución por producto</h2><span class="hint">estimada por Ø</span></div>' +
+    '<div class="card">' + productos + '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Matriz Ø × altura</h2><span class="hint">n.º de árboles</span></div>' +
+    '<div class="card flush table-wrap"><table class="table matrix"><thead>' + matrixHead + '</thead><tbody>' + matrixBody + '</tbody></table></div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Informe de marqueo</h2><span class="hint">' + esc(scopeName) + '</span></div>' +
+    '<div class="card">' +
+      '<div class="kv"><span>Predio</span><strong>' + esc(p.nombre) + '</strong></div>' +
+      '<div class="kv"><span>Rodal</span><strong>' + esc(r.numero) + ' · ' + fmt(r.superficieHa, 1) + ' ha</strong></div>' +
+      '<div class="kv"><span>Marqueo</span><strong>' + esc(scopeName) + (active && active.folio ? ' · ' + esc(active.folio) : '') + '</strong></div>' +
+      '<div class="kv"><span>Volumen marcado</span><strong>' + fmt(s.vol, 3) + ' m³</strong></div>' +
+      '<div class="kv"><span>Existencias reales</span><strong>' + fmt(s.exist, 0) + ' m³' + (s.exist ? ' · ' + fmt(s.vol / s.exist * 100, 1) + '% marcado' : '') + '</strong></div>' +
+      '<div class="kv"><span>Intensidad aplicada</span><strong>' + fmt(s.intAplicada, 1) + ' %</strong></div>' +
+      '<div class="kv"><span>Georreferencia</span><strong>' + (r.geometria ? 'Sí · ' + fmt(areaHa(r.geometria), 2) + ' ha' : 'Sin polígono') + '</strong></div>' +
+      '<div class="row-actions" style="margin-top:14px">' +
+        '<button class="btn primary block" data-action="open-informe" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (active ? active.id : '') + '">' + ICON.book + ' Informe SEMARNAT / MRV</button>' +
+      '</div>' +
+      '<div class="row-actions" style="margin-top:10px">' +
+        '<button class="btn" data-action="map-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.map + ' Ver en mapa</button>' +
+        '<button class="btn" data-action="export-csv" data-marqueo="' + (active ? active.id : '') + '">' + ICON.down + ' CSV de árboles</button>' +
+      '</div>' +
+      '<div class="row-actions" style="margin-top:10px">' +
+        '<button class="btn" data-action="export-geojson" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.down + ' GeoJSON</button>' +
+        '<button class="btn" data-action="export-json">' + ICON.down + ' Respaldo</button>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="section foot-actions">' +
+      '<button class="btn danger block" data-action="del-rodal" data-id="' + r.id + '">' + ICON.trash + ' Eliminar rodal</button>' +
+    '</div>';
+}
+
+/* ---------------- marqueos parciales ---------------- */
+function tabMarqueos(p, r) {
+  const mqs = (r.marqueos || []).slice().sort((a, b) => new Date(b.fecha || b.creado) - new Date(a.fecha || a.creado));
+  const total = stats(r);
+  const activo = marqueoById(r, r.activoMarqueo);
+
+  const resumen =
+    '<div class="metric-grid three">' +
+      '<div class="metric"><div class="label">Marqueos</div><div class="value">' + mqs.length + '</div><div class="sub">parciales</div></div>' +
+      '<div class="metric"><div class="label">Árboles</div><div class="value">' + fmt(total.n) + '</div><div class="sub">en el rodal</div></div>' +
+      '<div class="metric"><div class="label">Volumen</div><div class="value">' + fmt(total.vol, 2) + '<small>m³</small></div><div class="sub">' + fmt(total.pct * 100, 1) + '% autorizado</div></div>' +
+    '</div>';
+
+  const cards = mqs.map((mq) => {
+    const st = stats(r, mq.id);
+    const isActive = mq.id === r.activoMarqueo && !ui.verTodos;
+    return '<div class="mq-card' + (isActive ? ' on' : '') + '">' +
+      '<div class="mq-card-top">' +
+        '<div>' +
+          '<div class="mq-card-name">' + esc(mq.nombre) + '</div>' +
+          '<div class="mq-card-sub">' + (mq.folio ? 'Folio ' + esc(mq.folio) + ' · ' : '') + fechaCorta(mq.fecha) + '</div>' +
+        '</div>' +
+        '<span class="tag ' + (mq.estado === 'cerrado' ? 'tag-closed' : 'tag-open') + '">' + (mq.estado === 'cerrado' ? 'Cerrado' : 'En captura') + '</span>' +
+      '</div>' +
+      '<div class="mq-card-stats">' +
+        '<span><b>' + fmt(st.n) + '</b> árboles</span>' +
+        '<span><b>' + fmt(st.vol, 2) + '</b> m³</span>' +
+        '<span><b>' + fmt(st.pct * 100, 1) + '%</b> del cupo</span>' +
+      '</div>' +
+      progressBar(st.pct, st.sobrepasado ? 'over' : '') +
+      (mq.nota ? '<p class="mq-note">' + esc(mq.nota) + '</p>' : '') +
+      '<div class="mq-card-actions">' +
+        (isActive
+          ? '<span class="tag tag-active">Activo</span>'
+          : '<button class="btn small" data-action="activate-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">Usar para captura</button>') +
+        '<button class="btn small primary" data-action="open-informe" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">' + ICON.book + ' Informe</button>' +
+        '<button class="btn small" data-action="edit-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">Editar</button>' +
+        '<button class="btn small" data-action="toggle-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">' + (mq.estado === 'cerrado' ? 'Reabrir' : 'Cerrar') + '</button>' +
+        '<button class="icon-btn ghost sm" data-action="del-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '" aria-label="Eliminar marqueo">' + ICON.trash + '</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  return resumen +
+    '<div class="section-head" style="margin-top:20px"><h2>Marqueos parciales</h2><span class="hint">' + (activo ? 'activo: ' + esc(activo.nombre) : 'sin marqueo activo') + '</span></div>' +
+    (mqs.length
+      ? '<div class="mq-list">' + cards + '</div>'
+      : '<div class="empty"><h3>Sin marqueos parciales</h3><p>Crea un marqueo para separar campañas, brigadas o fechas dentro del mismo rodal.</p><button class="btn primary" data-action="add-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.plus + ' Crear marqueo</button></div>') +
+    '<div class="row-actions" style="margin-top:12px">' +
+      '<button class="btn" data-action="add-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo marqueo parcial</button>' +
+      '<button class="btn" data-action="open-informe" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="">' + ICON.book + ' Informe de todo el rodal</button>' +
+    '</div>' +
+    '<p class="micro-help">Cada marqueo parcial tiene su propio nombre, folio, fechas y reporte. El volumen autorizado del rodal se comparte entre todos los marqueos.</p>';
+}
+
+/* ---------------- fauna ---------------- */
+const FAUNA_GRUPOS = { ave: 'Ave', mamifero: 'Mamífero', reptil: 'Reptil' };
+
+function tabFauna(p, r, s) {
+  const lista = (r.fauna || []).slice().sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  const counts = { ave: 0, mamifero: 0, reptil: 0 };
+  lista.forEach((f) => counts[f.grupo] = (counts[f.grupo] || 0) + 1);
+
+  const items = lista.map((f) =>
+    '<div class="fauna-row">' +
+      '<span class="fauna-ico ' + f.grupo + '">' + (f.grupo === 'ave' ? '🐦' : f.grupo === 'reptil' ? '🦎' : '🦌') + '</span>' +
+      '<span class="fauna-body">' +
+        '<span class="fauna-name">' + esc(f.especie) + '</span>' +
+        '<span class="fauna-meta">' + FAUNA_GRUPOS[f.grupo] + ' · ' + (f.tipo === 'indicio' ? 'Indicio' : 'Avistamiento') + ' · ' + fechaCorta(f.fecha) + (f.nota ? ' · ' + esc(f.nota) : '') + '</span>' +
+      '</span>' +
+      '<button class="icon-btn ghost sm" data-action="del-fauna" data-id="' + f.id + '" aria-label="Eliminar registro">' + ICON.trash + '</button>' +
+    '</div>'
+  ).join('') || '<div class="empty-cell" style="padding:22px">Aún no hay registros de fauna en este rodal.</div>';
+
+  return '' +
+    '<div class="metric-grid three">' +
+      '<div class="metric"><div class="label">Aves</div><div class="value">' + counts.ave + '</div></div>' +
+      '<div class="metric"><div class="label">Mamíferos</div><div class="value">' + counts.mamifero + '</div></div>' +
+      '<div class="metric"><div class="label">Reptiles</div><div class="value">' + counts.reptil + '</div></div>' +
+    '</div>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Registros</h2><span class="hint">' + lista.length + '</span></div>' +
+    '<div class="card flush">' + items + '</div>' +
+    '<div class="section"><button class="btn primary block" data-action="add-fauna">' + ICON.paw + ' Registrar avistamiento o indicio</button></div>' +
+    '<p class="micro-help">El registro de fauna aprovecha el recorrido del marqueo: aves, mamíferos y reptiles, con fecha y rodal.</p>';
+}
+
+/* ---------------- guía ---------------- */
+function viewGuia() {
+  return '' +
+    '<div class="card guide">' +
+      '<h3>¿Qué es el marqueo forestal?</h3>' +
+      '<p>Es la aplicación en campo de los tratamientos silvícolas: se señala con pintura, martillo u otra marca el arbolado que se cortará para aprovechamiento, saneamiento o comercialización.</p>' +
+      '<p>El sistema reproduce el flujo de <strong>SiMarFor</strong>: se autoriza un volumen por rodal y por grupo de especie, y en campo se marca cada árbol por su categoría diamétrica y de altura; el volumen se calcula y se acumula al instante.</p>' +
+
+      '<h3>Flujo de trabajo</h3>' +
+      '<ul>' +
+        '<li><strong>Predio</strong> → anualidad, superficie y rodales.</li>' +
+        '<li><strong>Rodal</strong> → polígono en el mapa, volumen autorizado por grupo (pino, otras coníferas, hojosas) e intensidad de corta.</li>' +
+        '<li><strong>Marqueo</strong> → elige grupo, categoría diamétrica (cm) y categoría de altura (m).</li>' +
+        '<li><strong>Control</strong> → volumen marcado vs. autorizado, intensidad aplicada y avance del rodal.</li>' +
+        '<li><strong>Informe</strong> → relación de marqueo, distribución diamétrica y por producto.</li>' +
+      '</ul>' +
+
+      '<h3>Módulo geográfico y GPS</h3>' +
+      '<ul>' +
+        '<li><strong>Importa</strong> KML, KMZ o shapefile con los polígonos de los rodales y sus volúmenes autorizados.</li>' +
+        '<li>Si el archivo trae columnas como <em>volumen</em>, <em>pino</em>, <em>otras</em> u <em>hojosas</em>, la app las detecta; también puedes ajustar el volumen antes de importar.</li>' +
+        '<li><strong>GPS del teléfono</strong>: al entrar al polígono, la app muestra el rodal, su volumen autorizado y su avance. Funciona sin datos móviles.</li>' +
+        '<li><strong>Satélite sin conexión</strong>: descarga las imágenes de la zona desde el módulo Mapa → “Descargar zona”. Los predios de ejemplo ya incluyen su mosaico.</li>' +
+        '<li>Si un rodal no tiene polígono, usa <strong>Ubicar</strong> y dibújalo tocando el mapa.</li>' +
+      '</ul>' +
+
+      '<h3>Cómo se calcula el volumen</h3>' +
+      '<div class="formula">V = (π / 4) · (D / 100)² · H · f</div>' +
+      '<p>D en cm, H en metros y <em>f</em> el coeficiente mórfico del grupo. Con D = 30 cm, H = 15 m y f = 0.50 resultan ≈ 0.530 m³ por árbol, el orden de magnitud del ejemplo del video.</p>' +
+      '<p>En una operación real se sustituye por la <strong>tabla de volumen</strong> del género, que se carga desde el sistema central. Aquí el coeficiente por grupo cumple ese papel y es editable.</p>' +
+
+      '<h3>Categorías y superficies</h3>' +
+      '<ul>' +
+        '<li>Las categorías son configurables (paso de 5 cm y alturas de 5 m por defecto).</li>' +
+        '<li>La superficie del rodal se toma del polígono importado; si el archivo trae un campo de superficie, se respeta ese valor.</li>' +
+        '<li>Cada marca guarda grupo, Ø, altura, volumen, marcador y fecha: la base sirve para auditoría y para el informe anual.</li>' +
+      '</ul>' +
+
+      '<h3>Buenas prácticas en campo</h3>' +
+      '<ul>' +
+        '<li>Mide el DAP a 1.30 m sobre el terreno; usa categorías constantes en todo el rodal.</li>' +
+        '<li>Verifica el cupo del grupo antes de marcar; el sistema avisa si te excedes.</li>' +
+        '<li>Si te equivocas, usa <strong>Revertir</strong>: toda marca es reversible.</li>' +
+        '<li>Activa el GPS al entrar al rodal y confirma que el polígono coincide con el terreno.</li>' +
+        '<li>La app funciona sin señal; exporta el respaldo y las imágenes al volver a la oficina.</li>' +
+      '</ul>' +
+    '</div>' +
+    '<div class="card credit">' +
+      '<div class="credit-title">Fuente del flujo</div>' +
+      '<p>“El SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal” — Academia Nacional de Ciencias Forestales.</p>' +
+      '<a class="btn small" href="https://youtu.be/cwfifr8s7Gw" target="_blank" rel="noopener">Ver video en YouTube</a>' +
+    '</div>';
+}
+
+/* ---------------- ajustes ---------------- */
+function viewAjustes() {
+  const cfg = db.config;
+  const grupos = cfg.grupos.map((g) =>
+    '<label class="field coef-row"><span><i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + '</span>' +
+      '<input type="number" step="0.01" min="0.2" max="0.8" value="' + g.coef + '" data-coef="' + g.id + '" inputmode="decimal">' +
+    '</label>'
+  ).join('');
+
+  return '' +
+    '<div class="section-head"><h2>Categorías de marqueo</h2><span class="hint">separadas por coma</span></div>' +
+    '<div class="card">' +
+      '<label class="field"><span>Diámetros (cm)</span><input value="' + cfg.diametros.join(', ') + '" data-cfg="diametros" inputmode="numeric"></label>' +
+      '<label class="field" style="margin-bottom:0"><span>Alturas (m)</span><input value="' + cfg.alturas.join(', ') + '" data-cfg="alturas" inputmode="numeric"></label>' +
+    '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Coeficiente mórfico</h2><span class="hint">volumen por grupo</span></div>' +
+    '<div class="card">' + grupos + '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Datos</h2><span class="hint">' + db.predios.length + ' predios</span></div>' +
+    '<div class="card">' +
+      '<div class="row-actions">' +
+        '<button class="btn" data-action="export-all-json">' + ICON.down + ' Respaldo JSON</button>' +
+        '<button class="btn" data-action="export-all-csv">' + ICON.down + ' Todo en CSV</button>' +
+      '</div>' +
+      '<div class="row-actions" style="margin-top:10px">' +
+        '<button class="btn" data-action="import-json">' + ICON.up + ' Importar respaldo</button>' +
+        '<button class="btn danger" data-action="reset-demo">Restablecer demo</button>' +
+      '</div>' +
+      '<input type="file" id="import-file" accept="application/json,.json" hidden>' +
+    '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (cloudSignedIn() ? 'conectada' : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
+    cloudSettingsCard() +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Mapa sin conexión</h2><span class="hint" id="tile-status">calculando…</span></div>' +
+    '<div class="card">' +
+      '<p class="hint-text" style="margin:0 0 10px">Las imágenes satelitales se guardan en este dispositivo. Descarga la zona de tus predios antes de salir a campo; luego el mapa y el GPS funcionan sin señal.</p>' +
+      '<div class="row-actions">' +
+        '<button class="btn" data-action="download-all-tiles">' + ICON.down + ' Descargar mapas</button>' +
+        '<button class="btn" data-action="clear-tiles">' + ICON.trash + ' Borrar mapas</button>' +
+      '</div>' +
+      '<p class="micro-help" style="text-align:left;margin:10px 0 0">Imágenes © Esri, Maxar, Earthstar Geographics. Uso sujeto a los términos del proveedor; para producción usa una fuente licenciada.</p>' +
+    '</div>' +
+
+    '<div class="section-head" style="margin-top:20px"><h2>Aplicación</h2></div>' +
+    '<div class="card">' +
+      '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
+      '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
+      '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.1</strong></div>' +
+      '<div id="install-wrap" style="margin-top:12px"></div>' +
+    '</div>' +
+
+    '<div class="card credit" style="margin-top:20px">' +
+      '<div class="credit-title">Sobre esta app</div>' +
+      '<p>Adaptación web independiente del flujo de marqueo presentado en el video “El SiMarFor” (Academia Nacional de Ciencias Forestales). No es el software oficial SiMarFor.</p>' +
+      '<a class="btn small" href="https://youtu.be/cwfifr8s7Gw" target="_blank" rel="noopener">Ver el video</a>' +
+    '</div>' +
+    '<p class="footnote">Hecho para campo: sin señal, con guantes y a pleno sol.</p>';
+}
+
+function cloudSettingsCard() {
+  const c = cloudCfg;
+  const last = c.lastSync
+    ? 'Última subida: ' + fechaCorta(c.lastSync) + ' ' + new Date(c.lastSync).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+    : 'Aún no se ha subido nada desde este dispositivo.';
+  return '<div class="card">' +
+    '<p class="hint-text" style="margin:0 0 12px">Opcional. Guarda una copia del estado en tu proyecto de Supabase para respaldo o trabajo en equipo. La app sigue funcionando sin conexión aunque la nube no esté configurada.</p>' +
+    '<label class="field"><span>URL del proyecto</span><input id="cloud-url" data-cloud="url" inputmode="url" placeholder="https://xxxx.supabase.co" value="' + esc(c.url) + '"></label>' +
+    '<label class="field"><span>Clave anon (pública)</span><input id="cloud-key" data-cloud="key" type="password" autocomplete="off" placeholder="eyJhbGciOi…" value="' + esc(c.key) + '"></label>' +
+    '<label class="field"><span>Espacio de trabajo</span><input id="cloud-workspace" data-cloud="workspace" placeholder="principal" value="' + esc(c.workspace) + '"></label>' +
+    '<div class="field-row">' +
+      '<label class="field"><span>Correo</span><input id="cloud-email" data-cloud="email" type="email" autocomplete="username" placeholder="campo@ejemplo.mx" value="' + esc(c.email) + '"></label>' +
+      '<label class="field"><span>Contraseña</span><input id="cloud-pass" type="password" autocomplete="current-password" placeholder="••••••••"></label>' +
+    '</div>' +
+    '<div class="row-actions" style="margin-top:10px">' +
+      (cloudSignedIn()
+        ? '<button class="btn" data-action="cloud-signout">Cerrar sesión</button>'
+        : '<button class="btn primary" data-action="cloud-signin">Iniciar sesión</button>') +
+      '<button class="btn" data-action="cloud-test">Probar conexión</button>' +
+    '</div>' +
+    '<label class="check-row"><input type="checkbox" id="cloud-auto" data-cloud="auto"' + (c.auto ? ' checked' : '') + '> Sincronizar automáticamente al guardar</label>' +
+    '<div class="row-actions" style="margin-top:2px">' +
+      '<button class="btn" data-action="cloud-push"' + (cloudSignedIn() ? '' : ' disabled') + '>' + ICON.up + ' Subir a la nube</button>' +
+      '<button class="btn" data-action="cloud-pull"' + (cloudSignedIn() ? '' : ' disabled') + '>' + ICON.down + ' Bajar de la nube</button>' +
+    '</div>' +
+    '<p class="micro-help" id="cloud-last" style="text-align:left;margin:10px 0 0">' + esc(last) + '</p>' +
+  '</div>';
+}
+
+/* ---------------- hojas (sheets) ---------------- */
+let sheetOpen = false;
+
+function openSheet(html) {
+  const sheet = $('#sheet');
+  const back = $('#backdrop');
+  sheet.innerHTML = '<div class="grabber"></div>' + html;
+  sheet.hidden = false;
+  back.hidden = false;
+  requestAnimationFrame(() => {
+    sheet.classList.add('open');
+    back.classList.add('open');
+  });
+  sheetOpen = true;
+  const first = sheet.querySelector('input:not([type=hidden]):not([type=file]), select, textarea, button.primary');
+  if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 120);
+}
+
+function closeSheet() {
+  const sheet = $('#sheet');
+  const back = $('#backdrop');
+  sheet.classList.remove('open');
+  back.classList.remove('open');
+  sheetOpen = false;
+  setTimeout(() => {
+    if (!sheetOpen) { sheet.hidden = true; back.hidden = true; sheet.innerHTML = ''; }
+  }, 260);
+}
+
+function sheetHead(title, sub) {
+  return '<h2 id="sheet-title">' + esc(title) + '</h2>' + (sub ? '<p class="sheet-sub">' + esc(sub) + '</p>' : '');
+}
+
+function confirmSheet({ title, body, label, action, id, danger = true, extra = {} }) {
+  const attrs = Object.keys(extra).map((k) => ' data-' + k + '="' + esc(extra[k]) + '"').join('');
+  openSheet(
+    sheetHead(title, '') +
+    '<p class="sheet-sub">' + body + '</p>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button class="btn ' + (danger ? 'danger' : 'primary') + '" data-action="' + action + '" data-id="' + (id || '') + '"' + attrs + '>' + esc(label) + '</button>' +
+    '</div>'
+  );
+}
+
+function predioForm(p) {
+  const edit = !!p;
+  p = p || { nombre: '', municipio: '', estado: 'Chihuahua', anualidad: new Date().getFullYear(), superficieHa: '' };
+  openSheet(
+    sheetHead(edit ? 'Editar predio' : 'Nuevo predio', 'Datos generales y anualidad de aprovechamiento.') +
+    '<form data-form="predio" data-id="' + (edit ? p.id : '') + '">' +
+      '<label class="field"><span>Nombre del predio</span><input name="nombre" value="' + esc(p.nombre) + '" required placeholder="Ej. El Cajón"></label>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Municipio</span><input name="municipio" value="' + esc(p.municipio) + '" placeholder="Madera"></label>' +
+        '<label class="field"><span>Estado</span><input name="estado" value="' + esc(p.estado) + '"></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Anualidad</span><input name="anualidad" type="number" inputmode="numeric" value="' + p.anualidad + '"></label>' +
+        '<label class="field"><span>Superficie (ha)</span><input name="superficieHa" type="number" step="0.1" inputmode="decimal" value="' + (p.superficieHa || '') + '"></label>' +
+      '</div>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Crear predio') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function rodalForm(p, r) {
+  const edit = !!r;
+  r = r || { numero: '', superficieHa: '', intensidad: 30, autorizado: {}, existencias: {}, anualidad: p.anualidad };
+  const autorizado = r.autorizado || {};
+  const existencias = r.existencias || {};
+  const grupos = db.config.grupos.map((g) =>
+    '<label class="field"><span>' + esc(g.nombre) + ' (m³)</span>' +
+      '<input name="auto_' + g.id + '" type="number" step="0.1" inputmode="decimal" value="' + (num(autorizado[g.id]) || '') + '" placeholder="0"></label>'
+  ).join('');
+  const existenciasFields = db.config.grupos.map((g) =>
+    '<label class="field"><span>' + esc(g.nombre) + ' (m³)</span>' +
+      '<input name="exi_' + g.id + '" type="number" step="0.1" inputmode="decimal" value="' + (num(existencias[g.id]) || '') + '" placeholder="0"></label>'
+  ).join('');
+  const geoHa = r.geometria ? round(areaHa(r.geometria), 2) : 0;
+  const years = rodalYearList(p);
+  const yearOpts = years.map((y) => '<option value="' + y + '"' + (String(y) === String(r.anualidad || p.anualidad) ? ' selected' : '') + '>' + y + '</option>').join('') +
+    (years.includes(num(r.anualidad)) ? '' : '<option value="' + num(r.anualidad || p.anualidad) + '" selected>' + num(r.anualidad || p.anualidad) + '</option>');
+
+  openSheet(
+    sheetHead(edit ? 'Editar rodal ' + r.numero : 'Nuevo rodal', 'Volumen autorizado por grupo, existencias reales e intensidad de corta.') +
+    '<form data-form="rodal" data-id="' + (edit ? r.id : '') + '" data-predio="' + p.id + '">' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Número de rodal</span><input name="numero" value="' + esc(r.numero) + '" required placeholder="1"></label>' +
+        '<label class="field"><span>Anualidad</span><select name="anualidad">' + yearOpts + '</select></label>' +
+        '<label class="field"><span>Superficie (ha)</span><input name="superficieHa" type="number" step="0.01" inputmode="decimal" value="' + (r.superficieHa || '') + '" placeholder="' + (geoHa ? fmt(geoHa, 2) : '') + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Intensidad autorizada (%)</span><input name="intensidad" type="number" step="1" min="0" max="100" inputmode="numeric" value="' + (r.intensidad || 0) + '"></label>' +
+      (edit && r.validacion ? '<div class="valid-line">' + validacionBadge(r.validacion) +
+        (r.validacion.fecha ? '<small> · ' + esc(String(r.validacion.fecha).slice(0, 10)) + '</small>' : '') +
+        '<button type="button" class="btn small" data-action="validate-rodales" data-predio="' + p.id + '">Revalidar</button></div>' : '') +
+      '<p class="hint-text">Si dejas la superficie vacía se usa la del polígono' + (geoHa ? ' (' + fmt(geoHa, 2) + ' ha)' : '') + '. Para ubicar el rodal usa “Mapa → Ubicar”.</p>' +
+      '<div class="form-sub">Volumen autorizado por grupo</div>' +
+      grupos +
+      '<div class="form-sub">Existencias reales por grupo (inventario)</div>' +
+      existenciasFields +
+      '<p class="hint-text">Las existencias reales son el volumen del inventario en pie; el volumen autorizado es el cupo de la anualidad. Si el archivo KML/SHP ya trae ambos campos, se cargan automáticamente.</p>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Crear rodal') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function marqueoForm(p, r, mq) {
+  const edit = !!mq;
+  mq = mq || { nombre: nextMarqueoName(r), folio: '', fecha: new Date().toISOString().slice(0, 10), estado: 'abierto', nota: '' };
+  const fecha = String(mq.fecha || '').slice(0, 10);
+  openSheet(
+    sheetHead(edit ? 'Editar marqueo' : 'Nuevo marqueo parcial', 'Identifica la campaña, brigada o fecha de este marqueo dentro del rodal ' + r.numero + '.') +
+    '<form data-form="marqueo" data-id="' + (edit ? mq.id : '') + '" data-predio="' + p.id + '" data-rodal="' + r.id + '">' +
+      '<label class="field"><span>Nombre del marqueo</span><input name="nombre" value="' + esc(mq.nombre) + '" required placeholder="Ej. Marqueo 1 · brigada norte"></label>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Folio (opcional)</span><input name="folio" value="' + esc(mq.folio) + '" placeholder="Ej. MQ-2026-01"></label>' +
+        '<label class="field"><span>Fecha</span><input name="fecha" type="date" value="' + esc(fecha) + '"></label>' +
+      '</div>' +
+      '<div class="form-sub">Estado</div>' +
+      '<div class="seg-input" style="margin-bottom:14px">' +
+        '<input type="radio" id="mq-open" name="estado" value="abierto"' + (mq.estado !== 'cerrado' ? ' checked' : '') + '><label for="mq-open">En captura</label>' +
+        '<input type="radio" id="mq-closed" name="estado" value="cerrado"' + (mq.estado === 'cerrado' ? ' checked' : '') + '><label for="mq-closed">Cerrado</label>' +
+      '</div>' +
+      '<label class="field"><span>Nota (opcional)</span><input name="nota" value="' + esc(mq.nota) + '" placeholder="Brigada, zona o condiciones del marqueo"></label>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Crear y activar') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function faunaForm(p, r) {
+  openSheet(
+    sheetHead('Registrar fauna', 'Avistamiento o indicio durante el recorrido del rodal ' + r.numero + '.') +
+    '<form data-form="fauna" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+      '<div class="form-sub">Grupo</div>' +
+      '<div class="seg-input" style="margin-bottom:14px">' +
+        '<input type="radio" id="fg-ave" name="grupo" value="ave" checked><label for="fg-ave">Ave</label>' +
+        '<input type="radio" id="fg-mam" name="grupo" value="mamifero"><label for="fg-mam">Mamífero</label>' +
+        '<input type="radio" id="fg-rep" name="grupo" value="reptil"><label for="fg-rep">Reptil</label>' +
+      '</div>' +
+      '<div class="form-sub">Tipo de registro</div>' +
+      '<div class="seg-input" style="margin-bottom:14px">' +
+        '<input type="radio" id="ft-avi" name="tipo" value="avistamiento" checked><label for="ft-avi">Avistamiento</label>' +
+        '<input type="radio" id="ft-ind" name="tipo" value="indicio"><label for="ft-ind">Indicio / huella</label>' +
+      '</div>' +
+      '<label class="field"><span>Especie o descripción</span><input name="especie" required placeholder="Ej. Guajolote silvestre" list="fauna-list"></label>' +
+      '<datalist id="fauna-list"><option>Guajolote silvestre</option><option>Venado cola blanca</option><option>Oso negro</option><option>Puma</option><option>Víbora de cascabel</option><option>Carpintero</option></datalist>' +
+      '<label class="field"><span>Nota (opcional)</span><input name="nota" placeholder="Parvada de 6 individuos"></label>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">Guardar registro</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function revertSheet(p, r, s) {
+  const scope = ui.verTodos ? null : r.activoMarqueo;
+  let last = null;
+  for (let i = (r.marcas || []).length - 1; i >= 0; i--) {
+    if (!scope || r.marcas[i].marqueoId === scope) { last = r.marcas[i]; break; }
+  }
+  if (!last) return;
+  const g = grupoById(last.grupo);
+  const mq = marqueoById(r, last.marqueoId);
+  openSheet(
+    sheetHead('Revertir último marqueo', 'Se eliminará la última marca del rodal ' + r.numero + (mq ? ' en “' + esc(mq.nombre) + '”' : '') + '.') +
+    '<div class="card" style="margin:0 0 16px;box-shadow:none">' +
+      '<div class="kv"><span>Grupo</span><strong>' + esc(g.nombre) + '</strong></div>' +
+      '<div class="kv"><span>Diámetro</span><strong>' + last.diametro + ' cm</strong></div>' +
+      '<div class="kv"><span>Altura</span><strong>' + last.altura + ' m</strong></div>' +
+      '<div class="kv"><span>Volumen</span><strong>' + fmt(last.vol, 3) + ' m³</strong></div>' +
+      '<div class="kv"><span>Marcador</span><strong>' + esc(last.marcador || '—') + '</strong></div>' +
+    '</div>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button class="btn danger" data-action="confirm-revert" data-id="' + r.id + '" data-predio="' + p.id + '">Revertir marca</button>' +
+    '</div>'
+  );
+}
+
+/* =====================================================================
+   Módulo geográfico: mapa, GPS, KML/SHP y satélite sin conexión
+   ===================================================================== */
+
+const TILE_CACHE = 'rodal-tiles-v1';
+const TILE_SEED_KEY = 'rodal.tiles.seeded.v2';
+const MAP_PREF_KEY = 'rodal.map.base';
+const TILE_EST_BYTES = 26 * 1024;      // tamaño medio de una tesela JPEG de Esri
+const TILE_HARD_MAX = 150000;           // tope de seguridad por descarga
+let wakeLock = null;
+
+const BASES = {
+  sat: {
+    nombre: 'Satélite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Imágenes © Esri, Maxar, Earthstar Geographics',
+    maxZoom: 19
+  },
+  calles: {
+    nombre: 'Calles',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap',
+    maxZoom: 19
+  },
+  terreno: {
+    nombre: 'Terreno',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: '© OpenTopoMap (CC-BY-SA)',
+    maxZoom: 17,
+    subdomains: 'abc'
+  }
+};
+
+const ZOOM_SETS = {
+  rapido: { min: 14, max: 16, nombre: 'Rápido · z14–16' },
+  detalle: { min: 15, max: 17, nombre: 'Detalle · z15–17' },
+  maximo: { min: 16, max: 18, nombre: 'Máximo · z16–18' }
+};
+
+const gps = { watchId: null, active: false, pos: null, error: null, insideId: null, centered: false };
+let mapState = null;
+let drawState = null;
+let tileJob = null;
+let geoFiles = [];
+let geoDraft = null;
+let showTreeMarkers = false;
+
+function countGeoref(predioId) {
+  let n = 0;
+  for (const p of db.predios) {
+    if (predioId && p.id !== predioId) continue;
+    for (const r of p.rodales || []) if (r.geometria) n++;
+  }
+  return n;
+}
+
+function collectRodales(predioId) {
+  const out = [];
+  for (const p of db.predios) {
+    if (predioId && p.id !== predioId) continue;
+    for (const r of p.rodales || []) if (r.geometria) out.push({ p, r });
+  }
+  return out;
+}
+
+function boundsOfRodales(items) {
+  let s = 90, w = 180, n = -90, e = -180;
+  for (const { r } of items) {
+    const b = geometryBounds(r.geometria);
+    if (!b) continue;
+    s = Math.min(s, b.south); w = Math.min(w, b.west);
+    n = Math.max(n, b.north); e = Math.max(e, b.east);
+  }
+  return s <= n ? { south: s, west: w, north: n, east: e } : null;
+}
+
+function topbarMapa() {
+  const auth = route.authId ? autorizacionById(route.authId) : null;
+  if (auth) {
+    const geom = authGeometry(auth);
+    return '<button class="icon-btn ghost" data-action="open-autorizacion" data-id="' + auth.id + '" aria-label="Volver">' + ICON.back + '</button>' +
+      '<div class="titles"><h1>' + esc(auth.predio || 'Polígono autorizado') + '</h1>' +
+      '<p>Polígono autorizado · ' + (auth.vertices || []).length + ' vértices' + (geom ? ' · ' + fmt(authAreaHa(auth), 2) + ' ha' : '') + '</p></div>' +
+      (geom
+        ? '<button class="icon-btn" data-action="auth-kml" data-id="' + auth.id + '" aria-label="Descargar KML">' + ICON.down + '</button>'
+        : '<button class="icon-btn" data-action="auth-tiles" data-id="' + auth.id + '" aria-label="Descargar mapas">' + ICON.sat + '</button>');
+  }
+  const p = route.predioId ? getPredio(route.predioId) : null;
+  const n = countGeoref(p ? p.id : null);
+  const back = p
+    ? '<button class="icon-btn ghost" data-action="nav-predio" data-id="' + p.id + '" aria-label="Volver">' + ICON.back + '</button>'
+    : '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>';
+  return back +
+    '<div class="titles"><h1>' + (p ? esc(p.nombre) : 'Mapa') + '</h1>' +
+    '<p>' + n + ' rodales georreferenciados' + (p && p.municipio ? ' · ' + esc(p.municipio) : '') + '</p></div>' +
+    '<button class="icon-btn" data-action="map-layers" aria-label="Capas">' + ICON.layers + '</button>';
+}
+
+function viewMapa() {
+  const auth = route.authId ? autorizacionById(route.authId) : null;
+  const legend = auth
+    ? '<span><i style="background:#0e7490"></i> Polígono autorizado</span>' +
+      '<span><i style="background:#b08d3c"></i> Vértices del oficio</span>'
+    : '<span><i style="background:#2f7d4f"></i> &lt;80 %</span>' +
+      '<span><i style="background:#c98a2e"></i> 80–100 %</span>' +
+      '<span><i style="background:#b3261e"></i> &gt;100 %</span>';
+  return '<div class="map-shell">' +
+    '<div id="map" class="map-canvas" aria-label="' + (auth ? 'Polígono autorizado' : 'Mapa de rodales') + '"></div>' +
+    '<div class="map-legend">' + legend + '</div>' +
+    '<div class="map-tools">' +
+      (auth
+        ? '<button class="map-fab" data-action="auth-kml" data-id="' + auth.id + '" aria-label="Descargar KML del polígono">' + ICON.down + '</button>' +
+          '<button class="map-fab" data-action="map-download" aria-label="Descargar mapa sin conexión">' + ICON.sat + '</button>'
+        : '<button class="map-fab" data-action="map-draw" aria-label="Dibujar polígono de rodal">' + ICON.draw + '</button>' +
+          '<button class="map-fab" data-action="map-import" aria-label="Importar KML o shapefile">' + ICON.upload + '</button>' +
+          '<button class="map-fab" data-action="map-download" aria-label="Descargar mapa sin conexión">' + ICON.sat + '</button>') +
+      '<button class="map-fab" id="gps-fab" data-action="gps-toggle" aria-label="Activar GPS">' + ICON.target + '</button>' +
+    '</div>' +
+    '<div class="gps-card" id="gps-card"></div>' +
+    '<div class="draw-bar" id="draw-bar" hidden>' +
+      '<div class="draw-info"><b>Dibujar rodal</b><span id="draw-count">Toca el mapa para agregar vértices</span></div>' +
+      '<div class="draw-actions">' +
+        '<button class="btn small" data-action="draw-undo">Deshacer</button>' +
+        '<button class="btn small" data-action="draw-cancel">Cancelar</button>' +
+        '<button class="btn small primary" data-action="draw-save">Guardar</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function destroyMap() {
+  if (mapState && mapState.map) {
+    try { mapState.map.remove(); } catch (e) {}
+  }
+  mapState = null;
+}
+
+function mountMap() {
+  destroyMap();
+  const el = $('#map');
+  if (!el) return;
+  if (!window.L) {
+    el.innerHTML = '<div class="map-error">No se pudo cargar el motor de mapas.</div>';
+    return;
+  }
+  const map = L.map(el, {
+    zoomControl: false,
+    attributionControl: true,
+    minZoom: 4,
+    maxZoom: 19,
+    zoomSnap: 0.5,
+    preferCanvas: false
+  });
+  mapState = {
+    map,
+    rodalLayers: new Map(),
+    authLayer: null,
+    baseLayer: null,
+    baseId: null,
+    gpsMarker: null,
+    gpsAccuracy: null,
+    drawLayer: null,
+    markersLayer: null,
+    markersOn: showTreeMarkers,
+    fitDone: false
+  };
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 100 }).addTo(map);
+  setBaseLayer(localStorage.getItem(MAP_PREF_KEY) || 'sat', true);
+  fitMap();
+  renderRodalLayers();
+  renderAuthLayer();
+  renderTreeMarkers();
+  restoreGps();
+  bindDraw();
+  if (route.draw && route.rodalId) {
+    drawState = { predioId: route.predioId, rodalId: route.rodalId, points: [] };
+    delete route.draw;
+    updateDrawLayer();
+    setTimeout(() => toast('Toca el mapa para dibujar el polígono del rodal'), 350);
+  }
+  updateGpsCard();
+  updateGpsUi();
+  setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 120);
+}
+
+function setBaseLayer(id, initial) {
+  if (!mapState || !mapState.map) return;
+  const key = BASES[id] ? id : 'sat';
+  const base = BASES[key];
+  if (mapState.baseLayer) mapState.map.removeLayer(mapState.baseLayer);
+  const opts = { maxZoom: base.maxZoom, attribution: base.attribution };
+  if (base.subdomains) opts.subdomains = base.subdomains;
+  mapState.baseLayer = L.tileLayer(base.url, opts).addTo(mapState.map);
+  mapState.baseId = key;
+  try { localStorage.setItem(MAP_PREF_KEY, key); } catch (e) {}
+  if (!initial) toast('Capa: ' + base.nombre);
+}
+
+function styleFor(r, active) {
+  const s = stats(r);
+  const color = s.aut > 0 && s.vol > s.aut ? '#b3261e' : s.pct >= 0.8 ? '#c98a2e' : s.vol > 0 ? '#2f7d4f' : '#4f7d66';
+  return {
+    color,
+    weight: active ? 4 : 2,
+    opacity: 1,
+    fillColor: color,
+    fillOpacity: active ? 0.34 : 0.16
+  };
+}
+
+function popupHTML(p, r) {
+  const s = stats(r);
+  const grupos = db.config.grupos.map((g) => {
+    const st = s.byGrupo[g.id] || { vol: 0, aut: 0, n: 0 };
+    if (!st.aut && !st.n) return '';
+    return '<div class="pop-row"><span><i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + '</span>' +
+      '<b>' + fmt(st.vol, 1) + ' / ' + fmt(st.aut, 0) + ' m³</b></div>';
+  }).join('');
+  return '<div class="map-pop">' +
+    '<div class="pop-kicker">' + esc(p.nombre) + '</div>' +
+    '<h3>Rodal ' + esc(r.numero) + '</h3>' +
+    '<div class="pop-metrics">' +
+      '<div><b>' + fmt(s.vol, 1) + '</b><span>m³ marcados</span></div>' +
+      '<div><b>' + fmt(s.aut, 0) + '</b><span>m³ autorizados</span></div>' +
+      '<div><b>' + fmt(s.pct * 100, 1) + '%</b><span>avance</span></div>' +
+    '</div>' +
+    '<div class="pop-row"><span>Superficie</span><b>' + fmt(r.superficieHa, 2) + ' ha</b></div>' +
+    '<div class="pop-row"><span>Intensidad</span><b>' + fmt(r.intensidad, 0) + ' %</b></div>' +
+    '<div class="pop-row"><span>Árboles</span><b>' + fmt(s.n) + '</b></div>' +
+    grupos +
+    '<button class="btn primary small block" style="margin-top:10px" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">Abrir marqueo</button>' +
+    '</div>';
+}
+
+function renderRodalLayers() {
+  if (!mapState) return;
+  for (const { p, r } of collectRodales(route.predioId)) {
+    const layer = L.geoJSON(r.geometria, {
+      style: () => styleFor(r, r.id === route.rodalId),
+      bubblingMouseEvents: false
+    });
+    layer.bindTooltip('Rodal ' + esc(r.numero), { sticky: true, direction: 'top', className: 'rodal-tip' });
+    layer.bindPopup(popupHTML(p, r), { maxWidth: 310, minWidth: 230, className: 'rodal-pop', autoPan: true });
+    layer.on('click', () => highlightRodal(r.id));
+    layer.addTo(mapState.map);
+    mapState.rodalLayers.set(r.id, { layer, p, r });
+  }
+}
+
+function highlightRodal(id) {
+  if (!mapState) return;
+  for (const [rid, item] of mapState.rodalLayers) {
+    item.layer.setStyle(styleFor(item.r, rid === id));
+  }
+}
+
+/* Polígono que viene en el oficio: se dibuja con trazo punteado y sus
+   vértices numerados para revisar que la conversión UTM → WGS84 sea correcta. */
+function renderAuthLayer() {
+  if (!mapState || !route.authId) return;
+  const a = autorizacionById(route.authId);
+  const geom = authGeometry(a);
+  if (!geom) return;
+  const layer = L.geoJSON(geom, {
+    style: () => ({ color: '#0e7490', weight: 3, dashArray: '7 5', fillColor: '#0e7490', fillOpacity: 0.14 }),
+    bubblingMouseEvents: false
+  });
+  const ha = authAreaHa(a);
+  layer.bindTooltip('Polígono autorizado · ' + fmt(ha, 2) + ' ha', { sticky: true, direction: 'top' });
+  layer.bindPopup(
+    '<div class="map-pop"><div class="pop-kicker">SEMARNAT · polígono autorizado</div>' +
+    '<h3>' + esc(a.predio || 'Predio') + '</h3>' +
+    '<div class="pop-row"><span>Superficie del polígono</span><b>' + fmt(ha, 2) + ' ha</b></div>' +
+    '<div class="pop-row"><span>Oficio</span><b>' + esc(a.oficio || a.resolutivoId || '—') + '</b></div>' +
+    '<div class="pop-row"><span>Vértices</span><b>' + (a.vertices || []).length + '</b></div>' +
+    '<button class="btn primary small block" style="margin-top:10px" data-action="auth-kml" data-id="' + a.id + '">' + ICON.down + ' Descargar KML</button>' +
+    '</div>',
+    { maxWidth: 300, minWidth: 230 }
+  );
+  layer.addTo(mapState.map);
+  mapState.authLayer = layer;
+  for (const v of a.vertices || []) {
+    const ll = /UTM/i.test(a.datum || '') || Math.abs(num(v.x)) > 1000
+      ? utmToLatLng(v.x, v.y, a.zonaUtm || 13, false)
+      : { lng: num(v.x), lat: num(v.y) };
+    if (!ll) continue;
+    L.circleMarker([ll.lat, ll.lng], {
+      radius: 5, color: '#7a5f22', weight: 2, fillColor: '#e9d8a6', fillOpacity: 0.95
+    }).bindTooltip('Vértice ' + v.n, { direction: 'top' }).addTo(mapState.map);
+  }
+}
+
+function fitMap() {
+  if (!mapState) return;
+  if (route.authId) {
+    const a = autorizacionById(route.authId);
+    const geom = authGeometry(a);
+    if (geom) {
+      const bounds = L.latLngBounds([]);
+      for (const ring of geomLatLngs(geom)) for (const ll of ring) bounds.extend(ll);
+      if (bounds.isValid()) {
+        mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
+        mapState.fitDone = true;
+      }
+      return;
+    }
+  }
+  const items = collectRodales(route.predioId);
+  const bounds = L.latLngBounds([]);
+  for (const { r } of items) {
+    for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) bounds.extend(ll);
+  }
+  if (bounds.isValid()) {
+    mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
+    mapState.fitDone = true;
+  } else if (gps.pos) {
+    mapState.map.setView([gps.pos.lat, gps.pos.lng], 16);
+  } else {
+    mapState.map.setView([28.6, -106.5], 6);
+  }
+  if (route.rodalId) {
+    const item = mapState.rodalLayers.get(route.rodalId);
+    if (item) {
+      highlightRodal(route.rodalId);
+      setTimeout(() => { try { item.layer.openPopup(); } catch (e) {} }, 380);
+    }
+  }
+}
+
+function mapFitAll() {
+  if (!mapState) return;
+  const bounds = L.latLngBounds([]);
+  for (const { layer } of mapState.rodalLayers.values()) {
+    try { bounds.extend(layer.getBounds()); } catch (e) {}
+  }
+  if (bounds.isValid()) mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
+}
+
+/* ---------------- GPS ---------------- */
+function updateGpsMarker() {
+  if (!mapState || !gps.pos) return;
+  const ll = [gps.pos.lat, gps.pos.lng];
+  if (!mapState.gpsMarker) {
+    const icon = L.divIcon({
+      className: 'gps-live',
+      html: '<span class="gps-halo"></span><span class="gps-pin"></span>',
+      iconSize: [30, 30],
+      iconAnchor: [15, 15]
+    });
+    mapState.gpsMarker = L.marker(ll, { icon, interactive: false, zIndexOffset: 1000 }).addTo(mapState.map);
+    mapState.gpsAccuracy = L.circle(ll, {
+      radius: gps.pos.accuracy || 0, color: '#2f7d4f', weight: 1, opacity: 0.55,
+      fillColor: '#2f7d4f', fillOpacity: 0.08, interactive: false
+    }).addTo(mapState.map);
+  } else {
+    mapState.gpsMarker.setLatLng(ll);
+    mapState.gpsAccuracy.setLatLng(ll).setRadius(gps.pos.accuracy || 0);
+  }
+}
+
+function removeGpsMarker() {
+  if (!mapState) return;
+  if (mapState.gpsMarker) { try { mapState.map.removeLayer(mapState.gpsMarker); } catch (e) {} }
+  if (mapState.gpsAccuracy) { try { mapState.map.removeLayer(mapState.gpsAccuracy); } catch (e) {} }
+  mapState.gpsMarker = null;
+  mapState.gpsAccuracy = null;
+}
+
+function restoreGps() {
+  if (gps.pos) updateGpsMarker();
+}
+
+function toggleGps() {
+  if (gps.watchId != null) {
+    try { navigator.geolocation.clearWatch(gps.watchId); } catch (e) {}
+    gps.watchId = null;
+    gps.active = false;
+    gps.pos = null;
+    gps.insideId = null;
+    gps.centered = false;
+    removeGpsMarker();
+    updateGpsUi();
+    updateGpsCard();
+    toast('GPS desactivado');
+    return;
+  }
+  if (!navigator.geolocation) { toast('Este dispositivo no ofrece GPS al navegador'); return; }
+  if (!window.isSecureContext) { toast('El GPS requiere HTTPS o localhost'); return; }
+  gps.active = true;
+  gps.error = null;
+  gps.centered = false;
+  gps.insideId = null;
+  updateGpsUi();
+  updateGpsCard();
+  try {
+    gps.watchId = navigator.geolocation.watchPosition(onGps, onGpsError, {
+      enableHighAccuracy: true, maximumAge: 2000, timeout: 20000
+    });
+    toast('Buscando señal GPS…');
+  } catch (e) {
+    gps.active = false;
+    toast('No se pudo activar el GPS');
+  }
+}
+
+function onGps(pos) {
+  const c = pos.coords;
+  gps.pos = {
+    lat: c.latitude,
+    lng: c.longitude,
+    accuracy: c.accuracy || 0,
+    heading: c.heading,
+    speed: c.speed,
+    ts: pos.timestamp || Date.now()
+  };
+  gps.active = true;
+  gps.error = null;
+  updateGpsMarker();
+  updateGpsCard();
+  updateGpsUi();
+  if (!gps.centered && mapState) {
+    try {
+      mapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(mapState.map.getZoom(), 16));
+      gps.centered = true;
+    } catch (e) {}
+  }
+}
+
+function onGpsError(err) {
+  gps.active = false;
+  gps.watchId = null;
+  gps.error = err && err.code === 1
+    ? 'Permiso de ubicación denegado. Habilítalo en el navegador.'
+    : err && err.code === 3
+      ? 'La señal GPS tardó demasiado. Sal a un espacio abierto.'
+      : 'No se pudo obtener la ubicación.';
+  updateGpsUi();
+  updateGpsCard();
+  toast(gps.error);
+}
+
+function updateGpsUi() {
+  const fab = $('#gps-fab');
+  if (fab) {
+    fab.classList.toggle('on', gps.active);
+    fab.setAttribute('aria-label', gps.active ? 'Desactivar GPS' : 'Activar GPS');
+  }
+}
+
+function updateGpsCard() {
+  const card = $('#gps-card');
+  if (!card) return;
+  if (drawState) { card.hidden = true; return; }
+  card.hidden = false;
+
+  if (!gps.active && !gps.pos) {
+    card.innerHTML =
+      '<div class="gps-prompt">' +
+        '<span class="gps-prompt-ico">' + ICON.target + '</span>' +
+        '<span class="gps-prompt-body"><b>Ubicación en campo</b><span>Activa el GPS para saber en qué rodal estás.</span></span>' +
+        '<button class="btn primary small" data-action="gps-toggle">Activar</button>' +
+      '</div>';
+    return;
+  }
+
+  if (!gps.pos) {
+    card.innerHTML =
+      '<div class="gps-head"><span class="gps-dot wait"></span> Buscando señal GPS…</div>' +
+      '<div class="gps-sub">Puede tardar unos segundos en el monte.</div>' +
+      '<div class="gps-actions"><button class="btn small" data-action="gps-toggle">Detener</button></div>';
+    return;
+  }
+
+  const hit = findRodalAt(gps.pos.lat, gps.pos.lng);
+  const acc = '±' + fmt(gps.pos.accuracy || 0, 0) + ' m';
+  if (hit) {
+    if (gps.insideId !== hit.r.id) {
+      gps.insideId = hit.r.id;
+      highlightRodal(hit.r.id);
+      toast('Dentro del rodal ' + hit.r.numero);
+    }
+    const s = stats(hit.r);
+    card.innerHTML =
+      '<div class="gps-head"><span class="gps-dot"></span> Dentro del rodal ' + esc(hit.r.numero) + '<span class="gps-acc">' + acc + '</span></div>' +
+      '<div class="gps-sub">' + esc(hit.p.nombre) + ' · ' + fmt(hit.r.superficieHa, 1) + ' ha · intensidad ' + fmt(hit.r.intensidad, 0) + ' %</div>' +
+      '<div class="gps-metrics">' +
+        '<div><b>' + fmt(s.vol, 1) + '</b><span>m³ marcados</span></div>' +
+        '<div><b>' + fmt(s.aut, 0) + '</b><span>m³ autorizados</span></div>' +
+        '<div><b>' + fmt(s.pct * 100, 1) + '%</b><span>avance</span></div>' +
+      '</div>' +
+      '<div class="gps-actions">' +
+        '<button class="btn small primary" data-action="open-rodal" data-id="' + hit.r.id + '" data-predio="' + hit.p.id + '">Abrir marqueo</button>' +
+        '<button class="btn small" data-action="gps-center">Centrar GPS</button>' +
+      '</div>';
+    return;
+  }
+
+  const near = nearestRodal(gps.pos.lat, gps.pos.lng);
+  if (gps.insideId) {
+    gps.insideId = null;
+    for (const [rid, item] of mapState ? mapState.rodalLayers : []) item.layer.setStyle(styleFor(item.r, false));
+  }
+  card.innerHTML =
+    '<div class="gps-head"><span class="gps-dot off"></span> Fuera de rodal<span class="gps-acc">' + acc + '</span></div>' +
+    (near
+      ? '<div class="gps-sub">A ' + fmt(near.dist, 0) + ' m del rodal ' + esc(near.r.numero) + ' · ' + esc(near.p.nombre) + '</div>'
+      : '<div class="gps-sub">Aún no hay rodales georreferenciados. Importa un KML o dibuja un polígono.</div>') +
+    '<div class="gps-actions">' +
+      (near ? '<button class="btn small" data-action="map-rodal" data-id="' + near.r.id + '" data-predio="' + near.p.id + '">Ver rodal</button>' : '') +
+      '<button class="btn small" data-action="gps-center">Centrar GPS</button>' +
+    '</div>';
+}
+
+function centerOnGps() {
+  if (gps.pos && mapState) {
+    try { mapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(mapState.map.getZoom(), 17)); } catch (e) {}
+    return;
+  }
+  toggleGps();
+}
+
+function findRodalAt(lat, lng) {
+  for (const p of db.predios) {
+    for (const r of p.rodales || []) {
+      if (r.geometria && pointInGeometry(lng, lat, r.geometria)) {
+        return { p, r, layer: mapState && mapState.rodalLayers.get(r.id) };
+      }
+    }
+  }
+  return null;
+}
+
+function nearestRodal(lat, lng) {
+  let best = null;
+  for (const p of db.predios) {
+    for (const r of p.rodales || []) {
+      if (!r.geometria) continue;
+      const d = distanceToGeometry(lat, lng, r.geometria);
+      if (d != null && (!best || d < best.dist)) best = { p, r, dist: d };
+    }
+  }
+  return best;
+}
+
+/* ---------------- marcadores de árboles ---------------- */
+function marksWithCoords() {
+  const out = [];
+  for (const p of db.predios) for (const r of p.rodales || []) {
+    for (const m of r.marcas || []) if (m.lat && m.lng) out.push({ p, r, m });
+  }
+  return out;
+}
+
+function renderTreeMarkers() {
+  if (!mapState) return;
+  if (mapState.markersLayer) {
+    try { mapState.map.removeLayer(mapState.markersLayer); } catch (e) {}
+    mapState.markersLayer = null;
+  }
+  if (!showTreeMarkers) return;
+  const group = L.layerGroup();
+  for (const { r, m } of marksWithCoords()) {
+    const g = grupoById(m.grupo);
+    L.circleMarker([m.lat, m.lng], {
+      radius: 3.5, color: '#ffffff', weight: 1, fillColor: g.color, fillOpacity: 0.95
+    }).bindTooltip(g.nombre + ' · ' + m.diametro + ' cm · ' + m.altura + ' m · ' + fmt(m.vol, 3) + ' m³', {
+      direction: 'top', className: 'rodal-tip'
+    }).addTo(group);
+  }
+  group.addTo(mapState.map);
+  mapState.markersLayer = group;
+}
+
+function toggleTreeMarkers() {
+  if (!marksWithCoords().length) {
+    toast('Aún no hay árboles con GPS. Activa el GPS al marcar.');
+    return;
+  }
+  showTreeMarkers = !showTreeMarkers;
+  renderTreeMarkers();
+  toast(showTreeMarkers ? 'Árboles marcados visibles' : 'Árboles marcados ocultos');
+}
+
+/* ---------------- dibujar polígono ---------------- */
+function drawPickerSheet() {
+  const rows = [];
+  for (const p of db.predios) {
+    for (const r of p.rodales || []) {
+      rows.push(
+        '<button class="layer-row" data-action="draw-start" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+          '<span class="layer-ico">' + ICON.draw + '</span>' +
+          '<span class="layer-body"><b>Rodal ' + esc(r.numero) + '</b><small>' + esc(p.nombre) + ' · ' +
+            (r.geometria ? 'redibujar polígono actual' : 'sin polígono') + '</small></span>' +
+          '<span class="layer-check">' + ICON.chev + '</span>' +
+        '</button>'
+      );
+    }
+  }
+  if (!rows.length) { toast('Crea un rodal antes de dibujar su polígono'); return; }
+  openSheet(
+    sheetHead('Dibujar polígono', 'Elige el rodal y toca el mapa para marcar sus vértices.') +
+    '<div class="layer-list">' + rows.join('') + '</div>' +
+    '<p class="hint-text">Puedes usar el GPS como referencia, pero el polígono se dibuja tocando el mapa. Al guardar se calcula la superficie automáticamente.</p>'
+  );
+}
+
+function startDraw(predioId, rodalId) {
+  const p = getPredio(predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === rodalId);
+  if (!p || !r) return;
+  if (sheetOpen) closeSheet();
+  drawState = { predioId, rodalId, points: [] };
+  go({ name: 'mapa', predioId, rodalId });
+  toast(r.geometria ? 'Dibuja el nuevo polígono; reemplazará al actual' : 'Toca el mapa para agregar vértices');
+}
+
+function bindDraw() {
+  if (!mapState) return;
+  mapState.map.on('click', (e) => {
+    if (!drawState) return;
+    drawState.points.push([e.latlng.lng, e.latlng.lat]);
+    updateDrawLayer();
+  });
+  if (drawState) updateDrawLayer();
+}
+
+function updateDrawLayer() {
+  if (!mapState) return;
+  if (mapState.drawLayer) {
+    try { mapState.map.removeLayer(mapState.drawLayer); } catch (e) {}
+    mapState.drawLayer = null;
+  }
+  const bar = $('#draw-bar');
+  if (!drawState) {
+    if (bar) bar.hidden = true;
+    return;
+  }
+  if (bar) bar.hidden = false;
+  const pts = drawState.points;
+  const layered = [];
+  if (pts.length >= 2) {
+    const latlngs = pts.map((p) => [p[1], p[0]]);
+    layered.push(L.polyline(latlngs, { color: '#c98a2e', weight: 3, dashArray: '6 5' }));
+  }
+  if (pts.length >= 3) {
+    const latlngs = pts.map((p) => [p[1], p[0]]);
+    layered.push(L.polygon(latlngs, { color: '#c98a2e', weight: 2, fillColor: '#c98a2e', fillOpacity: 0.2 }));
+  }
+  for (const p of pts) {
+    layered.push(L.circleMarker([p[1], p[0]], {
+      radius: 5, color: '#ffffff', weight: 2, fillColor: '#c98a2e', fillOpacity: 1
+    }));
+  }
+  mapState.drawLayer = L.layerGroup(layered).addTo(mapState.map);
+  const count = $('#draw-count');
+  if (count) {
+    count.textContent = pts.length < 3
+      ? pts.length + ' vértice' + (pts.length === 1 ? '' : 's') + ' · toca el mapa para continuar'
+      : pts.length + ' vértices · ' + fmt(areaHa({ type: 'Polygon', coordinates: [pts.concat([pts[0]])] }), 2) + ' ha';
+  }
+}
+
+function drawUndo() {
+  if (!drawState) return;
+  drawState.points.pop();
+  updateDrawLayer();
+}
+
+function drawCancel() {
+  if (!drawState) return;
+  drawState = null;
+  render();
+  toast('Dibujo cancelado');
+}
+
+function drawSave() {
+  if (!drawState) return;
+  const p = getPredio(drawState.predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === drawState.rodalId);
+  if (!p || !r) return;
+  if (drawState.points.length < 3) { toast('Agrega al menos 3 vértices'); return; }
+  const ring = drawState.points.map((x) => [x[0], x[1]]);
+  const a = ring[0], b = ring[ring.length - 1];
+  if (a[0] !== b[0] || a[1] !== b[1]) ring.push([a[0], a[1]]);
+  const geom = { type: 'Polygon', coordinates: [ring] };
+  r.geometria = geom;
+  r.superficieHa = round(areaHa(geom), 2);
+  save();
+  drawState = null;
+  render();
+  toast('Polígono guardado · ' + fmt(r.superficieHa, 2) + ' ha');
+}
+
+/* ---------------- importación KML / SHP / GeoJSON ---------------- */
+function fileBase(name) {
+  return String(name || 'Predio').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Predio';
+}
+
+function parseNumFlexible(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  let s = String(v ?? '').trim().replace(/\s/g, '').replace(/[^\d.,\-]/g, '');
+  if (!s) return 0;
+  if (s.includes(',') && s.includes('.')) s = s.replace(/,/g, '');
+  else if (s.includes(',')) {
+    const parts = s.split(',');
+    s = parts.length === 2 && parts[1].length === 3 ? parts.join('') : s.replace(',', '.');
+  }
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function firstKV(obj, regexes) {
+  for (const re of regexes) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (re.test(k) && v != null && String(v).trim() !== '') return { k, v };
+    }
+  }
+  return null;
+}
+
+function firstKVExcluding(obj, regexes, excluders) {
+  for (const re of regexes) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (!re.test(k) || v == null || String(v).trim() === '') continue;
+      if (excluders.some((ex) => ex.test(k))) continue;
+      return { k, v };
+    }
+  }
+  return null;
+}
+
+/* Los campos de KML/SHP/GeoJSON llegan con nombres muy variados
+   (NUMERO, NUM_RODAL, RODAL, No. Rodal, etc.). Estas expresiones cubren
+   los alias más comunes en los programas de manejo. */
+const GEO_FIELDS = {
+  numero: [
+    /^(num(ero)?|n|no)[._\s-]*(de[._\s-]*)?(rodal|pol[ií]gono|parcela)/i,
+    /^(rodal|pol[ií]gono|parcela)[._\s-]*(num(ero)?|n|no)?$/i,
+    /^(num(ero)?|n|no|clave|id)[._\s-]*rodal/i,
+    /^(num(ero)?|n|no|clave|id)$/i,
+    /(rodal|parcela|pol[ií]gono)/i
+  ],
+  nombre: [/^(nombre|name|descripcion|descripción)$/i, /(nombre|name)/i],
+  sup: [/(superficie|sup[._\s-]|hect|area[._\s-]*ha|area\b|ha$)/i],
+  intens: [/(intens)/i]
+};
+
+const GEO_EXIST_EXCLUDE = [/aut|autoriz|oficial|aprov|program/i];
+const GEO_AUT_EXCLUDE = [/exist|real|invent|crec|actual|residual/i];
+
+function geoGroupTokens(gid) {
+  if (gid === 'pino') return '(pin(o|os|us)?|pinus)';
+  if (gid === 'oconif') return '(oconif|ocon|otras?[._\\s-]*(con[ií]fer(a|as)?)?|con[ií]fer(a|as)?|otros?|pinus[._\\s-]*spp)';
+  if (gid === 'hojosa') return '(hojosa|hojosas|hoj|latifoli|hoja)';
+  const g = db.config.grupos.find((x) => x.id === gid);
+  return g ? stripAccents(g.nombre).toLowerCase().replace(/[^a-z0-9]+/g, '[._\\s-]*') : gid;
+}
+
+function geoGroupNum(props, gid, kind) {
+  const tok = geoGroupTokens(gid);
+  const kindRe = kind === 'existencias'
+    ? '(exist(encia|encias)?|real(es)?|inventario|vol[._\\s-]*(real|exist))'
+    : '(aut|autorizad[oa]|oficial|aprov|vol[._\\s-]*aut)';
+  const re1 = new RegExp('^(vol|volumen|exist(encia|encias)?)?[._\\s-]*' + kindRe + '[._\\s-]*' + tok + '$', 'i');
+  const re2 = new RegExp('^' + tok + '[._\\s-]*(vol|volumen)?[._\\s-]*' + kindRe + '$', 'i');
+  const re3 = new RegExp('^' + tok + '$', 'i');
+  const re0 = new RegExp('^' + kindRe + '[._\\s-]*' + tok + '$', 'i');
+  const excluders = kind === 'existencias' ? GEO_EXIST_EXCLUDE : GEO_AUT_EXCLUDE;
+  const hit = firstKVExcluding(props, [re0, re1, re2, re3], excluders);
+  return hit ? parseNumFlexible(hit.v) : 0;
+}
+
+function geoTotalNum(props, kind) {
+  const re = kind === 'existencias'
+    ? [/^(existencias?|exist(encia)?s?|vol[._\s-]*(real|exist)|volumen[._\s-]*(real|exist|total))/i, /(existencias?|vol[._\s-]*real)/i]
+    : [/^(vol|volumen)?[._\s-]*(aut|autorizado|total)[._\s-]*(total)?$/i, /(autorizado|vol[._\s-]*aut|volumen[._\s-]*total)/i, /^(vol|volumen|m3|m³)$/i];
+  const excluders = kind === 'existencias' ? GEO_EXIST_EXCLUDE : GEO_AUT_EXCLUDE;
+  const hit = firstKVExcluding(props, re, excluders);
+  return hit ? parseNumFlexible(hit.v) : 0;
+}
+
+function stripHtml(html) {
+  const d = document.createElement('div');
+  d.innerHTML = html || '';
+  return (d.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function kmlRing(container) {
+  const c = container.getElementsByTagName('coordinates')[0];
+  if (!c) return null;
+  const pts = c.textContent.trim().split(/\s+/).map((t) => t.split(',').map(Number))
+    .filter((a) => a.length >= 2 && Number.isFinite(a[0]) && Number.isFinite(a[1]))
+    .map((a) => [a[0], a[1]]);
+  if (pts.length < 3) return null;
+  const a = pts[0], b = pts[pts.length - 1];
+  if (a[0] !== b[0] || a[1] !== b[1]) pts.push([a[0], a[1]]);
+  return pts;
+}
+
+function kmlPolygonGeometry(poly) {
+  const outer = poly.getElementsByTagName('outerBoundaryIs')[0];
+  if (!outer) return null;
+  const ring = kmlRing(outer);
+  if (!ring) return null;
+  const rings = [ring];
+  for (const inner of Array.from(poly.getElementsByTagName('innerBoundaryIs'))) {
+    const r = kmlRing(inner);
+    if (r) rings.push(r);
+  }
+  return { type: 'Polygon', coordinates: rings };
+}
+
+function parseKml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('KML con errores de formato');
+  const features = [];
+  const add = (pm) => {
+    const props = {};
+    const nameEl = pm.getElementsByTagName('name')[0];
+    if (nameEl) props.nombre = nameEl.textContent.trim();
+    const descEl = pm.getElementsByTagName('description')[0];
+    if (descEl) props.descripcion = stripHtml(descEl.textContent).slice(0, 800);
+    for (const d of Array.from(pm.getElementsByTagName('Data'))) {
+      const k = d.getAttribute('name');
+      const v = d.getElementsByTagName('value')[0];
+      if (k && v) props[k] = v.textContent.trim();
+    }
+    for (const s of Array.from(pm.getElementsByTagName('SimpleData'))) {
+      const k = s.getAttribute('name');
+      if (k) props[k] = s.textContent.trim();
+    }
+    const polys = Array.from(pm.getElementsByTagName('Polygon'));
+    const geoms = polys.map(kmlPolygonGeometry).filter(Boolean);
+    if (!geoms.length) return;
+    const geometry = geoms.length === 1 ? geoms[0] : { type: 'MultiPolygon', coordinates: geoms.flatMap((g) => g.coordinates) };
+    features.push({ type: 'Feature', properties: props, geometry });
+  };
+  const placemarks = Array.from(doc.getElementsByTagName('Placemark'));
+  if (placemarks.length) placemarks.forEach(add);
+  else {
+    const docName = doc.getElementsByTagName('name')[0];
+    const base = docName ? docName.textContent.trim() : 'Rodal';
+    const polys = Array.from(doc.getElementsByTagName('Polygon'));
+    polys.forEach((poly, i) => {
+      const g = kmlPolygonGeometry(poly);
+      if (g) features.push({ type: 'Feature', properties: { nombre: base + (polys.length > 1 ? ' ' + (i + 1) : '') }, geometry: g });
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+function normalizeGeoFeatures(obj) {
+  let feats = [];
+  if (!obj) return [];
+  if (obj.type === 'FeatureCollection') feats = obj.features || [];
+  else if (obj.type === 'Feature') feats = [obj];
+  else if (Array.isArray(obj)) feats = obj;
+  else if (obj.type === 'Polygon' || obj.type === 'MultiPolygon') feats = [{ type: 'Feature', properties: {}, geometry: obj }];
+  const out = [];
+  for (const f of feats) {
+    if (!f) continue;
+    let g = f.type === 'Feature' ? f.geometry : f;
+    if (g && g.type === 'GeometryCollection') {
+      const polys = (g.geometries || []).filter((x) => x && (x.type === 'Polygon' || x.type === 'MultiPolygon'));
+      if (polys.length === 1) g = polys[0];
+      else if (polys.length > 1) g = { type: 'MultiPolygon', coordinates: polys.flatMap((x) => x.type === 'Polygon' ? [x.coordinates] : x.coordinates) };
+    }
+    g = validGeometry(g);
+    if (!g) continue;
+    const raw = f.properties || {};
+    const props = {};
+    for (const [k, v] of Object.entries(raw)) props[stripAccents(String(k).toLowerCase().trim())] = v;
+    const calc = round(areaHa(g), 2);
+    const nk = firstKV(props, GEO_FIELDS.numero);
+    const nomk = firstKV(props, GEO_FIELDS.nombre);
+    const nombre = nomk ? String(nomk.v).trim() : '';
+    let numero = nk ? String(nk.v).trim() : nombre;
+    numero = numero.replace(/^(rodal|pol[ií]gono|parcela)\s*[#:.\-]?\s*/i, '').trim();
+    if (!numero) numero = String(out.length + 1);
+    const sk = firstKV(props, GEO_FIELDS.sup);
+    let superficie = sk ? parseNumFlexible(sk.v) : calc;
+    if (sk && /m2|m²|metros/i.test(sk.k)) superficie = superficie / 10000;
+    if (!superficie || superficie > calc * 8) superficie = calc;
+    const ik = firstKV(props, GEO_FIELDS.intens);
+    const intensidad = ik ? parseNumFlexible(ik.v) : 30;
+
+    const autorizado = {}, existencias = {};
+    for (const g of db.config.grupos) {
+      autorizado[g.id] = geoGroupNum(props, g.id, 'autorizado');
+      existencias[g.id] = geoGroupNum(props, g.id, 'existencias');
+    }
+    let autTotal = geoTotalNum(props, 'autorizado');
+    const exiTotal = geoTotalNum(props, 'existencias');
+    if (!autTotal && props.descripcion) {
+      const m = String(props.descripcion).match(/(?:volumen(?:\s+autorizado)?|autorizado|vol\.?)[^\d]{0,24}([\d.,]+)/i);
+      if (m) autTotal = parseNumFlexible(m[1]);
+    }
+    /* Si el archivo sólo trae el total, se asigna al grupo pino para no
+       perder el dato; el usuario puede redistribuirlo en la vista previa. */
+    if (!sum(Object.values(autorizado)) && autTotal) autorizado.pino = autTotal;
+    if (!sum(Object.values(existencias)) && exiTotal) existencias.pino = exiTotal;
+
+    out.push({
+      numero, nombre, geometria: g, areaHa: calc,
+      superficieHa: Math.max(0, superficie || calc),
+      autorizado,
+      existencias,
+      autTotal: sum(Object.values(autorizado)),
+      existTotal: sum(Object.values(existencias)),
+      /* Compatibilidad con la vista previa anterior. */
+      pino: num(autorizado.pino), oconif: num(autorizado.oconif), hojosa: num(autorizado.hojosa),
+      exPino: num(existencias.pino), exOconif: num(existencias.oconif), exHojosa: num(existencias.hojosa),
+      intensidad: intensidad || 30,
+      include: true, props: raw,
+      validacion: null
+    });
+  }
+  return out;
+}
+
+async function parseShpBuffers(shpBuf, dbfBuf, prjText) {
+  if (!window.shp) throw new Error('No se cargó el lector de shapefiles');
+  const parsed = window.shp.parseShp(shpBuf, prjText || undefined);
+  const dbf = dbfBuf ? window.shp.parseDbf(dbfBuf, prjText || undefined) : null;
+  const geojson = dbf ? window.shp.combine([parsed, dbf]) : parsed;
+  return normalizeGeoFeatures(geojson);
+}
+
+async function parseShpZip(zip) {
+  const names = Object.keys(zip.files);
+  const shpName = names.find((n) => /\.shp$/i.test(n));
+  if (!shpName) throw new Error('El ZIP no contiene un archivo .shp');
+  const base = shpName.replace(/\.shp$/i, '');
+  const escBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const dbfName = names.find((n) => new RegExp('^' + escBase + '\\.dbf$', 'i').test(n));
+  const prjName = names.find((n) => new RegExp('^' + escBase + '\\.prj$', 'i').test(n));
+  const shpBuf = await zip.file(shpName).async('arraybuffer');
+  const dbfBuf = dbfName ? await zip.file(dbfName).async('arraybuffer') : null;
+  const prj = prjName ? await zip.file(prjName).async('string') : null;
+  return parseShpBuffers(shpBuf, dbfBuf, prj);
+}
+
+async function parseGeoFiles(files) {
+  const first = files[0];
+  const ext = String(first.name || '').split('.').pop().toLowerCase();
+  if (ext === 'kml' || ext === 'xml') {
+    return normalizeGeoFeatures(parseKml(await first.text()));
+  }
+  if (ext === 'kmz') {
+    if (!window.JSZip) throw new Error('No se cargó el lector KMZ');
+    const zip = await JSZip.loadAsync(await first.arrayBuffer());
+    const kml = Object.keys(zip.files).find((n) => /\.kml$/i.test(n));
+    if (!kml) throw new Error('El KMZ no contiene un KML');
+    return normalizeGeoFeatures(parseKml(await zip.file(kml).async('string')));
+  }
+  if (ext === 'geojson' || ext === 'json') {
+    return normalizeGeoFeatures(JSON.parse(await first.text()));
+  }
+  if (ext === 'zip') {
+    if (!window.JSZip) throw new Error('No se cargó el lector de ZIP');
+    return parseShpZip(await JSZip.loadAsync(await first.arrayBuffer()));
+  }
+  const shpFile = files.find((f) => /\.shp$/i.test(f.name));
+  if (shpFile) {
+    const base = shpFile.name.replace(/\.shp$/i, '');
+    const dbfFile = files.find((f) => f.name.toLowerCase() === (base + '.dbf').toLowerCase());
+    const prjFile = files.find((f) => f.name.toLowerCase() === (base + '.prj').toLowerCase());
+    return parseShpBuffers(
+      await shpFile.arrayBuffer(),
+      dbfFile ? await dbfFile.arrayBuffer() : null,
+      prjFile ? await prjFile.text() : null
+    );
+  }
+  throw new Error('Formato no compatible');
+}
+
+function geoImportSheet(predioId) {
+  geoFiles = [];
+  geoDraft = null;
+  const options = db.predios.map((p) =>
+    '<option value="' + p.id + '"' + (p.id === predioId ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'
+  ).join('');
+  openSheet(
+    sheetHead('Importar rodales', 'KML, KMZ, shapefile o GeoJSON con polígonos y volumen autorizado.') +
+    '<div class="file-drop" id="geo-drop">' +
+      '<input type="file" id="geo-file" accept=".kml,.kmz,.zip,.geojson,.json,.shp,.shx,.dbf,.prj" multiple>' +
+      '<span class="file-ico">' + ICON.upload + '</span>' +
+      '<b>Elegir archivos</b>' +
+      '<small>KML · KMZ · SHP (.zip o .shp + .dbf + .prj) · GeoJSON</small>' +
+    '</div>' +
+    '<div class="file-list" id="geo-file-list"></div>' +
+    '<label class="field" style="margin-top:14px"><span>Predio destino</span><select id="geo-predio">' +
+      '<option value="__new"' + (!predioId ? ' selected' : '') + '>＋ Crear predio nuevo</option>' + options +
+    '</select></label>' +
+    '<label class="field" id="geo-new-wrap"' + (predioId ? ' hidden' : '') + '><span>Nombre del nuevo predio</span><input id="geo-new-name" placeholder="Ej. El Cajón"></label>' +
+    '<p class="hint-text">Si el archivo trae campos como <em>volumen</em>, <em>pino</em>, <em>otras</em> u <em>hojosas</em>, se usan automáticamente. Puedes revisarlos antes de importar.</p>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button class="btn primary" data-action="parse-geo" id="geo-parse-btn" disabled>Analizar archivo</button>' +
+    '</div>'
+  );
+}
+
+function renderGeoPreview() {
+  if (!geoDraft) return;
+  const rows = geoDraft.features.map((f, i) =>
+    '<div class="import-row" data-idx="' + i + '">' +
+      '<div class="import-head">' +
+        '<input type="checkbox" data-inc' + (f.include ? ' checked' : '') + ' aria-label="Incluir">' +
+        '<label class="import-num"><span>N.º rodal</span>' +
+          '<input class="import-name" data-field="numero" value="' + esc(f.numero || '') + '" aria-label="Número de rodal"></label>' +
+        '<span class="import-area">' + fmt(f.superficieHa, 2) + ' ha</span>' +
+        '<span class="import-valid">' + validacionBadge(f.validacion) + '</span>' +
+      '</div>' +
+      '<div class="import-vols">' +
+        '<label>Pino aut.<input type="number" min="0" step="1" inputmode="decimal" data-field="pino" value="' + (f.pino || '') + '" placeholder="0"></label>' +
+        '<label>Otras aut.<input type="number" min="0" step="1" inputmode="decimal" data-field="oconif" value="' + (f.oconif || '') + '" placeholder="0"></label>' +
+        '<label>Hojosas aut.<input type="number" min="0" step="1" inputmode="decimal" data-field="hojosa" value="' + (f.hojosa || '') + '" placeholder="0"></label>' +
+        '<label class="real">Pino real<input type="number" min="0" step="1" inputmode="decimal" data-field="exPino" value="' + (f.exPino || '') + '" placeholder="0"></label>' +
+        '<label class="real">Otras real<input type="number" min="0" step="1" inputmode="decimal" data-field="exOconif" value="' + (f.exOconif || '') + '" placeholder="0"></label>' +
+        '<label class="real">Hojosas real<input type="number" min="0" step="1" inputmode="decimal" data-field="exHojosa" value="' + (f.exHojosa || '') + '" placeholder="0"></label>' +
+        '<label>Int. %<input type="number" min="0" max="100" step="1" inputmode="numeric" data-field="intensidad" value="' + (f.intensidad || 30) + '"></label>' +
+      '</div>' +
+    '</div>'
+  ).join('');
+  openSheet(
+    sheetHead('Revisar importación', geoDraft.features.length + ' polígonos detectados en ' + geoDraft.fileName) +
+    '<div class="import-summary" id="geo-summary"></div>' +
+    '<p class="hint-text" id="geo-validation-note"></p>' +
+    '<div class="import-list" id="geo-preview">' + rows + '</div>' +
+    '<label class="check-row"><input type="checkbox" id="geo-download"' + (navigator.onLine ? ' checked' : '') + (navigator.onLine ? '' : ' disabled') + '> Descargar imágenes satelitales de esta zona</label>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button class="btn primary" data-action="confirm-import-geo">Importar seleccionados</button>' +
+    '</div>'
+  );
+  updateGeoSummary();
+}
+
+function updateGeoSummary() {
+  if (!geoDraft) return;
+  const el = $('#geo-summary');
+  if (!el) return;
+  const sel = geoDraft.features.filter((f) => f.include);
+  const ha = sum(sel, (f) => f.superficieHa);
+  const vol = sum(sel, (f) => num(f.pino) + num(f.oconif) + num(f.hojosa));
+  const exi = sum(sel, (f) => num(f.exPino) + num(f.exOconif) + num(f.exHojosa));
+  const counts = { dentro: 0, parcial: 0, fuera: 0, sin_autorizacion: 0 };
+  for (const f of sel) counts[(f.validacion && f.validacion.estado) || 'sin_autorizacion']++;
+  el.innerHTML = '<b>' + sel.length + '</b> de ' + geoDraft.features.length + ' rodales · <b>' + fmt(ha, 2) + ' ha</b>' +
+    ' · <b>' + fmt(vol, 0) + ' m³</b> autorizados · <b>' + fmt(exi, 0) + ' m³</b> de existencias reales' +
+    '<div class="valid-counts">' +
+      '<span class="valid-tag ok">' + counts.dentro + ' dentro</span>' +
+      '<span class="valid-tag warn">' + counts.parcial + ' parciales</span>' +
+      '<span class="valid-tag bad">' + counts.fuera + ' fuera</span>' +
+      (counts.sin_autorizacion ? '<span class="valid-tag muted">' + counts.sin_autorizacion + ' sin validar</span>' : '') +
+    '</div>';
+  const note = $('#geo-validation-note');
+  if (note) {
+    const auth = geoDraft.auth;
+    note.innerHTML = auth
+      ? 'Validación contra la poligonal de <b>' + esc(auth.predio || auth.oficio || 'la autorización') + '</b>' +
+        (authAreaHa(auth) ? ' (' + fmt(authAreaHa(auth), 2) + ' ha)' : '') +
+        '. Los rodales marcados como <b>fuera</b> se desactivaron; revísalos antes de importar.'
+      : geoDraft.target === '__new'
+        ? 'El predio nuevo todavía no tiene poligonal autorizada. Podrás validar los rodales al vincular el oficio SEMARNAT.'
+        : 'Este predio no tiene una poligonal autorizada vinculada. Carga el oficio para validar la ubicación de los rodales.';
+  }
+}
+
+function parseGeoImport() {
+  if (!geoFiles.length) { toast('Elige un archivo KML, SHP o GeoJSON'); return; }
+  const target = ($('#geo-predio') && $('#geo-predio').value) || '__new';
+  let newName = ($('#geo-new-name') && $('#geo-new-name').value || '').trim();
+  if (target === '__new' && !newName) newName = fileBase(geoFiles[0].name);
+  const btn = $('#geo-parse-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Analizando…'; }
+  parseGeoFiles(geoFiles).then((features) => {
+    if (!features.length) {
+      toast('No se encontraron polígonos en el archivo');
+      if (btn) { btn.disabled = false; btn.textContent = 'Analizar archivo'; }
+      return;
+    }
+    const p = target !== '__new' ? getPredio(target) : null;
+    const auth = p ? authForPredio(p) : null;
+    const authGeom = auth ? authGeometry(auth) : null;
+    for (const f of features) {
+      f.validacion = authGeom
+        ? { ...geometryWithin(f.geometria, authGeom), authId: auth.id, fecha: nowISO() }
+        : { estado: 'sin_autorizacion', pct: 0, n: 0, dentro: 0, authId: auth ? auth.id : '', fecha: nowISO() };
+      /* Los rodales que caen fuera del oficio quedan desactivados por
+         seguridad; el usuario puede activarlos con una confirmación. */
+      if (f.validacion.estado === 'fuera') f.include = false;
+    }
+    geoDraft = {
+      features,
+      target,
+      newName,
+      fileName: geoFiles[0].name,
+      auth
+    };
+    renderGeoPreview();
+  }).catch((err) => {
+    console.error(err);
+    toast('No se pudo leer: ' + (err && err.message ? err.message : 'formato no compatible'));
+    if (btn) { btn.disabled = false; btn.textContent = 'Analizar archivo'; }
+  });
+}
+
+function confirmGeoImport() {
+  if (!geoDraft) return;
+  const sel = geoDraft.features.filter((f) => f.include);
+  if (!sel.length) { toast('Selecciona al menos un rodal'); return; }
+  const risk = sel.filter((f) => f.validacion && (f.validacion.estado === 'fuera' || f.validacion.estado === 'parcial'));
+  if (risk.length) { geoImportWarning(risk, sel); return; }
+  commitGeoImport();
+}
+
+function geoImportWarning(risk, sel) {
+  const rows = risk.slice(0, 12).map((f) =>
+    '<div class="kv"><span>Rodal ' + esc(f.numero) + ' · ' + fmt(f.superficieHa, 2) + ' ha</span>' +
+    '<b>' + validacionBadge(f.validacion) + '</b></div>'
+  ).join('');
+  openSheet(
+    sheetHead('Revisar ubicación', risk.length + ' de ' + sel.length + ' rodales no están completamente dentro de la poligonal autorizada.') +
+    '<div class="callout warn">La poligonal del oficio es el límite del aprovechamiento. Importar un rodal fuera de ella puede invalidar el informe y la trazabilidad ante la SEMARNAT.</div>' +
+    '<div class="card">' + rows + (risk.length > 12 ? '<p class="hint-text">y ' + (risk.length - 12) + ' más…</p>' : '') + '</div>' +
+    '<p class="hint-text">Vuelve a la revisión para desmarcar los rodales, corrige el archivo o confirma la importación bajo tu responsabilidad.</p>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" data-action="back-geo-preview">Volver a revisar</button>' +
+      '<button class="btn danger" data-action="confirm-import-geo-force">Importar de todos modos</button>' +
+    '</div>'
+  );
+}
+
+function commitGeoImport() {
+  if (!geoDraft) return;
+  const sel = geoDraft.features.filter((f) => f.include);
+  if (!sel.length) { toast('Selecciona al menos un rodal'); return; }
+  const download = $('#geo-download') && $('#geo-download').checked;
+  let p;
+  if (geoDraft.target === '__new') {
+    p = {
+      id: uid(), nombre: geoDraft.newName || fileBase(geoDraft.fileName),
+      municipio: '', estado: 'Durango', anualidad: new Date().getFullYear(),
+      superficieHa: round(sum(sel, (f) => f.superficieHa), 2), rodales: []
+    };
+    db.predios.unshift(p);
+  } else {
+    p = getPredio(geoDraft.target);
+    if (!p) { toast('Predio no encontrado'); return; }
+  }
+  for (const f of sel) {
+    const autorizado = {};
+    const existencias = {};
+    for (const g of db.config.grupos) {
+      autorizado[g.id] = num((f.autorizado || {})[g.id] != null ? f.autorizado[g.id] : f[g.id]);
+      existencias[g.id] = num((f.existencias || {})[g.id] != null
+        ? f.existencias[g.id]
+        : f['ex' + g.id.charAt(0).toUpperCase() + g.id.slice(1)]);
+    }
+    const existTotal = sum(Object.values(existencias), (x) => x);
+    p.rodales.push({
+      id: uid(),
+      numero: uniqueNumero(p.rodales, f.numero || f.nombre || String(p.rodales.length + 1)),
+      nombre: f.nombre || '',
+      anualidad: p.anualidad,
+      superficieHa: num(f.superficieHa) || round(areaHa(f.geometria), 2),
+      intensidad: Math.max(0, Math.min(100, num(f.intensidad) || 30)),
+      autorizado,
+      existencias,
+      existTotal,
+      validacion: f.validacion || null,
+      geometria: f.geometria,
+      marqueos: [],
+      activoMarqueo: null,
+      marcas: [],
+      fauna: []
+    });
+  }
+  if (!p.superficieHa) p.superficieHa = round(sum(p.rodales, (r) => r.superficieHa), 2);
+  save();
+  const bounds = boundsOfRodales(sel.map((f) => ({ r: { geometria: f.geometria } })));
+  const label = p.nombre;
+  const ha = sum(sel, (f) => num(f.superficieHa) || round(areaHa(f.geometria), 2));
+  const fuera = sel.filter((f) => f.validacion && f.validacion.estado === 'fuera').length;
+  geoDraft = null;
+  geoFiles = [];
+  closeSheet();
+  go({ name: 'mapa', predioId: p.id });
+  toast(sel.length + ' rodales importados' + (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''));
+  if (download && bounds && navigator.onLine) {
+    setTimeout(() => downloadTilesSheet({ areas: [{ bounds, ha, label }], label }), 650);
+  }
+}
+
+/* ---------------- descarga de teselas ---------------- */
+function lon2tile(lon, z) { return Math.floor((lon + 180) / 360 * Math.pow(2, z)); }
+function lat2tile(lat, z) {
+  const r = lat * Math.PI / 180;
+  return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
+}
+function tileUrl(z, x, y) {
+  return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
+}
+function expandBounds(b, meters) {
+  if (!b) return b;
+  const m = num(meters);
+  if (!m) return b;
+  const dLat = m / 111320;
+  const mid = (b.north + b.south) / 2;
+  const dLng = m / (111320 * Math.max(0.2, Math.cos(mid * Math.PI / 180)));
+  return { south: b.south - dLat, north: b.north + dLat, west: b.west - dLng, east: b.east + dLng };
+}
+function tilesForBounds(b, minZ, maxZ) {
+  const out = [];
+  for (let z = minZ; z <= maxZ; z++) {
+    const x0 = lon2tile(b.west, z), x1 = lon2tile(b.east, z);
+    const y0 = lat2tile(b.north, z), y1 = lat2tile(b.south, z);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ z, x, y, url: tileUrl(z, x, y) });
+  }
+  return out;
+}
+
+/* Varias zonas: se descargan por separado para no cubrir el vacío entre predios.
+   El margen (m) amplía cada polígono para poder navegar alrededor del rodal. */
+function tilesForAreas(areas, minZ, maxZ, margin) {
+  const seen = new Map();
+  for (const a of areas) {
+    const b = expandBounds(a.bounds, margin);
+    for (const t of tilesForBounds(b, minZ, maxZ)) {
+      /* Si la zona trae polígono, se descartan las teselas que sólo caen en
+         el rectángulo envolvente. Con margen se conserva el rectángulo para
+         poder navegar alrededor del polígono. */
+      if (a.geom && !num(margin) && !tileTouchesGeometry(t, a.geom)) continue;
+      seen.set(t.url, t);
+    }
+  }
+  return Array.from(seen.values());
+}
+
+function tileBounds(t) {
+  const n = Math.pow(2, t.z);
+  const west = t.x / n * 360 - 180;
+  const east = (t.x + 1) / n * 360 - 180;
+  const lat = (y) => {
+    const m = Math.PI - 2 * Math.PI * y / n;
+    return 180 / Math.PI * Math.atan(0.5 * (Math.exp(m) - Math.exp(-m)));
+  };
+  return { north: lat(t.y), south: lat(t.y + 1), west, east };
+}
+
+function segmentHitsRect(a, b, r) {
+  let t0 = 0, t1 = 1;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const p = [-dx, dx, -dy, dy];
+  const q = [a[0] - r.west, r.east - a[0], a[1] - r.south, r.north - a[1]];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) { if (q[i] < 0) return false; continue; }
+    const t = q[i] / p[i];
+    if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+
+/* Una tesela entra si su centro está dentro del polígono, si algún vértice
+   del polígono cae dentro de la tesela o si un borde la cruza. */
+function tileTouchesGeometry(t, geom) {
+  const r = tileBounds(t);
+  const gb = geometryBounds(geom);
+  if (!gb || r.north < gb.south || r.south > gb.north || r.east < gb.west || r.west > gb.east) return false;
+  const centerLng = (r.west + r.east) / 2, centerLat = (r.south + r.north) / 2;
+  if (pointInGeometry(centerLng, centerLat, geom)) return true;
+  for (const { ring } of geometryRings(geom)) {
+    for (const p of ring) {
+      if (p[0] >= r.west && p[0] <= r.east && p[1] >= r.south && p[1] <= r.north) return true;
+    }
+    for (let i = 0; i < ring.length; i++) {
+      if (segmentHitsRect(ring[i], ring[(i + 1) % ring.length], r)) return true;
+    }
+  }
+  return false;
+}
+
+function estimateStorage() {
+  if (navigator.storage && navigator.storage.estimate) {
+    return navigator.storage.estimate().catch(() => null);
+  }
+  return Promise.resolve(null);
+}
+
+function humanBytes(n) {
+  n = num(n);
+  if (!n) return '—';
+  if (n >= 1073741824) return fmt(n / 1073741824, 1) + ' GB';
+  if (n >= 1048576) return fmt(n / 1048576, 0) + ' MB';
+  return fmt(n / 1024, 0) + ' KB';
+}
+
+async function ensurePersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist && navigator.storage.persisted) {
+      const has = await navigator.storage.persisted();
+      if (!has) await navigator.storage.persist();
+    }
+  } catch (e) {}
+}
+
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch (e) {}
+}
+
+function releaseWakeLock() {
+  try { if (wakeLock) wakeLock.release(); } catch (e) {}
+  wakeLock = null;
+}
+
+function areasForPredios(predios) {
+  const areas = [];
+  for (const p of predios) {
+    const items = collectRodales(p.id);
+    const bounds = boundsOfRodales(items);
+    if (bounds) {
+      const ha = sum(items, (x) => x.r.superficieHa);
+      areas.push({ bounds, ha, label: p.nombre + ' (' + items.length + ' rodales)' });
+    }
+  }
+  return areas;
+}
+
+function downloadTilesSheetForRoute() {
+  if (route.authId) {
+    const a = autorizacionById(route.authId);
+    const geom = authGeometry(a);
+    if (!geom) { toast('La autorización no tiene un polígono válido'); return; }
+    const bounds = geometryBounds(geom);
+    if (!bounds) { toast('No se pudo calcular el área del polígono'); return; }
+    const ha = authAreaHa(a);
+    downloadTilesSheet({ areas: [{ bounds, ha, geom, label: 'la poligonal autorizada' }], label: 'la poligonal autorizada (' + fmt(ha, 0) + ' ha)' });
+    return;
+  }
+  const p = route.predioId ? getPredio(route.predioId) : null;
+  if (route.rodalId) {
+    const items = collectRodales(route.predioId).filter((x) => x.r.id === route.rodalId);
+    const bounds = boundsOfRodales(items);
+    if (!bounds) { toast('Este rodal no tiene polígono'); return; }
+    const ha = sum(items, (x) => x.r.superficieHa);
+    downloadTilesSheet({ areas: [{ bounds, ha, label: 'el rodal ' + items[0].r.numero }], label: 'el rodal ' + items[0].r.numero });
+    return;
+  }
+  const areas = areasForPredios(p ? [p] : db.predios);
+  if (!areas.length) { toast('No hay rodales georreferenciados en esta vista'); return; }
+  downloadTilesSheet({
+    areas,
+    label: p ? 'el predio ' + p.nombre : 'todos los predios (' + areas.length + ' zonas)'
+  });
+}
+
+function downloadAllTilesSheet() {
+  const areas = areasForPredios(db.predios);
+  if (!areas.length) { toast('No hay rodales georreferenciados'); return; }
+  const rodales = collectRodales(null).length;
+  downloadTilesSheet({ areas, label: 'todos los predios (' + areas.length + ' zonas, ' + rodales + ' rodales)' });
+}
+
+function downloadTilesSheet({ areas, bounds, label }) {
+  if (!navigator.onLine) { toast('Conéctate para descargar las imágenes'); return; }
+  if (!areas) areas = bounds ? [{ bounds, ha: 0, label }] : [];
+  if (!areas.length) { toast('No hay zonas para descargar'); return; }
+  const totalHa = sum(areas, (a) => a.ha || 0);
+  const defaultSet = totalHa > 10000 ? 'rapido' : 'detalle';
+  tileJob = { areas, label, set: defaultSet, margin: 0, running: false, controller: null };
+  const options = Object.entries(ZOOM_SETS).map(([id, set]) => {
+    const n = tilesForAreas(areas, set.min, set.max, 0).length;
+    const mb = n * TILE_EST_BYTES / 1048576;
+    return '<option value="' + id + '"' + (id === defaultSet ? ' selected' : '') + '>' +
+      set.nombre + ' · ' + fmt(n, 0) + ' teselas · ~' + fmt(mb, 0) + ' MB</option>';
+  }).join('');
+  openSheet(
+    sheetHead('Mapa sin conexión', 'Guarda las imágenes satelitales de ' + label + ' antes de salir a campo.') +
+    '<div class="field-row">' +
+      '<label class="field"><span>Nivel de detalle</span><select id="tile-zoom">' + options + '</select></label>' +
+      '<label class="field"><span>Margen alrededor</span><select id="tile-margin">' +
+        '<option value="0" selected>Sin margen</option>' +
+        '<option value="250">250 m</option>' +
+        '<option value="500">500 m</option>' +
+        '<option value="1000">1 km</option>' +
+      '</select></label>' +
+    '</div>' +
+    '<div class="tile-summary" id="tile-summary"></div>' +
+    '<p class="micro-help" id="tile-quota" style="text-align:left;margin:-4px 0 10px"></p>' +
+    '<div class="progress lite" id="tile-progress-wrap" hidden><i id="tile-progress" style="width:0%"></i></div>' +
+    '<p class="micro-help" id="tile-progress-text" style="text-align:left"></p>' +
+    '<p class="hint-text">Se reanuda solo: las teselas ya guardadas se omiten. Para 50 000 ha usa “Rápido” (z14–16) o descarga por predio. Mantén la app abierta y el equipo conectado a la corriente; puede tardar según la señal.</p>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" id="tile-cancel" data-action="close-sheet">Cancelar</button>' +
+      '<button class="btn primary" data-action="start-tile-download" id="tile-start">Descargar</button>' +
+    '</div>'
+  );
+  updateTileSummary();
+  refreshTileQuota();
+}
+
+function refreshTileQuota() {
+  const el = $('#tile-quota');
+  if (!el) return;
+  estimateStorage().then((est) => {
+    if (!el.isConnected) return;
+    if (!est || !est.quota) { el.textContent = 'Tope de seguridad: ' + fmt(TILE_HARD_MAX, 0) + ' teselas por descarga.'; return; }
+    const free = Math.max(0, est.quota - (est.usage || 0));
+    el.textContent = 'Espacio libre para mapas: ' + humanBytes(free) + ' · tope por descarga: ' + fmt(TILE_HARD_MAX, 0) + ' teselas.';
+  });
+}
+
+function updateTileSummary() {
+  const el = $('#tile-summary');
+  if (!el || !tileJob) return;
+  const sel = $('#tile-zoom');
+  if (sel) tileJob.set = sel.value;
+  const mSel = $('#tile-margin');
+  if (mSel) tileJob.margin = num(mSel.value);
+  const set = ZOOM_SETS[tileJob.set] || ZOOM_SETS.detalle;
+  const n = tilesForAreas(tileJob.areas, set.min, set.max, tileJob.margin).length;
+  const mb = n * TILE_EST_BYTES / 1048576;
+  if (sel) {
+    for (const opt of sel.options) {
+      const s = ZOOM_SETS[opt.value];
+      if (!s) continue;
+      const on = tilesForAreas(tileJob.areas, s.min, s.max, tileJob.margin).length;
+      opt.textContent = s.nombre + ' · ' + fmt(on, 0) + ' teselas · ~' + fmt(on * TILE_EST_BYTES / 1048576, 0) + ' MB';
+    }
+  }
+  const ha = sum(tileJob.areas, (a) => a.ha || 0);
+  el.innerHTML = (ha ? '<b>' + fmt(ha, 0) + ' ha</b> · ' : '') +
+    '<b>' + fmt(n, 0) + '</b> teselas · aprox. <b>' + fmt(mb, 1) + ' MB</b>' +
+    (n > TILE_HARD_MAX ? '<span class="warn-text"> · se limitará a ' + fmt(TILE_HARD_MAX, 0) + '</span>' : '');
+  const btn = $('#tile-start');
+  if (btn && !tileJob.running) btn.textContent = 'Descargar ' + fmt(Math.min(n, TILE_HARD_MAX), 0) + ' teselas';
+}
+
+async function startTileDownload(el) {
+  if (!tileJob || tileJob.running) return;
+  const set = ZOOM_SETS[tileJob.set] || ZOOM_SETS.detalle;
+  const all = tilesForAreas(tileJob.areas, set.min, set.max, tileJob.margin);
+  if (!all.length) { toast('No hay teselas para descargar'); return; }
+
+  await ensurePersistentStorage();
+  const est = await estimateStorage();
+  const free = est && est.quota ? Math.max(0, est.quota - (est.usage || 0)) : Infinity;
+  const maxBySpace = free === Infinity ? all.length : Math.floor((free * 0.92) / TILE_EST_BYTES);
+  const limit = Math.min(all.length, TILE_HARD_MAX, Math.max(0, maxBySpace));
+  if (!limit) { toast('No hay espacio libre suficiente; libera espacio o borra mapas'); return; }
+  const list = all.slice(0, limit);
+  const truncated = limit < all.length;
+
+  tileJob.running = true;
+  tileJob.controller = new AbortController();
+  acquireWakeLock();
+  const btn = el || $('#tile-start');
+  if (btn) { btn.disabled = true; btn.textContent = 'Descargando…'; }
+  const cancel = $('#tile-cancel');
+  if (cancel) { cancel.textContent = 'Detener'; cancel.dataset.action = 'cancel-tile-download'; }
+  const wrap = $('#tile-progress-wrap');
+  if (wrap) wrap.hidden = false;
+  const bar = $('#tile-progress');
+  const txt = $('#tile-progress-text');
+
+  let done = 0, ok = 0, fail = 0, skipped = 0;
+  const update = () => {
+    if (bar) bar.style.width = ((done / list.length) * 100).toFixed(1) + '%';
+    if (txt) {
+      txt.textContent = fmt(done, 0) + ' de ' + fmt(list.length, 0) + ' · ' + fmt(ok, 0) + ' nuevas' +
+        (skipped ? ' · ' + fmt(skipped, 0) + ' ya estaban' : '') +
+        (fail ? ' · ' + fmt(fail, 0) + ' fallidas' : '');
+    }
+  };
+
+  try {
+    const cache = await caches.open(TILE_CACHE);
+    const have = new Set((await cache.keys()).map((r) => r.url));
+    const signal = tileJob.controller.signal;
+    const CONCURRENCY = 8;
+
+    for (let i = 0; i < list.length; i += CONCURRENCY) {
+      if (signal.aborted) break;
+      await Promise.all(list.slice(i, i + CONCURRENCY).map(async (t) => {
+        try {
+          if (have.has(t.url)) { skipped++; done++; return; }
+          let res = null;
+          try { res = await fetch(t.url, { signal }); }
+          catch (e) {
+            try { res = await fetch(t.url, { mode: 'no-cors', signal }); } catch (e2) { res = null; }
+          }
+          if (res && (res.ok || res.type === 'opaque')) {
+            try { await cache.put(t.url, res.clone()); ok++; have.add(t.url); } catch (e) { fail++; }
+          } else fail++;
+        } catch (e) { fail++; }
+        done++;
+      }));
+      update();
+      if (i % (CONCURRENCY * 40) === 0) refreshTileStatus();
+    }
+
+    done = list.length;
+    update();
+    if (btn) { btn.disabled = false; btn.textContent = truncated ? 'Listo · ' + fmt(limit, 0) + ' de ' + fmt(all.length, 0) : 'Listo'; }
+    if (txt) {
+      txt.textContent = signal.aborted
+        ? 'Descarga detenida · ' + fmt(ok, 0) + ' nuevas · ' + fmt(skipped, 0) + ' ya estaban'
+        : 'Listo · ' + fmt(ok, 0) + ' nuevas · ' + fmt(skipped, 0) + ' ya estaban' + (fail ? ' · ' + fmt(fail, 0) + ' fallidas' : '') +
+          (truncated ? '. Se guardó lo que cabía en el espacio libre; borra mapas o descarga por predio y vuelve a ejecutar.' : '');
+    }
+    tileJob.running = false;
+    tileJob.controller = null;
+    releaseWakeLock();
+    refreshTileStatus();
+    refreshTileQuota();
+    if (cancel) { cancel.textContent = 'Cerrar'; cancel.dataset.action = 'close-sheet'; }
+    if (!signal.aborted) {
+      toast('Mapa sin conexión listo · ' + fmt(ok, 0) + ' teselas nuevas' + (truncated ? ' (incompleto)' : ''));
+      if (!truncated) setTimeout(() => { if (sheetOpen) closeSheet(); }, 1200);
+    }
+  } catch (e) {
+    console.error(e);
+    tileJob.running = false;
+    tileJob.controller = null;
+    releaseWakeLock();
+    if (btn) { btn.disabled = false; btn.textContent = 'Reintentar'; }
+    if (cancel) { cancel.textContent = 'Cerrar'; cancel.dataset.action = 'close-sheet'; }
+    toast('La descarga se interrumpió');
+  }
+}
+
+function abortTileDownload() {
+  if (tileJob && tileJob.controller) {
+    tileJob.controller.abort();
+    const cancel = $('#tile-cancel');
+    if (cancel) cancel.textContent = 'Deteniendo…';
+    toast('Cancelando descarga…');
+  }
+}
+
+async function clearTiles() {
+  try {
+    await caches.delete(TILE_CACHE);
+    try { localStorage.setItem(TILE_SEED_KEY, '1'); } catch (e) {}
+    closeSheet();
+    refreshTileStatus();
+    toast('Mapas sin conexión borrados');
+  } catch (e) {
+    toast('No se pudieron borrar los mapas');
+  }
+}
+
+async function refreshTileStatus() {
+  const el = $('#tile-status');
+  if (!el) return;
+  try {
+    const cache = await caches.open(TILE_CACHE);
+    const keys = await cache.keys();
+    let usage = 0;
+    const est = await estimateStorage();
+    if (est) usage = est.usage || 0;
+    el.textContent = fmt(keys.length, 0) + ' teselas' + (usage ? ' · ' + humanBytes(usage) + ' usados' : '');
+  } catch (e) {
+    el.textContent = '—';
+  }
+}
+
+async function seedBundledTiles() {
+  if (!navigator.onLine) return;
+  try {
+    const res = await fetch('vendor/offline/manifest.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const man = await res.json();
+    const tiles = man.tiles || [];
+    if (!tiles.length) return;
+    const cache = await caches.open(TILE_CACHE);
+    const first = await cache.match(tiles[0].u);
+    if (first && localStorage.getItem(TILE_SEED_KEY) === '1') return;
+    let ok = 0;
+    for (let i = 0; i < tiles.length; i += 5) {
+      await Promise.all(tiles.slice(i, i + 5).map(async (t) => {
+        try {
+          if (await cache.match(t.u)) { ok++; return; }
+          const r = await fetch('vendor/offline/' + t.f);
+          if (r.ok) { await cache.put(t.u, r); ok++; }
+        } catch (e) {}
+      }));
+      if (i % 25 === 0) await new Promise((r) => setTimeout(r, 0));
+    }
+    if (ok) {
+      localStorage.setItem(TILE_SEED_KEY, '1');
+      refreshTileStatus();
+    }
+  } catch (e) {
+    console.warn('Mapa offline de ejemplo no disponible', e);
+  }
+}
+
+/* ---------------- capas ---------------- */
+function mapLayersSheet() {
+  const base = (mapState && mapState.baseId) || localStorage.getItem(MAP_PREF_KEY) || 'sat';
+  const trees = marksWithCoords().length;
+  const rows = Object.entries(BASES).map(([id, b]) =>
+    '<button class="layer-row' + (id === base ? ' on' : '') + '" data-action="map-layer" data-layer="' + id + '">' +
+      '<span class="layer-ico">' + (id === 'sat' ? ICON.sat : id === 'calles' ? ICON.map : ICON.layers) + '</span>' +
+      '<span class="layer-body"><b>' + b.nombre + '</b><small>' + (id === 'sat' ? 'Imágenes satelitales · disponible sin conexión' : id === 'calles' ? 'Calles y caminos · requiere conexión' : 'Relieve y curvas · requiere conexión') + '</small></span>' +
+      '<span class="layer-check">' + (id === base ? ICON.check : '') + '</span>' +
+    '</button>'
+  ).join('');
+  openSheet(
+    sheetHead('Capas del mapa', 'Imagen base y herramientas de trabajo.') +
+    '<div class="layer-list">' + rows + '</div>' +
+    '<label class="check-row"><input type="checkbox" id="tree-toggle"' + (showTreeMarkers ? ' checked' : '') + '> Árboles marcados con GPS (' + trees + ')</label>' +
+    '<p class="hint-text">Las imágenes satelitales se guardan desde “Descargar zona”. Los predios de ejemplo ya traen su mosaico.</p>' +
+    '<div class="row-actions">' +
+      '<button class="btn" data-action="map-download">' + ICON.sat + ' Descargar zona</button>' +
+      '<button class="btn" data-action="map-fit">' + ICON.target + ' Ver todo</button>' +
+    '</div>' +
+    '<p class="micro-help" style="text-align:left">Imágenes © Esri, Maxar, Earthstar Geographics. Uso sujeto a los términos del proveedor.</p>'
+  );
+}
+
+function authKmlText(a) {
+  const geom = authGeometry(a);
+  if (!geom) return '';
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  const coords = (ring) => ring.map((p) => round(p[0], 8) + ',' + round(p[1], 8) + ',0').join(' ');
+  const name = a.predio || a.resolutivoId || 'Polígono autorizado';
+  const desc = [
+    a.oficio ? 'Oficio: ' + a.oficio : '',
+    a.bitacora ? 'Bitácora: ' + a.bitacora : '',
+    a.vigencia ? 'Vigencia: ' + a.vigencia : '',
+    'Superficie del polígono: ' + fmt(authAreaHa(a), 2) + ' ha',
+    'Superficie oficial: ' + (a.superficieTotalHa ? fmt(a.superficieTotalHa, 2) + ' ha' : '—'),
+    'Vértices: ' + (a.vertices || []).length,
+    'Origen: ' + (a.datum || 'WGS84') + ' · UTM ' + (a.zonaUtm || 13) + 'N convertido a WGS84'
+  ].filter(Boolean).join(' · ');
+  const placemarks = polys.map((poly, i) =>
+    '<Placemark><name>' + esc(name) + (polys.length > 1 ? ' ' + (i + 1) : '') + '</name>' +
+    '<description>' + esc(desc) + '</description>' +
+    '<Style><LineStyle><color>ff8a5a00</color><width>2</width></LineStyle>' +
+    '<PolyStyle><color>248a5a00</color></PolyStyle></Style>' +
+    '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + coords(poly[0]) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>' +
+    '</Placemark>'
+  ).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
+    '<name>' + esc(name) + ' · polígono autorizado</name>' +
+    '<description>' + esc(desc) + '</description>' + placemarks +
+    '</Document></kml>';
+}
+
+function exportAuthKml(a) {
+  if (!a) return;
+  const kml = authKmlText(a);
+  if (!kml) { toast('La autorización no tiene vértices suficientes para el KML'); return; }
+  download('poligono_' + slug(a.predio || a.resolutivoId || 'semarnat') + '.kml', kml, 'application/vnd.google-earth.kml+xml');
+  toast('KML del polígono descargado');
+}
+
+function exportGeoJSON(rodalId, predioId) {
+  const p = getPredio(predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === rodalId);
+  if (!p || !r) return;
+  if (!r.geometria) { toast('El rodal no tiene geometría'); return; }
+  const s = stats(r);
+  const props = {
+    predio: p.nombre, rodal: r.numero, superficie_ha: r.superficieHa,
+    intensidad_pct: r.intensidad, volumen_marcado_m3: round(s.vol, 3),
+    arboles: s.n
+  };
+  for (const g of db.config.grupos) props['vol_' + g.id] = num((r.autorizado || {})[g.id]);
+  const fc = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: props, geometry: r.geometria }] };
+  download('rodal_' + slug(p.nombre) + '_' + slug(r.numero) + '.geojson', JSON.stringify(fc, null, 2), 'application/geo+json');
+  toast('GeoJSON descargado');
+}
+
+function onAction(action, el) {
+  const id = el.dataset.id;
+  const predioId = el.dataset.predio;
+  const marqueoId = el.dataset.marqueo || '';
+
+  switch (action) {
+    case 'nav-predios': go({ name: 'predios' }); break;
+    case 'nav-predio': if (id) ui.heroPredioId = id; go({ name: 'predio', id }); break;
+    case 'nav-guia': go({ name: 'guia' }); break;
+    case 'nav-ajustes': go({ name: 'ajustes' }); break;
+    case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
+    case 'open-rodal': go({ name: 'rodal', predioId: el.dataset.predio, id }); break;
+    case 'back': history.length > 1 ? history.back() : go({ name: 'predios' }); break;
+
+    case 'tab': ui.tab = el.dataset.tab; ui.diam = null; render(); break;
+    case 'grupo':
+      ui.grupo = id; ui.diam = null; render();
+      break;
+    case 'diam':
+      ui.diam = num(el.dataset.v); render();
+      break;
+    case 'reset-diam':
+      ui.diam = null; render();
+      break;
+    case 'altura': {
+      const r = getRodal(predioId, id);
+      if (!r || !ui.diam) return;
+      const p = getPredio(predioId);
+      const g = grupoById(ui.grupo);
+      const h = num(el.dataset.v);
+      const vol = round(volOf(ui.diam, h, g.coef), 3);
+      const mq = ensureMarqueo(r);
+      ui.verTodos = false;
+      const marca = {
+        id: uid(), grupo: g.id, diametro: ui.diam, altura: h, vol,
+        marqueoId: mq.id, marcador: '', ts: nowISO()
+      };
+      if (gps.pos && r.geometria && pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria)) {
+        marca.lat = round(gps.pos.lat, 7);
+        marca.lng = round(gps.pos.lng, 7);
+        marca.acc = round(gps.pos.accuracy || 0, 1);
+      }
+      r.marcas.push(marca);
+      save();
+      const st = stats(r, mq.id);
+      if (st.aut > 0 && st.vol > st.aut) {
+        toast('⚠ Superaste el cupo del rodal: ' + fmt(stats(r).vol, 1) + ' / ' + fmt(st.aut, 0) + ' m³');
+      } else {
+        toast(mq.nombre + ' · ' + g.nombre + ' · ' + ui.diam + ' cm · ' + h + ' m → ' + fmt(vol, 3) + ' m³' + (marca.lat ? ' · GPS' : ''));
+      }
+      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) {
+        try { navigator.vibrate(12); } catch (e) {}
+      }
+      ui.diam = null;
+      render();
+      break;
+    }
+    case 'undo': {
+      const r = getRodal(predioId, id);
+      const p = getPredio(predioId);
+      if (!r) return;
+      if (!r.marcas.length) { toast('No hay marcas que revertir'); return; }
+      revertSheet(p, r, stats(r, ui.verTodos ? null : r.activoMarqueo));
+      break;
+    }
+    case 'confirm-revert': {
+      const r = getRodal(predioId, id);
+      if (!r) return;
+      const scope = ui.verTodos ? null : r.activoMarqueo;
+      let idx = -1;
+      for (let i = r.marcas.length - 1; i >= 0; i--) {
+        if (!scope || r.marcas[i].marqueoId === scope) { idx = i; break; }
+      }
+      if (idx < 0) { toast('No hay marcas que revertir'); return; }
+      const last = r.marcas.splice(idx, 1)[0];
+      save(); closeSheet(); render();
+      toast('Marca revertida · −' + fmt(last.vol, 3) + ' m³');
+      break;
+    }
+    case 'nav-mapa': go({ name: 'mapa' }); break;
+    case 'map-predio': go({ name: 'mapa', predioId: id }); break;
+    case 'map-rodal': {
+      const rr = getRodal(predioId, id);
+      go({ name: 'mapa', predioId, rodalId: id, draw: !!(rr && !rr.geometria) });
+      break;
+    }
+    case 'map-draw': drawPickerSheet(); break;
+    case 'map-import':
+      geoImportSheet(el.dataset.predio || route.predioId || null);
+      break;
+    case 'import-geo':
+      geoImportSheet(el.dataset.predio || (route.name === 'predio' ? route.id : null));
+      break;
+    case 'parse-geo': parseGeoImport(); break;
+    case 'confirm-import-geo': confirmGeoImport(); break;
+    case 'confirm-import-geo-force': commitGeoImport(); break;
+    case 'back-geo-preview': renderGeoPreview(); break;
+    case 'validate-rodales': validateRodalesSheet(el.dataset.predio || route.id); break;
+    case 'gps-toggle': toggleGps(); break;
+    case 'gps-center': centerOnGps(); break;
+    case 'map-layers': mapLayersSheet(); break;
+    case 'map-layer': setBaseLayer(el.dataset.layer); closeSheet(); break;
+    case 'map-download': downloadTilesSheetForRoute(); break;
+    case 'download-all-tiles': downloadAllTilesSheet(); break;
+    case 'start-tile-download': startTileDownload(el); break;
+    case 'cancel-tile-download': abortTileDownload(); break;
+    case 'clear-tiles': {
+      confirmSheet({
+        title: 'Borrar mapas sin conexión',
+        body: 'Se eliminarán las imágenes satelitales guardadas en este dispositivo. La app y los datos de marqueo no se tocan.',
+        label: 'Borrar mapas',
+        action: 'confirm-clear-tiles'
+      });
+      break;
+    }
+    case 'confirm-clear-tiles': clearTiles(); break;
+    case 'draw-start': startDraw(predioId, id); break;
+    case 'draw-undo': drawUndo(); break;
+    case 'draw-cancel': drawCancel(); break;
+    case 'draw-save': drawSave(); break;
+    case 'export-geojson': exportGeoJSON(id, predioId); break;
+    case 'toggle-tree-markers': toggleTreeMarkers(); break;
+    case 'map-fit': mapFitAll(); break;
+
+    case 'add-predio': predioForm(null); break;
+    case 'open-qr': qrSheet(el.dataset.mode || 'camera', el.dataset.predio || ''); break;
+    case 'qr-tab': qrTab(el.dataset.tab); break;
+    case 'qr-start': qrStartCamera(); break;
+    case 'qr-stop': stopQrCamera(); break;
+    case 'qr-analyze': {
+      const box = $('#qr-paste');
+      const text = box ? box.value : '';
+      if (!String(text).trim()) { toast('Pega primero el texto del oficio'); return; }
+      handleAuthText(text, 'texto');
+      break;
+    }
+    case 'qr-create': {
+      const url = el.dataset.url || '';
+      const info = parseAuthUrl(url);
+      authForm(normalizeAutorizacion({
+        url,
+        resolutivoId: el.dataset.resolutivo || info.resolutivoId,
+        fechaCarga: el.dataset.fecha || info.fechaCarga,
+        origen: 'qr',
+        predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : ''
+      }));
+      break;
+    }
+    case 'auth-add-year': {
+      const wrap = $('#auth-years');
+      if (wrap) wrap.insertAdjacentHTML('beforeend', authYearRow({}));
+      break;
+    }
+    case 'auth-del-year': {
+      const row = el.closest('[data-year-row]');
+      if (row) row.remove();
+      break;
+    }
+    case 'auth-manual': {
+      authFormCtx = { predioId: el.dataset.predio || '' };
+      authForm(null);
+      break;
+    }
+    case 'open-autorizacion': go({ name: 'autorizacion', id }); break;
+    case 'edit-autorizacion': {
+      const a = autorizacionById(id);
+      if (a) authForm(a);
+      break;
+    }
+    case 'link-auth': linkAuthSheet(el.dataset.predio || ''); break;
+    case 'link-auth-now': linkAuthNow(id, el.dataset.predio || ''); break;
+    case 'link-auth-predio': linkPredioSheet(id); break;
+    case 'link-auth-new-predio': createPredioFromAuth(id); break;
+    case 'download-auth-sql': {
+      const a = autorizacionById(id);
+      if (!a) return;
+      download('autorizacion_' + slug(a.predio || a.resolutivoId || 'semarnat') + '.sql', authSQL(a), 'application/sql;charset=utf-8');
+      toast('SQL de la autorización descargado');
+      break;
+    }
+    case 'auth-map': {
+      const a = autorizacionById(id);
+      if (!a) return;
+      if (!authGeometry(a)) { toast('La autorización no tiene vértices suficientes'); return; }
+      go({ name: 'mapa', authId: a.id, predioId: a.predioId || '' });
+      break;
+    }
+    case 'auth-kml': {
+      const a = autorizacionById(id);
+      if (a) exportAuthKml(a);
+      break;
+    }
+    case 'auth-tiles': {
+      const a = autorizacionById(id);
+      if (!a) return;
+      const geom = authGeometry(a);
+      if (!geom) { toast('La autorización no tiene vértices suficientes'); return; }
+      const bounds = geometryBounds(geom);
+      const ha = authAreaHa(a);
+      downloadTilesSheet({ areas: [{ bounds, ha, geom, label: 'la poligonal autorizada' }], label: 'la poligonal autorizada (' + fmt(ha, 0) + ' ha)' });
+      break;
+    }
+    case 'delete-autorizacion': {
+      const a = autorizacionById(id);
+      if (!a) return;
+      confirmSheet({
+        title: 'Eliminar autorización',
+        body: 'Se eliminará la ficha de la autorización y se desvinculará del predio. Los rodales y marcas no se tocan.',
+        label: 'Eliminar',
+        action: 'confirm-delete-autorizacion',
+        id
+      });
+      break;
+    }
+    case 'confirm-delete-autorizacion': {
+      const a = autorizacionById(id);
+      if (!a) return;
+      db.autorizaciones = (db.autorizaciones || []).filter((x) => x.id !== id);
+      for (const p of db.predios) if (p.autorizacionId === id) p.autorizacionId = '';
+      save(); closeSheet();
+      toast('Autorización eliminada');
+      go({ name: 'predios' });
+      break;
+    }
+    case 'edit-predio': {
+      const p = getPredio(id);
+      if (p) predioForm(p);
+      break;
+    }
+    case 'add-rodal': {
+      const p = getPredio(el.dataset.predio || route.id);
+      if (p) rodalForm(p, null);
+      break;
+    }
+    case 'edit-rodal': {
+      const p = getPredio(route.predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (p && r) rodalForm(p, r);
+      break;
+    }
+    case 'add-marqueo': {
+      const r = getRodal(predioId, id);
+      const p = getPredio(predioId);
+      if (p && r) marqueoForm(p, r, null);
+      break;
+    }
+    case 'edit-marqueo': {
+      const p = getPredio(predioId);
+      const r = getRodal(predioId, id);
+      const mq = r && marqueoById(r, marqueoId);
+      if (p && r && mq) marqueoForm(p, r, mq);
+      break;
+    }
+    case 'activate-marqueo': {
+      const r = getRodal(predioId, id);
+      const mq = r && marqueoById(r, marqueoId);
+      if (!r || !mq) return;
+      r.activoMarqueo = mq.id;
+      ui.verTodos = false;
+      ui.diam = null;
+      save(); render();
+      toast('Captura en “' + mq.nombre + '”');
+      break;
+    }
+    case 'toggle-marqueo': {
+      const r = getRodal(predioId, id);
+      const mq = r && marqueoById(r, marqueoId);
+      if (!r || !mq) return;
+      mq.estado = mq.estado === 'cerrado' ? 'abierto' : 'cerrado';
+      if (mq.estado === 'cerrado' && r.activoMarqueo === mq.id) {
+        const next = (r.marqueos || []).find((x) => x.estado === 'abierto');
+        r.activoMarqueo = next ? next.id : mq.id;
+      }
+      save(); render();
+      toast(mq.nombre + ' · ' + (mq.estado === 'cerrado' ? 'cerrado' : 'reabierto'));
+      break;
+    }
+    case 'del-marqueo': {
+      const r = getRodal(predioId, id);
+      const p = getPredio(predioId);
+      const mq = r && marqueoById(r, marqueoId);
+      if (!r || !p || !mq) return;
+      const n = marksFor(r, mq.id).length;
+      confirmSheet({
+        title: 'Eliminar marqueo',
+        body: 'Se eliminará “' + esc(mq.nombre) + '” y sus ' + n + ' marcas. Las demás marcas del rodal no se tocan. Esta acción no se puede deshacer.',
+        label: 'Eliminar marqueo',
+        action: 'confirm-del-marqueo',
+        id: r.id,
+        extra: { predio: p.id, marqueo: mq.id }
+      });
+      break;
+    }
+    case 'confirm-del-marqueo': {
+      const r = getRodal(predioId, id);
+      if (!r) return;
+      r.marcas = (r.marcas || []).filter((m) => m.marqueoId !== marqueoId);
+      r.marqueos = (r.marqueos || []).filter((m) => m.id !== marqueoId);
+      if (r.activoMarqueo === marqueoId) {
+        r.activoMarqueo = (r.marqueos || [])[(r.marqueos || []).length - 1]?.id || null;
+      }
+      ui.verTodos = false;
+      save(); closeSheet(); render();
+      toast('Marqueo eliminado');
+      break;
+    }
+    case 'add-fauna': {
+      const p = getPredio(route.predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === route.id);
+      if (p && r) faunaForm(p, r);
+      break;
+    }
+    case 'del-fauna': {
+      const r = getRodal(route.predioId, route.id);
+      if (!r) return;
+      r.fauna = r.fauna.filter((f) => f.id !== id);
+      save(); render();
+      toast('Registro eliminado');
+      break;
+    }
+    case 'del-predio': {
+      const p = getPredio(id);
+      if (!p) return;
+      confirmSheet({
+        title: 'Eliminar predio',
+        body: 'Se borrarán “' + esc(p.nombre) + '”, sus ' + (p.rodales || []).length + ' rodales y todas sus marcas. Esta acción no se puede deshacer.',
+        label: 'Eliminar definitivamente',
+        action: 'confirm-del-predio',
+        id
+      });
+      break;
+    }
+    case 'confirm-del-predio': {
+      db.predios = db.predios.filter((p) => p.id !== id);
+      save(); closeSheet(); go({ name: 'predios' });
+      toast('Predio eliminado');
+      break;
+    }
+    case 'del-rodal': {
+      confirmSheet({
+        title: 'Eliminar rodal',
+        body: 'Se borrarán las marcas y registros de fauna de este rodal. Esta acción no se puede deshacer.',
+        label: 'Eliminar rodal',
+        action: 'confirm-del-rodal',
+        id
+      });
+      break;
+    }
+    case 'confirm-del-rodal': {
+      const p = getPredio(route.predioId);
+      if (!p) return;
+      p.rodales = p.rodales.filter((r) => r.id !== id);
+      save(); closeSheet(); go({ name: 'predio', id: p.id });
+      toast('Rodal eliminado');
+      break;
+    }
+
+    case 'open-informe': {
+      const p = getPredio(predioId);
+      const rr = p && (p.rodales || []).find((x) => x.id === id);
+      if (!p || !rr) return;
+      let qs = '?predio=' + encodeURIComponent(p.id) + '&rodal=' + encodeURIComponent(rr.id);
+      if (marqueoId) qs += '&marqueo=' + encodeURIComponent(marqueoId);
+      window.open('informe.html' + qs, '_blank');
+      break;
+    }
+    case 'open-informe-anualidad': {
+      const p = getPredio(predioId);
+      if (!p) return;
+      const y = el.dataset.year || ui.rodalYear || p.anualidad;
+      const qs = '?predio=' + encodeURIComponent(p.id) + '&anualidad=' + encodeURIComponent(y);
+      window.open('informe.html' + qs, '_blank');
+      break;
+    }
+    case 'export-csv': {
+      const p = getPredio(route.predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === route.id);
+      if (!r) return;
+      const scoped = marqueoId ? marksFor(r, marqueoId) : r.marcas;
+      const mq = marqueoId ? marqueoById(r, marqueoId) : null;
+      const head = 'predio,rodal,marqueo,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha\n';
+      const body = (scoped || []).map((m) => {
+        const mm = marqueoById(r, m.marqueoId);
+        return [
+          q(p.nombre), q(r.numero), q(mm ? mm.nombre : ''), q(grupoById(m.grupo).nombre), m.diametro, m.altura,
+          m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '', q(m.marcador), new Date(m.ts).toISOString()
+        ].join(',');
+      }).join('\n');
+      const suffix = mq ? '_' + slug(mq.nombre) : '_rodal';
+      download('marqueo_' + slug(p.nombre) + '_rodal_' + slug(r.numero) + suffix + '.csv', head + body, 'text/csv;charset=utf-8');
+      toast('CSV de marqueo descargado');
+      break;
+    }
+    case 'export-json': {
+      const p = getPredio(route.predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === route.id);
+      if (!r) return;
+      download('rodal_' + slug(r.numero) + '.json', JSON.stringify({ predio: p.nombre, rodal: r }, null, 2), 'application/json');
+      toast('Respaldo del rodal descargado');
+      break;
+    }
+    case 'export-all-json': {
+      download('rodal_respaldo_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(db, null, 2), 'application/json');
+      toast('Respaldo completo descargado');
+      break;
+    }
+    case 'export-all-csv': {
+      const head = 'predio,anualidad,rodal,marqueo,municipio,superficie_ha,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha\n';
+      const rows = [];
+      for (const p of db.predios) for (const r of p.rodales || []) for (const m of r.marcas || []) {
+        const mm = marqueoById(r, m.marqueoId);
+        rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mm ? mm.nombre : ''), q(p.municipio), r.superficieHa,
+          q(grupoById(m.grupo).nombre), m.diametro, m.altura, m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '',
+          q(m.marcador), new Date(m.ts).toISOString()].join(','));
+      }
+      download('rodal_marqueo_completo.csv', head + rows.join('\n'), 'text/csv;charset=utf-8');
+      toast('Marqueo completo exportado');
+      break;
+    }
+    case 'import-json': {
+      const inp = $('#import-file');
+      if (inp) inp.click();
+      break;
+    }
+    case 'reset-demo': {
+      confirmSheet({
+        title: 'Restablecer datos de ejemplo',
+        body: 'Se reemplazará todo el contenido actual por los predios de demostración. Descarga un respaldo antes si lo necesitas.',
+        label: 'Restablecer',
+        action: 'confirm-reset'
+      });
+      break;
+    }
+    case 'confirm-reset': {
+      db = normalize(seed());
+      save(); closeSheet(); go({ name: 'predios' });
+      toast('Datos de ejemplo restablecidos');
+      break;
+    }
+    case 'cloud-signin': {
+      readCloudForm();
+      const email = ($('#cloud-email') && $('#cloud-email').value || '').trim();
+      const pass = ($('#cloud-pass') && $('#cloud-pass').value || '');
+      if (!cloudReady()) { toast('Escribe la URL y la clave anon de Supabase'); break; }
+      if (!email || !pass) { toast('Escribe el correo y la contraseña'); break; }
+      if (cloudBusy) break;
+      cloudBusy = true;
+      if (el) { el.disabled = true; el.textContent = 'Conectando…'; }
+      cloudSignIn(email, pass)
+        .then(() => { toast('Sesión iniciada en Supabase'); render(); })
+        .catch((e) => toast('No se pudo iniciar sesión: ' + e.message))
+        .then(() => { cloudBusy = false; if (el) { el.disabled = false; el.textContent = 'Iniciar sesión'; } });
+      break;
+    }
+    case 'cloud-signout': {
+      cloudSignOut().then(() => { closeSheet(); render(); toast('Sesión cerrada'); });
+      break;
+    }
+    case 'cloud-test': {
+      readCloudForm();
+      toast('Probando conexión…');
+      cloudTest()
+        .then(() => toast('Conexión correcta con Supabase'))
+        .catch((e) => toast('Error de conexión: ' + e.message));
+      break;
+    }
+    case 'cloud-push': {
+      readCloudForm();
+      if (!cloudSignedIn()) { toast('Inicia sesión primero'); break; }
+      if (cloudBusy) break;
+      cloudBusy = true;
+      if (el) { el.disabled = true; el.textContent = 'Subiendo…'; }
+      cloudPush()
+        .then(() => { toast('Datos subidos a la nube'); refreshCloudStatus(); })
+        .catch((e) => toast('Error al subir: ' + e.message))
+        .then(() => { cloudBusy = false; if (el) { el.disabled = false; el.textContent = 'Subir a la nube'; } });
+      break;
+    }
+    case 'cloud-pull': {
+      readCloudForm();
+      if (!cloudSignedIn()) { toast('Inicia sesión primero'); break; }
+      toast('Buscando copia en la nube…');
+      cloudPull()
+        .then((row) => {
+          if (!row) { toast('No hay datos en la nube para este espacio'); return; }
+          cloudPullDraft = row;
+          const nPredios = row.data && Array.isArray(row.data.predios) ? row.data.predios.length : 0;
+          openSheet(
+            sheetHead('Bajar de la nube', 'Se reemplazará el contenido de este dispositivo con la copia guardada en Supabase.') +
+            '<div class="card" style="margin:0 0 16px;box-shadow:none">' +
+              '<div class="kv"><span>Predios en la copia</span><strong>' + nPredios + '</strong></div>' +
+              '<div class="kv"><span>Guardada</span><strong>' + esc(row.updated_at ? new Date(row.updated_at).toLocaleString('es-MX') : '—') + '</strong></div>' +
+              '<div class="kv"><span>Dispositivo</span><strong>' + esc(row.device_id || '—') + '</strong></div>' +
+            '</div>' +
+            '<div class="sheet-actions">' +
+              '<button class="btn" data-action="close-sheet">Cancelar</button>' +
+              '<button class="btn primary" data-action="confirm-cloud-pull">Reemplazar datos</button>' +
+            '</div>'
+          );
+        })
+        .catch((e) => toast('Error al bajar: ' + e.message));
+      break;
+    }
+    case 'confirm-cloud-pull': {
+      if (!cloudPullDraft) return;
+      try {
+        db = normalize(cloudPullDraft.data);
+        cloudPullDraft = null;
+        save({ skipCloud: true });
+        closeSheet();
+        go({ name: 'predios' });
+        toast('Datos restaurados desde la nube');
+      } catch (e) {
+        toast('La copia de la nube no es válida');
+      }
+      break;
+    }
+    case 'install': {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => { deferredPrompt = null; render(); });
+      }
+      break;
+    }
+    case 'close-sheet': closeSheet(); break;
+    default: break;
+  }
+}
+
+function q(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function slug(s) {
+  return String(s || 'x').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase();
+}
+
+/* ---------------- formularios ---------------- */
+function onSubmit(e) {
+  const form = e.target;
+  if (!form.matches('form[data-form]')) return;
+  e.preventDefault();
+  const data = new FormData(form);
+  const type = form.dataset.form;
+  const id = form.dataset.id;
+  const predioId = form.dataset.predio;
+
+  if (type === 'predio') {
+    const payload = {
+      nombre: String(data.get('nombre') || '').trim(),
+      municipio: String(data.get('municipio') || '').trim(),
+      estado: String(data.get('estado') || '').trim(),
+      anualidad: num(data.get('anualidad')),
+      superficieHa: num(data.get('superficieHa'))
+    };
+    if (!payload.nombre) { toast('Escribe el nombre del predio'); return; }
+    if (id) {
+      const p = getPredio(id);
+      Object.assign(p, payload);
+      toast('Predio actualizado');
+    } else {
+      const p = { id: uid(), ...payload, rodales: [] };
+      db.predios.unshift(p);
+      toast('Predio creado');
+      save(); closeSheet(); render();
+      go({ name: 'predio', id: p.id });
+      return;
+    }
+  }
+
+  if (type === 'rodal') {
+    const p = getPredio(predioId);
+    if (!p) return;
+    const autorizado = {};
+    const existencias = {};
+    for (const g of db.config.grupos) {
+      autorizado[g.id] = num(data.get('auto_' + g.id));
+      existencias[g.id] = num(data.get('exi_' + g.id));
+    }
+    const payload = {
+      numero: String(data.get('numero') || '').trim(),
+      anualidad: num(data.get('anualidad')) || p.anualidad,
+      superficieHa: num(data.get('superficieHa')),
+      intensidad: Math.max(0, Math.min(100, num(data.get('intensidad')))),
+      autorizado,
+      existencias,
+      existTotal: sum(Object.values(existencias), (x) => x)
+    };
+    if (!payload.numero) { toast('Escribe el número de rodal'); return; }
+    if (id) {
+      const r = p.rodales.find((x) => x.id === id);
+      Object.assign(r, payload);
+      if (!r.superficieHa && r.geometria) r.superficieHa = round(areaHa(r.geometria), 2);
+      toast('Rodal actualizado');
+    } else {
+      p.rodales.push({
+        id: uid(), ...payload, geometria: null, validacion: null,
+        marqueos: [], activoMarqueo: null, marcas: [], fauna: []
+      });
+      toast('Rodal creado');
+      save(); closeSheet(); render();
+      go({ name: 'predio', id: p.id });
+      return;
+    }
+  }
+
+  if (type === 'marqueo') {
+    const p = getPredio(predioId);
+    const r = p && (p.rodales || []).find((x) => x.id === form.dataset.rodal);
+    if (!p || !r) return;
+    const nombre = String(data.get('nombre') || '').trim();
+    if (!nombre) { toast('Escribe el nombre del marqueo'); return; }
+    const fecha = String(data.get('fecha') || '').trim();
+    const base = {
+      nombre,
+      folio: String(data.get('folio') || '').trim(),
+      fecha: fecha ? new Date(fecha + 'T12:00:00').toISOString() : nowISO(),
+      estado: String(data.get('estado') || 'abierto') === 'cerrado' ? 'cerrado' : 'abierto',
+      nota: String(data.get('nota') || '').trim()
+    };
+    if (id) {
+      const mq = marqueoById(r, id);
+      if (!mq) return;
+      Object.assign(mq, base);
+      toast('Marqueo actualizado');
+    } else {
+      const mq = { id: uid(), ...base, creado: nowISO() };
+      if (!Array.isArray(r.marqueos)) r.marqueos = [];
+      r.marqueos.push(mq);
+      r.activoMarqueo = mq.id;
+      ui.verTodos = false;
+      toast('Marqueo creado y activado');
+    }
+  }
+
+  if (type === 'autorizacion') {
+    const ctx = authFormCtx || {};
+    const original = ctx.original || (id ? autorizacionById(id) : null);
+    const years = $$('[data-year-row]', form).map((row) => {
+      const g = (n) => {
+        const el = row.querySelector('[name="' + n + '"]');
+        return el ? el.value : '';
+      };
+      return {
+        anualidad: num(g('ay_anualidad')),
+        inicio: String(g('ay_inicio') || '').trim(),
+        fin: String(g('ay_fin') || '').trim(),
+        especie: String(g('ay_especie') || '').trim(),
+        superficieHa: num(g('ay_superficie')),
+        volumenM3: num(g('ay_volumen')),
+        unidad: String(g('ay_unidad') || '').trim() || 'Metros cúbicos v.t.a.'
+      };
+    }).filter((x) => x.anualidad || x.especie || x.volumenM3);
+
+    const list = (v) => String(v || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    const payload = {
+      resolutivoId: ctx.resolutivoId || '',
+      url: ctx.url || '',
+      folio: original && original.folio ? original.folio : '',
+      oficio: String(data.get('oficio') || '').trim(),
+      bitacora: String(data.get('bitacora') || '').trim(),
+      fecha: String(data.get('fecha') || '').trim(),
+      fechaCarga: ctx.fechaCarga || '',
+      predio: String(data.get('predio') || '').trim(),
+      municipio: String(data.get('municipio') || '').trim(),
+      estado: String(data.get('estado') || '').trim(),
+      titular: String(data.get('titular') || '').trim(),
+      datum: String(data.get('datum') || 'WGS84').trim(),
+      zonaUtm: Math.max(1, Math.min(60, Math.round(num(data.get('zonaUtm'))) || 13)),
+      turno: num(data.get('turno')),
+      cicloCorta: num(data.get('cicloCorta')),
+      sistemaSilvicola: String(data.get('sistemaSilvicola') || '').trim(),
+      metodo: String(data.get('metodo') || '').trim(),
+      vigencia: String(data.get('vigencia') || '').trim(),
+      superficieTotalHa: num(data.get('superficieTotalHa')),
+      superficieForestalHa: num(data.get('superficieForestalHa')),
+      superficieAprovecharHa: num(data.get('superficieAprovecharHa')),
+      superficieIntervenirHa: num(data.get('superficieIntervenirHa')),
+      volumenTotalM3: num(data.get('volumenTotalM3')),
+      responsable: String(data.get('responsable') || '').trim(),
+      registroForestal: String(data.get('registroForestal') || '').trim(),
+      martillo: String(data.get('martillo') || '').trim(),
+      monograma: String(data.get('monograma') || '').trim(),
+      codigoIdentificacion: String(data.get('codigoIdentificacion') || '').trim(),
+      especies: list(data.get('especies')),
+      normas: list(data.get('normas')),
+      areasProteccion: (original && original.areasProteccion) || {},
+      observaciones: String(data.get('observaciones') || '').trim(),
+      origen: ctx.origen || 'manual',
+      texto: ctx.texto || '',
+      anualidades: years,
+      vertices: ctx.vertices || (original && original.vertices) || []
+    };
+    if (!payload.predio) { toast('Escribe el nombre del predio'); return; }
+    const rec = normalizeAutorizacion({
+      ...(original || {}),
+      ...payload,
+      id: original ? original.id : undefined,
+      creado: original ? original.creado : undefined
+    });
+    if (!original) {
+      const dup = autorizacionById(rec.id);
+      if (dup) { rec.id = dup.id; rec.creado = dup.creado; }
+    }
+    setAuthPredio(rec, String(data.get('predioId') || ''));
+    const idx = (db.autorizaciones || []).findIndex((x) => x.id === rec.id);
+    if (idx >= 0) db.autorizaciones[idx] = rec;
+    else db.autorizaciones.unshift(rec);
+    save(); closeSheet();
+    toast(original ? 'Autorización actualizada' : 'Autorización guardada');
+    go({ name: 'autorizacion', id: rec.id });
+    return;
+  }
+
+  if (type === 'fauna') {
+    const r = getRodal(predioId, id);
+    if (!r) return;
+    const especie = String(data.get('especie') || '').trim();
+    if (!especie) { toast('Escribe la especie'); return; }
+    r.fauna.push({
+      id: uid(),
+      grupo: String(data.get('grupo') || 'ave'),
+      tipo: String(data.get('tipo') || 'avistamiento'),
+      especie,
+      nota: String(data.get('nota') || '').trim(),
+      fecha: nowISO()
+    });
+    toast('Registro de fauna guardado');
+  }
+
+  save();
+  closeSheet();
+  render();
+}
+
+/* ---------------- eventos ---------------- */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  if (el.disabled) return;
+  e.preventDefault();
+  onAction(el.dataset.action, el);
+});
+
+document.addEventListener('submit', onSubmit);
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.id === 'rodal-search') {
+    ui.rodalQuery = t.value;
+    updateRodalList();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+
+  if (t.id === 'hero-predio') {
+    ui.heroPredioId = t.value;
+    render();
+    return;
+  }
+
+  if (t.id === 'mq-select') {
+    if (route.name !== 'rodal') return;
+    const r = getRodal(route.predioId, route.id);
+    if (!r) return;
+    const val = t.value;
+    if (!val) {
+      ui.verTodos = true;
+    } else {
+      r.activoMarqueo = val;
+      ui.verTodos = false;
+      ui.diam = null;
+    }
+    save(); render();
+    return;
+  }
+
+  if (t.id === 'rodal-year') {
+    ui.rodalYear = t.value;
+    updateRodalList();
+    return;
+  }
+  if (t.id === 'rodal-status') {
+    ui.rodalStatus = t.value;
+    updateRodalList();
+    return;
+  }
+
+  if (t.id === 'qr-image') {
+    const f = t.files && t.files[0];
+    if (f) qrFromImage(f);
+    return;
+  }
+  if (t.id === 'qr-pdf') {
+    const f = t.files && t.files[0];
+    if (f) qrFromPdf(f);
+    return;
+  }
+
+  if (t.id === 'geo-file') {
+    geoFiles = Array.from(t.files || []);
+    renderGeoFileList();
+    return;
+  }
+
+  if (t.id === 'geo-predio') {
+    const wrap = $('#geo-new-wrap');
+    if (wrap) wrap.hidden = t.value !== '__new';
+    return;
+  }
+
+  if (t.closest('#geo-preview') && geoDraft) {
+    syncGeoDraft(t);
+    updateGeoSummary();
+    return;
+  }
+
+  if (t.id === 'tree-toggle') {
+    showTreeMarkers = t.checked;
+    renderTreeMarkers();
+    return;
+  }
+
+  if (t.id === 'tile-zoom') {
+    updateTileSummary();
+    return;
+  }
+
+  if (t.id === 'tile-margin') {
+    updateTileSummary();
+    return;
+  }
+
+  if (t.dataset && t.dataset.cloud) {
+    readCloudForm();
+    return;
+  }
+
+  if (t.id === 'import-file' && t.files && t.files[0]) {
+    const file = t.files[0];
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result).replace(/^\ufeff/, ''));
+        if (!parsed || !Array.isArray(parsed.predios)) throw new Error('formato');
+        db = normalize(parsed);
+        save();
+        closeSheet();
+        go({ name: 'predios' });
+        toast('Respaldo importado');
+      } catch (err) {
+        toast('Archivo no válido');
+      }
+    };
+    reader.readAsText(file);
+    t.value = '';
+    return;
+  }
+
+  if (t.dataset.cfg) {
+    const list = String(t.value || '').split(/[;,\s]+/).map(num).filter((n) => n > 0);
+    const uniq = Array.from(new Set(list)).sort((a, b) => a - b);
+    if (!uniq.length) { render(); toast('La lista no puede quedar vacía'); return; }
+    db.config[t.dataset.cfg] = uniq;
+    if (!db.config.diametros.includes(ui.diam)) ui.diam = null;
+    save(); render();
+    toast('Categorías actualizadas');
+    return;
+  }
+
+  if (t.dataset.coef) {
+    const g = db.config.grupos.find((x) => x.id === t.dataset.coef);
+    if (!g) return;
+    g.coef = Math.max(0.2, Math.min(0.8, num(t.value) || 0.45));
+    save();
+    toast('Coeficiente de ' + g.nombre + ' actualizado');
+  }
+});
+
+/* Actualiza el borrador de importación mientras se escribe. */
+function syncGeoDraft(t) {
+  if (!geoDraft) return;
+  const row = t.closest('.import-row');
+  if (!row) return;
+  const f = geoDraft.features[Number(row.dataset.idx)];
+  if (!f) return;
+  if (t.hasAttribute('data-inc')) { f.include = !!t.checked; return; }
+  const field = t.dataset.field;
+  if (!field) return;
+  if (field === 'numero') { f.numero = t.value; return; }
+  const autMap = { pino: 'pino', oconif: 'oconif', hojosa: 'hojosa' };
+  if (autMap[field]) {
+    f[field] = parseNumFlexible(t.value);
+    f.autorizado[autMap[field]] = f[field];
+    f.autTotal = sum(Object.values(f.autorizado));
+    return;
+  }
+  const exMap = { exPino: 'pino', exOconif: 'oconif', exHojosa: 'hojosa' };
+  if (exMap[field]) {
+    f[field] = parseNumFlexible(t.value);
+    f.existencias[exMap[field]] = f[field];
+    f.existTotal = sum(Object.values(f.existencias));
+    return;
+  }
+  if (field === 'intensidad') { f.intensidad = parseNumFlexible(t.value); return; }
+  f[field] = parseNumFlexible(t.value);
+}
+
+function renderGeoFileList() {
+  const el = $('#geo-file-list');
+  if (el) {
+    el.innerHTML = geoFiles.map((f) =>
+      '<span class="file-chip"><b>' + esc(f.name) + '</b><small>' + fmt(f.size / 1024, 0) + ' KB</small></span>'
+    ).join('');
+  }
+  const btn = $('#geo-parse-btn');
+  if (btn) btn.disabled = !geoFiles.length;
+}
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.closest('#geo-preview') && geoDraft) {
+    syncGeoDraft(t);
+    updateGeoSummary();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sheetOpen) closeSheet();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && tileJob && tileJob.running) acquireWakeLock();
+});
+
+$('#backdrop').addEventListener('click', closeSheet);
+
+/* ---------------- PWA ---------------- */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  refreshInstall();
+});
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  refreshInstall();
+  toast('App instalada');
+});
+
+function refreshInstall() {
+  const wrap = $('#install-wrap');
+  if (!wrap) return;
+  if (deferredPrompt) {
+    wrap.innerHTML = '<button class="btn primary block" data-action="install">' + ICON.down + ' Instalar en el dispositivo</button>';
+  } else if (window.matchMedia('(display-mode: standalone)').matches) {
+    wrap.innerHTML = '<p class="micro-help" style="margin:0">Ya corre como app instalada.</p>';
+  } else {
+    wrap.innerHTML = '<p class="micro-help" style="margin:0">Abre el menú del navegador y elige “Instalar app” para usarla a pantalla completa.</p>';
+  }
+}
+
+/* Al recuperar internet, sube automáticamente si el usuario lo activó. */
+window.addEventListener('online', () => {
+  if (cloudCfg.auto && cloudSignedIn()) {
+    toast('Conexión restablecida · sincronizando…');
+    cloudPush()
+      .then(() => toast('Datos sincronizados con la nube'))
+      .catch((e) => console.warn('Sincronización al recuperar conexión falló', e));
+  }
+});
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const ensureSW = () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => { reg.update().catch(() => {}); })
+      .catch(() => {});
+  };
+  window.addEventListener('load', () => {
+    /* Si ya está controlada, el navegador revisa actualizaciones por su cuenta.
+       Evita un intento de red (y su error en consola) al abrir sin conexión. */
+    if (!navigator.serviceWorker.controller) ensureSW();
+  });
+  window.addEventListener('online', ensureSW);
+}
+
+/* ---------------- inicio ---------------- */
+ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
+render();
+refreshInstall();
+loadCloudDefaults();
+setTimeout(() => { seedBundledTiles(); }, 1200);
+
+/* API mínima para pruebas de campo y diagnóstico (no altera datos). */
+window.Rodal = {
+  get estado() { return db; },
+  gps: (lat, lng, accuracy = 8) => {
+    onGps({ coords: { latitude: lat, longitude: lng, accuracy, heading: null, speed: null }, timestamp: Date.now() });
+  },
+  rodalEn: (lat, lng) => findRodalAt(lat, lng),
+  irA: (name, opts) => go({ name, ...(opts || {}) }),
+  estimarTeselas: (bounds, setId, margin) => {
+    const set = ZOOM_SETS[setId] || ZOOM_SETS.detalle;
+    const b = expandBounds(bounds, num(margin));
+    const out = {};
+    for (const [id, s] of Object.entries(ZOOM_SETS)) {
+      const n = tilesForBounds(b, s.min, s.max).length;
+      out[id] = { teselas: n, mb: round(n * TILE_EST_BYTES / 1048576, 1) };
+    }
+    out.pedido = { setId: set.min + '-' + set.max, teselas: tilesForBounds(b, set.min, set.max).length };
+    return out;
+  },
+  nube: {
+    configurar: (url, key, workspace) => {
+      cloudCfg.url = String(url || '').replace(/\/+$/, '');
+      cloudCfg.key = String(key || '');
+      if (workspace) cloudCfg.workspace = String(workspace);
+      saveCloudCfg();
+      return cloudCfg;
+    },
+    sesion: async (email, pass) => { await cloudSignIn(email, pass); return cloudCfg.userId; },
+    subir: () => cloudPush(),
+    bajar: () => cloudPull(),
+    estado: () => ({ ready: cloudReady(), signedIn: cloudSignedIn(), userId: cloudCfg.userId, workspace: cloudCfg.workspace, lastSync: cloudCfg.lastSync })
+  }
+};

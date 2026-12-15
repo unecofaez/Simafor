@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Rodal">
+  <rect width="512" height="512" fill="#173f29"/>
+  <g transform="translate(256 262) scale(0.78) translate(-256 -262)" fill="none" stroke="#cfe8d3" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 118 158 296h196L256 118Z"/>
+    <path d="M256 214 186 342h140L256 214Z"/>
+    <path d="M256 118v274"/>
+    <rect x="230" y="356" width="52" height="46" rx="10" fill="#e8b04b" stroke="none"/>
+  </g>
+</svg>

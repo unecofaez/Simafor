@@ -1,0 +1,1005 @@
+{
+  "predio": {
+    "id": "mxfgdgmswtfqen",
+    "nombre": "El Cajón",
+    "municipio": "Madera",
+    "anualidad": 2026
+  },
+  "rodal": {
+    "id": "mxfgdgmsxey2zw",
+    "numero": "1",
+    "superficieHa": 12.5,
+    "intensidad": 35,
+    "geometria": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -108.185685,
+            29.239682
+          ],
+          [
+            -108.186513,
+            29.240986
+          ],
+          [
+            -108.187631,
+            29.241617
+          ],
+          [
+            -108.189192,
+            29.241505
+          ],
+          [
+            -108.189737,
+            29.240466
+          ],
+          [
+            -108.189937,
+            29.23908
+          ],
+          [
+            -108.188873,
+            29.238343
+          ],
+          [
+            -108.187628,
+            29.23786
+          ],
+          [
+            -108.186253,
+            29.238404
+          ],
+          [
+            -108.185685,
+            29.239682
+          ]
+        ]
+      ]
+    }
+  },
+  "config": {
+    "diametros": [
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40,
+      45,
+      50,
+      55,
+      60
+    ],
+    "alturas": [
+      5,
+      10,
+      15,
+      20,
+      25
+    ],
+    "grupos": [
+      {
+        "id": "pino",
+        "nombre": "Pino",
+        "coef": 0.5,
+        "color": "#2f7d4f"
+      },
+      {
+        "id": "oconif",
+        "nombre": "Otras coníf.",
+        "coef": 0.46,
+        "color": "#3f7191"
+      },
+      {
+        "id": "hojosa",
+        "nombre": "Hojosas",
+        "coef": 0.42,
+        "color": "#a5762a"
+      }
+    ],
+    "productos": [
+      {
+        "nombre": "Celulosa",
+        "min": 0,
+        "max": 19.999
+      },
+      {
+        "nombre": "Sierra",
+        "min": 20,
+        "max": 39.999
+      },
+      {
+        "nombre": "Chapa",
+        "min": 40,
+        "max": 9999
+      }
+    ],
+    "noTurno": false
+  },
+  "stats": {
+    "n": 62,
+    "vol": 98.89399999999999,
+    "aut": 1050,
+    "sup": 12.5,
+    "pct": 0.0941847619047619,
+    "intAplicada": 3.2964666666666664,
+    "abHa": 0.8023627637268328,
+    "nHa": 4.96,
+    "byGrupo": {
+      "pino": {
+        "n": 43,
+        "vol": 69.98899999999998,
+        "aut": 850
+      },
+      "oconif": {
+        "n": 9,
+        "vol": 15.983,
+        "aut": 120
+      },
+      "hojosa": {
+        "n": 10,
+        "vol": 12.922,
+        "aut": 80
+      }
+    },
+    "byDiam": {
+      "10": {
+        "n": 0,
+        "vol": 0
+      },
+      "15": {
+        "n": 0,
+        "vol": 0
+      },
+      "20": {
+        "n": 0,
+        "vol": 0
+      },
+      "25": {
+        "n": 3,
+        "vol": 1.842
+      },
+      "30": {
+        "n": 8,
+        "vol": 5.968
+      },
+      "35": {
+        "n": 7,
+        "vol": 6.543
+      },
+      "40": {
+        "n": 10,
+        "vol": 12.226999999999999
+      },
+      "45": {
+        "n": 8,
+        "vol": 13.025
+      },
+      "50": {
+        "n": 7,
+        "vol": 12.271
+      },
+      "55": {
+        "n": 14,
+        "vol": 32.456
+      },
+      "60": {
+        "n": 5,
+        "vol": 14.562
+      }
+    },
+    "byAlt": {
+      "5": {
+        "n": 0,
+        "vol": 0
+      },
+      "10": {
+        "n": 0,
+        "vol": 0
+      },
+      "15": {
+        "n": 18,
+        "vol": 22.744000000000003
+      },
+      "20": {
+        "n": 17,
+        "vol": 25.62600000000001
+      },
+      "25": {
+        "n": 27,
+        "vol": 50.524
+      }
+    },
+    "byCell": {
+      "55|20": 4,
+      "40|25": 4,
+      "60|25": 3,
+      "30|20": 2,
+      "60|15": 2,
+      "55|15": 5,
+      "25|25": 3,
+      "45|25": 4,
+      "30|25": 4,
+      "30|15": 2,
+      "35|15": 2,
+      "35|20": 3,
+      "45|20": 3,
+      "35|25": 2,
+      "50|15": 3,
+      "50|20": 2,
+      "55|25": 5,
+      "40|20": 3,
+      "40|15": 3,
+      "50|25": 2,
+      "45|15": 1
+    },
+    "byProd": {
+      "Celulosa": {
+        "n": 0,
+        "vol": 0
+      },
+      "Sierra": {
+        "n": 18,
+        "vol": 14.353000000000002
+      },
+      "Chapa": {
+        "n": 44,
+        "vol": 84.54099999999997
+      }
+    },
+    "autPorGrupo": {
+      "pino": 850,
+      "oconif": 120,
+      "hojosa": 80
+    },
+    "sobrepasado": false
+  },
+  "marcas": [
+    {
+      "id": "mxfgdgmq6oycps",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 20,
+      "vol": 2.376,
+      "lat": 29.239262,
+      "lng": -108.185974,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T16:14:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrj24f1u",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 25,
+      "vol": 1.571,
+      "lat": 29.241152,
+      "lng": -108.186515,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T16:23:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrqxfh40",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 20,
+      "vol": 2.376,
+      "lat": 29.241416,
+      "lng": -108.18632,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T16:32:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr2it2ad",
+      "grupo": "oconif",
+      "diametro": 60,
+      "altura": 25,
+      "vol": 3.252,
+      "lat": 29.241046,
+      "lng": -108.186063,
+      "acc": 4,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T16:41:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrz9sikr",
+      "grupo": "hojosa",
+      "diametro": 40,
+      "altura": 25,
+      "vol": 1.319,
+      "lat": null,
+      "lng": null,
+      "acc": null,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T16:50:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrnn6yqf",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 20,
+      "vol": 0.707,
+      "lat": 29.238214,
+      "lng": -108.188314,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T16:59:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr8we2yy",
+      "grupo": "pino",
+      "diametro": 60,
+      "altura": 25,
+      "vol": 3.534,
+      "lat": null,
+      "lng": null,
+      "acc": null,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T17:08:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrh49q5n",
+      "grupo": "pino",
+      "diametro": 60,
+      "altura": 15,
+      "vol": 2.121,
+      "lat": 29.240316,
+      "lng": -108.187388,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T17:17:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrys1bai",
+      "grupo": "hojosa",
+      "diametro": 55,
+      "altura": 15,
+      "vol": 1.497,
+      "lat": 29.24071,
+      "lng": -108.188339,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T17:26:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrt3snzx",
+      "grupo": "pino",
+      "diametro": 25,
+      "altura": 25,
+      "vol": 0.614,
+      "lat": 29.24129,
+      "lng": -108.188129,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T17:35:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrjwqpfi",
+      "grupo": "pino",
+      "diametro": 45,
+      "altura": 25,
+      "vol": 1.988,
+      "lat": 29.240913,
+      "lng": -108.189589,
+      "acc": 10,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T17:44:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrpyl4c8",
+      "grupo": "oconif",
+      "diametro": 45,
+      "altura": 25,
+      "vol": 1.829,
+      "lat": 29.239772,
+      "lng": -108.189118,
+      "acc": 5,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T17:53:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrxe3k73",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 25,
+      "vol": 0.884,
+      "lat": 29.238967,
+      "lng": -108.187763,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:02:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr3eexua",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 15,
+      "vol": 0.53,
+      "lat": 29.238896,
+      "lng": -108.185918,
+      "acc": 4,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:11:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrbzjcih",
+      "grupo": "pino",
+      "diametro": 35,
+      "altura": 15,
+      "vol": 0.722,
+      "lat": 29.238467,
+      "lng": -108.185906,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:20:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrncjkb7",
+      "grupo": "pino",
+      "diametro": 35,
+      "altura": 20,
+      "vol": 0.962,
+      "lat": 29.239796,
+      "lng": -108.188901,
+      "acc": 4,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:29:01.778Z"
+    },
+    {
+      "id": "mxfgdgmroqf0b5",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 20,
+      "vol": 0.707,
+      "lat": null,
+      "lng": null,
+      "acc": null,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:38:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr39zhvp",
+      "grupo": "pino",
+      "diametro": 45,
+      "altura": 20,
+      "vol": 1.59,
+      "lat": 29.241327,
+      "lng": -108.186612,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:47:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr7oixfh",
+      "grupo": "pino",
+      "diametro": 35,
+      "altura": 25,
+      "vol": 1.203,
+      "lat": 29.239009,
+      "lng": -108.187895,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T18:56:01.778Z"
+    },
+    {
+      "id": "mxfgdgmryizeqr",
+      "grupo": "pino",
+      "diametro": 60,
+      "altura": 25,
+      "vol": 3.534,
+      "lat": null,
+      "lng": null,
+      "acc": null,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:05:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrm7cu8w",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 20,
+      "vol": 2.376,
+      "lat": 29.239115,
+      "lng": -108.18613,
+      "acc": 10,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:14:01.778Z"
+    },
+    {
+      "id": "mxfgdgmry28e3q",
+      "grupo": "pino",
+      "diametro": 60,
+      "altura": 15,
+      "vol": 2.121,
+      "lat": 29.239143,
+      "lng": -108.189254,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:23:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrx209mn",
+      "grupo": "hojosa",
+      "diametro": 45,
+      "altura": 20,
+      "vol": 1.336,
+      "lat": 29.238492,
+      "lng": -108.186202,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:32:01.778Z"
+    },
+    {
+      "id": "mxfgdgmriue2jf",
+      "grupo": "hojosa",
+      "diametro": 50,
+      "altura": 15,
+      "vol": 1.237,
+      "lat": 29.23957,
+      "lng": -108.189022,
+      "acc": 12,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:41:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrsne91y",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 25,
+      "vol": 0.884,
+      "lat": 29.239687,
+      "lng": -108.188879,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:50:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrmx7q6i",
+      "grupo": "hojosa",
+      "diametro": 50,
+      "altura": 20,
+      "vol": 1.649,
+      "lat": 29.241067,
+      "lng": -108.188351,
+      "acc": 12,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T19:59:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr67gkx1",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 25,
+      "vol": 2.97,
+      "lat": 29.240431,
+      "lng": -108.188296,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T20:08:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr9joben",
+      "grupo": "pino",
+      "diametro": 35,
+      "altura": 20,
+      "vol": 0.962,
+      "lat": 29.241375,
+      "lng": -108.187907,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T20:17:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr7330p1",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 25,
+      "vol": 2.97,
+      "lat": 29.238794,
+      "lng": -108.186261,
+      "acc": 11,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T20:26:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr74jifw",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 25,
+      "vol": 2.97,
+      "lat": 29.240721,
+      "lng": -108.186575,
+      "acc": 10,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T20:35:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrcnnw79",
+      "grupo": "hojosa",
+      "diametro": 55,
+      "altura": 15,
+      "vol": 1.497,
+      "lat": 29.240207,
+      "lng": -108.188911,
+      "acc": 11,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T20:44:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr8bb25m",
+      "grupo": "oconif",
+      "diametro": 30,
+      "altura": 15,
+      "vol": 0.488,
+      "lat": 29.23849,
+      "lng": -108.189215,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T20:53:01.778Z"
+    },
+    {
+      "id": "mxfgdgmromh968",
+      "grupo": "pino",
+      "diametro": 25,
+      "altura": 25,
+      "vol": 0.614,
+      "lat": 29.24111,
+      "lng": -108.187444,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:02:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrpb2mq8",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 15,
+      "vol": 1.782,
+      "lat": 29.239656,
+      "lng": -108.185979,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:11:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrzm4oon",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 25,
+      "vol": 0.884,
+      "lat": null,
+      "lng": null,
+      "acc": null,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:20:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr8sm2o0",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 25,
+      "vol": 2.97,
+      "lat": 29.238216,
+      "lng": -108.187381,
+      "acc": 5,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:29:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr1tvrl3",
+      "grupo": "hojosa",
+      "diametro": 45,
+      "altura": 25,
+      "vol": 1.67,
+      "lat": 29.239161,
+      "lng": -108.1873,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:38:01.778Z"
+    },
+    {
+      "id": "mxfgdgmri97ksa",
+      "grupo": "hojosa",
+      "diametro": 40,
+      "altura": 25,
+      "vol": 1.319,
+      "lat": 29.238542,
+      "lng": -108.186259,
+      "acc": 11,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:47:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr1y9ofe",
+      "grupo": "pino",
+      "diametro": 50,
+      "altura": 20,
+      "vol": 1.963,
+      "lat": 29.238292,
+      "lng": -108.1861,
+      "acc": 11,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T21:56:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr7syzt0",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 20,
+      "vol": 1.257,
+      "lat": 29.238098,
+      "lng": -108.189094,
+      "acc": 5,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:05:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrgrynfp",
+      "grupo": "pino",
+      "diametro": 35,
+      "altura": 25,
+      "vol": 1.203,
+      "lat": 29.238427,
+      "lng": -108.188063,
+      "acc": 4,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:14:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrqpyuhd",
+      "grupo": "pino",
+      "diametro": 25,
+      "altura": 25,
+      "vol": 0.614,
+      "lat": 29.240901,
+      "lng": -108.186364,
+      "acc": 3,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:23:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr977f4l",
+      "grupo": "oconif",
+      "diametro": 50,
+      "altura": 15,
+      "vol": 1.355,
+      "lat": 29.240872,
+      "lng": -108.188854,
+      "acc": 11,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:32:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr9yndq7",
+      "grupo": "oconif",
+      "diametro": 55,
+      "altura": 25,
+      "vol": 2.732,
+      "lat": 29.24065,
+      "lng": -108.189248,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:41:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrzuzfsm",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 20,
+      "vol": 2.376,
+      "lat": 29.241323,
+      "lng": -108.187073,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:50:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrb6ujki",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 15,
+      "vol": 1.782,
+      "lat": 29.240419,
+      "lng": -108.186824,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T22:59:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrwx0ljc",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 25,
+      "vol": 1.571,
+      "lat": 29.238161,
+      "lng": -108.189326,
+      "acc": 3,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T23:08:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrxlq7lf",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 20,
+      "vol": 1.257,
+      "lat": 29.239635,
+      "lng": -108.188779,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T23:17:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr2tjwl0",
+      "grupo": "pino",
+      "diametro": 30,
+      "altura": 25,
+      "vol": 0.884,
+      "lat": null,
+      "lng": null,
+      "acc": null,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T23:26:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrmzsjj5",
+      "grupo": "hojosa",
+      "diametro": 40,
+      "altura": 15,
+      "vol": 0.792,
+      "lat": 29.23816,
+      "lng": -108.18739,
+      "acc": 5,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T23:35:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr522q07",
+      "grupo": "hojosa",
+      "diametro": 35,
+      "altura": 15,
+      "vol": 0.606,
+      "lat": 29.240126,
+      "lng": -108.188261,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T23:44:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrwyfoo6",
+      "grupo": "pino",
+      "diametro": 50,
+      "altura": 25,
+      "vol": 2.454,
+      "lat": 29.240176,
+      "lng": -108.187883,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-08T23:53:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrkcrfcm",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 15,
+      "vol": 0.942,
+      "lat": 29.23822,
+      "lng": -108.188334,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:02:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr9ygq2g",
+      "grupo": "oconif",
+      "diametro": 35,
+      "altura": 20,
+      "vol": 0.885,
+      "lat": 29.241104,
+      "lng": -108.18729,
+      "acc": 10,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:11:01.778Z"
+    },
+    {
+      "id": "mxfgdgmryb6qbn",
+      "grupo": "oconif",
+      "diametro": 50,
+      "altura": 15,
+      "vol": 1.355,
+      "lat": 29.239856,
+      "lng": -108.188877,
+      "acc": 5,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:20:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr3mjpvt",
+      "grupo": "pino",
+      "diametro": 45,
+      "altura": 20,
+      "vol": 1.59,
+      "lat": 29.240292,
+      "lng": -108.187698,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:29:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrabvt7v",
+      "grupo": "oconif",
+      "diametro": 50,
+      "altura": 25,
+      "vol": 2.258,
+      "lat": 29.238834,
+      "lng": -108.187361,
+      "acc": 7,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:38:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrzhrcr4",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 15,
+      "vol": 0.942,
+      "lat": 29.239038,
+      "lng": -108.185998,
+      "acc": 8,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:47:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrk6wvpn",
+      "grupo": "oconif",
+      "diametro": 45,
+      "altura": 25,
+      "vol": 1.829,
+      "lat": 29.23864,
+      "lng": -108.186913,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T00:56:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrdarjmt",
+      "grupo": "pino",
+      "diametro": 45,
+      "altura": 15,
+      "vol": 1.193,
+      "lat": 29.238153,
+      "lng": -108.187703,
+      "acc": 9,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T01:05:01.778Z"
+    },
+    {
+      "id": "mxfgdgmr8xf830",
+      "grupo": "pino",
+      "diametro": 55,
+      "altura": 15,
+      "vol": 1.782,
+      "lat": 29.240388,
+      "lng": -108.189085,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T01:14:01.778Z"
+    },
+    {
+      "id": "mxfgdgmrtvov99",
+      "grupo": "pino",
+      "diametro": 40,
+      "altura": 20,
+      "vol": 1.257,
+      "lat": 29.239848,
+      "lng": -108.186872,
+      "acc": 6,
+      "marcador": "R. Bustillos",
+      "ts": "2026-12-09T01:23:01.778Z"
+    }
+  ]
+}

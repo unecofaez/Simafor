@@ -1,0 +1,482 @@
+# Memoria de gestión · Rodal · Marqueo forestal
+
+**Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
+**Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
+**Ámbito:** Durango, México · aprovechamientos forestales maderables  
+**Versión del documento:** 1.2 · 14 de diciembre de 2026  
+**Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
+
+---
+
+## 0. Ruta de trabajo y distribución documental
+
+La carpeta raíz del proyecto es:
+
+```text
+1AppMarqueo/
+```
+
+Estructura principal:
+
+```text
+1AppMarqueo/
+├─ forestal-pwa/                  # aplicación PWA (código y activos)
+├─ supabase/                      # esquema SQL y carga del oficio de ejemplo
+├─ informes/                      # plantillas y reportes de ejemplo
+├─ Entrega-Documentacion/         # documentos listos para entregar
+├─ .github/workflows/pages.yml    # publicación en GitHub Pages
+├─ README.md                      # presentación y inicio rápido
+├─ ANEXO-CAMPOS-IMPORTACION.md    # alias de campos KML/SHP/GeoJSON
+├─ MEMORIA-GESTION.md             # este documento
+├─ INFORME-MRV-SEMARNAT.md        # descripción del informe MRV
+├─ DESPLIEGUE-GITHUB-SUPABASE.md  # publicación y base de datos
+├─ PASO-A-PASO-IMPLEMENTACION.md  # implementación integral
+└─ GUIA-DE-USO-Rodal.pptx         # guía de uso en PowerPoint
+```
+
+Los documentos de la carpeta `Entrega-Documentacion/` son copias fechadas de esta
+versión. Si se mueve el proyecto de disco o de equipo, la app sigue funcionando porque
+usa rutas relativas; solo hay que conservar la estructura de carpetas.
+
+---
+
+## 1. Resumen ejecutivo
+
+La aplicación `Rodal · Marqueo forestal` permite registrar el marqueo de árboles en campo,
+controlar el volumen autorizado por especie y generar informes con enfoque MRV. A partir de
+esta actualización, el flujo incorpora tres piezas que faltaban para operar a escala de
+predio:
+
+1. **Carga de la autorización SEMARNAT** por QR, PDF o texto, con extracción de oficio,
+   vigencia, superficies, anualidades, especies y vértices de la poligonal.
+2. **Importación de rodales** desde KML, KMZ, shapefile o GeoJSON, reconociendo número de
+   rodal, superficie, **volumen autorizado por especie** y **existencias reales por especie**.
+3. **Validación espacial** de cada rodal contra la poligonal del oficio, con estados
+   `dentro`, `parcial` y `fuera`, y bloqueo preventivo de los rodales que quedan fuera.
+
+El resultado es un expediente digital coherente: la autorización define el límite y los
+cupos; los rodales importados heredan ese contexto; el marqueo descuenta contra el cupo y
+las existencias; y el informe MRV presenta la trazabilidad completa.
+
+---
+
+## 2. Objetivo y alcance
+
+### 2.1 Objetivo general
+
+Ordenar el flujo operativo que va desde el oficio de autorización hasta el informe de
+marqueo, asegurando que los rodales importados pertenezcan al área autorizada y que los
+volúmenes autorizados y las existencias reales queden registrados por especie.
+
+### 2.2 Objetivos específicos
+
+- Estandarizar la importación vectorial de rodales con campos mínimos obligatorios.
+- Separar conceptualmente **existencias reales** (inventario en pie) de **volumen
+  autorizado** (cupo de la anualidad).
+- Verificar geométricamente que los rodales queden dentro de la poligonal del oficio.
+- Reflejar ambos volúmenes en la app, en los reportes y en la sincronización con Supabase.
+- Dejar constancia documental del flujo mediante esta memoria y una guía de uso en PowerPoint.
+
+### 2.3 Fuera de alcance
+
+- Sustituir los formatos oficiales de la SEMARNAT.
+- Validar la propiedad legal del predio o la vigencia registral.
+- Resolver intersecciones catastrales o conflictos de límites entre predios.
+- Operar como sistema de información oficial o como SiMarFor.
+
+---
+
+## 3. Marco de referencia
+
+El diseño toma como referencia el flujo de marqueo presentado en el video institucional
+sobre SiMarFor y las prácticas de documentación forestal en Durango. La aplicación:
+
+- **no se presenta** como SiMarFor ni como software de la SEMARNAT;
+- mantiene un aviso visible en el informe y en la interfaz;
+- conserva el texto completo del oficio como respaldo;
+- permite cotejar los datos con el programa de manejo y la autorización vigente.
+
+La memoria no constituye asesoría legal. La autoridad puede solicitar formatos, firmas o
+anexos adicionales que deberán integrarse al expediente.
+
+---
+
+## 4. Arquitectura de la solución
+
+### 4.1 Componentes
+
+| Componente | Implementación | Función |
+| --- | --- | --- |
+| Interfaz | HTML, CSS y JavaScript sin framework | App móvil-first instalable |
+| Persistencia local | `localStorage` (`rodal.marqueo.v1`) | Fuente primaria de datos en campo |
+| Service worker | `sw.js` | App shell y mapas offline |
+| Mapas | Leaflet + Esri World Imagery | Visualización y descarga de teselas |
+| Geometría | Utilidades propias | Área, centroide, punto en polígono, UTM→WGS84 |
+| Vectorial | KML/KMZ/GeoJSON + shpjs | Importación de rodales |
+| QR | jsQR | Lectura local del QR del oficio |
+| PDF | pdf.js | Extracción local del texto del oficio |
+| Nube opcional | Supabase REST/Auth | Respaldo y sincronización |
+| Informes | `informe.html` imprimible | Informe MRV por rodal, marqueo o anualidad |
+
+### 4.2 Principios
+
+- **Local-first:** la app funciona sin conexión; la nube es una copia opcional.
+- **Trazabilidad:** cada rodal conserva su geometría, sus volúmenes, su validación y sus marcas.
+- **Reversibilidad:** las marcas y los marqueos parciales se pueden corregir o eliminar.
+- **Separación de conceptos:** existencia real ≠ volumen autorizado ≠ volumen marcado.
+
+---
+
+## 5. Flujo operativo actualizado
+
+```
+1. Cargar la autorización SEMARNAT (QR / PDF / texto)
+        ↓
+2. Crear o vincular el predio
+        ↓
+3. Importar rodales (KML / KMZ / SHP / GeoJSON)
+        ↓
+4. Revisar campos y validar la ubicación contra la poligonal
+        ↓
+5. Corregir, confirmar o excluir rodales
+        ↓
+6. Marcar en campo (GPS + categoría diamétrica + altura)
+        ↓
+7. Generar informe MRV por rodal, marqueo o anualidad
+        ↓
+8. Respaldar (JSON / Supabase) y archivar el expediente
+```
+
+### 5.1 Carga de la autorización
+
+La autorización se puede cargar por cámara, imagen, PDF o texto pegado. La app extrae:
+
+- predio, municipio, estado y titular;
+- oficio, bitácora, fecha, vigencia, turno y ciclo de corta;
+- sistema silvícola y método;
+- superficies total, forestal, a aprovechar y a intervenir;
+- volumen total y 20 filas de volumen por anualidad y especie;
+- responsable técnico, registro forestal, martillo, monograma y código;
+- especies, normas y áreas de protección;
+- vértices de la poligonal.
+
+Los vértices se interpretan como **UTM en metros** (zona 13N por defecto, editable) y se
+convierten a WGS84. La superficie se calcula con los pares UTM originales para que coincida
+con el oficio.
+
+### 5.2 Creación o vinculación del predio
+
+El predio puede crearse desde cero o quedar vinculado a una autorización existente. La
+relación se guarda en ambos sentidos:
+
+- `predio.autorizacionId`
+- `autorizacion.predioId`
+
+Si el predio no tiene autorización, la importación funciona igual, pero la validación
+espacial queda como `sin_autorizacion` hasta que se cargue el oficio.
+
+### 5.3 Importación de rodales
+
+Formatos admitidos:
+
+| Formato | Entrada | Observaciones |
+| --- | --- | --- |
+| KML | `.kml` | Lee `Placemark`, `Polygon`, `ExtendedData` y `SimpleData` |
+| KMZ | `.kmz` | Descomprime y lee el KML interno |
+| Shapefile | `.zip` o `.shp` + `.dbf` + `.prj` | Usa la proyección del `.prj` cuando existe |
+| GeoJSON | `.geojson`, `.json` | `FeatureCollection`, `Feature`, `Polygon`, `MultiPolygon` |
+
+La vista previa permite corregir número, superficie, volúmenes e intensidad antes de
+importar. También permite crear un predio nuevo o agregar los rodales a uno existente.
+
+### 5.4 Validación espacial
+
+Para cada polígono se muestrean **todos sus vértices** y su **centroide** contra la
+poligonal autorizada:
+
+| Estado | Criterio | Comportamiento |
+| --- | --- | --- |
+| `dentro` | Todos los puntos muestreados caen dentro | Se importa activado |
+| `parcial` | Algunos puntos caen dentro | Se importa activado con advertencia |
+| `fuera` | Ningún punto cae dentro | Se desactiva; requiere confirmación |
+| `sin_autorizacion` | El predio no tiene poligonal | Se importa sin validar |
+
+La validación se guarda en `rodal.validacion`:
+
+```json
+{
+  "estado": "dentro",
+  "pct": 1,
+  "n": 6,
+  "dentro": 6,
+  "authId": "auth-...",
+  "fecha": "2026-12-10T..."
+}
+```
+
+Puede recalcularse desde **Predio → Validar rodales** o desde la ficha del rodal. El
+resultado se muestra como una etiqueta en la lista de rodales y en el formulario.
+
+> **Nota técnica:** es una prueba de punto en polígono sobre vértices y centroide, adecuada
+> para detectar rodales claramente fuera del oficio. No sustituye una intersección
+> topológica ni un levantamiento catastral. Los casos limítrofes deben revisarse en el mapa.
+
+---
+
+## 6. Modelo de datos
+
+### 6.1 Rodal
+
+```json
+{
+  "id": "…",
+  "numero": "101",
+  "nombre": "Rodal 101",
+  "anualidad": 2026,
+  "superficieHa": 17.98,
+  "intensidad": 30,
+  "autorizado": { "pino": 5000, "oconif": 300, "hojosa": 100 },
+  "existencias": { "pino": 12000, "oconif": 800, "hojosa": 400 },
+  "existTotal": 13200,
+  "validacion": {
+    "estado": "dentro",
+    "pct": 1,
+    "n": 6,
+    "dentro": 6,
+    "authId": "auth-…",
+    "fecha": "2026-12-10T…"
+  },
+  "geometria": { "type": "Polygon", "coordinates": [[[…]]] },
+  "marqueos": [],
+  "activoMarqueo": null,
+  "marcas": [],
+  "fauna": []
+}
+```
+
+### 6.2 Campos nuevos y su significado
+
+| Campo | Tipo | Significado |
+| --- | --- | --- |
+| `numero` | texto | Número o clave del rodal tomado del archivo |
+| `nombre` | texto | Nombre descriptivo opcional del archivo |
+| `autorizado` | objeto | Volumen autorizado por grupo de especie (m³) |
+| `existencias` | objeto | Existencias reales del inventario por grupo (m³) |
+| `existTotal` | número | Suma de existencias reales (m³) |
+| `validacion` | objeto | Resultado de la comparación con la poligonal |
+
+### 6.3 Persistencia y sincronización
+
+- **Local:** `db.predios[].rodales[]` dentro de `rodal.marqueo.v1`.
+- **Supabase:** tabla `rodal_rodales`, con columnas `nombre`, `existencias`,
+  `exist_total` y `validacion` además de las existentes.
+- **Respaldo:** el JSON exportado conserva todos los campos anteriores.
+
+---
+
+## 7. Reglas de importación de campos
+
+El parser normaliza los nombres de columna a minúsculas y aplica expresiones regulares.
+Las reglas principales son:
+
+| Dato | Patrones aceptados (ejemplos) |
+| --- | --- |
+| Número | `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID` |
+| Nombre | `NOMBRE`, `NAME`, `DESCRIPCION` |
+| Superficie | `SUPERFICIE`, `SUP_HA`, `AREA_HA`, `HECTAREAS` |
+| Intensidad | `INTENSIDAD`, `INT_PCT` |
+| Autorizado pino | `VOL_AUT_PINO`, `AUT_PINO`, `PINO_AUT`, `VOLUMEN_AUTORIZADO_PINO`, `PINO` |
+| Autorizado otras | `VOL_AUT_OCONIF`, `AUT_OCON`, `OTRAS`, `CONIFERAS` |
+| Autorizado hojosas | `VOL_AUT_HOJOSA`, `AUT_HOJ`, `HOJOSAS`, `LATIFOLIADAS` |
+| Existencias pino | `EXIST_PINO`, `VOL_REAL_PINO`, `PINO_EXIST`, `EXISTENCIAS_PINO` |
+| Existencias otras | `EXIST_OCONIF`, `EXIST_OCON`, `VOL_REAL_OCONIF` |
+| Existencias hojosas | `EXIST_HOJOSA`, `EXIST_HOJ`, `VOL_REAL_HOJOSA` |
+| Total autorizado | `VOL_AUT`, `AUTORIZADO`, `VOLUMEN_AUTORIZADO`, `VOLUMEN` |
+| Total existencias | `EXISTENCIAS`, `EXISTENCIA`, `VOL_REAL`, `VOLUMEN_REAL` |
+
+Reglas de decisión:
+
+1. Si hay valores por grupo, se usan directamente.
+2. Si sólo hay total autorizado, se asigna a **Pino** y se puede redistribuir en la vista previa.
+3. Si sólo hay total de existencias, se asigna a **Pino** y se puede redistribuir.
+4. Si no hay superficie, se calcula del polígono.
+5. Si la superficie declarada es más de 8 veces la del polígono, se usa la del polígono.
+6. Los campos de shapefile truncados a 10 caracteres se reconocen con alias cortos.
+
+---
+
+## 8. Existencias reales vs. volumen autorizado
+
+| Concepto | Definición | Uso |
+| --- | --- | --- |
+| **Existencias reales** | Volumen del inventario en pie por especie | Referencia dasométrica y de planeación |
+| **Volumen autorizado** | Cupo de corta de la anualidad por especie | Límite del marqueo |
+| **Volumen marcado** | Suma del volumen de los árboles marcados | Avance real del marqueo |
+
+Indicadores que se muestran:
+
+- avance = volumen marcado / volumen autorizado;
+- proporción marcada de las existencias = volumen marcado / existencias reales;
+- existencias por grupo y por rodal;
+- diferencias entre autorizado y existencias.
+
+El avance de la portada se calcula **por predio**: la tarjeta muestra el volumen marcado,
+el autorizado y el porcentaje del predio elegido en el selector, sin sumar los demás
+predios. Al abrir un predio y regresar, la tarjeta conserva ese predio como referencia.
+
+El informe MRV incluye una columna de **existencias reales** en la tabla por grupo y en el
+resumen por rodal de la anualidad.
+
+---
+
+## 9. Informes y trazabilidad MRV
+
+El informe vivo (`informe.html`) se genera desde los datos locales y contiene:
+
+1. Portada e identificación del aprovechamiento.
+2. Datos generales y control documental.
+3. Volumen autorizado, existencias reales y marcado por grupo.
+4. Matriz diamétrica × altura.
+5. Gráficas.
+6. MRV: indicadores, cadena de custodia, lista de verificación y firmas.
+7. Croquis con polígono, marcas GPS, centroide, norte y escala.
+8. Respaldo de la autorización SEMARNAT, con anualidades y volúmenes.
+9. Anexos técnicos.
+
+Trazabilidad:
+
+- folio del informe;
+- fecha y hora de generación;
+- huella del conjunto de datos;
+- cobertura GPS de las marcas;
+- validación del rodal contra la poligonal;
+- texto completo del oficio como respaldo.
+
+---
+
+## 10. Mapas sin conexión
+
+La descarga de teselas usa la poligonal autorizada cuando existe, recortando las teselas al
+contorno (no sólo al rectángulo envolvente). Niveles disponibles: rápido, detalle y máximo.
+La descarga se reanuda y respeta el espacio libre del dispositivo.
+
+Buenas prácticas:
+
+- descargar con Wi-Fi antes de salir a campo;
+- verificar que el polígono y los rodales se vean en el mapa;
+- mantener la app instalada y abrirla una vez con conexión;
+- llevar respaldo JSON y, si es posible, una segunda batería.
+
+---
+
+## 11. Seguridad, privacidad y respaldo
+
+- Los datos permanecen en el dispositivo salvo que se configure Supabase.
+- El QR y el PDF se procesan localmente; no se envían a terceros.
+- El respaldo JSON permite reconstruir el estado completo.
+- En Supabase, las tablas usan RLS por usuario y workspace.
+- Se recomienda respaldar después de cada jornada y antes de actualizar la app.
+
+---
+
+## 12. Despliegue
+
+| Medio | Procedimiento |
+| --- | --- |
+| Local | `python -m http.server 8123` en `forestal-pwa/` |
+| GitHub Pages | Workflow `.github/workflows/pages.yml` sobre `forestal-pwa/` |
+| Supabase | Ejecutar `supabase/schema.sql` y configurar URL/clave en Ajustes |
+
+Para el oficio de ejemplo:
+
+- `supabase/carga_autorizacion_quebrada_cebollas.sql`;
+- guía detallada en `DESPLIEGUE-GITHUB-SUPABASE.md`.
+
+---
+
+## 13. Verificación realizada
+
+| Prueba | Resultado |
+| --- | --- |
+| Conversión UTM 13N → WGS84 del oficio | Vértice 1 en `-105.78757114, 24.97075363` |
+| Superficie de la poligonal | 14,046.79 ha calculadas vs. 14,045.82 ha del oficio |
+| Importación KML con campos por especie | Número 101, autorizado y existencias correctos |
+| Importación SHP con DBF truncado | `EXIST_OCON`, `AUT_HOJ` reconocidos |
+| Rodal dentro de la poligonal | Estado `dentro`, 100 % de puntos |
+| Rodal fuera de la poligonal | Estado `fuera`, desactivado por defecto |
+| Confirmación de importación fuera | Aviso explícito y opción “Importar de todos modos” |
+| Importación forzada de rodal fuera | Se guarda con `validacion.estado = "fuera"` y aviso en el resultado |
+| Validación desde la ficha del predio | 1 dentro y 1 fuera sobre la poligonal de prueba |
+| Edición de existencias en la ficha | Persistencia en `localStorage` |
+| Informe por rodal | Columnas de existencias y volumen autorizado |
+| Informe de anualidad | Rodales 101 y 102, total 22,800 m³ de existencias |
+| Apertura sin conexión | App e informe MRV cargan desde la caché con los datos intactos |
+| Mapas offline recortados al polígono | 710 teselas vs. 1,284 del rectángulo |
+| Consola del navegador | Sin errores, también al abrir sin conexión |
+
+---
+
+## 14. Limitaciones y recomendaciones
+
+1. La validación espacial es una prueba de punto en polígono; no reemplaza una intersección
+   catastral. Revisar casos limítrofes en el mapa.
+2. La calidad de los datos depende de la calidad del KML/SHP de origen (proyección, vértices,
+   nombres de campos).
+3. Los campos de DBF se truncan a 10 caracteres; usar los alias documentados.
+4. El servidor de resolutivos de SEMARNAT no permite leer el PDF desde la app (sin CORS y
+   sobre HTTP); el oficio debe descargarse y cargarse localmente.
+5. La app no sustituye los formatos oficiales ni la verificación de la autoridad.
+6. Mantener respaldos JSON y actualizar la app con conexión para renovar la caché.
+
+---
+
+## 15. Anexos
+
+### 15.1 Glosario
+
+| Término | Definición |
+| --- | --- |
+| Rodal | Unidad mínima de manejo forestal |
+| Marqueo | Selección y marcado de árboles a cortar |
+| Marqueo parcial | Campaña, brigada o fecha dentro de un rodal |
+| Anualidad | Año del programa de manejo |
+| Existencias reales | Volumen del inventario en pie |
+| Volumen autorizado | Cupo de corta de la anualidad |
+| Poligonal autorizada | Límite del área del oficio |
+| MRV | Monitoreo, Reporte y Verificación |
+
+### 15.2 Lista de verificación en campo
+
+- [ ] Autorización cargada y vinculada al predio.
+- [ ] Poligonal visible en el mapa.
+- [ ] Rodales importados con número, superficie y volúmenes.
+- [ ] Rodales fuera de la poligonal revisados o excluidos.
+- [ ] Existencias reales capturadas por especie.
+- [ ] Mapas sin conexión descargados.
+- [ ] App instalada y probada sin señal.
+- [ ] Respaldo JSON generado.
+- [ ] Informe MRV revisado y firmado.
+
+### 15.3 Archivos relacionados
+
+| Archivo | Contenido |
+| --- | --- |
+| `forestal-pwa/app.js` | Lógica de importación, validación, modelo y UI |
+| `forestal-pwa/informe.html` | Informe MRV imprimible |
+| `forestal-pwa/styles.css` | Estilos de la vista previa y etiquetas de validación |
+| `supabase/schema.sql` | Tablas, sincronización y vistas |
+| `GUIA-DE-USO-Rodal.pptx` | Guía de uso paso a paso |
+| `INFORME-MRV-SEMARNAT.md` | Descripción del informe MRV |
+| `DESPLIEGUE-GITHUB-SUPABASE.md` | Despliegue y SQL |
+| `PASO-A-PASO-IMPLEMENTACION.md` | Implementación integral, de cero a campo |
+| `Entrega-Documentacion/` | Paquete fechado con todos los documentos y anexos |
+
+---
+
+**Control documental**
+
+| Versión | Fecha | Cambio |
+| --- | --- | --- |
+| 1.2 | 14 dic 2026 | Portada: avance por predio con selector, botón de nuevo predio en la fila de Predios y orden Predios → Autorización → Avance |
+| 1.1 | 14 dic 2026 | Ruta de trabajo `1AppMarqueo`, paquete documental de entrega y guía paso a paso |
+| 1.0 | diciembre 2026 | Flujo de importación con existencias reales y validación contra poligonal |
