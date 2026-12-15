@@ -168,6 +168,10 @@ Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincr
 
 ### 4.3 Conectar la app
 
+Antes de conectar, crea el usuario de campo en **Authentication → Users → Add user** y marca
+**Auto Confirm User**. La app no tiene pantalla de registro: usa correo y contraseña de ese
+usuario.
+
 Edita `forestal-pwa/cloud-config.json`:
 
 ```json

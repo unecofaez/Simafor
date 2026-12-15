@@ -334,6 +334,8 @@ Revisa en este orden:
 | `permission denied for table ...` | No hay sesión iniciada; el RLS exige usuario | Pulsa **Iniciar sesión** con el correo y la contraseña creados en **Authentication → Users**. |
 | `relation ... does not exist` | No se ejecutó el esquema | Ejecuta `supabase/schema.sql` completo en **SQL Editor → Run**. |
 | `No se pudo iniciar sesión` | Usuario no creado o correo sin confirmar | Créalo en **Authentication → Users** y marca **Auto Confirm User** (o confirma el correo). |
+| `Email not confirmed` | El usuario existe pero no está confirmado | En **Authentication → Users**, confirma el correo o crea el usuario con **Auto Confirm User**. |
+| `Invalid login credentials` | Correo o contraseña incorrectos, o el usuario no existe | Revisa el correo y la contraseña; si no existe, créalo en **Authentication → Users**. |
 | Todo conecta pero no hay filas | Aún no se ha subido nada | Pulsa **Subir a la nube**; revisa `rodal_snapshots` en **Table Editor**. |
 
 > La prueba de conexión sin sesión solo verifica que el proyecto responda. Para leer y
