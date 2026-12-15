@@ -94,7 +94,7 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v37` aparece en DevTools → Application → Cache Storage.
+- [ ] El service worker queda registrado y la caché `rodal-v38` aparece en DevTools → Application → Cache Storage.
 
 ---
 
@@ -180,9 +180,18 @@ Edita `forestal-pwa/cloud-config.json`:
 
 También puedes configurarlo desde **Ajustes → Nube** dentro de la app. La clave `anon` es pública; la seguridad real la da RLS por usuario.
 
+> **La URL no lleva `/rest/v1/`.** Debe ser `https://TU-PROYECTO.supabase.co`. Si pegas
+> `https://TU-PROYECTO.supabase.co/rest/v1/`, la app falla con
+> `Invalid path specified in request URL`. La versión actual corrige ese sufijo sola,
+> pero es mejor escribirla bien desde el inicio.
+
+> Para leer o escribir datos también debes **Iniciar sesión** con un usuario creado en
+> **Authentication → Users**. Sin sesión, Supabase responde `permission denied` por el RLS.
+
 ### 4.4 Verificar
 
 - [ ] La app muestra la nube conectada.
+- [ ] La URL del proyecto no incluye `/rest/v1/` y la sesión está iniciada.
 - [ ] **Subir** genera un snapshot.
 - [ ] **Bajar de la nube** recupera los datos.
 - [ ] En Supabase, `rodal_rodales` tiene las columnas nuevas.

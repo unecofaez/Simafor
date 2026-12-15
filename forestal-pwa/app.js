@@ -1517,11 +1517,18 @@ function save(opts) {
 /* ---------------- nube (Supabase por REST) ----------------
    Sin SDK: se usa la API REST/Auth de Supabase con fetch. La app sigue
    siendo local-first; la nube es una copia opcional. */
+function normalizeCloudUrl(v) {
+  return String(v || '').trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(?:rest|auth)\/v1(?:\/.*)?$/i, '')
+    .replace(/\/+$/, '');
+}
+
 function loadCloudCfg() {
   try {
     const c = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}') || {};
     return {
-      url: String(c.url || '').replace(/\/+$/, ''),
+      url: normalizeCloudUrl(c.url),
       key: String(c.key || ''),
       workspace: String(c.workspace || 'principal'),
       email: String(c.email || ''),
@@ -1628,12 +1635,29 @@ async function cloudSignOut() {
 
 async function cloudTest() {
   if (!cloudReady()) throw new Error('Escribe la URL del proyecto y la clave anon');
-  if (cloudSignedIn()) {
-    const rows = await cloudRequest('/rest/v1/rodal_snapshots?select=workspace&limit=1');
-    return Array.isArray(rows);
+  try {
+    if (cloudSignedIn()) {
+      const rows = await cloudRequest('/rest/v1/rodal_snapshots?select=workspace&limit=1');
+      return Array.isArray(rows);
+    }
+    await cloudRequest('/auth/v1/settings');
+    return true;
+  } catch (e) {
+    const m = String(e && e.message || '');
+    if (/invalid path|PGRST125/i.test(m)) {
+      throw new Error('La URL debe ser la del proyecto, sin /rest/v1/');
+    }
+    if (/relation .* does not exist|could not find the table/i.test(m)) {
+      throw new Error('Falta ejecutar supabase/schema.sql en el SQL Editor');
+    }
+    if (/permission denied/i.test(m)) {
+      throw new Error('Inicia sesión con el usuario de Supabase antes de probar');
+    }
+    if (/invalid api key|no api key|jwt/i.test(m)) {
+      throw new Error('La clave anon no es válida para este proyecto');
+    }
+    throw e;
   }
-  await cloudRequest('/auth/v1/settings');
-  return true;
 }
 
 async function cloudPush() {
@@ -1702,7 +1726,7 @@ function readCloudForm() {
     if (k === 'auto') cloudCfg.auto = !!el.checked;
     else cloudCfg[k] = String(el.value || '').trim();
   }
-  cloudCfg.url = cloudCfg.url.replace(/\/+$/, '');
+  cloudCfg.url = normalizeCloudUrl(cloudCfg.url);
   if (!cloudCfg.workspace) cloudCfg.workspace = 'principal';
   saveCloudCfg();
 }
@@ -1731,7 +1755,7 @@ async function loadCloudDefaults() {
     if (!res.ok) return;
     const cfg = await res.json();
     let changed = false;
-    if (cfg.url && !cloudCfg.url) { cloudCfg.url = String(cfg.url).replace(/\/+$/, ''); changed = true; }
+    if (cfg.url && !cloudCfg.url) { cloudCfg.url = normalizeCloudUrl(cfg.url); changed = true; }
     if (cfg.key && !cloudCfg.key) { cloudCfg.key = String(cfg.key); changed = true; }
     if (cfg.workspace && !cloudCfg.workspace) { cloudCfg.workspace = String(cfg.workspace); changed = true; }
     if (changed) { saveCloudCfg(); fillCloudForm(); }
@@ -3010,7 +3034,7 @@ function cloudSettingsCard() {
     : 'Aún no se ha subido nada desde este dispositivo.';
   return '<div class="card">' +
     '<p class="hint-text" style="margin:0 0 12px">Opcional. Guarda una copia del estado en tu proyecto de Supabase para respaldo o trabajo en equipo. La app sigue funcionando sin conexión aunque la nube no esté configurada.</p>' +
-    '<label class="field"><span>URL del proyecto</span><input id="cloud-url" data-cloud="url" inputmode="url" placeholder="https://xxxx.supabase.co" value="' + esc(c.url) + '"></label>' +
+    '<label class="field"><span>URL del proyecto (sin /rest/v1/)</span><input id="cloud-url" data-cloud="url" inputmode="url" placeholder="https://xxxx.supabase.co" value="' + esc(c.url) + '"></label>' +
     '<label class="field"><span>Clave anon (pública)</span><input id="cloud-key" data-cloud="key" type="password" autocomplete="off" placeholder="eyJhbGciOi…" value="' + esc(c.key) + '"></label>' +
     '<label class="field"><span>Espacio de trabajo</span><input id="cloud-workspace" data-cloud="workspace" placeholder="principal" value="' + esc(c.workspace) + '"></label>' +
     '<div class="field-row">' +

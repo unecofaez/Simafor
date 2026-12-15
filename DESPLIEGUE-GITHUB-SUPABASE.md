@@ -204,11 +204,16 @@ La app usa autenticación por correo y contraseña. No necesitas pantalla de reg
 > La clave `anon` está diseñada para ser pública. La seguridad real la da el RLS del SQL.
 > **Nunca** uses la clave `service_role` en la app ni la publiques.
 
+> **Importante:** la URL debe ser **solo** `https://xxxx.supabase.co`. No agregues
+> `/rest/v1/` ni `/auth/v1/`: la app arma esas rutas automáticamente. Si pegas la
+> dirección de la API (`https://xxxx.supabase.co/rest/v1/`), la conexión falla con
+> `Invalid path specified in request URL`.
+
 ### B.5 Configurar la app
 
 1. Abre la app → pestaña **Ajustes**.
 2. Sección **Nube · Supabase**:
-   - **URL del proyecto**: `https://xxxx.supabase.co`
+   - **URL del proyecto**: `https://xxxx.supabase.co` (sin `/rest/v1/`)
    - **Clave anon**: pega la clave pública.
    - **Espacio de trabajo**: `principal` (o el nombre del predio/equipo).
    - **Correo** y **Contraseña** del usuario creado.
@@ -270,6 +275,10 @@ Edita `forestal-pwa/cloud-config.json`:
 > y cada técnico escribirá la URL y la clave en **Ajustes**. La contraseña **nunca** se
 > guarda en el archivo ni se sube al repositorio.
 
+> En `url` escribe solo `https://xxxx.supabase.co`, **sin** `/rest/v1/`. Si el archivo
+> trae la dirección de la API, la app la recorta automáticamente, pero es preferible
+> dejarla limpia para que otros dispositivos no repitan el error.
+
 ### B.8 Consultas de verificación
 
 En **SQL Editor**:
@@ -312,6 +321,23 @@ from public.rodal_snapshots;
 - Haz respaldos: **Database → Backups** (según plan) y exporta JSON desde
   **Ajustes → Respaldo JSON** antes de operaciones grandes.
 - Para producción forestal, revisa los términos de Supabase y la normativa de datos.
+
+### B.10 Si la app no conecta
+
+Revisa en este orden:
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| `Invalid path specified in request URL` o error 404 al probar | La URL incluye `/rest/v1/` o `/auth/v1/` | Deja solo `https://xxxx.supabase.co`. La app ya corrige una URL pegada con `/rest/v1/`, pero confirma el campo en **Ajustes → Nube**. |
+| `Falta la URL o la clave anon de Supabase` | Campos vacíos o `cloud-config.json` sin datos | Escribe la URL y la clave en **Ajustes → Nube**, o edita `forestal-pwa/cloud-config.json`. |
+| `La clave anon no es válida` | Clave de otro proyecto o incompleta | Copia de nuevo **Project Settings → API → anon public** (o *publishable key*). |
+| `permission denied for table ...` | No hay sesión iniciada; el RLS exige usuario | Pulsa **Iniciar sesión** con el correo y la contraseña creados en **Authentication → Users**. |
+| `relation ... does not exist` | No se ejecutó el esquema | Ejecuta `supabase/schema.sql` completo en **SQL Editor → Run**. |
+| `No se pudo iniciar sesión` | Usuario no creado o correo sin confirmar | Créalo en **Authentication → Users** y marca **Auto Confirm User** (o confirma el correo). |
+| Todo conecta pero no hay filas | Aún no se ha subido nada | Pulsa **Subir a la nube**; revisa `rodal_snapshots` en **Table Editor**. |
+
+> La prueba de conexión sin sesión solo verifica que el proyecto responda. Para leer y
+> escribir datos, el RLS exige **iniciar sesión** con un usuario de Supabase.
 
 ---
 
