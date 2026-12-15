@@ -103,7 +103,7 @@ http://127.0.0.1:8123
 ### 3.1 Crear el repositorio
 
 1. Entra a <https://github.com> → **New repository**.
-2. Nombre sugerido: `rodal-marqueo`.
+2. Nombre sugerido: `Simafor`.
 3. Visibilidad: **Public**.
 4. No agregues README ni licencia: ya están en el proyecto.
 5. Crea el repositorio.
@@ -121,7 +121,7 @@ git add forestal-pwa supabase informes .github .gitignore `
         Entrega-Documentacion
 git commit -m "Rodal: PWA de marqueo con importacion y validacion"
 git branch -M main
-git remote add origin https://github.com/TU-USUARIO/rodal-marqueo.git
+git remote add origin https://github.com/unecofaez/Simafor.git
 git push -u origin main
 ```
 
@@ -132,7 +132,7 @@ git push -u origin main
 1. GitHub → **Settings** → **Pages**.
 2. En **Build and deployment**, selecciona **GitHub Actions**.
 3. En **Actions**, espera a que termine el flujo **Publicar PWA en GitHub Pages**.
-4. Abre la URL publicada: `https://TU-USUARIO.github.io/rodal-marqueo/`.
+4. Abre la URL publicada: `https://unecofaez.github.io/Simafor/`.
 
 El flujo `.github/workflows/pages.yml` publica únicamente `forestal-pwa`.
 

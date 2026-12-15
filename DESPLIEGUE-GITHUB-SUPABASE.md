@@ -49,7 +49,7 @@ antes de salir a campo.
 ### A.1 Crear el repositorio
 
 1. Entra a <https://github.com> → **New repository**.
-2. Nombre sugerido: `rodal-marqueo`.
+2. Nombre sugerido: `Simafor`.
 3. Visibilidad: **Public** (GitHub Pages gratuito funciona en repositorios públicos).
 4. No marques “Add a README”, “Add .gitignore” ni licencia: ya existen en el proyecto.
 5. **Create repository**.
@@ -57,7 +57,7 @@ antes de salir a campo.
 ### A.2 Subir el proyecto
 
 Abre PowerShell en la carpeta raíz `1AppMarqueo` (donde está `forestal-pwa`) y ejecuta.
-Sustituye `TU-USUARIO` por tu nombre de GitHub.
+Sustituye `unecofaez` por tu nombre de GitHub.
 
 > La carpeta `1AppMarqueo` puede contener respaldos y documentos personales.
 > Por eso se agregan **solo** las carpetas y archivos de la app, no todo el directorio.
@@ -70,7 +70,7 @@ git add forestal-pwa supabase .github .gitignore `
         GUIA-DE-USO-Rodal.pptx Entrega-Documentacion
 git commit -m "Rodal: PWA de marqueo con mapas offline y Supabase"
 git branch -M main
-git remote add origin https://github.com/TU-USUARIO/rodal-marqueo.git
+git remote add origin https://github.com/unecofaez/Simafor.git
 git push -u origin main
 ```
 
@@ -96,7 +96,7 @@ El archivo `.github/workflows/pages.yml` ya está listo y publica la carpeta `fo
 3. Ve a la pestaña **Actions** y espera el flujo **“Publicar en GitHub Pages”**.
 4. Cuando termine en verde, la URL aparece en **Settings → Pages** y en el paso
    *deploy* del flujo:
-   `https://TU-USUARIO.github.io/rodal-marqueo/`
+   `https://unecofaez.github.io/Simafor/`
 
 Cada `git push` a `main` vuelve a publicar automáticamente. También puedes lanzarlo a
 mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
@@ -126,7 +126,7 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. Entra a <https://supabase.com> → **Start your project** → crea una organización.
 2. **New project**:
-   - Nombre: `rodal-marqueo`
+   - Nombre: `Simafor`
    - Contraseña de base de datos: guárdala en un lugar seguro.
    - Región: la más cercana (por ejemplo `East US`).
 3. Espera a que termine la provisión (1–2 minutos).
@@ -426,7 +426,7 @@ Haz esta lista después del despliegue:
 
 ### D.1 GitHub Pages
 
-- [ ] La URL `https://TU-USUARIO.github.io/rodal-marqueo/` abre la app.
+- [ ] La URL `https://unecofaez.github.io/Simafor/` abre la app.
 - [ ] El candado HTTPS está presente.
 - [ ] “Instalar app” funciona y abre a pantalla completa.
 - [ ] Recargar con `Ctrl+F5` no rompe nada.
