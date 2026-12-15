@@ -208,6 +208,9 @@ copia del estado en un proyecto de Supabase:
   y la copia exacta.
 - RLS: cada usuario solo ve sus propios datos.
 
+> La URL debe ser `https://xxxx.supabase.co`, **sin** `/rest/v1/`. Sin sesión iniciada,
+> Supabase responde `permission denied` porque el RLS exige un usuario autenticado.
+
 El esquema y las instrucciones están en `supabase/schema.sql` y
 `DESPLIEGUE-GITHUB-SUPABASE.md`.
 
