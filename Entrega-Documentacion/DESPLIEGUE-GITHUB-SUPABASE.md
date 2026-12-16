@@ -112,11 +112,13 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. Haz cambios en `forestal-pwa/`.
 2. Si cambiaste `app.js`, `styles.css` o `index.html`, sube el número de caché en
-   `sw.js` (por ejemplo `rodal-v18` → `rodal-v19`) para forzar la actualización.
-3. `git add forestal-pwa supabase .github DESPLIEGUE-GITHUB-SUPABASE.md`
+   `sw.js` (por ejemplo `rodal-v39` → `rodal-v40`) para forzar la actualización.
+3. `git add forestal-pwa supabase .github *.md`
 4. `git commit -m "cambios"` y `git push`.
 5. En el teléfono, cierra y abre la app dos veces: la primera instala el nuevo service
    worker y la segunda sirve los archivos nuevos.
+6. Si el cambio incluye `supabase/schema.sql`, ejecútalo otra vez en **SQL Editor**. Es
+   idempotente y no borra datos.
 
 ---
 
@@ -135,18 +137,19 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. En Supabase: **SQL Editor → New query**.
 2. Abre `supabase/schema.sql`, cópialo completo y pégalo.
-3. **Run**. Debe terminar sin errores.
+3. **Run**. Debe terminar sin errores (`Success. No rows returned`).
 
 > Si ya tenías la versión anterior, vuelve a ejecutar el script completo: es idempotente
-> y agrega `rodal_marqueos`, la columna `marqueo_id`, la anualidad de los rodales, las
-> columnas de existencias y validación en `rodal_rodales`, y las tablas de autorizaciones
-> sin borrar datos.
+> y agrega las columnas de revisión, la tabla `rodal_miembros`, las políticas RLS de
+> solo lectura y las nuevas funciones de espacio/equipo/sincronización. **No borra datos**:
+> tus predios, rodales y marcas siguen igual y la primera sincronización los conserva.
 
 El script crea y protege:
 
 | Objeto | Función |
 |---|---|
-| `rodal_snapshots` | Copia exacta del estado, para “Bajar de la nube”. |
+| `rodal_snapshots` | Copia exacta del estado por espacio, con `revision` y autor de la última publicación. |
+| `rodal_miembros` | Equipo autorizado por espacio: `rol` = `admin` o `campo`, con alta/baja por correo. |
 | `rodal_predios` | Predios normalizados (con `autorizacion_id`). |
 | `rodal_rodales` | Rodales con anualidad, superficie, intensidad, volumen autorizado y existencias por grupo, validación contra la poligonal y geometría GeoJSON. |
 | `rodal_marqueos` | Marqueos parciales por rodal (nombre, folio, fecha, estado). |
@@ -156,14 +159,21 @@ El script crea y protege:
 | `rodal_autorizacion_anualidades` | Volumen autorizado por anualidad y especie. |
 | `rodal_autorizacion_vertices` | Vértices de la poligonal autorizada (WGS84). |
 | `rodal_config` | Categorías, grupos y coeficientes configurados. |
-| `rodal_sync(...)` | **RPC**: actualiza todo en una sola llamada. |
-| `rodal_estado(...)` | RPC: devuelve la copia exacta guardada. |
+| `rodal_mis_espacios()` | RPC: espacios propios y compartidos del usuario, con rol y revisión. |
+| `rodal_miembros_listar/agregar/actualizar/quitar(...)` | RPC: administración del equipo (solo administradores). |
+| `rodal_estado(...)` | RPC: devuelve la copia exacta, la revisión y quién publicó. |
+| `rodal_sync(...)` | RPC: publica el estado con control de revisión y de rol. |
 | `rodal_marcas_v`, `rodal_marqueos_v`, `rodal_resumen_v` | Vistas para reportes SQL (incluyen marqueo y anualidad). |
 | `rodal_autorizaciones_v`, `rodal_autorizacion_anualidades_v` | Vistas de la autorización y sus anualidades. |
 
+> **Seguridad:** las tablas ya **no aceptan escrituras directas** (`insert`, `update`,
+> `delete`) desde la app. Los usuarios autenticados solo pueden **leer** los espacios
+> donde son miembros; toda escritura pasa por las RPC, que validan rol y revisión. Si
+> intentas escribir directo con la API, Supabase responde `permission denied`.
+
 > Es idempotente: puedes volver a ejecutarlo para actualizar el esquema.
-> Si ya habías ejecutado una versión anterior, este script reemplaza las vistas y
-> conserva los datos.
+> Si ya habías ejecutado una versión anterior, este script reemplaza vistas, políticas y
+> funciones, y conserva los datos.
 
 ### B.2.1 Cargar una autorización SEMARNAT ya preparada
 
@@ -181,7 +191,7 @@ predio, autorización, las 20 filas de volumen por anualidad y los 9 vértices.
 > También puedes generar este SQL desde la app: **Autorización → Descargar SQL**. Es la
 > misma estructura y sirve para cualquier oficio que cargues.
 
-### B.3 Crear el usuario de campo
+### B.3 Crear usuarios y roles (administrador / campo)
 
 La app usa autenticación por correo y contraseña. No necesitas pantalla de registro.
 
@@ -189,10 +199,43 @@ La app usa autenticación por correo y contraseña. No necesitas pantalla de reg
 2. Para pruebas, en **Authentication → Sign In / Providers** puedes desactivar
    *Confirm email* (o confirma el usuario manualmente).
 3. **Authentication → Users → Add user**:
-   - Correo: `campo@tupredio.mx`
+   - Correo: `admin@tupredio.mx`
    - Contraseña: una segura.
    - Marca **Auto Confirm User**.
-4. Repite para cada técnico si van a usar espacios de trabajo separados.
+4. Repite **Add user** para cada técnico de campo (`campo1@…`, `campo2@…`). Todos deben
+   aparecer como *Confirmed*; si no, no podrán iniciar sesión.
+
+**¿Quién es administrador y quién es de campo?**
+
+- **Propietario del espacio:** el usuario que hizo la **primera publicación** de ese
+  espacio (por ejemplo `admin@…` en el espacio `principal`). Siempre es administrador.
+- **Administrador:** puede crear/editar/eliminar predios, cargar o vincular
+  autorizaciones SEMARNAT, cambiar coeficientes y categorías, importar respaldos y
+  administrar al equipo.
+- **Campo:** marca árboles, crea y edita rodales, marqueos, registros de fauna, mapas y
+  reportes. **No** puede tocar predios, autorizaciones, configuración ni equipo; el
+  servidor rechaza esos cambios aunque se fuerce la petición.
+
+**Agregar al equipo (desde la app):**
+
+1. Inicia sesión como administrador/propietario.
+2. **Ajustes → Equipo → Agregar por correo**.
+3. Escribe el correo **exactamente como está en Authentication → Users** y elige el rol
+   (`Campo` o `Administrador`). Pulsa **Agregar**.
+4. El miembro verá el espacio compartido al iniciar sesión. Puedes cambiar su rol,
+   desactivarlo temporalmente o quitarlo desde la misma tarjeta.
+
+> El rol se guarda en `rodal_miembros` y se valida en el servidor en cada sincronización.
+> El propietario del espacio no se puede quitar ni degradar. Un miembro desactivado deja
+> de leer y de escribir de inmediato.
+
+**Si prefieres hacerlo por SQL** (con los correos ya creados):
+
+```sql
+select public.rodal_miembro_agregar('principal', 'campo1@tupredio.mx', 'campo', null);
+select public.rodal_miembro_agregar('principal', 'supervisor@tupredio.mx', 'admin', null);
+select * from public.rodal_miembros;
+```
 
 ### B.4 Obtener URL y clave
 
@@ -217,38 +260,62 @@ La app usa autenticación por correo y contraseña. No necesitas pantalla de reg
    - **Clave anon**: pega la clave pública.
    - **Espacio de trabajo**: `principal` (o el nombre del predio/equipo).
    - **Correo** y **Contraseña** del usuario creado.
-3. **Iniciar sesión**.
+3. **Iniciar sesión**. La app consulta tus espacios y muestra tu **rol** (Administrador o
+   Campo) junto al nombre del espacio.
 4. **Probar conexión** → debe decir “Conexión correcta con Supabase”.
-5. **Subir a la nube** → debe decir “Datos subidos a la nube”.
+5. **Sincronizar ahora** → publica tus cambios y trae los de los demás usuarios. La
+   primera vez puede pedirte cómo unir los datos del dispositivo con los de la nube
+   (ver B.6).
 6. La **sincronización automática** viene activada: guarda unos segundos después de cada
-   cambio y sube al recuperar internet. Desactívala si prefieres subir a mano.
+   cambio y sincroniza al recuperar internet. Desactívala si prefieres hacerlo a mano.
+
+En la misma sección puedes cambiar de **espacio disponible** (propio o compartido). Al
+elegir un espacio compartido, la app baja su estado y te asigna el rol que el
+administrador te dio.
 
 Verifica en Supabase → **Table Editor**:
 
-- `rodal_snapshots`: 1 fila con todo el estado.
+- `rodal_snapshots`: 1 fila por espacio, con `revision`, `updated_by` y `updated_by_email`.
+- `rodal_miembros`: el equipo invitado con su rol y estado.
 - `rodal_predios`, `rodal_rodales`, `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`: filas normalizadas.
 - `rodal_autorizaciones`, `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`: autorización cargada desde el QR/PDF.
 
-### B.6 Cómo se actualiza la información al recuperar internet
+### B.6 Cómo se sincroniza el trabajo de varias personas
 
-La app está pensada para campo sin señal:
+La app está pensada para campo sin señal y para que **varias personas trabajen a la vez
+sin pisarse**:
 
-1. Sin internet, cada cambio se guarda en `localStorage` y la app lo sincroniza cuando
-   vuelve la conexión.
-2. Al volver la conexión:
-   - Con **Sincronización automática** activa (viene así por defecto), la app detecta el
-     evento `online` y sube todo sola (también guarda 4 segundos después de cada cambio
-     cuando hay red).
-   - Si la desactivaste, pulsa **Subir a la nube**.
-3. La subida llama a la función `rodal_sync` con el estado completo:
-   - Inserta o actualiza predios, rodales, marqueos parciales, marcas, fauna y configuración.
-   - **Elimina** en la nube lo que ya no existe en el dispositivo.
-   - Guarda la copia exacta en `rodal_snapshots`.
-4. En otro dispositivo, **Bajar de la nube** restaura la copia exacta.
+1. Sin internet, cada cambio se guarda en `localStorage` del dispositivo.
+2. Al volver la conexión (o al pulsar **Sincronizar ahora**), la app:
+   - **Baja** la última revisión del espacio.
+   - **Mezcla en tres vías**: último estado conocido de la nube (*base*), tus cambios
+     (*local*) y los cambios de los demás (*nube*).
+   - **Sube** el resultado solo si la revisión base sigue siendo la actual.
+3. **Dos técnicos marcando rodales distintos del mismo predio** se combinan solos: cada
+   marca, marqueo y registro de fauna tiene su propio identificador y se une por rodal.
+4. **Si dos personas cambian el mismo dato de forma distinta**, la app abre la hoja
+   **“Cambios en conflicto”** y te deja elegir, caso por caso, entre *Mío* y *Nube*.
+   Nada se reemplaza sin esa decisión.
+5. **Control de revisión:** si otro usuario publicó mientras editabas, el servidor
+   responde `CONFLICTO_REVISION` y **no escribe nada**. La app vuelve a bajar, mezcla y
+   reintenta automáticamente (hasta 6 intentos).
+6. **Reglas por rol:** los cambios de predios, autorizaciones y configuración solo los
+   acepta el servidor si quien publica es administrador. Un usuario de campo puede
+   publicar rodales, marqueos, marcas, fauna, geometría de rodales y reportes.
 
-**Regla de trabajo para varios dispositivos:** usa un `workspace` por técnico/equipo, o
-baja antes de editar y sube al terminar. La última subida gana sobre el mismo espacio de
-trabajo; el SQL no mezcla cambios automáticamente.
+**Primera sincronización en un dispositivo con datos previos:** la app muestra un
+resumen (predios en la nube, predios en el dispositivo, revisión y quién publicó) y ofrece:
+
+- **Combinar ambos** (recomendado): une lo que solo existe en un lado y pregunta por los
+  choques.
+- **Usar la nube:** reemplaza este dispositivo con la copia de Supabase.
+- **Subir mis datos y reemplazar la nube:** solo para administradores; útil cuando este
+  dispositivo es la versión buena. Pide confirmación.
+
+**Regla de trabajo recomendada:** un solo `workspace` por predio/equipo; todos los
+técnicos entran a ese espacio. El administrador carga predios y autorizaciones; cada
+técnico marca sus rodales y sincroniza al terminar el día. Ya no hay que “bajar antes de
+editar”: la mezcla evita que una subida borre el trabajo de otro.
 
 ### B.7 Configuración opcional para todos los dispositivos
 
@@ -304,17 +371,31 @@ from public.rodal_marcas_v
 order by fecha desc
 limit 20;
 
--- Copia exacta guardada
-select workspace, device_id, updated_at,
+-- Copia exacta guardada, con revisión y autor
+select workspace, device_id, revision, updated_at, updated_by_email,
        jsonb_array_length(data -> 'predios') as predios
 from public.rodal_snapshots;
+
+-- Equipo y roles del espacio
+select owner_id, workspace, email, rol, activo, created_at
+from public.rodal_miembros
+order by workspace, rol, email;
+
+-- ¿Quién publicó por última vez cada espacio?
+select user_id as propietario, workspace, revision, updated_by_email, updated_at
+from public.rodal_snapshots
+order by updated_at desc;
 ```
 
 ### B.9 Seguridad y mantenimiento
 
-- **RLS activo** en todas las tablas: cada usuario solo lee y escribe sus filas
-  (`auth.uid() = user_id`).
-- La clave `anon` es pública por diseño; no permite saltarse el RLS.
+- **RLS activo** en todas las tablas: cada usuario solo **lee** los espacios donde es
+  propietario o miembro activo (`rodal_es_miembro`).
+- **Sin DML directo:** `insert`, `update` y `delete` están revocados para `anon` y
+  `authenticated`. La app escribe únicamente por las RPC, que validan rol y revisión.
+- **Roles:** el propietario del espacio siempre es administrador; los demás se administran
+  en **Ajustes → Equipo** o con las RPC `rodal_miembro_*`.
+- La clave `anon` es pública por diseño; no permite saltarse el RLS ni las RPC.
 - No publiques la clave `service_role`.
 - Supabase gratuito **pausa proyectos inactivos** (~1 semana). Entra al panel o sube
   datos periódicamente para mantenerlo activo.
@@ -331,12 +412,18 @@ Revisa en este orden:
 | `Invalid path specified in request URL` o error 404 al probar | La URL incluye `/rest/v1/` o `/auth/v1/` | Deja solo `https://xxxx.supabase.co`. La app ya corrige una URL pegada con `/rest/v1/`, pero confirma el campo en **Ajustes → Nube**. |
 | `Falta la URL o la clave anon de Supabase` | Campos vacíos o `cloud-config.json` sin datos | Escribe la URL y la clave en **Ajustes → Nube**, o edita `forestal-pwa/cloud-config.json`. |
 | `La clave anon no es válida` | Clave de otro proyecto o incompleta | Copia de nuevo **Project Settings → API → anon public** (o *publishable key*). |
-| `permission denied for table ...` | No hay sesión iniciada; el RLS exige usuario | Pulsa **Iniciar sesión** con el correo y la contraseña creados en **Authentication → Users**. |
+| `permission denied for table ...` | No hay sesión iniciada, o el esquema es el anterior | Inicia sesión; si persiste, vuelve a ejecutar `supabase/schema.sql` completo (quita el DML directo). |
+| `Falta ejecutar el supabase/schema.sql actualizado` / `Could not find the function public.rodal_*` | El proyecto todavía tiene el esquema viejo | **SQL Editor →** pega y ejecuta el `supabase/schema.sql` nuevo. |
 | `relation ... does not exist` | No se ejecutó el esquema | Ejecuta `supabase/schema.sql` completo en **SQL Editor → Run**. |
+| `SIN_ACCESO` | Tu usuario no es miembro activo de ese espacio | Pide al administrador que te agregue en **Equipo** (o revisa `rodal_miembros`). |
+| `SIN_PERMISO` | Tu rol es **Campo** y la operación es de administrador | Cambia de rol desde una cuenta administradora, o pide que lo hagan. |
+| `CONFLICTO_REVISION` | Otro usuario publicó antes | Pulsa **Sincronizar ahora**: la app baja, mezcla y reintenta sola. Si aparece la hoja de conflictos, elige versión. |
+| `SIN_ESPACIO` | Publicaste como Campo en un espacio que aún no tiene datos | El administrador debe hacer la primera publicación de ese espacio. |
+| `USUARIO_NO_ENCONTRADO` al agregar al equipo | El correo no existe en Supabase Auth | Créalo en **Authentication → Users** (confirmado) y vuelve a agregarlo. |
 | `No se pudo iniciar sesión` | Usuario no creado o correo sin confirmar | Créalo en **Authentication → Users** y marca **Auto Confirm User** (o confirma el correo). |
 | `Email not confirmed` | El usuario existe pero no está confirmado | En **Authentication → Users**, confirma el correo o crea el usuario con **Auto Confirm User**. |
 | `Invalid login credentials` | Correo o contraseña incorrectos, o el usuario no existe | Revisa el correo y la contraseña; si no existe, créalo en **Authentication → Users**. |
-| Todo conecta pero no hay filas | Aún no se ha subido nada | Pulsa **Subir a la nube**; revisa `rodal_snapshots` en **Table Editor**. |
+| Todo conecta pero no hay filas | Aún no se ha publicado nada | Pulsa **Sincronizar ahora**; revisa `rodal_snapshots` en **Table Editor**. |
 
 > La prueba de conexión sin sesión solo verifica que el proyecto responda. Para leer y
 > escribir datos, el RLS exige **iniciar sesión** con un usuario de Supabase.
@@ -483,13 +570,17 @@ Haz esta lista después del despliegue:
 
 ### D.5 Supabase
 
-- [ ] “Iniciar sesión” funciona.
+- [ ] “Iniciar sesión” funciona y muestra tu rol (Administrador o Campo).
 - [ ] “Probar conexión” responde correctamente.
-- [ ] “Subir a la nube” crea/actualiza la fila en `rodal_snapshots`.
+- [ ] “Sincronizar ahora” crea/actualiza la fila en `rodal_snapshots` con `revision` y autor.
 - [ ] `rodal_marcas` tiene una fila por árbol.
 - [ ] Marca un árbol sin internet, recupera internet y confirma que se subió.
-- [ ] “Bajar de la nube” restaura los datos en otro navegador/dispositivo.
-- [ ] Un segundo usuario **no** ve los datos del primero (RLS).
+- [ ] En otro dispositivo, inicia sesión en el mismo espacio y confirma que baja los datos.
+- [ ] Agrega un miembro en **Ajustes → Equipo** y confirma que puede iniciar sesión y ve el espacio.
+- [ ] Con la cuenta de campo, confirma que **no** aparecen “Nuevo predio”, edición de predios ni autorizaciones.
+- [ ] Dos usuarios marcan rodales distintos del mismo predio y ambos cambios quedan en la nube.
+- [ ] Si ambos editan **la misma** marca, aparece la hoja de conflictos y la elección se respeta.
+- [ ] Un segundo usuario **no** ve espacios donde no es miembro (RLS).
 
 ### D.6 50 000 ha
 
@@ -503,11 +594,13 @@ Haz esta lista después del despliegue:
 
 ## Operación en campo (resumen)
 
-1. **Antes de salir:** importa rodales, descarga mapas, sube un respaldo y verifica GPS.
+1. **Antes de salir:** el administrador importa predios/rodales y autorizaciones; cada
+   técnico inicia sesión, elige el espacio compartido y descarga mapas. Verifica GPS.
 2. **En el monte:** modo avión; la app funciona con GPS y satélite local.
 3. **Al marcar:** el GPS asocia coordenadas si estás dentro del rodal.
-4. **Al volver:** recupera internet, entra a Ajustes y pulsa **Subir a la nube**
-   (o deja la sincronización automática).
+4. **Al volver:** recupera internet y pulsa **Sincronizar ahora** (o deja la
+   sincronización automática). La app mezcla tu trabajo con el de los demás; si hay
+   conflicto, te pide elegir.
 5. **Respaldo extra:** Ajustes → **Respaldo JSON** y guárdalo en la nube/PC.
 
 ---

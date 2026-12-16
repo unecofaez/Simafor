@@ -164,15 +164,20 @@ Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincr
 3. Ejecuta **Run**. Debe terminar sin errores.
 
 > Si ya existía una versión anterior, vuelve a ejecutar el script completo. Es idempotente y agrega:
-> `nombre`, `existencias`, `exist_total` y `validacion` a `rodal_rodales`, además de las tablas de autorizaciones, sin borrar datos.
+> `nombre`, `existencias`, `exist_total` y `validacion` a `rodal_rodales`, la tabla
+> `rodal_miembros`, las columnas `revision`, `updated_by` y `updated_by_email` en
+> `rodal_snapshots`, las políticas de solo lectura y las RPC de equipo y sincronización,
+> sin borrar datos.
 
-### 4.3 Conectar la app
+> **Cambio importante:** las tablas ya no aceptan escrituras directas. La app escribe solo
+> por las RPC (`rodal_sync`, `rodal_miembro_*`), que validan rol y revisión. Si el esquema
+> no está actualizado, la app avisa “Falta ejecutar el supabase/schema.sql actualizado”.
 
-Antes de conectar, crea el usuario de campo en **Authentication → Users → Add user** y marca
-**Auto Confirm User**. La app no tiene pantalla de registro: usa correo y contraseña de ese
-usuario.
+### 4.3 Crear usuarios y conectar la app
 
-Edita `forestal-pwa/cloud-config.json`:
+1. **Authentication → Users → Add user**: crea al **administrador** y a cada técnico de
+   campo. Marca **Auto Confirm User** (la app no tiene pantalla de registro).
+2. Edita `forestal-pwa/cloud-config.json`:
 
 ```json
 {
@@ -182,7 +187,12 @@ Edita `forestal-pwa/cloud-config.json`:
 }
 ```
 
-También puedes configurarlo desde **Ajustes → Nube** dentro de la app. La clave `anon` es pública; la seguridad real la da RLS por usuario.
+3. En la app: **Ajustes → Nube · Supabase**, escribe correo y contraseña del
+   administrador → **Iniciar sesión** → **Sincronizar ahora**.
+4. En **Ajustes → Equipo**, agrega a cada técnico por correo con rol **Campo** (o
+   **Administrador** si también debe editar predios y autorizaciones).
+
+La clave `anon` es pública; la seguridad real la dan el RLS y las RPC.
 
 > **La URL no lleva `/rest/v1/`.** Debe ser `https://TU-PROYECTO.supabase.co`. Si pegas
 > `https://TU-PROYECTO.supabase.co/rest/v1/`, la app falla con
@@ -192,14 +202,22 @@ También puedes configurarlo desde **Ajustes → Nube** dentro de la app. La cla
 > Para leer o escribir datos también debes **Iniciar sesión** con un usuario creado en
 > **Authentication → Users**. Sin sesión, Supabase responde `permission denied` por el RLS.
 
+**Roles:**
+
+- **Administrador / propietario:** crea, edita y elimina predios; carga y vincula
+  autorizaciones; cambia coeficientes y categorías; importa respaldos; administra al equipo.
+- **Campo:** marca árboles, crea y edita rodales, marqueos, fauna, mapas y reportes. No
+  puede tocar predios, autorizaciones, configuración ni equipo.
+
 ### 4.4 Verificar
 
-- [ ] La app muestra la nube conectada.
+- [ ] La app muestra la nube conectada y tu **rol**.
 - [ ] La URL del proyecto no incluye `/rest/v1/` y la sesión está iniciada.
-- [ ] **Subir** genera un snapshot.
-- [ ] **Bajar de la nube** recupera los datos.
-- [ ] En Supabase, `rodal_rodales` tiene las columnas nuevas.
-- [ ] La vista `rodal_rodales_v` muestra `existencias`, `exist_total` y `validacion`.
+- [ ] **Sincronizar ahora** publica una revisión nueva en `rodal_snapshots`.
+- [ ] En otro dispositivo, inicia sesión en el mismo espacio y baja los datos.
+- [ ] **Equipo** lista al propietario y a los miembros agregados.
+- [ ] Con un usuario de campo, desaparecen las opciones de predios y autorizaciones.
+- [ ] Dos usuarios marcan rodales distintos del mismo predio y ambos cambios se conservan.
 
 ### 4.5 Cargar el oficio de ejemplo (opcional)
 
@@ -437,11 +455,11 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 ### Recuperar en otro equipo
 
 1. Instala o abre la app.
-2. **Ajustes → Restaurar respaldo**.
-3. Selecciona el JSON.
+2. Inicia sesión en Supabase y elige el espacio de trabajo.
+3. **Sincronizar ahora** (o **Ajustes → Restaurar respaldo** con un JSON).
 4. Verifica predios, rodales, marcas y autorizaciones.
 
-> Nunca borres los datos del sitio sin haber exportado el respaldo.
+> Nunca borres los datos del sitio sin haber exportado el respaldo o sincronizado.
 
 ---
 
@@ -470,10 +488,13 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 ### Nube (si se usa)
 
 - [ ] `cloud-config.json` con URL y clave.
-- [ ] `schema.sql` ejecutado.
-- [ ] Sincronización probada.
-- [ ] Columnas de existencias y validación presentes.
-- [ ] RLS activo.
+- [ ] `schema.sql` actualizado ejecutado.
+- [ ] Sesión iniciada y rol visible.
+- [ ] Equipo agregado por correo (campo / admin).
+- [ ] Sincronización probada con dos usuarios.
+- [ ] Conflictos del mismo dato resueltos en la hoja de la app.
+- [ ] Columnas de revisión y autor en `rodal_snapshots`.
+- [ ] RLS activo y sin DML directo.
 
 ---
 
@@ -489,8 +510,10 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | Rodal marcado “fuera” | Polígono fuera del oficio | Revisa el mapa, corrige o excluye |
 | No hay mapas offline | Teselas no descargadas | Descarga la zona con Wi-Fi |
 | No aparece el informe | Bloqueador de ventanas | Permite ventanas emergentes |
-| La nube no sincroniza | URL/clave o RLS | Revisa configuración y sesión |
-| Faltan columnas nuevas | Esquema anterior | Vuelve a ejecutar `schema.sql` |
+| La nube no sincroniza | URL/clave, sesión o esquema viejo | Revisa configuración, inicia sesión y ejecuta `schema.sql` |
+| `SIN_ACCESO` | No eres miembro del espacio | Pide al administrador que te agregue en **Equipo** |
+| `SIN_PERMISO` | Tu rol es Campo | Pide a un administrador que haga el cambio |
+| `CONFLICTO_REVISION` | Otro usuario publicó antes | **Sincronizar ahora**; elige en la hoja de conflictos si aparece |
 
 ---
 

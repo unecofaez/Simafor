@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.3 · 15 de diciembre de 2026  
+**Versión del documento:** 1.4 · 15 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -115,7 +115,8 @@ anexos adicionales que deberán integrarse al expediente.
 | Vectorial | KML/KMZ/GeoJSON + shpjs | Importación de rodales |
 | QR | jsQR | Lectura local del QR del oficio |
 | PDF | pdf.js | Extracción local del texto del oficio |
-| Nube opcional | Supabase REST/Auth | Respaldo y sincronización |
+| Nube opcional | Supabase REST/Auth | Espacio de trabajo compartido con roles y sincronización colaborativa |
+| Concurrencia | Revisión optimista + mezcla de tres vías | Evita que un usuario reemplace el trabajo de otro |
 | Informes | `informe.html` imprimible | Informe MRV por rodal, marqueo o anualidad |
 
 ### 4.2 Principios
@@ -124,6 +125,8 @@ anexos adicionales que deberán integrarse al expediente.
 - **Trazabilidad:** cada rodal conserva su geometría, sus volúmenes, su validación y sus marcas.
 - **Reversibilidad:** las marcas y los marqueos parciales se pueden corregir o eliminar.
 - **Separación de conceptos:** existencia real ≠ volumen autorizado ≠ volumen marcado.
+- **Colaboración sin pérdidas:** varios usuarios pueden marcar rodales distintos del mismo
+  predio; los cambios se combinan y solo se pregunta cuando el mismo dato choca.
 
 ---
 
@@ -267,10 +270,57 @@ resultado se muestra como una etiqueta en la lista de rodales y en el formulario
 
 ### 6.3 Persistencia y sincronización
 
-- **Local:** `db.predios[].rodales[]` dentro de `rodal.marqueo.v1`.
+- **Local:** `db.predios[].rodales[]` dentro de `rodal.marqueo.v1` (formato interno v5).
 - **Supabase:** tabla `rodal_rodales`, con columnas `nombre`, `existencias`,
   `exist_total` y `validacion` además de las existentes.
 - **Respaldo:** el JSON exportado conserva todos los campos anteriores.
+
+### 6.4 Roles, equipo y sincronización colaborativa
+
+La nube dejó de ser “una copia que se reemplaza” y pasó a ser un **espacio de trabajo
+compartido** con control de concurrencia.
+
+**Modelo de permisos**
+
+| Rol | Alcance |
+| --- | --- |
+| Propietario del espacio | Administrador absoluto; no se puede quitar ni degradar |
+| Administrador (`admin`) | Predios, autorizaciones, configuración, importación/respaldo, equipo y todo lo de campo |
+| Campo (`campo`) | Rodales, marqueos, marcas, fauna, geometría de rodales, mapas y reportes |
+
+- La pertenencia vive en `rodal_miembros (owner_id, workspace, user_id, email, rol, activo)`.
+- `rodal_rol(owner, workspace)` resuelve el rol: propietario → `admin`; miembro activo → su
+  rol; cualquier otro → `NULL`.
+- El **servidor** aplica el rol: en una publicación de `campo` conserva los metadatos de
+  predios, las autorizaciones y la configuración que ya están en la nube y acepta solo los
+  rodales y sus hijos. La interfaz oculta además esas acciones, pero la seguridad no
+  depende de la interfaz.
+- Las tablas tienen RLS de **solo lectura** para miembros activos y el DML directo está
+  revocado; toda escritura pasa por RPC `security definer`.
+
+**Control de concurrencia**
+
+- `rodal_snapshots.revision` es un contador monótono por espacio; `updated_by` y
+  `updated_by_email` identifican al autor de la última publicación.
+- `rodal_sync(payload, workspace, device, owner, base_revision)` toma un bloqueo por
+  espacio (`pg_advisory_xact_lock`) y compara `base_revision` con la revisión actual.
+  Si no coincide, lanza `CONFLICTO_REVISION|<actual>` **antes de escribir**.
+- El cliente guarda el **manifiesto** (huella por entidad) del último estado conocido de la
+  nube y hace **mezcla de tres vías**: base, local y nube.
+  - Cambios en entidades distintas (por ejemplo, dos rodales del mismo predio) se combinan
+    sin intervención.
+  - Si la misma entidad cambió de forma distinta en ambos lados, se abre la hoja
+    **“Cambios en conflicto”** para elegir *Mío* o *Nube*.
+  - La preferencia `activoMarqueo` (qué marqueo está abierto en el dispositivo) se excluye
+    del manifiesto: es local, no un conflicto.
+- Tras un `CONFLICTO_REVISION` la app vuelve a bajar, mezcla y reintenta (máximo 6 vueltas).
+  Nunca sobrescribe “a ciegas”.
+
+**Primera sincronización**
+
+- Si el dispositivo tiene datos propios y la nube también, la app muestra un resumen y
+  ofrece **combinar**, **usar la nube** o, solo para administradores, **subir y reemplazar**.
+- Si el dispositivo solo tiene datos de ejemplo o está vacío, adopta la nube sin preguntar.
 
 ---
 
@@ -374,7 +424,11 @@ Buenas prácticas:
 - Los datos permanecen en el dispositivo salvo que se configure Supabase.
 - El QR y el PDF se procesan localmente; no se envían a terceros.
 - El respaldo JSON permite reconstruir el estado completo.
-- En Supabase, las tablas usan RLS por usuario y workspace.
+- En Supabase, RLS de **solo lectura** para miembros activos del espacio; el DML directo
+  está revocado y toda escritura pasa por RPC que validan rol y revisión.
+- Los roles se administran por espacio (`rodal_miembros`); el propietario siempre es
+  administrador y no puede eliminarse.
+- La clave `anon` es pública; la `service_role` nunca se usa en la app.
 - Se recomienda respaldar después de cada jornada y antes de actualizar la app.
 
 ---
@@ -412,6 +466,11 @@ Para el oficio de ejemplo:
 | Informe de anualidad | Rodales 101 y 102, total 22,800 m³ de existencias |
 | Apertura sin conexión | App e informe MRV cargan desde la caché con los datos intactos |
 | Mapas offline recortados al polígono | 710 teselas vs. 1,284 del rectángulo |
+| Esquema SQL en PostgreSQL (PGlite) | Se ejecuta completo, es idempotente y las RPC responden |
+| Sincronización concurrente | Dos rodales distintos se combinan; revisión vieja produce `CONFLICTO_REVISION` |
+| Permisos de rol | Campo no puede cambiar predios, equipo ni configuración; el servidor lo rechaza |
+| Conflictos del mismo dato | Se detectan y se resuelven con la elección del usuario |
+| RLS | Un usuario de campo no ve espacios ajenos |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -427,6 +486,10 @@ Para el oficio de ejemplo:
    sobre HTTP); el oficio debe descargarse y cargarse localmente.
 5. La app no sustituye los formatos oficiales ni la verificación de la autoridad.
 6. Mantener respaldos JSON y actualizar la app con conexión para renovar la caché.
+7. La mezcla evita pérdidas, pero si dos técnicos editan exactamente el mismo árbol o
+   marqueo, la app pedirá elegir; conviene asignar rodales distintos a cada brigada.
+8. Cada miembro del equipo debe existir y estar confirmado en **Authentication → Users**
+   antes de agregarlo por correo.
 
 ---
 
@@ -477,6 +540,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.4 | 15 dic 2026 | Roles admin/campo, equipo por correo, RLS de solo lectura y sincronización colaborativa con revisión y mezcla de tres vías |
 | 1.3 | 15 dic 2026 | Corrección de la URL de Supabase (sin `/rest/v1/`) y diagnóstico de conexión |
 | 1.2 | 14 dic 2026 | Portada: avance por predio con selector, botón de nuevo predio en la fila de Predios y orden Predios → Autorización → Avance |
 | 1.1 | 14 dic 2026 | Ruta de trabajo `1AppMarqueo`, paquete documental de entrega y guía paso a paso |

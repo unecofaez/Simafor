@@ -192,22 +192,33 @@ el uso de Esri/OSM/OpenTopoMap queda sujeto a sus términos.
 
 ### Nube (Supabase, opcional)
 
-La app sigue siendo local-first. En **Ajustes → Nube · Supabase** puedes guardar una
-copia del estado en un proyecto de Supabase:
+La app sigue siendo local-first. En **Ajustes → Nube · Supabase** puedes trabajar en un
+espacio compartido en Supabase:
 
 - URL del proyecto + clave `anon` + espacio de trabajo.
 - Inicio de sesión con correo y contraseña (Supabase Auth).
-- **Subir** envía el estado completo; **Bajar** lo restaura en otro dispositivo.
-- **Sincronización automática** (activada por defecto): guarda unos segundos después de
-  cada cambio y sube al recuperar internet.
+- **Sincronizar ahora** publica tus cambios y trae los de los demás. **Sincronización
+  automática** (activada por defecto): guarda unos segundos después de cada cambio y
+  sincroniza al recuperar internet.
+- **Roles por espacio:** el propietario y los administradores editan predios,
+  autorizaciones, configuración y equipo; el rol **Campo** marca árboles, rodales,
+  marqueos, fauna, mapas y reportes. Se administra en **Ajustes → Equipo** por correo.
+- **Colaboración segura:** la copia remota lleva una revisión; si otro usuario publicó
+  antes, el servidor responde `CONFLICTO_REVISION` y no escribe. La app baja, mezcla en
+  tres vías (base, local, nube) y reintenta. Dos personas pueden marcar rodales distintos
+  del mismo predio sin pisarse; si cambian el mismo dato, la app pide elegir.
 - La función SQL `rodal_sync` actualiza en una sola llamada las tablas normalizadas
   (`rodal_predios`, `rodal_rodales`, `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`,
   `rodal_autorizaciones`, `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`)
   y la copia exacta.
-- RLS: cada usuario solo ve sus propios datos.
+- RLS de **solo lectura** para miembros activos; el DML directo está revocado y toda
+  escritura pasa por RPC que validan rol y revisión.
 
 > La URL debe ser `https://xxxx.supabase.co`, **sin** `/rest/v1/`. Sin sesión iniciada,
 > Supabase responde `permission denied` porque el RLS exige un usuario autenticado.
+
+> Después de actualizar la app, vuelve a ejecutar `supabase/schema.sql` completo en el
+> SQL Editor: es idempotente y agrega roles, equipo y control de revisión sin borrar datos.
 
 El esquema y las instrucciones están en `supabase/schema.sql` y
 `DESPLIEGUE-GITHUB-SUPABASE.md`.
@@ -258,8 +269,8 @@ el sistema central; aquí el coeficiente cumple ese papel y queda visible y audi
 ## Datos
 
 Todo se guarda primero en `localStorage` del dispositivo (`rodal.marqueo.v1`, formato
-interno versión 4). La app funciona sin cuentas ni servidor. Opcionalmente puedes
-conectar **Supabase** para respaldar y sincronizar; aun así el dispositivo conserva su
+interno versión 5). La app funciona sin cuentas ni servidor. Opcionalmente puedes
+conectar **Supabase** para respaldar y colaborar; aun así el dispositivo conserva su
 copia local y sigue operando sin señal. Los datos existentes de la versión anterior se
 migran automáticamente y reciben la geometría de demostración cuando corresponde.
 
@@ -269,7 +280,8 @@ migran automáticamente y reciben la geometría de demostración cuando correspo
 - **GeoJSON**: polígono del rodal con volumen autorizado y marcado.
 - **Supabase**: copia exacta + tablas normalizadas (`rodal_predios`, `rodal_rodales`,
   `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`, `rodal_autorizaciones`,
-  `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`) para consultas y reportes.
+  `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`) para consultas y reportes,
+  con equipo y roles en `rodal_miembros` y control de revisión en `rodal_snapshots`.
 
 ## Estructura
 
@@ -322,8 +334,9 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
 
 ## Límites conocidos
 
-- La sincronización con Supabase es por espacio de trabajo y “gana la última subida”;
-  no mezcla cambios concurrentes de varios dispositivos.
+- La sincronización combina cambios concurrentes por entidad (rodal, marqueo, marca,
+  fauna, autorización y predio). Si dos técnicos editan **el mismo** registro de forma
+  distinta, la app pide elegir; conviene asignar rodales distintos a cada brigada.
 - El volumen usa coeficiente mórfico, no una tabla de volumen por género importada.
 - Los informes son de campo (CSV/JSON/GeoJSON), no el formato oficial de la Secretaría.
 - El registro de fauna es local y en la nube; no incluye coordenadas GPS.

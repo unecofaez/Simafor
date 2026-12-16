@@ -85,7 +85,11 @@ Para publicar con HTTPS y configurar Supabase sigue
 - Hasta cientos de rodales por anualidad y marqueos parciales.
 - GPS, mapas satelitales offline y descarga recortada al polígono.
 - Informe MRV por rodal, por marqueo y por anualidad.
-- Respaldo local y sincronización opcional con Supabase.
+- Respaldo local y espacio de trabajo opcional en Supabase.
+- Roles **Administrador** y **Campo** por espacio, con equipo administrado por correo.
+- Sincronización colaborativa con control de revisión: dos técnicos pueden marcar rodales
+  distintos del mismo predio sin reemplazarse; los choques del mismo dato se resuelven
+  eligiendo versión.
 
 ---
 
@@ -93,7 +97,9 @@ Para publicar con HTTPS y configurar Supabase sigue
 
 La versión documentada fue probada con KML y SHP, rodales dentro y fuera de la poligonal,
 importación forzada, edición de existencias, reportes por rodal y anualidad, y apertura sin
-conexión. El detalle está en [`MEMORIA-GESTION.md`](MEMORIA-GESTION.md), sección 13.
+conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles, conflictos
+de revisión y mezcla de cambios concurrentes. El detalle está en
+[`MEMORIA-GESTION.md`](MEMORIA-GESTION.md), sección 13.
 
 ---
 

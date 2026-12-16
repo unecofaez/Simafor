@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 14 de diciembre de 2026  
+**Fecha de la entrega:** 15 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/`  
+**Aplicación:** `forestal-pwa/` (versión 2.2 · formato de datos v5)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -20,7 +20,7 @@
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `README-APP.md` | Manual técnico y funcional de la aplicación |
-| `supabase/schema.sql` | Tablas, RLS, sincronización y vistas |
+| `supabase/schema.sql` | Tablas, RLS de solo lectura, roles, sincronización con revisión y vistas |
 | `supabase/carga_autorizacion_quebrada_cebollas.sql` | Carga del oficio de ejemplo |
 
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
@@ -45,14 +45,19 @@
 1. Abrir la carpeta 1AppMarqueo
 2. Ejecutar la app en local con Python
 3. Publicar en GitHub Pages (opcional pero recomendado)
-4. Configurar Supabase (opcional)
+4. Configurar Supabase (opcional) y agregar al equipo con rol admin/campo
 5. Cargar la autorización SEMARNAT por QR, PDF o texto
 6. Crear o vincular el predio
 7. Importar KML/SHP con número, autorizado y existencias por especie
 8. Validar los rodales contra la poligonal
 9. Descargar mapas offline y marcar en campo
-10. Generar informes, respaldar y archivar
+10. Sincronizar, generar informes, respaldar y archivar
 ```
+
+> **Trabajo en equipo:** varios técnicos pueden marcar rodales distintos del mismo predio.
+> La nube usa una revisión por espacio y una mezcla de tres vías: los cambios distintos se
+> combinan y solo se pregunta cuando dos personas cambian el mismo dato. Las tablas son de
+> solo lectura vía RLS y la escritura pasa por RPC que validan rol y revisión.
 
 El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTACION.md`.
 
