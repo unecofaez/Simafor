@@ -135,13 +135,21 @@ En **Inicio → “Cargar autorización SEMARNAT”** (o **Predio → Vincular a
 la app lee el oficio resolutivo y llena una ficha editable:
 
 1. **Cámara** o **Imagen**: decodifica el QR con jsQR, sin enviar nada a internet.
-2. **PDF**: extrae el texto con pdf.js y lo analiza localmente.
+   Si el QR apunta al PDF oficial, aparece **Descargar e importar PDF**: con internet y
+   sesión iniciada en Supabase, la app pide el archivo a la Edge Function
+   `descargar-resolutivo` (lista blanca de dominios oficiales, JWT obligatorio), lo lee con
+   pdf.js en el dispositivo y abre la ficha. Si no hay sesión, red o la función no está
+   desplegada, quedan **Abrir PDF oficial**, la pestaña **PDF** y **Texto**.
+2. **PDF**: pega la liga del oficio para descargarlo directo o carga un PDF ya descargado;
+   pdf.js extrae el texto localmente.
 3. **Texto**: pega el contenido del oficio si el PDF es escaneado.
 
-El QR de los resolutivos solo contiene el enlace al PDF oficial
-(`sngf.semarnat.gob.mx`). Ese servidor no permite leer el archivo desde la app (sin CORS y
-HTTP), así que el flujo guiado es: leer el QR → abrir/descargar el oficio → cargarlo en la
-pestaña **PDF**. Luego la app reconoce:
+El servidor de resolutivos de SEMARNAT no envía CORS, por eso la descarga directa desde el
+navegador no es posible y pasa por la Edge Function de Supabase
+(`supabase/functions/descargar-resolutivo/index.ts`, ver
+`../DESPLIEGUE-GITHUB-SUPABASE.md`, sección B.6.1). Sin internet el flujo manual sigue
+igual: leer el QR → abrir/descargar el oficio → cargarlo en la pestaña **PDF**. Luego la
+app reconoce:
 
 - nombre del predio, municipio, estado y titular;
 - oficio, bitácora, fecha y vigencia;
@@ -344,8 +352,11 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
   en coordenadas proyectadas sin `.prj` pueden quedar fuera de lugar.
 - Las teselas satelitales de ejemplo son un mosaico de demostración; para producción
   usa una fuente de imágenes con licencia y cobertura para Durango.
-- El servidor de resolutivos de SEMARNAT no permite leer el PDF desde la app (sin CORS y
-  sobre HTTP); el QR se usa como referencia y el oficio se carga desde el dispositivo.
+- El servidor de resolutivos de SEMARNAT no envía CORS; la descarga directa desde la app
+  usa la Edge Function de Supabase `descargar-resolutivo` y requiere internet y sesión
+  iniciada. Sin eso, el QR sirve de referencia y el oficio se carga desde el dispositivo.
+- Si la Edge Function no está desplegada o la liga no pertenece a `semarnat.gob.mx`,
+  la descarga directa se rechaza con un aviso y se usan las vías manuales.
 - La extracción de texto depende de que el PDF tenga capa de texto; si es un escaneo,
   hay que capturar los datos manualmente o pegar el texto.
 - La descarga offline de rodales usa el rectángulo que los contiene; en polígonos muy

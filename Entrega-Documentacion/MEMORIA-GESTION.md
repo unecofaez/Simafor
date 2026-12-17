@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.4 · 15 de diciembre de 2026  
+**Versión del documento:** 1.5 · 16 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -116,6 +116,7 @@ anexos adicionales que deberán integrarse al expediente.
 | QR | jsQR | Lectura local del QR del oficio |
 | PDF | pdf.js | Extracción local del texto del oficio |
 | Nube opcional | Supabase REST/Auth | Espacio de trabajo compartido con roles y sincronización colaborativa |
+| Descarga del oficio | Edge Function `descargar-resolutivo` | Descarga el PDF oficial del QR sorteando CORS, con lista blanca y JWT |
 | Concurrencia | Revisión optimista + mezcla de tres vías | Evita que un usuario reemplace el trabajo de otro |
 | Informes | `informe.html` imprimible | Informe MRV por rodal, marqueo o anualidad |
 
@@ -152,7 +153,12 @@ anexos adicionales que deberán integrarse al expediente.
 
 ### 5.1 Carga de la autorización
 
-La autorización se puede cargar por cámara, imagen, PDF o texto pegado. La app extrae:
+La autorización se puede cargar por cámara (QR), imagen, PDF o texto pegado. El QR del
+resolutivo contiene la liga al PDF oficial; con sesión en Supabase e internet la app
+puede **descargarlo e importarlo directo** mediante la Edge Function
+`descargar-resolutivo` (el servidor de SEMARNAT no envía CORS, por eso la descarga pasa
+por Supabase). Sin sesión o sin red se abre la liga, se descarga el oficio y se carga en
+la pestaña **PDF**; si es un escaneo sin texto, se pega en **Texto**. La app extrae:
 
 - predio, municipio, estado y titular;
 - oficio, bitácora, fecha, vigencia, turno y ciclo de corta;
@@ -440,6 +446,7 @@ Buenas prácticas:
 | Local | `python -m http.server 8123` en `forestal-pwa/` |
 | GitHub Pages | Workflow `.github/workflows/pages.yml` sobre `forestal-pwa/` |
 | Supabase | Ejecutar `supabase/schema.sql` y configurar URL/clave en Ajustes |
+| Edge Function | Desplegar `descargar-resolutivo` desde `supabase/functions/descargar-resolutivo/index.ts` (Dashboard → Edge Functions → Via Editor, Verify JWT activado) |
 
 Para el oficio de ejemplo:
 
@@ -471,6 +478,9 @@ Para el oficio de ejemplo:
 | Permisos de rol | Campo no puede cambiar predios, equipo ni configuración; el servidor lo rechaza |
 | Conflictos del mismo dato | Se detectan y se resuelven con la elección del usuario |
 | RLS | Un usuario de campo no ve espacios ajenos |
+| Edge Function `descargar-resolutivo` | Lista blanca de dominios oficiales, bloqueo de IPs/redirecciones ajenas, límite de 20 MB, rechazo de no-PDF y JWT obligatorio |
+| Descarga directa del PDF desde el QR | PDF oficial descargado, pdf.js extrae el texto y se abre la ficha **Revisar y guardar autorización** |
+| Sin Edge Function desplegada | Aviso en español y se conservan **Abrir PDF oficial**, PDF manual y Texto |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -482,8 +492,9 @@ Para el oficio de ejemplo:
 2. La calidad de los datos depende de la calidad del KML/SHP de origen (proyección, vértices,
    nombres de campos).
 3. Los campos de DBF se truncan a 10 caracteres; usar los alias documentados.
-4. El servidor de resolutivos de SEMARNAT no permite leer el PDF desde la app (sin CORS y
-   sobre HTTP); el oficio debe descargarse y cargarse localmente.
+4. El servidor de resolutivos de SEMARNAT no envía CORS; la descarga directa desde la app
+   pasa por la Edge Function de Supabase y requiere internet y sesión iniciada. Sin eso,
+   el oficio debe descargarse y cargarse manualmente.
 5. La app no sustituye los formatos oficiales ni la verificación de la autoridad.
 6. Mantener respaldos JSON y actualizar la app con conexión para renovar la caché.
 7. La mezcla evita pérdidas, pero si dos técnicos editan exactamente el mismo árbol o
@@ -540,6 +551,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.5 | 16 dic 2026 | Descarga directa del PDF del QR con Edge Function `descargar-resolutivo`, campo de liga en la pestaña PDF y avisos de respaldo |
 | 1.4 | 15 dic 2026 | Roles admin/campo, equipo por correo, RLS de solo lectura y sincronización colaborativa con revisión y mezcla de tres vías |
 | 1.3 | 15 dic 2026 | Corrección de la URL de Supabase (sin `/rest/v1/`) y diagnóstico de conexión |
 | 1.2 | 14 dic 2026 | Portada: avance por predio con selector, botón de nuevo predio en la fila de Predios y orden Predios → Autorización → Avance |

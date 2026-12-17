@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 15 de diciembre de 2026  
+**Fecha de la entrega:** 16 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 2.2 · formato de datos v5)  
+**Aplicación:** `forestal-pwa/` (versión 2.3 · formato de datos v5)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -21,6 +21,7 @@
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `README-APP.md` | Manual técnico y funcional de la aplicación |
 | `supabase/schema.sql` | Tablas, RLS de solo lectura, roles, sincronización con revisión y vistas |
+| `supabase/functions/descargar-resolutivo/index.ts` | Edge Function que descarga el PDF oficial del QR con JWT y lista blanca de `semarnat.gob.mx` |
 | `supabase/carga_autorizacion_quebrada_cebollas.sql` | Carga del oficio de ejemplo |
 
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una

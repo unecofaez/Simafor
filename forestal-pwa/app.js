@@ -967,7 +967,7 @@ function qrSheet(mode, predioId) {
   authFormCtx = { predioId: predioId || '' };
   const pending = predioId || '';
   openSheet(
-    sheetHead('Cargar autorización SEMARNAT', 'Escanea el QR del oficio, carga el PDF o pega el texto. Todo se procesa en este dispositivo.') +
+    sheetHead('Cargar autorización SEMARNAT', 'Escanea el QR del oficio, carga el PDF o pega el texto. El análisis se hace en este dispositivo.') +
     '<div class="qr-tabs">' +
       '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="camera">Cámara</button>' +
       '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="image">Imagen</button>' +
@@ -989,6 +989,9 @@ function qrSheet(mode, predioId) {
     '<div id="qr-panel-pdf" class="qr-panel" hidden>' +
       '<label class="field"><span>PDF del oficio</span><input id="qr-pdf" type="file" accept="application/pdf,.pdf"></label>' +
       '<p class="micro-help" style="text-align:left">El PDF se lee localmente con pdf.js. Si el oficio está escaneado sin texto, usa “Texto” y pega el contenido.</p>' +
+      '<label class="field" style="margin-top:10px"><span>Liga del PDF (descarga directa opcional)</span><input id="qr-pdf-url" type="url" inputmode="url" autocomplete="off" placeholder="https://…/Resolutivo….pdf"></label>' +
+      '<div class="row-actions"><button type="button" class="btn" data-action="qr-fetch-pdf">' + ICON.down + ' Descargar e importar</button></div>' +
+      '<p class="micro-help" style="text-align:left">Pega aquí la liga del QR o del oficio para descargarlo desde Supabase y llenar la ficha sin buscar el archivo. Requiere internet y sesión iniciada en Supabase.</p>' +
     '</div>' +
     '<div id="qr-panel-text" class="qr-panel" hidden>' +
       '<label class="field"><span>Texto del resolutivo</span><textarea id="qr-paste" rows="9" placeholder="Pega aquí el texto completo del oficio: predio, superficies, anualidades, marqueo…"></textarea></label>' +
@@ -1116,6 +1119,97 @@ async function qrFromPdf(file) {
   }
 }
 
+/* ---------------- descarga directa del PDF vía Edge Function ---------------- */
+let resolutivoBusy = false;
+
+function resolutivoErrorText(e) {
+  const code = String((e && e.code) || '');
+  const raw = String((e && e.message) || '');
+  if (code === 'SIN_NUBE') return 'Configura Supabase en Ajustes → Nube para descargar el PDF directo.';
+  if (code === 'SIN_SESION' || /^SIN_SESION$/.test(raw)) return 'Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo.';
+  if (code === 'FUNCION_NO_DESPLIEGUE') return 'Falta desplegar la función descargar-resolutivo en Supabase.';
+  if (code === 'URL_NO_PERMITIDA') return 'La liga no es de un dominio oficial de SEMARNAT (semarnat.gob.mx).';
+  if (code === 'URL_INVALIDA' || code === 'URL_REQUERIDA') return 'Pega una liga válida del PDF del oficio.';
+  if (code === 'PDF_GRANDE') return 'El PDF supera el tamaño máximo permitido (20 MB).';
+  if (code === 'NO_ES_PDF') return 'El enlace no devolvió un PDF. Abre la liga y descárgalo manualmente.';
+  if (code === 'PDF_NO_ENCONTRADO') return 'El servidor oficial no encontró el PDF. Abre la liga y verifica el enlace.';
+  if (code === 'DESCARGA_RECHAZADA') return 'El servidor oficial rechazó la descarga. Abre la liga en el navegador.';
+  if (code === 'TIEMPO_AGOTADO') return 'El servidor oficial tardó demasiado. Intenta de nuevo o descarga el PDF manualmente.';
+  if (code === 'PDF_VACIO') return 'El PDF descargado está vacío.';
+  if (/failed to fetch|networkerror|load failed/i.test(raw)) {
+    return 'Sin conexión o la función no está disponible. Revisa tu internet o descarga el PDF manualmente.';
+  }
+  return 'No se pudo descargar el PDF. Abre la liga y descárgalo manualmente.';
+}
+
+async function cloudFetchResolutivo(url, retried) {
+  if (!cloudReady()) throw Object.assign(new Error('SIN_NUBE'), { code: 'SIN_NUBE' });
+  if (!cloudSignedIn()) throw Object.assign(new Error('SIN_SESION'), { code: 'SIN_SESION' });
+  const endpoint = cloudCfg.url + '/functions/v1/descargar-resolutivo?url=' + encodeURIComponent(url);
+  const res = await fetch(endpoint, {
+    method: 'GET',
+    headers: { apikey: cloudCfg.key, Authorization: 'Bearer ' + cloudCfg.token }
+  });
+  if (res.status === 401 && !retried && cloudCfg.refresh) {
+    if (await cloudRefresh()) return cloudFetchResolutivo(url, true);
+  }
+  if (!res.ok) {
+    let code = '';
+    let message = '';
+    try {
+      const j = await res.json();
+      if (j && typeof j === 'object') { code = String(j.error || ''); message = String(j.message || ''); }
+    } catch (e) {}
+    if (!code && res.status === 404) code = 'FUNCION_NO_DESPLIEGUE';
+    if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
+    const err = new Error(code || message || ('HTTP ' + res.status));
+    err.code = code;
+    err.status = res.status;
+    throw err;
+  }
+  const blob = await res.blob();
+  if (blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
+  const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+  const magic = String.fromCharCode.apply(null, head);
+  if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
+  return blob;
+}
+
+async function qrFromUrl(url) {
+  const liga = String(url || '').trim();
+  const status = $('#qr-status');
+  if (!/^https?:\/\//i.test(liga)) { toast('Pega una liga válida del PDF del oficio'); return; }
+  if (resolutivoBusy) return;
+  if (!cloudReady()) { toast('Configura Supabase en Ajustes → Nube para descargar el PDF directo'); return; }
+  if (!cloudSignedIn()) { toast('Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo'); return; }
+  if (!navigator.onLine) { toast('Sin conexión: abre la liga y descarga el PDF manualmente'); return; }
+  resolutivoBusy = true;
+  if (status) status.textContent = 'Descargando el PDF oficial…';
+  try {
+    const blob = await cloudFetchResolutivo(liga, false);
+    if (status) status.textContent = 'Leyendo el PDF…';
+    const text = await extractPdfText(blob);
+    if (!text || !text.trim()) {
+      if (status) status.textContent = '';
+      toast('El PDF no tiene texto (parece escaneado). Pega el texto del oficio.');
+      return;
+    }
+    const info = parseAuthUrl(liga);
+    authFormCtx = authFormCtx || {};
+    if (!authFormCtx.pendingUrl) authFormCtx.pendingUrl = liga;
+    if (!authFormCtx.pendingResolutivo) authFormCtx.pendingResolutivo = info.resolutivoId;
+    if (!authFormCtx.pendingFecha) authFormCtx.pendingFecha = info.fechaCarga;
+    if (status) status.textContent = '';
+    handleAuthText(text, 'pdf');
+  } catch (e) {
+    console.warn('No se pudo descargar el resolutivo', e);
+    if (status) status.textContent = '';
+    toast(resolutivoErrorText(e));
+  } finally {
+    resolutivoBusy = false;
+  }
+}
+
 function qrResult(html) {
   const box = $('#qr-result');
   if (box) box.innerHTML = html;
@@ -1166,10 +1260,11 @@ function handleQrPayload(raw, source) {
       '<div class="kv"><span>Fecha del archivo</span><b>' + esc(info.fechaCarga || '—') + '</b></div>' +
     '</div>' +
     '<div class="row-actions" style="margin-top:10px">' +
-      '<a class="btn primary" href="' + esc(text) + '" target="_blank" rel="noopener">' + ICON.doc + ' Abrir PDF oficial</a>' +
+      '<button type="button" class="btn primary" data-action="qr-fetch-pdf" data-url="' + esc(text) + '">' + ICON.down + ' Descargar e importar PDF</button>' +
+      '<a class="btn" href="' + esc(text) + '" target="_blank" rel="noopener">' + ICON.doc + ' Abrir PDF oficial</a>' +
       '<button type="button" class="btn" data-action="qr-create" data-url="' + esc(text) + '" data-resolutivo="' + esc(info.resolutivoId) + '" data-fecha="' + esc(info.fechaCarga) + '">' + ICON.edit + ' Crear ficha con el QR</button>' +
     '</div>' +
-    '<div class="auth-note">El servidor de SEMARNAT no permite leer el PDF desde la app. Abre el enlace, descarga el oficio y cárgalo en la pestaña <b>PDF</b>. También puedes copiar su texto y usar <b>Texto</b>.</div>'
+    '<div class="auth-note">La descarga directa requiere internet y sesión iniciada en Supabase (Ajustes → Nube). Si falla, pulsa <b>Abrir PDF oficial</b>, descarga el oficio y cárgalo en la pestaña <b>PDF</b>; también puedes copiar su texto y usar <b>Texto</b>.</div>'
   );
 }
 
@@ -3091,7 +3186,7 @@ function authModuleHTML() {
           '<button class="btn primary" data-action="open-qr">' + ICON.qr + ' Escanear QR del oficio</button>' +
           '<button class="btn" data-action="open-qr" data-mode="pdf">' + ICON.upload + ' Cargar PDF o texto</button>' +
         '</div>' +
-        '<p class="micro-help" style="text-align:left;margin:8px 2px 0">El QR de los resolutivos contiene el enlace al PDF oficial. Si no hay internet, descarga el oficio y cárgalo aquí: todo se procesa en el dispositivo.</p>'
+        '<p class="micro-help" style="text-align:left;margin:8px 2px 0">El QR de los resolutivos contiene el enlace al PDF oficial. Escanea el QR para descargarlo e importarlo directo (requiere internet y sesión en Supabase) o descarga el oficio y cárgalo aquí: el análisis se hace en el dispositivo.</p>'
       : '<p class="micro-help" style="text-align:left;margin:8px 2px 0">Solo un administrador puede cargar, vincular o editar autorizaciones.</p>') +
     (items ? '<div class="auth-list">' + items + '</div>' : '') +
     '</section>';
@@ -3853,7 +3948,7 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.2</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.3</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
     '</div>' +
@@ -5788,7 +5883,7 @@ function exportGeoJSON(rodalId, predioId) {
 
 const ADMIN_ACTIONS = new Set([
   'add-predio', 'edit-predio', 'del-predio', 'confirm-del-predio',
-  'open-qr', 'qr-start', 'qr-analyze', 'qr-create', 'auth-manual',
+  'open-qr', 'qr-start', 'qr-analyze', 'qr-create', 'qr-fetch-pdf', 'auth-manual',
   'edit-autorizacion', 'delete-autorizacion', 'confirm-delete-autorizacion',
   'link-auth', 'link-auth-now', 'link-auth-predio', 'link-auth-new-predio',
   'auth-add-year', 'auth-del-year',
@@ -5934,6 +6029,15 @@ function onAction(action, el) {
       const text = box ? box.value : '';
       if (!String(text).trim()) { toast('Pega primero el texto del oficio'); return; }
       handleAuthText(text, 'texto');
+      break;
+    }
+    case 'qr-fetch-pdf': {
+      const fromBtn = el.dataset.url || '';
+      const box = $('#qr-pdf-url');
+      const fromInput = box ? box.value.trim() : '';
+      const liga = fromBtn || fromInput;
+      if (!liga) { toast('Pega la liga del PDF del oficio'); return; }
+      qrFromUrl(liga);
       break;
     }
     case 'qr-create': {

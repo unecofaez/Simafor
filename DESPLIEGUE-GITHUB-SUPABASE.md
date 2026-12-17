@@ -317,6 +317,59 @@ técnicos entran a ese espacio. El administrador carga predios y autorizaciones;
 técnico marca sus rodales y sincroniza al terminar el día. Ya no hay que “bajar antes de
 editar”: la mezcla evita que una subida borre el trabajo de otro.
 
+### B.6.1 Descargar e importar el PDF oficial directo (Edge Function)
+
+El QR del resolutivo solo contiene la liga al PDF oficial y el servidor de SEMARNAT no
+permite leerlo desde el navegador (sin CORS). Para que la app pueda descargarlo e
+importarlo sin salir, el repositorio incluye la Edge Function
+`supabase/functions/descargar-resolutivo/index.ts`.
+
+**Qué hace**
+
+- La app envía la liga del QR a
+  `https://<proyecto>.supabase.co/functions/v1/descargar-resolutivo?url=...` usando la
+  sesión del usuario.
+- La función valida que la liga sea `http`/`https` de `semarnat.gob.mx` o sus
+  subdominios (`*.semarnat.gob.mx`),
+  sigue redirecciones oficiales (máximo 4), descarga el PDF (máximo 20 MB), comprueba
+  que sea un PDF real (`%PDF-`) y lo devuelve a la app.
+- La app extrae el texto con pdf.js **en el dispositivo** y llena la ficha, igual que al
+  cargar el archivo a mano.
+- Requiere **internet** y **sesión iniciada en Supabase**. Si no hay sesión, no hay red o
+  la función falla, siguen disponibles **Abrir PDF oficial**, la pestaña **PDF** y
+  **Texto**.
+- La función exige JWT de usuario (Verify JWT) y no acepta claves públicas ni dominios
+  ajenos; no necesita secretos adicionales.
+
+**Desplegar (una sola vez, desde el navegador)**
+
+1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**.
+2. Nombre exacto: `descargar-resolutivo` (sin acentos, sin mayúsculas).
+3. Deja **Verify JWT** activado (valor por defecto).
+4. Borra el código de ejemplo y pega completo
+   `supabase/functions/descargar-resolutivo/index.ts`.
+5. Pulsa **Deploy** y espera a que aparezca como desplegada.
+6. No hace falta configurar secretos ni variables de entorno.
+
+**Con CLI de Supabase (alternativa)**
+
+```powershell
+supabase functions deploy descargar-resolutivo
+```
+
+Requiere `supabase login` y el proyecto vinculado. No es obligatorio para usar la app.
+
+**Probar**
+
+1. Abre la app con internet e inicia sesión en Supabase (**Ajustes → Nube**).
+2. Escanea el QR del oficio → **Descargar e importar PDF**.
+3. Debe abrirse la ficha **Revisar y guardar autorización** con los datos del oficio.
+4. También puedes pegar la liga en **PDF → Liga del PDF** y pulsar **Descargar e
+   importar**.
+5. Si el oficio es un escaneo sin texto, usa la pestaña **Texto**.
+6. Si aparece *Falta desplegar la función descargar-resolutivo*, revisa el nombre y que
+   esté en el mismo proyecto de Supabase configurado en **Ajustes → Nube**.
+
 ### B.7 Configuración opcional para todos los dispositivos
 
 Puedes precargar URL, clave y espacio de trabajo para que cada técnico solo escriba su
@@ -418,6 +471,10 @@ Revisa en este orden:
 | `SIN_ACCESO` | Tu usuario no es miembro activo de ese espacio | Pide al administrador que te agregue en **Equipo** (o revisa `rodal_miembros`). |
 | `SIN_PERMISO` | Tu rol es **Campo** y la operación es de administrador | Cambia de rol desde una cuenta administradora, o pide que lo hagan. |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | Pulsa **Sincronizar ahora**: la app baja, mezcla y reintenta sola. Si aparece la hoja de conflictos, elige versión. |
+| `Falta desplegar la función descargar-resolutivo` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre exacto (sección B.6.1) en el mismo proyecto de la URL de Ajustes. |
+| La descarga directa del PDF pide iniciar sesión | No hay sesión de Supabase o expiró | Inicia sesión en **Ajustes → Nube**; también puedes abrir la liga y cargar el PDF manualmente en la pestaña **PDF**. |
+| `La liga no es de un dominio oficial` | La URL del QR no pertenece a `semarnat.gob.mx` | Usa el enlace oficial; si la liga es válida pero de otro dominio, descarga el PDF y cárgalo manualmente. |
+| El PDF descargado no llena la ficha | El oficio es un escaneo sin capa de texto | Usa la pestaña **Texto** y pega el contenido del oficio. |
 | `SIN_ESPACIO` | Publicaste como Campo en un espacio que aún no tiene datos | El administrador debe hacer la primera publicación de ese espacio. |
 | `USUARIO_NO_ENCONTRADO` al agregar al equipo | El correo no existe en Supabase Auth | Créalo en **Authentication → Users** (confirmado) y vuelve a agregarlo. |
 | `No se pudo iniciar sesión` | Usuario no creado o correo sin confirmar | Créalo en **Authentication → Users** y marca **Auto Confirm User** (o confirma el correo). |

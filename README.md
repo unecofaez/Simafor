@@ -28,7 +28,7 @@ Para publicar con HTTPS y configurar Supabase sigue
 ```text
 1AppMarqueo/
 ├─ forestal-pwa/                 # aplicación PWA
-├─ supabase/                     # esquema SQL y carga del oficio de ejemplo
+├─ supabase/                     # esquema SQL, carga del oficio de ejemplo y Edge Function descargar-resolutivo
 ├─ informes/                     # plantillas y reportes de ejemplo
 ├─ Entrega-Documentacion/        # paquete documental fechado
 ├─ .github/workflows/pages.yml   # publicación en GitHub Pages
@@ -77,7 +77,7 @@ Para publicar con HTTPS y configurar Supabase sigue
 
 - App móvil-first instalable y offline.
 - Portada con avance por predio y selector de predio.
-- Carga de autorización por QR, imagen, PDF o texto.
+- Carga de autorización por QR (con descarga directa del PDF oficial vía Edge Function), imagen, PDF o texto.
 - Poligonal autorizada: superficie, vértices, mapa y KML.
 - Importación KML/KMZ/SHP/GeoJSON con campos por especie.
 - Validación `dentro` / `parcial` / `fuera` contra la poligonal.

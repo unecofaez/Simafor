@@ -232,10 +232,10 @@ La autorización define la poligonal y los cupos. Es el primer paso real del flu
 
 1. Abre la app → **Autorización SEMARNAT**.
 2. Elige una vía:
-   - **Cámara:** escanea el QR del oficio (jsQR, local).
+   - **Cámara:** escanea el QR del oficio (jsQR, local). Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` y abrir la ficha sin salir de la app (sección B.6.1 de la guía de despliegue).
    - **Imagen:** carga una foto del QR.
-   - **PDF:** descarga el oficio y cárgalo (pdf.js extrae el texto).
-   - **Texto:** pega el contenido si el PDF es un escaneo.
+   - **PDF:** pega la liga del oficio para descargarlo directo, o carga un PDF ya descargado (pdf.js extrae el texto de ambos).
+   - **Texto:** pega el contenido si el PDF es un escaneo sin texto.
 3. Revisa los campos extraídos:
    - predio, municipio, estado y titular;
    - oficio, bitácora, fecha y vigencia;
@@ -504,6 +504,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 |---|---|---|
 | No abre el GPS | HTTP o archivo local | Usa `localhost` o HTTPS |
 | No se lee el QR | Foto borrosa o QR pequeño | Usa Imagen o carga el PDF |
+| La descarga directa del PDF falla | Sin sesión, sin internet o Edge Function no desplegada | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); o abre la liga y carga el PDF manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |
 | Campos vacíos | Nombres de columna distintos | Corrige en la vista previa o usa un alias |
