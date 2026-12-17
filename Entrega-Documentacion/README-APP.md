@@ -42,7 +42,7 @@ En el navegador: menú → **Instalar app**. Queda a pantalla completa y funcion
 
 | Etapa | Dónde | Qué hace |
 |---|---|---|
-| Predio | Inicio → + | Nombre, municipio, estado, anualidad, superficie |
+| Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos opciones: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual** (nombre, municipio, estado, anualidad, superficie) |
 | Rodal | Predio → + | Número, anualidad, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
 | Geometría | Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa |
@@ -52,7 +52,7 @@ En el navegador: menú → **Instalar app**. Queda a pantalla completa y funcion
 | Control | Panel superior | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles |
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
-| Autorización SEMARNAT | Inicio → “Cargar autorización SEMARNAT” | Lee el QR del oficio, el PDF o el texto; llena la ficha (oficio, vigencia, superficies, 10 anualidades, especies, vértices), dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
+| Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; llena la ficha (oficio, vigencia, superficies, 10 anualidades, especies, vértices), crea el predio vinculado, dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
 | Fauna | Rodal → Fauna | Aves, mamíferos y reptiles: avistamiento o indicio, especie, nota, fecha y rodal |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
 | Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, respaldo/importación, caché de mapas |
@@ -133,8 +133,7 @@ anualidades para probar la búsqueda, los filtros y el reporte consolidado.
 
 ### Autorización SEMARNAT por QR
 
-En **Inicio → “Cargar autorización SEMARNAT”** (o **Predio → Vincular autorización**)
-la app lee el oficio resolutivo y llena una ficha editable:
+En **Inicio → botón + → “Desde oficio SEMARNAT”** (también disponible en **Predio → Vincular autorización**) la app lee el oficio resolutivo, crea el predio vinculado y llena una ficha editable:
 
 1. **Cámara** o **Imagen**: decodifica el QR con jsQR, sin enviar nada a internet.
    Si el QR apunta al PDF oficial, aparece **Descargar e importar PDF**: con internet y

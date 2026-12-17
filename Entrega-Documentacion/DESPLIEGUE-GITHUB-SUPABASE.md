@@ -112,7 +112,7 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. Haz cambios en `forestal-pwa/`.
 2. Si cambiaste `app.js`, `styles.css` o `index.html`, sube el número de caché en
-   `sw.js` (por ejemplo `rodal-v41` → `rodal-v42`) para forzar la actualización.
+   `sw.js` (por ejemplo `rodal-v42` → `rodal-v43`) para forzar la actualización.
 3. `git add forestal-pwa supabase .github *.md`
 4. `git commit -m "cambios"` y `git push`.
 5. En el teléfono, cierra y abre la app dos veces: la primera instala el nuevo service

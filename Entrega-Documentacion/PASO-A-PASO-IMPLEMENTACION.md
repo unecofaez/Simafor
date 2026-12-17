@@ -230,20 +230,22 @@ Corresponde al ejido **Quebrada de Cebollas**, Santiago Papasquiaro, Durango.
 
 La autorización define la poligonal y los cupos. Es el primer paso real del flujo.
 
-1. Abre la app → **Autorización SEMARNAT**.
-2. Elige una vía:
+1. Abre la app. La portada muestra solo el **listado de predios**.
+2. Pulsa **+** → elige **Desde oficio SEMARNAT** (recomendado) o **Captura manual**.
+3. Si elegiste el oficio, elige una vía:
    - **Cámara:** escanea el QR del oficio (jsQR, local). Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` y abrir la ficha sin salir de la app (sección B.6.1 de la guía de despliegue).
    - **Imagen:** carga una foto del QR.
    - **PDF:** pega la liga del oficio para descargarlo directo, o carga un PDF ya descargado (pdf.js extrae el texto de ambos).
    - **Texto:** pega el contenido si el PDF es un escaneo sin texto.
-3. Revisa los campos extraídos:
+   Si elegiste **Captura manual**, llena nombre, municipio, estado, anualidad y superficie.
+4. Revisa los campos extraídos:
    - predio, municipio, estado y titular;
    - oficio, bitácora, fecha y vigencia;
    - turno, ciclo, sistema silvícola y método;
    - superficies y volumen total;
    - anualidades y volumen por especie;
    - vértices de la poligonal.
-4. Corrige lo necesario y guarda.
+5. Corrige lo necesario y guarda. Con el alta desde oficio, el predio se crea automáticamente con los datos del resolutivo y queda vinculado a la autorización.
 
 > Los vértices del oficio se interpretan como **UTM en metros**, zona **13N** por defecto, y se convierten a WGS84. La zona es editable en la ficha.
 

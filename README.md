@@ -76,7 +76,7 @@ Para publicar con HTTPS y configurar Supabase sigue
 ## Funciones implementadas
 
 - App móvil-first instalable y offline con indicador real **En línea / Sin conexión** en el encabezado.
-- Portada con avance por predio y selector de predio.
+- Portada con listado de predios y alta mediante **Desde oficio SEMARNAT** o **Captura manual**.
 - Carga de autorización por QR (con descarga directa del PDF oficial vía Edge Function), imagen, PDF o texto.
 - Poligonal autorizada: superficie, vértices, mapa y KML.
 - Importación KML/KMZ/SHP/GeoJSON con campos por especie.

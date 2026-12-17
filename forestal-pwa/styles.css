@@ -1546,6 +1546,29 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 
 /* ---------------- Autorización SEMARNAT y lector QR ---------------- */
 .auth-entry { border-left: 4px solid var(--gold); }
+.source-choices { display: grid; gap: 10px; margin: 4px 0 14px; }
+.source-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 12px;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.source-choice:hover, .source-choice:focus-visible { border-color: var(--accent); }
+.source-ico { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
+.source-ico svg { width: 22px; height: 22px; }
+.source-ico.qr { background: color-mix(in srgb, var(--gold) 16%, var(--surface)); color: var(--gold); }
+.source-ico.manual { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent-strong); }
+.source-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.source-body strong { font-size: .94rem; }
+.source-body small { color: var(--muted); font-size: .76rem; line-height: 1.35; white-space: normal; }
 .auth-entry-head { display: flex; gap: 11px; align-items: flex-start; margin-bottom: 12px; }
 .auth-entry-head strong { display: block; font-size: .96rem; }
 .auth-entry-head span { display: block; font-size: .8rem; color: var(--muted); line-height: 1.4; margin-top: 2px; }

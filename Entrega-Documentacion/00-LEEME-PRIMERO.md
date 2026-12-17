@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 16 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 2.4 · formato de datos v5)  
+**Aplicación:** `forestal-pwa/` (versión 2.5 · formato de datos v5)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---

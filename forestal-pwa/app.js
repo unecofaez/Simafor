@@ -963,9 +963,11 @@ function qrTab(tab) {
   if (tab !== 'camera') stopQrCamera();
 }
 
-function qrSheet(mode, predioId) {
-  authFormCtx = { predioId: predioId || '' };
+function qrSheet(mode, predioId, opts) {
+  opts = opts || {};
+  authFormCtx = { predioId: predioId || '', createPredio: !!opts.createPredio };
   const pending = predioId || '';
+  const creating = !!opts.createPredio;
   openSheet(
     sheetHead('Cargar autorización SEMARNAT', 'Escanea el QR del oficio, carga el PDF o pega el texto. El análisis se hace en este dispositivo.') +
     '<div class="qr-tabs">' +
@@ -999,7 +1001,8 @@ function qrSheet(mode, predioId) {
     '</div>' +
     '<p id="qr-status" class="micro-help" style="text-align:left;margin:10px 0 0"></p>' +
     '<div id="qr-result"></div>' +
-    (pending ? '<p class="micro-help" style="text-align:left">Al guardar, la autorización se vinculará al predio seleccionado.</p>' : '')
+    (pending ? '<p class="micro-help" style="text-align:left">Al guardar, la autorización se vinculará al predio seleccionado.</p>' :
+      (creating ? '<p class="micro-help" style="text-align:left">Al guardar la autorización se creará un predio nuevo con los datos del oficio.</p>' : ''))
   );
   qrTab(mode || 'camera');
 }
@@ -1318,6 +1321,7 @@ function authForm(a) {
   const isNew = !edit;
   let selectedPredio = a.predioId || '';
   if (isNew && authFormCtx && authFormCtx.predioId) selectedPredio = authFormCtx.predioId;
+  if (isNew && authFormCtx && authFormCtx.createPredio) selectedPredio = '__new';
 
   authFormCtx = {
     original: edit ? autorizacionById(a.id) : null,
@@ -1327,7 +1331,8 @@ function authForm(a) {
     origen: a.origen || 'manual',
     fechaCarga: a.fechaCarga || '',
     vertices: a.vertices || [],
-    predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : ''
+    predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : '',
+    createPredio: !!(authFormCtx && authFormCtx.createPredio)
   };
 
   const field = (name, label, value, attrs) =>
@@ -3160,38 +3165,13 @@ function viewPredios() {
       '<div class="empty-ico">' + ICON.tree + '</div>' +
       '<h3>' + (admin ? 'Empieza tu primer marqueo' : 'Sin predios en el espacio') + '</h3>' +
       '<p>' + (admin
-        ? 'Crea un predio, da de alta sus rodales y marca árboles aunque no tengas señal.'
+        ? 'Agrega un predio desde el oficio SEMARNAT o con captura manual y empieza a marcar árboles aunque no tengas señal.'
         : 'Tu rol es de campo. Pide a un administrador que cree los predios o que sincronice la nube.') + '</p>' +
       (admin
-        ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Crear predio</button>' +
-          '<button class="btn" data-action="open-qr" style="margin-top:8px">' + ICON.qr + ' Cargar autorización SEMARNAT</button>'
+        ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>'
         : '') +
       '</div>';
   }
-
-  const heroP = db.predios.find((p) => p.id === ui.heroPredioId) || db.predios[0];
-  const hp = predioStats(heroP);
-  const hero =
-    '<section class="hero">' +
-      '<div class="hero-top">' +
-        '<div class="hero-label">Avance por predio · ' + esc(heroP.anualidad) + '</div>' +
-        (db.predios.length > 1
-          ? '<select id="hero-predio" class="hero-select" aria-label="Predio del avance">' +
-              db.predios.map((p) => '<option value="' + p.id + '"' + (p.id === heroP.id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>').join('') +
-            '</select>'
-          : '<span class="hero-predio">' + esc(heroP.nombre) + '</span>') +
-      '</div>' +
-      '<div class="hero-row">' +
-        '<div class="hero-main"><strong>' + fmt(hp.vol, 1) + '</strong><span>m³ marcados</span></div>' +
-        '<div class="hero-side"><strong>' + fmt(hp.aut, 0) + '</strong><span>m³ autorizados</span></div>' +
-      '</div>' +
-      progressBar(hp.pct) +
-      '<div class="hero-facts">' +
-        '<span>' + fmt(hp.n) + ' árboles</span>' +
-        '<span>' + (heroP.rodales || []).length + ' rodales · ' + esc(heroP.anualidad) + '</span>' +
-        '<span>' + fmt(hp.pct * 100, 1) + '% del volumen</span>' +
-      '</div>' +
-    '</section>';
 
   const list = db.predios.map((p) => {
     const s = predioStats(p);
@@ -3209,11 +3189,9 @@ function viewPredios() {
   return '<div class="section-head" style="margin-top:0;align-items:center"><h2>Predios</h2>' +
     '<div class="section-side">' +
       '<span class="hint">' + db.predios.length + ' registrados' + (isCampoRole() ? ' · solo lectura' : '') + '</span>' +
-      (isAdminRole() ? '<button class="section-add" data-action="add-predio" aria-label="Nuevo predio" title="Nuevo predio">' + ICON.plus + '</button>' : '') +
+      (isAdminRole() ? '<button class="section-add" data-action="add-predio" aria-label="Agregar predio" title="Agregar predio">' + ICON.plus + '</button>' : '') +
     '</div></div>' +
-    '<div class="card flush">' + list + '</div>' +
-    '<div style="margin-top:18px">' + authModuleHTML() + '</div>' +
-    '<div style="margin-top:18px">' + hero + '</div>';
+    '<div class="card flush">' + list + '</div>';
 }
 
 function authModuleHTML() {
@@ -4006,7 +3984,7 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.4</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.5</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
     '</div>' +
@@ -4101,6 +4079,27 @@ function confirmSheet({ title, body, label, action, id, danger = true, extra = {
     '<div class="sheet-actions">' +
       '<button class="btn" data-action="close-sheet">Cancelar</button>' +
       '<button class="btn ' + (danger ? 'danger' : 'primary') + '" data-action="' + action + '" data-id="' + (id || '') + '"' + attrs + '>' + esc(label) + '</button>' +
+    '</div>'
+  );
+}
+
+function newPredioSheet() {
+  openSheet(
+    sheetHead('Nuevo predio', 'Elige cómo quieres agregar el predio.') +
+    '<div class="source-choices">' +
+      '<button type="button" class="source-choice" data-action="new-predio-oficio">' +
+        '<span class="source-ico qr">' + ICON.qr + '</span>' +
+        '<span class="source-body"><strong>Desde oficio SEMARNAT</strong><small>Escanea el QR, carga el PDF o pega el texto del oficio y llena los datos automáticamente.</small></span>' +
+        '<span class="chev">' + ICON.chev + '</span>' +
+      '</button>' +
+      '<button type="button" class="source-choice" data-action="new-predio-manual">' +
+        '<span class="source-ico manual">' + ICON.edit + '</span>' +
+        '<span class="source-body"><strong>Captura manual</strong><small>Escribe nombre, municipio, estado, anualidad y superficie del predio.</small></span>' +
+        '<span class="chev">' + ICON.chev + '</span>' +
+      '</button>' +
+    '</div>' +
+    '<div class="sheet-actions">' +
+      '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
     '</div>'
   );
 }
@@ -5940,7 +5939,7 @@ function exportGeoJSON(rodalId, predioId) {
 }
 
 const ADMIN_ACTIONS = new Set([
-  'add-predio', 'edit-predio', 'del-predio', 'confirm-del-predio',
+  'add-predio', 'new-predio-oficio', 'new-predio-manual', 'edit-predio', 'del-predio', 'confirm-del-predio',
   'open-qr', 'qr-start', 'qr-analyze', 'qr-create', 'qr-fetch-pdf', 'auth-manual',
   'edit-autorizacion', 'delete-autorizacion', 'confirm-delete-autorizacion',
   'link-auth', 'link-auth-now', 'link-auth-predio', 'link-auth-new-predio',
@@ -6077,7 +6076,9 @@ function onAction(action, el) {
     case 'toggle-tree-markers': toggleTreeMarkers(); break;
     case 'map-fit': mapFitAll(); break;
 
-    case 'add-predio': predioForm(null); break;
+    case 'add-predio': newPredioSheet(); break;
+    case 'new-predio-oficio': qrSheet('camera', '', { createPredio: true }); break;
+    case 'new-predio-manual': predioForm(null); break;
     case 'open-qr': qrSheet(el.dataset.mode || 'camera', el.dataset.predio || ''); break;
     case 'qr-tab': qrTab(el.dataset.tab); break;
     case 'qr-start': qrStartCamera(); break;
@@ -6734,11 +6735,19 @@ function onSubmit(e) {
       const dup = autorizacionById(rec.id);
       if (dup) { rec.id = dup.id; rec.creado = dup.creado; }
     }
-    setAuthPredio(rec, String(data.get('predioId') || ''));
+    const fromNewPredioFlow = !!(ctx.createPredio && !original);
+    const selectedPredio = String(data.get('predioId') || '');
+    const creandoPredio = fromNewPredioFlow && (selectedPredio === '__new' || !selectedPredio);
+    setAuthPredio(rec, selectedPredio);
     const idx = (db.autorizaciones || []).findIndex((x) => x.id === rec.id);
     if (idx >= 0) db.autorizaciones[idx] = rec;
     else db.autorizaciones.unshift(rec);
     save(); closeSheet();
+    if (creandoPredio && rec.predioId) {
+      toast('Predio creado y autorización guardada');
+      go({ name: 'predio', id: rec.predioId });
+      return;
+    }
     toast(original ? 'Autorización actualizada' : 'Autorización guardada');
     go({ name: 'autorizacion', id: rec.id });
     return;

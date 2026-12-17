@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.7 · 16 de diciembre de 2026  
+**Versión del documento:** 1.8 · 16 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -376,9 +376,10 @@ Indicadores que se muestran:
 - existencias por grupo y por rodal;
 - diferencias entre autorizado y existencias.
 
-El avance de la portada se calcula **por predio**: la tarjeta muestra el volumen marcado,
-el autorizado y el porcentaje del predio elegido en el selector, sin sumar los demás
-predios. Al abrir un predio y regresar, la tarjeta conserva ese predio como referencia.
+El avance se calcula **por predio**: cada fila del listado principal muestra el volumen
+marcado, el porcentaje y el volumen autorizado del predio. La portada muestra solo el
+listado de predios; el alta se hace con el botón **+**, eligiendo **Desde oficio SEMARNAT**
+(QR, PDF o texto) o **Captura manual**.
 
 El informe MRV incluye una columna de **existencias reales** en la tabla por grupo y en el
 resumen por rodal de la anualidad.
@@ -551,6 +552,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.8 | 16 dic 2026 | Portada solo con listado de predios; botón + abre alta desde oficio SEMARNAT o captura manual y crea el predio vinculado |
 | 1.7 | 16 dic 2026 | Puerto 8080 permitido para resolutivos de `sngf.semarnat.gob.mx` y mensaje de error más preciso |
 | 1.6 | 16 dic 2026 | Indicador real de conexión en el encabezado de inicio (En línea / Sin conexión) con eventos del navegador y comprobación de red |
 | 1.5 | 16 dic 2026 | Descarga directa del PDF del QR con Edge Function `descargar-resolutivo`, campo de liga en la pestaña PDF y avisos de respaldo |

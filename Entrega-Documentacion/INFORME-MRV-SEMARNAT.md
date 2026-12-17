@@ -67,7 +67,7 @@ recalcularse desde **Predio → Validar rodales**.
 ## Autorización SEMARNAT y datos del oficio
 
 La app puede leer el QR del oficio resolutivo y llenar automáticamente la ficha de
-autorización (**Inicio → Cargar autorización SEMARNAT**). El QR solo contiene el enlace al
+autorización (**Inicio → + → Desde oficio SEMARNAT**). El QR solo contiene el enlace al
 PDF oficial; como el servidor de SEMARNAT no permite leerlo desde la app, el flujo es:
 leer el QR → descargar el oficio → cargarlo en la pestaña **PDF** (o pegar el texto).
 
