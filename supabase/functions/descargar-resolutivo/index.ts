@@ -7,7 +7,7 @@
  * Seguridad:
  *  - La plataforma de Supabase exige JWT de usuario (Verify JWT activado).
  *  - Solo se permiten URLs http/https del dominio oficial semarnat.gob.mx y sus
- *    subdominios, sin usuario/contraseña y en puertos estándar (80, 443, 8443).
+ *    subdominios, sin usuario/contraseña y en puertos estándar (80, 443, 8080, 8443).
  *  - Se validan todas las redirecciones (máximo 4).
  *  - Solo se devuelve contenido que empiece con %PDF- y pese <= 20 MB.
  *
@@ -24,7 +24,7 @@ const CORS = {
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_REDIRECTS = 4;
 const ALLOWED_DOMAINS = ['semarnat.gob.mx'];
-const ALLOWED_PORTS = new Set(['', '80', '443', '8443']);
+const ALLOWED_PORTS = new Set(['', '80', '443', '8080', '8443']);
 const PDF_MAGIC = '%PDF-';
 
 const ERROR_STATUS = {
@@ -127,7 +127,7 @@ async function fetchPdf(rawUrl) {
   let current = String(rawUrl || '').trim();
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
     const check = validateUrl(current);
-    if (check.error) throw { code: check.error, message: 'La liga no es un PDF oficial permitido (semarnat.gob.mx).' };
+    if (check.error) throw { code: check.error, message: 'La liga no es un PDF oficial permitido (semarnat.gob.mx, puerto 80/443/8080/8443).' };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
     try {
@@ -168,7 +168,7 @@ async function fetchPdf(rawUrl) {
 const ERROR_TEXT = {
   URL_REQUERIDA: 'Falta la liga del PDF.',
   URL_INVALIDA: 'La liga del PDF no es válida.',
-  URL_NO_PERMITIDA: 'La liga no pertenece al dominio oficial de SEMARNAT (semarnat.gob.mx).',
+  URL_NO_PERMITIDA: 'La liga no pertenece al dominio oficial de SEMARNAT (semarnat.gob.mx) o usa un puerto no permitido.',
   PDF_GRANDE: 'El PDF supera el tamaño máximo permitido (20 MB).',
   NO_ES_PDF: 'El enlace no devolvió un archivo PDF.',
   PDF_NO_ENCONTRADO: 'El servidor oficial no encontró el PDF (404).',

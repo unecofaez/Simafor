@@ -112,7 +112,7 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. Haz cambios en `forestal-pwa/`.
 2. Si cambiaste `app.js`, `styles.css` o `index.html`, sube el número de caché en
-   `sw.js` (por ejemplo `rodal-v40` → `rodal-v41`) para forzar la actualización.
+   `sw.js` (por ejemplo `rodal-v41` → `rodal-v42`) para forzar la actualización.
 3. `git add forestal-pwa supabase .github *.md`
 4. `git commit -m "cambios"` y `git push`.
 5. En el teléfono, cierra y abre la app dos veces: la primera instala el nuevo service
@@ -330,7 +330,7 @@ importarlo sin salir, el repositorio incluye la Edge Function
   `https://<proyecto>.supabase.co/functions/v1/descargar-resolutivo?url=...` usando la
   sesión del usuario.
 - La función valida que la liga sea `http`/`https` de `semarnat.gob.mx` o sus
-  subdominios (`*.semarnat.gob.mx`),
+  subdominios (`*.semarnat.gob.mx`), incluido `sngf.semarnat.gob.mx:8080`,
   sigue redirecciones oficiales (máximo 4), descarga el PDF (máximo 20 MB), comprueba
   que sea un PDF real (`%PDF-`) y lo devuelve a la app.
 - La app extrae el texto con pdf.js **en el dispositivo** y llena la ficha, igual que al
@@ -473,7 +473,7 @@ Revisa en este orden:
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | Pulsa **Sincronizar ahora**: la app baja, mezcla y reintenta sola. Si aparece la hoja de conflictos, elige versión. |
 | `Falta desplegar la función descargar-resolutivo` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre exacto (sección B.6.1) en el mismo proyecto de la URL de Ajustes. |
 | La descarga directa del PDF pide iniciar sesión | No hay sesión de Supabase o expiró | Inicia sesión en **Ajustes → Nube**; también puedes abrir la liga y cargar el PDF manualmente en la pestaña **PDF**. |
-| `La liga no es de un dominio oficial` | La URL del QR no pertenece a `semarnat.gob.mx` | Usa el enlace oficial; si la liga es válida pero de otro dominio, descarga el PDF y cárgalo manualmente. |
+| `La liga no es de un dominio oficial` | La URL del QR no pertenece a `semarnat.gob.mx` o usa otro puerto | Usa el enlace oficial; `sngf.semarnat.gob.mx:8080` ya está permitido. Si la liga es de otro dominio, descarga el PDF y cárgalo manualmente. |
 | El PDF descargado no llena la ficha | El oficio es un escaneo sin capa de texto | Usa la pestaña **Texto** y pega el contenido del oficio. |
 | `SIN_ESPACIO` | Publicaste como Campo en un espacio que aún no tiene datos | El administrador debe hacer la primera publicación de ese espacio. |
 | `USUARIO_NO_ENCONTRADO` al agregar al equipo | El correo no existe en Supabase Auth | Créalo en **Authentication → Users** (confirmado) y vuelve a agregarlo. |

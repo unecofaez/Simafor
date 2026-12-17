@@ -1128,7 +1128,7 @@ function resolutivoErrorText(e) {
   if (code === 'SIN_NUBE') return 'Configura Supabase en Ajustes → Nube para descargar el PDF directo.';
   if (code === 'SIN_SESION' || /^SIN_SESION$/.test(raw)) return 'Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo.';
   if (code === 'FUNCION_NO_DESPLIEGUE') return 'Falta desplegar la función descargar-resolutivo en Supabase.';
-  if (code === 'URL_NO_PERMITIDA') return 'La liga no es de un dominio oficial de SEMARNAT (semarnat.gob.mx).';
+  if (code === 'URL_NO_PERMITIDA') return 'La liga no es de un dominio oficial de SEMARNAT (semarnat.gob.mx) o usa un puerto no permitido.';
   if (code === 'URL_INVALIDA' || code === 'URL_REQUERIDA') return 'Pega una liga válida del PDF del oficio.';
   if (code === 'PDF_GRANDE') return 'El PDF supera el tamaño máximo permitido (20 MB).';
   if (code === 'NO_ES_PDF') return 'El enlace no devolvió un PDF. Abre la liga y descárgalo manualmente.';
