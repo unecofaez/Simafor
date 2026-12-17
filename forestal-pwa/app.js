@@ -3037,9 +3037,67 @@ function detectScroll() {
 function brandMark() {
   return '<div class="brand-mark">' + ICON.tree + '</div>';
 }
+/* Indicador real de conexión: navigator.onLine + comprobación del servidor. */
+let netState = navigator.onLine ? 'online' : 'offline';
+let netProbeSeq = 0;
+
+function netStatusMarkup() {
+  const on = netState === 'online';
+  return '<span class="net-status ' + (on ? 'online' : 'offline') + '" data-net-status role="status" aria-live="polite">' +
+    (on ? 'En línea' : 'Sin conexión') + '</span>';
+}
+
+function renderNetStatus() {
+  const on = netState === 'online';
+  document.querySelectorAll('[data-net-status]').forEach((el) => {
+    el.textContent = on ? 'En línea' : 'Sin conexión';
+    el.classList.toggle('online', on);
+    el.classList.toggle('offline', !on);
+    el.title = on ? 'Con conexión a internet' : 'Sin conexión a internet · la app funciona en modo offline';
+  });
+}
+
+function setNetState(on) {
+  const next = on ? 'online' : 'offline';
+  if (next === netState) return;
+  netState = next;
+  renderNetStatus();
+}
+
+async function probeInternet() {
+  if (!navigator.onLine || !/^https?:$/.test(location.protocol)) {
+    setNetState(false);
+    return;
+  }
+  const seq = ++netProbeSeq;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    /* HEAD no lo intercepta el service worker: confirma que hay red real. */
+    await fetch(location.origin + location.pathname, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
+    if (seq === netProbeSeq && navigator.onLine) setNetState(true);
+  } catch (e) {
+    if (seq === netProbeSeq) setNetState(false);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+window.addEventListener('online', () => {
+  setNetState(true);
+  probeInternet();
+});
+window.addEventListener('offline', () => {
+  netProbeSeq++;
+  setNetState(false);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') probeInternet();
+});
+
 function topbarPredios() {
   return brandMark() +
-    '<div class="titles"><h1>Sistema para el</h1><p>Marqueo forestal · sin conexión - Desarrollado por TVH</p></div>' +
+    '<div class="titles"><h1>Sistema para el</h1><p>Marqueo forestal · ' + netStatusMarkup() + ' - Desarrollado por TVH</p></div>' +
     '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Ajustes">' + ICON.gear + '</button>';
 }
 function topbarPredio(p) {
@@ -3948,7 +4006,7 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.3</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.4</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
     '</div>' +
@@ -6978,6 +7036,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 /* ---------------- inicio ---------------- */
 ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
 render();
+renderNetStatus();
+probeInternet();
 refreshInstall();
 loadCloudDefaults();
 if (cloudSignedIn() && navigator.onLine) {

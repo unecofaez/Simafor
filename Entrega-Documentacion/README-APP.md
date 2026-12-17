@@ -129,6 +129,8 @@ propio conjunto de marcas; el volumen autorizado del rodal se comparte entre tod
 El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
 anualidades para probar la búsqueda, los filtros y el reporte consolidado.
 
+- **Indicador de conexión:** el encabezado de inicio muestra **En línea** (punto verde) o **Sin conexión** (punto ámbar) según el estado real de red; se actualiza al perder o recuperar internet y al volver a la app.
+
 ### Autorización SEMARNAT por QR
 
 En **Inicio → “Cargar autorización SEMARNAT”** (o **Predio → Vincular autorización**)

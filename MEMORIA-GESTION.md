@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.5 · 16 de diciembre de 2026  
+**Versión del documento:** 1.6 · 16 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -551,6 +551,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.6 | 16 dic 2026 | Indicador real de conexión en el encabezado de inicio (En línea / Sin conexión) con eventos del navegador y comprobación de red |
 | 1.5 | 16 dic 2026 | Descarga directa del PDF del QR con Edge Function `descargar-resolutivo`, campo de liga en la pestaña PDF y avisos de respaldo |
 | 1.4 | 15 dic 2026 | Roles admin/campo, equipo por correo, RLS de solo lectura y sincronización colaborativa con revisión y mezcla de tres vías |
 | 1.3 | 15 dic 2026 | Corrección de la URL de Supabase (sin `/rest/v1/`) y diagnóstico de conexión |

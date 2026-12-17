@@ -97,6 +97,28 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.net-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+  vertical-align: baseline;
+}
+.net-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+  flex: none;
+}
+.net-status.online { color: var(--accent-strong); }
+.net-status.online::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.net-status.offline { color: var(--gold); }
+.net-status.offline::before { background: var(--gold); }
 .brand-mark {
   width: 34px; height: 34px;
   flex: none;
