@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 17 de diciembre de 2026  
+**Fecha de la entrega:** 18 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 2.8 · formato de datos v5)  
+**Aplicación:** `forestal-pwa/` (versión 2.9 · formato de datos v5 · caché `rodal-v47`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -19,6 +19,8 @@
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
+| `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
+| `LEEME-plantilla.txt` | Instrucciones y campos DBF de la plantilla shapefile |
 | `README-APP.md` | Manual técnico y funcional de la aplicación |
 | `supabase/schema.sql` | Tablas, RLS de solo lectura, roles, sincronización con revisión y vistas |
 | `supabase/functions/descargar-resolutivo/index.ts` | Edge Function que descarga el PDF oficial del QR con JWT y lista blanca de `semarnat.gob.mx` |
@@ -47,11 +49,11 @@
 2. Ejecutar la app en local con Python
 3. Publicar en GitHub Pages (opcional pero recomendado)
 4. Configurar Supabase (opcional) y agregar usuarios con rol Admin, Responsable Técnico o Auxiliar de campo
-5. Cargar la autorización SEMARNAT por QR, PDF o texto
-6. Crear o vincular el predio
-7. Importar KML/SHP con número, autorizado y existencias por especie
+5. Dar de alta el predio: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**, en la misma ficha unificada (datos generales, límite del predio y oficio opcional)
+6. Importar el límite del predio en KML/KMZ/SHP/GeoJSON o por vértices; se dibuja en el mapa
+7. Importar KML/SHP con número, autorizado y existencias por especie (hay plantilla shapefile descargable)
 8. Validar los rodales contra la poligonal
-9. Descargar mapas offline y marcar en campo
+9. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
 10. Sincronizar, generar informes, respaldar y archivar
 ```
 
@@ -72,6 +74,8 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Número de rodal:** `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID`.
 - **Volumen autorizado por especie:** `VOL_AUT_PINO`, `AUT_OCON`, `AUT_HOJ`, etc.
 - **Existencias reales por especie:** `EXIST_PINO`, `EXIST_OCON`, `EXIST_HOJ`, `VOL_REAL_PINO`, etc.
+- **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa.
+- **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`.
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.
 - **Rodales fuera:** se desactivan por defecto; requieren confirmación explícita.
 - **Informes:** por rodal, por marqueo parcial y por anualidad.

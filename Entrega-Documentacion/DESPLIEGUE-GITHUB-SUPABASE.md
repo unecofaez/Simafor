@@ -371,7 +371,7 @@ Requiere `supabase login` y el proyecto vinculado. No es obligatorio para usar l
 
 1. Abre la app con internet e inicia sesión en Supabase (**Ajustes → Nube**).
 2. Escanea el QR del oficio → **Descargar e importar PDF**.
-3. Debe abrirse la ficha **Revisar y guardar autorización** con los datos del oficio.
+3. Debe abrirse la ficha unificada **Nuevo predio** prellenada con los datos del oficio (datos generales, límite del predio y sección **Oficio SEMARNAT**).
 4. También puedes pegar la liga en **PDF → Liga del PDF** y pulsar **Descargar e
    importar**.
 5. Si el oficio es un escaneo sin texto, usa la pestaña **Texto**.

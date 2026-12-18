@@ -1138,6 +1138,29 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .gps-metrics div { background: rgba(255, 255, 255, .08); border-radius: 10px; padding: 6px 8px; }
 .gps-metrics b { display: block; font-size: .92rem; font-weight: 760; font-variant-numeric: tabular-nums; }
 .gps-metrics span { display: block; font-size: .6rem; color: #a9c6b4; }
+.gps-coords {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .07);
+}
+.gps-coords span {
+  display: block;
+  font-size: .58rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: #a9c6b4;
+}
+.gps-coords b {
+  display: block;
+  font-size: .78rem;
+  font-weight: 650;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .gps-actions { display: flex; gap: 7px; margin-top: 9px; }
 .gps-actions .btn {
   flex: 1;
@@ -1299,6 +1322,40 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .file-drop b { font-size: .9rem; }
 .file-drop small { color: var(--muted); font-size: .7rem; }
 .file-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.file-drop.compact { padding: 12px 10px; gap: 2px; }
+.file-drop.compact .file-ico { width: 32px; height: 32px; border-radius: 10px; }
+.file-drop.compact .file-ico svg { width: 18px; height: 18px; }
+.limit-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid #93b4f5;
+  background: #eef3ff;
+  color: #1e3a8a;
+  font-size: .82rem;
+}
+.limit-status b { font-size: .82rem; }
+.limit-status span { font-size: .72rem; color: #42568c; overflow-wrap: anywhere; }
+.limit-status.empty { background: var(--surface-2); border-style: dashed; border-color: var(--line); color: var(--ink); }
+.limit-status.empty span { color: var(--muted); }
+.limit-status.loading { border-color: var(--accent); }
+.template-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.template-info { display: flex; flex-direction: column; gap: 2px; }
+.template-info b { font-size: .82rem; }
+.template-info span { font-size: .7rem; color: var(--muted); line-height: 1.35; }
+.template-box .btn { text-decoration: none; }
 .file-chip {
   display: inline-flex;
   flex-direction: column;

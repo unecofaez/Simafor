@@ -1,5 +1,5 @@
 /* Rodal · service worker — app shell offline + teselas satelitales */
-const CACHE = 'rodal-v46';
+const CACHE = 'rodal-v47';
 const TILE_CACHE = 'rodal-tiles-v1';
 const ASSETS = [
   './',
@@ -28,7 +28,9 @@ const ASSETS = [
   './vendor/jsqr/jsQR.js',
   './vendor/pdfjs/pdf.min.js',
   './vendor/pdfjs/pdf.worker.min.js',
-  './vendor/offline/manifest.json'
+  './vendor/offline/manifest.json',
+  './plantillas/plantilla_rodales_shp.zip',
+  './plantillas/LEEME.txt'
 ];
 
 self.addEventListener('install', (event) => {

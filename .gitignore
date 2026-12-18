@@ -17,6 +17,7 @@ node_modules/
 AppMarqueo1
 *.bak
 *.zip
+!forestal-pwa/plantillas/plantilla_rodales_shp.zip
 
 # Muestras locales con documentos de terceros
 forestal-pwa/Samples/

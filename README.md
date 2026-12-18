@@ -44,18 +44,19 @@ Para publicar con HTTPS y configurar Supabase sigue
 
 ## Flujo principal
 
-1. Cargar la autorización SEMARNAT por QR, PDF o texto.
-2. Crear o vincular el predio.
-3. Importar rodales desde KML, KMZ, SHP o GeoJSON con:
+1. Ingresar con el usuario local (primer acceso `admin` / `marqueo1`).
+2. Dar de alta el predio con **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**. Ambos abren la misma ficha unificada: datos generales, límite del predio y oficio/autorización.
+3. Importar el **límite del predio** en KML, KMZ, SHP o GeoJSON (o pegar sus vértices). El límite se guarda en el predio y se dibuja en el mapa.
+4. Importar rodales desde KML, KMZ, SHP o GeoJSON (hay una plantilla shapefile descargable en la app) con:
    - número de rodal;
    - superficie;
    - volumen autorizado por especie;
    - existencias reales por especie.
-4. Validar cada rodal contra la poligonal del oficio.
-5. Descargar mapas sin conexión.
-6. Marcar árboles por grupo, diámetro y altura.
-7. Generar informes por rodal, marqueo parcial o anualidad.
-8. Respaldar en JSON o Supabase.
+5. Validar cada rodal contra la poligonal del oficio.
+6. Descargar mapas sin conexión.
+7. Marcar árboles por grupo, diámetro y altura.
+8. Generar informes por rodal, marqueo parcial o anualidad.
+9. Respaldar en JSON o Supabase.
 
 ---
 
@@ -76,17 +77,20 @@ Para publicar con HTTPS y configurar Supabase sigue
 ## Funciones implementadas
 
 - App móvil-first instalable y offline con indicador real **En línea / Sin conexión** en el encabezado.
+- Acceso local por usuario antes de iniciar la app (primer acceso `admin` / `marqueo1`), con cierre de sesión en Ajustes.
 - Portada con listado de predios y alta mediante **Desde oficio SEMARNAT** o **Captura manual**.
+- **Ficha unificada de predio**: los datos leídos del QR, PDF o texto se prellenan en la misma ficha de la captura manual (datos generales, límite y oficio/autorización). Si se captura sin oficio, solo se guarda el predio.
+- **Límite del predio** propio (KML, KMZ, SHP, GeoJSON o vértices pegados), independiente del polígono del oficio; se edita después y se dibuja en el mapa con el botón **Ver límite en mapa**.
 - Carga de autorización por QR (con descarga directa del PDF oficial vía Edge Function), imagen, PDF o texto.
 - Poligonal autorizada: superficie, vértices, mapa y KML.
-- Importación KML/KMZ/SHP/GeoJSON con campos por especie.
+- Importación KML/KMZ/SHP/GeoJSON con campos por especie y **plantilla shapefile** descargable desde la hoja de importación (`forestal-pwa/plantillas/plantilla_rodales_shp.zip`).
 - Validación `dentro` / `parcial` / `fuera` contra la poligonal.
 - Rodales fuera desactivados por defecto y confirmación explícita.
 - Hasta cientos de rodales por anualidad y marqueos parciales.
-- GPS, mapas satelitales offline y descarga recortada al polígono.
+- GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
 - Informe MRV por rodal, por marqueo y por anualidad.
 - Respaldo local y espacio de trabajo opcional en Supabase.
-- Roles **Administrador** y **Campo** por espacio, con equipo administrado por correo.
+- Roles por espacio **Admin**, **Responsable Técnico** y **Auxiliar de campo**, con panel de control de usuarios y permisos por rol.
 - Sincronización colaborativa con control de revisión: dos técnicos pueden marcar rodales
   distintos del mismo predio sin reemplazarse; los choques del mismo dato se resuelven
   eligiendo versión.
@@ -96,8 +100,9 @@ Para publicar con HTTPS y configurar Supabase sigue
 ## Verificación
 
 La versión documentada fue probada con KML y SHP, rodales dentro y fuera de la poligonal,
-importación forzada, edición de existencias, reportes por rodal y anualidad, y apertura sin
-conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles, conflictos
+importación forzada, edición de existencias, reportes por rodal y anualidad, ficha
+unificada de predio, importación de límite KML/SHP, límite visible en el mapa, lectura de
+la plantilla shapefile y coordenadas GPS geográficas/UTM, y apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles, conflictos
 de revisión y mezcla de cambios concurrentes. El detalle está en
 [`MEMORIA-GESTION.md`](MEMORIA-GESTION.md), sección 13.
 

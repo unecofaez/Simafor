@@ -1,0 +1,46 @@
+PLANTILLA SHAPEFILE PARA IMPORTAR RODALES
+=========================================
+
+La app Rodal - Marqueo forestal acepta este shapefile en:
+  Inicio > Importar KML/SHP (o desde el predio, boton "Importar KML/SHP")
+  y tambien en la ficha del predio > Limite del predio (para el poligono del predio).
+
+CONTENIDO DEL ZIP
+  plantilla_rodales.shp  Geometria de los rodales (poligonos, WGS84)
+  plantilla_rodales.shx  Indice de geometrias
+  plantilla_rodales.dbf  Tabla de atributos
+  plantilla_rodales.prj  Sistema de coordenadas WGS84
+  plantilla_rodales.cpg  Codificacion UTF-8
+  LEEME.txt              Este archivo
+
+COMO USARLA
+  1. Descarga el ZIP y descomprimelo.
+  2. Abre plantilla_rodales.shp en QGIS, ArcGIS o similar.
+  3. Reemplaza los 3 poligonos de ejemplo por los rodales reales de tu programa
+     de manejo, conservando los nombres de campos.
+  4. Guarda el shapefile en WGS84 (EPSG:4326). Si usas UTM, exporta a WGS84.
+  5. Comprime los archivos .shp, .shx, .dbf y .prj en un ZIP (mismo nombre base)
+     o selecciona .shp + .dbf + .prj directamente en la app.
+  6. En la app toca Importar KML/SHP, elige el ZIP y pulsa "Analizar archivo".
+  7. Revisa cantidades en la vista previa y confirma la importacion.
+
+CAMPOS (maximo 10 caracteres, como exige el formato DBF)
+  NUMERO      Texto     Numero o clave del rodal (ej. 1, 2, R-01). Si falta, se numera.
+  NOMBRE      Texto     Nombre o descripcion del rodal (opcional).
+  SUP_HA      Numerico  Superficie del rodal en hectareas (si falta, se calcula).
+  INTENSIDAD  Numerico  Intensidad de corta en % (ej. 30). Si falta, 30.
+  PINO_AUT    Numerico  Volumen autorizado de Pinus (m3).
+  OCON_AUT    Numerico  Volumen autorizado de otras coniferas (m3).
+  HOJ_AUT     Numerico  Volumen autorizado de hojosas (m3).
+  PINO_REAL   Numerico  Existencias reales de Pinus (m3).
+  OCON_REAL   Numerico  Existencias reales de otras coniferas (m3).
+  HOJ_REAL    Numerico  Existencias reales de hojosas (m3).
+
+La app tambien reconoce variantes como VOLUMEN_AUTORIZADO, PINO,
+OTRAS_CONIFERAS, HOJOSAS, EXISTENCIAS_PINO, etc. (ver ANEXO-CAMPOS-IMPORTACION.md).
+
+NOTAS
+  - Los poligonos deben estar en grados (longitud, latitud) WGS84.
+  - Los rodales fuera de la poligonal del oficio se desactivan en la vista previa.
+  - Para el limite del predio puedes importar un KML, KMZ, GeoJSON o shapefile
+    con uno o varios poligonos.

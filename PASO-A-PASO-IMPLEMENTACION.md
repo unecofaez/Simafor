@@ -97,7 +97,7 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v46` aparece en DevTools → Application → Cache Storage.
+- [ ] El service worker queda registrado y la caché `rodal-v47` aparece en DevTools → Application → Cache Storage.
 
 ---
 
@@ -234,33 +234,32 @@ Corresponde al ejido **Quebrada de Cebollas**, Santiago Papasquiaro, Durango.
 
 ---
 
-## 5. Cargar la autorización SEMARNAT
+## 5. Cargar la autorización SEMARNAT y dar de alta el predio
 
-La autorización define la poligonal y los cupos. Es el primer paso real del flujo.
+Tanto el alta desde oficio como la captura manual abren la **misma ficha de predio**:
+datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 
 1. Abre la app. La portada muestra solo el **listado de predios**.
 2. Pulsa **+** → elige **Desde oficio SEMARNAT** (recomendado) o **Captura manual**.
 3. Si elegiste el oficio, elige una vía:
-   - **Cámara:** escanea el QR del oficio (jsQR, local). Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` y abrir la ficha sin salir de la app (sección B.6.1 de la guía de despliegue).
+   - **Cámara:** escanea el QR del oficio (jsQR, local). Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` y prellenar la ficha sin salir de la app (sección B.6.1 de la guía de despliegue).
    - **Imagen:** carga una foto del QR.
    - **PDF:** pega la liga del oficio para descargarlo directo, o carga un PDF ya descargado (pdf.js extrae el texto de ambos).
    - **Texto:** pega el contenido si el PDF es un escaneo sin texto.
-   Si elegiste **Captura manual**, llena nombre, municipio, estado, anualidad y superficie.
-4. Revisa los campos extraídos:
-   - predio, municipio, estado y titular;
-   - oficio, bitácora, fecha y vigencia;
-   - turno, ciclo, sistema silvícola y método;
-   - superficies y volumen total;
-   - anualidades y volumen por especie;
-   - vértices de la poligonal.
-5. Corrige lo necesario y guarda. Con el alta desde oficio, el predio se crea automáticamente con los datos del resolutivo y queda vinculado a la autorización.
+   Si elegiste **Captura manual**, la ficha se abre vacía y puedes llenarla a mano.
+4. En la ficha unificada revisa:
+   - **Datos generales:** nombre, municipio, estado, anualidad y superficie.
+   - **Límite del predio:** importa KML, KMZ, SHP (`.zip` o suelto) o GeoJSON, o pega vértices `lat, lon` por línea; el estado muestra la superficie y la fuente, y **Quitar límite** lo elimina. Si el predio no tiene límite propio y el oficio trae poligonal, se toma del oficio.
+   - **Oficio SEMARNAT (opcional):** oficio, bitácora, fecha y vigencia; turno, ciclo, sistema y método; superficies y volumen total; anualidades y volumen por especie; titular y responsable técnico; vértices y normas. Si se deja vacío, no se crea autorización.
+5. Corrige lo necesario y guarda. Si hay datos del oficio, el predio se crea o actualiza vinculado a la autorización; si solo capturaste datos manuales, se guarda el predio sin autorización.
 
 > Los vértices del oficio se interpretan como **UTM en metros**, zona **13N** por defecto, y se convierten a WGS84. La zona es editable en la ficha.
 
-### Verificar la poligonal
+### Verificar la poligonal y el límite
 
 - [ ] La ficha muestra la superficie calculada (ej. 14,046.79 ha).
 - [ ] **Ver en el mapa** dibuja la poligonal con vértices numerados.
+- [ ] El mapa muestra también el **Límite del predio** con su leyenda.
 - [ ] **Descargar KML** genera el archivo.
 - [ ] La vigencia y el volumen coinciden con el oficio.
 
@@ -269,15 +268,16 @@ La autorización define la poligonal y los cupos. Es el primer paso real del flu
 ## 6. Crear o vincular el predio
 
 1. **Predios → +** para crear uno nuevo, o abre uno existente.
-2. Si creaste el predio antes de la autorización, usa **Vincular autorización**.
+2. Si el predio se capturó manualmente y después llega el oficio, abre su ficha (**Editar predio**) y llena la sección **Oficio SEMARNAT**; también puedes usar **Vincular autorización**.
 3. La relación se guarda en ambos sentidos:
    - `predio.autorizacionId`
    - `autorizacion.predioId`
+4. El límite propio del predio se guarda en `predio.geometria` con su `limiteFuente` (`archivo`, `manual` u `oficio`) y se edita con **Editar límite**.
 
 Antes de importar, confirma en la tarjeta del predio:
 
-- [ ] Autorización vinculada.
-- [ ] Poligonal visible en el mapa.
+- [ ] Autorización vinculada (si existe).
+- [ ] Límite del predio y poligonal visibles en el mapa.
 - [ ] Volumen de la anualidad correcto.
 - [ ] Botón **Validar rodales** disponible.
 
@@ -293,6 +293,8 @@ Antes de importar, confirma en la tarjeta del predio:
 | KMZ | `.kmz` |
 | Shapefile | `.zip` con `.shp`, `.shx`, `.dbf`, `.prj`; o archivos sueltos |
 | GeoJSON | `.geojson`, `.json` |
+
+> **Plantilla shapefile:** la hoja de importación incluye la descarga de `plantillas/plantilla_rodales_shp.zip` (con `LEEME.txt`). Trae 3 rodales de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el límite del DBF). Se puede importar tal cual o usar como base para estandarizar la captura.
 
 ### 7.2 Campos que reconoce
 
@@ -404,6 +406,8 @@ Antes de salir:
 6. El volumen se calcula automáticamente.
 7. La marca guarda GPS si estás dentro del rodal.
 8. Usa **Revertir último** si hay un error.
+
+Al activar el botón de ubicación (**GPS**), la tarjeta muestra las **coordenadas geográficas** (latitud/longitud con hemisferio) y las **UTM** (zona, banda, este y norte) del lugar, además de la precisión y el rodal donde estás.
 
 Controles disponibles:
 

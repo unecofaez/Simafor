@@ -1,6 +1,6 @@
 # Anexo · Campos para importar rodales (KML / KMZ / SHP / GeoJSON)
 
-**Actualizado:** 14 de diciembre de 2026  
+**Actualizado:** 18 de diciembre de 2026  
 **Uso:** referencia rápida para preparar los archivos de rodales antes de importarlos en
 `Rodal · Marqueo forestal`.
 
@@ -187,6 +187,31 @@ NUMERO,SUP_HA,AUT_PINO,AUT_OCON,AUT_HOJ,EXIST_PINO,EXIST_OCON,EXIST_HOJ,INTENSID
 101,17.98,5000,300,100,12000,800,400,30
 102,18.00,4000,0,250,9000,0,600,30
 ```
+
+### Plantilla shapefile descargable
+
+La app incluye `forestal-pwa/plantillas/plantilla_rodales_shp.zip` (enlace de descarga en
+la hoja de importación de rodales y en la sección de límite del predio), junto con
+`plantillas/LEEME.txt`. El ZIP contiene un shapefile real (`.shp`, `.shx`, `.dbf`, `.prj`,
+`.cpg`) con 3 rodales de ejemplo en WGS84 (Madera, Chihuahua) y estos campos DBF:
+
+| Campo DBF | Contenido | Ejemplo |
+|---|---|---:|
+| `NUMERO` | Número o clave del rodal | `1` |
+| `NOMBRE` | Nombre o descripción | `Rodal 1` |
+| `SUP_HA` | Superficie en hectáreas | `18.00` |
+| `INTENSIDAD` | Intensidad de corta (%) | `28` |
+| `PINO_AUT` | Volumen autorizado de pino (m³) | `420.5` |
+| `OCON_AUT` | Volumen autorizado de otras coníferas (m³) | `150.25` |
+| `HOJ_AUT` | Volumen autorizado de hojosas (m³) | `35.1` |
+| `PINO_REAL` | Existencias reales de pino (m³) | `455.4` |
+| `OCON_REAL` | Existencias reales de otras coníferas (m³) | `162` |
+| `HOJ_REAL` | Existencias reales de hojosas (m³) | `38.75` |
+
+Los nombres de campo se abrevian (`OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, etc.) porque el
+formato DBF limita el nombre a 10 caracteres; la app reconoce esos alias. La plantilla
+sirve para estandarizar la importación de rodales y también como ejemplo de polígono
+para el límite del predio.
 
 La plantilla CSV sirve como referencia de columnas. Para importar geometrías usa KML, KMZ,
 SHP o GeoJSON; el CSV solo documenta la estructura de atributos.

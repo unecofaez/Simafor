@@ -49,28 +49,57 @@ la autenticación de Supabase).
 | Etapa | Dónde | Qué hace |
 |---|---|---|
 | Acceso | Pantalla de ingreso | Usuario `admin` · contraseña `marqueo1` en el primer acceso; bloquea la app hasta autenticar |
-| Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos opciones: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual** (nombre, municipio, estado, anualidad, superficie) |
+| Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos entradas: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**. Ambas abren la **misma ficha unificada** (datos generales, límite del predio y sección opcional de oficio/autorización). El límite del predio se importa en KML, KMZ, SHP o GeoJSON, se pega por vértices o se toma del polígono del oficio, y se dibuja en el mapa |
 | Rodal | Predio → + | Número, anualidad, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
-| Geometría | Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa |
+| Geometría | Rodal → Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa. La hoja de importación ofrece la **plantilla shapefile** descargable |
 | Marqueo | Rodal → Marqueo | Grupo de especie → categoría diamétrica → categoría de altura. El volumen se calcula al tocar y se acumula |
 | Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
-| GPS | Mapa → botón de ubicación | Muestra el punto, la precisión y el rodal en el que estás; si estás fuera, indica el más cercano |
+| GPS | Mapa → botón de ubicación | Muestra el punto, la precisión, el rodal en el que estás y las **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** del lugar; si estás fuera, indica el más cercano |
 | Control | Panel superior | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles |
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
-| Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; llena la ficha (oficio, vigencia, superficies, 10 anualidades, especies, vértices), crea el predio vinculado, dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
+| Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
 | Fauna | Rodal → Fauna | Aves, mamíferos y reptiles: avistamiento o indicio, especie, nota, fecha y rodal |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
 | Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, respaldo/importación, caché de mapas |
 
 ## Módulo geográfico
 
+### Ficha unificada de predio y límite del predio
+
+**Inicio → +** ofrece **Desde oficio SEMARNAT** o **Captura manual**, pero ambas rutas
+abren el mismo formulario `Nuevo predio / Editar predio`:
+
+1. **Datos generales**: nombre, municipio, estado, anualidad y superficie.
+2. **Límite del predio**: importa un archivo KML, KMZ, SHP (`.zip` o archivos sueltos) o
+   GeoJSON, o pega los vértices (`lat, lon` por línea). El estado muestra la superficie
+   calculada y la fuente (`archivo`, `vértices`, `oficio`), y el botón **Quitar límite**
+   lo elimina. Importar el archivo no interrumpe lo que ya se escribió en la ficha.
+3. **Oficio SEMARNAT (opcional)**: oficio, bitácora, fecha/vigencia, turno, superficies,
+   titular, responsable técnico, especies, normas, vertientes y las filas de anualidades.
+   Si se deja vacío, la captura manual solo guarda el predio (no crea autorización). Si
+   hay datos del oficio, se crea o actualiza la autorización vinculada y se conserva su
+   texto, URL, resolutivo y origen.
+
+El predio guarda su propio límite en `geometria` y `limiteFuente`. Si el predio no tiene
+límite importado ni pegado, y el oficio trae poligonal, el límite se toma del oficio
+(`limiteFuente = 'oficio'`). En la ficha del predio se muestra **Límite del predio** con
+su fuente y acciones **Ver límite en mapa**, **Editar límite** o **Agregar límite**, y en
+el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
+**Límite del predio** y acceso directo a editar.
+
 ### Importar rodales (KML, KMZ, SHP, GeoJSON)
 
 - **KML/KMZ**: lee `Placemark` con `Polygon`, nombre, descripción y `ExtendedData`.
 - **Shapefile**: acepta un `.zip` con `.shp`, `.shx`, `.dbf` y `.prj`, o seleccionar los
   archivos sueltos. Se usa la proyección del `.prj` cuando está disponible.
+- **Plantilla shapefile**: la hoja de importación de rodales y el bloque de límite del
+  predio ofrecen `plantillas/plantilla_rodales_shp.zip` (y su `LEEME.txt`), con 3 rodales
+  de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`,
+  `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. Sirve para
+  estandarizar la captura en campo y se puede importar tal cual o adaptar a los datos
+  reales. Los nombres de campo de un `.dbf` están limitados a 10 caracteres.
 - **GeoJSON**: `FeatureCollection`, `Feature`, `Polygon` o `MultiPolygon`.
 
 El asistente muestra una vista previa editable por polígono. Reconoce, entre otros, estos
@@ -115,6 +144,9 @@ indica:
 
 - **Dentro del rodal N**: predio, superficie, intensidad, volumen marcado/autorizado y avance.
 - **Fuera de rodal**: distancia y rumbo al rodal más cercano.
+- **Coordenadas del lugar**: geográficas (`Lat 29.215000° N · Lon 107.835000° W`) y UTM
+  (`Zona 13R · E 224,385 m · N 3,235,136 m`), calculadas en el dispositivo con la zona
+  y banda correspondientes a la longitud.
 - Precisión estimada del fix y acceso directo al marqueo del rodal.
 
 Los árboles marcados mientras el GPS está dentro del rodal guardan latitud, longitud y

@@ -134,17 +134,18 @@ anexos adicionales que deberán integrarse al expediente.
 ## 5. Flujo operativo actualizado
 
 ```
-1. Cargar la autorización SEMARNAT (QR / PDF / texto)
+1. Dar de alta el predio (Desde oficio SEMARNAT por QR / PDF / texto, o Captura manual)
         ↓
-2. Crear o vincular el predio
+2. En la misma ficha: datos generales, límite del predio (KML / KMZ / SHP / GeoJSON o
+   vértices) y, si existe, oficio/autorización SEMARNAT vinculada
         ↓
-3. Importar rodales (KML / KMZ / SHP / GeoJSON)
+3. Importar rodales (KML / KMZ / SHP / GeoJSON; plantilla shapefile descargable)
         ↓
 4. Revisar campos y validar la ubicación contra la poligonal
         ↓
 5. Corregir, confirmar o excluir rodales
         ↓
-6. Marcar en campo (GPS + categoría diamétrica + altura)
+6. Marcar en campo (GPS con coordenadas geográficas y UTM + categoría diamétrica + altura)
         ↓
 7. Generar informe MRV por rodal, marqueo o anualidad
         ↓
@@ -158,13 +159,14 @@ resolutivo contiene la liga al PDF oficial; con sesión en Supabase e internet l
 puede **descargarlo e importarlo directo** mediante la Edge Function
 `descargar-resolutivo` (el servidor de SEMARNAT no envía CORS, por eso la descarga pasa
 por Supabase). Sin sesión o sin red se abre la liga, se descarga el oficio y se carga en
-la pestaña **PDF**; si es un escaneo sin texto, se pega en **Texto**. La app extrae:
+la pestaña **PDF**; si es un escaneo sin texto, se pega en **Texto**. La app extrae y
+prellena la **ficha unificada del predio** con:
 
 - predio, municipio, estado y titular;
 - oficio, bitácora, fecha, vigencia, turno y ciclo de corta;
 - sistema silvícola y método;
 - superficies total, forestal, a aprovechar y a intervenir;
-- volumen total y 20 filas de volumen por anualidad y especie;
+- volumen total y filas de volumen por anualidad y especie;
 - responsable técnico, registro forestal, martillo, monograma y código;
 - especies, normas y áreas de protección;
 - vértices de la poligonal.
@@ -173,16 +175,27 @@ Los vértices se interpretan como **UTM en metros** (zona 13N por defecto, edita
 convierten a WGS84. La superficie se calcula con los pares UTM originales para que coincida
 con el oficio.
 
-### 5.2 Creación o vinculación del predio
+### 5.2 Alta y límite del predio
 
-El predio puede crearse desde cero o quedar vinculado a una autorización existente. La
-relación se guarda en ambos sentidos:
+La portada muestra solo el listado de predios. El botón **+** ofrece **Desde oficio
+SEMARNAT** o **Captura manual**, y ambas rutas abren la misma ficha:
+
+- **Datos generales**: nombre, municipio, estado, anualidad y superficie.
+- **Límite del predio**: importación de KML, KMZ, SHP o GeoJSON o captura de vértices;
+  el límite se guarda en `predio.geometria` con `predio.limiteFuente`
+  (`archivo`, `manual`, `oficio`) y se dibuja como capa propia en el mapa.
+- **Oficio SEMARNAT (opcional)**: campos de la autorización y filas de anualidades. Si se
+  deja vacío, solo se guarda el predio y no se crea autorización; si tiene datos, se crea
+  o actualiza la autorización y se conserva su texto, URL, resolutivo y origen.
+
+Si el predio no tiene límite propio y el oficio trae poligonal, el límite se toma del
+oficio. La relación predio-autorización se guarda en ambos sentidos:
 
 - `predio.autorizacionId`
 - `autorizacion.predioId`
 
-Si el predio no tiene autorización, la importación funciona igual, pero la validación
-espacial queda como `sin_autorizacion` hasta que se cargue el oficio.
+Si el predio no tiene autorización, la importación de rodales funciona igual, pero la
+validación espacial queda como `sin_autorizacion` hasta que se cargue el oficio.
 
 ### 5.3 Importación de rodales
 
@@ -195,6 +208,10 @@ Formatos admitidos:
 | Shapefile | `.zip` o `.shp` + `.dbf` + `.prj` | Usa la proyección del `.prj` cuando existe |
 | GeoJSON | `.geojson`, `.json` | `FeatureCollection`, `Feature`, `Polygon`, `MultiPolygon` |
 
+La app ofrece además la **plantilla shapefile** `forestal-pwa/plantillas/plantilla_rodales_shp.zip`
+(con `LEEME.txt`) para estandarizar la importación de rodales: 3 rodales de ejemplo en
+WGS84 con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`,
+`HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el DBF).
 La vista previa permite corregir número, superficie, volúmenes e intensidad antes de
 importar. También permite crear un predio nuevo o agregar los rodales a uno existente.
 
@@ -415,6 +432,12 @@ Trazabilidad:
 
 ## 10. Mapas sin conexión
 
+El mapa dibuja el **límite del predio** como capa propia (trazo continuo azul, leyenda
+“Límite del predio”, botón de edición en el popup) además de la poligonal del oficio y
+los rodales. Al activar el **GPS**, la tarjeta de ubicación muestra las coordenadas del
+lugar en **geográficas** (latitud/longitud con hemisferio) y **UTM** (zona, banda,
+hemisferio, este y norte), además de la precisión y el rodal.
+
 La descarga de teselas usa la poligonal autorizada cuando existe, recortando las teselas al
 contorno (no sólo al rectángulo envolvente). Niveles disponibles: rápido, detalle y máximo.
 La descarga se reanuda y respeta el espacio libre del dispositivo.
@@ -486,7 +509,12 @@ Para el oficio de ejemplo:
 | Conflictos del mismo dato | Se detectan y se resuelven con la elección del usuario |
 | RLS | Un usuario de campo no ve espacios ajenos |
 | Edge Function `descargar-resolutivo` | Lista blanca de dominios oficiales, bloqueo de IPs/redirecciones ajenas, límite de 20 MB, rechazo de no-PDF y JWT obligatorio |
-| Descarga directa del PDF desde el QR | PDF oficial descargado, pdf.js extrae el texto y se abre la ficha **Revisar y guardar autorización** |
+| Descarga directa del PDF desde el QR | PDF oficial descargado, pdf.js extrae el texto y se abre la ficha unificada de predio prellenada |
+| Ficha unificada de predio | Alta manual sin oficio no crea autorización; con oficio crea/actualiza y vincula la autorización conservando texto, URL, resolutivo y origen |
+| Límite del predio | KML, SHP y vértices se guardan en `predio.geometria`; se muestra la fuente, se puede quitar y se dibuja en el mapa con su leyenda |
+| QR / PDF hacia la ficha unificada | El texto extraído prellena nombre, municipio, oficio, anualidades y límite del oficio sin usar una ficha separada |
+| Plantilla shapefile | `plantilla_rodales_shp.zip` descargable, legible y con 3 rodales: `NUMERO`, `SUP_HA`, volúmenes autorizados y reales por grupo e `INTENSIDAD` mapeados |
+| GPS con coordenadas | Muestra latitud/longitud con hemisferio y UTM (zona, banda, este, norte) coherentes con el fix |
 | Sin Edge Function desplegada | Aviso en español y se conservan **Abrir PDF oficial**, PDF manual y Texto |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
@@ -558,6 +586,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.12 | 18 dic 2026 | Ficha unificada de alta de predios (QR/PDF/texto y captura manual), límite del predio importable en KML/KMZ/SHP/GeoJSON o vértices y visible en el mapa, plantilla shapefile de rodales descargable y coordenadas geográficas/UTM del GPS; versión 2.9, caché `rodal-v47` |
 | 1.11 | 17 dic 2026 | Pantalla de ingreso por usuario antes de entrar a la app; primer acceso `admin` / `marqueo1`, sesión local y cierre de sesión en Ajustes; versión 2.8 |
 | 1.10 | 17 dic 2026 | Panel de control de usuarios con 3 niveles (Admin, Responsable Técnico, Auxiliar de campo), permisos por rol en interfaz y servidor, y esquema `rodal_miembros` ampliado; versión 2.7 |
 | 1.9 | 17 dic 2026 | La app detecta la Edge Function desplegada como `index` o `descargar-resolutivo` y reintenta con el nombre correcto; versión 2.6 |

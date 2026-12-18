@@ -403,6 +403,8 @@ function normalize(d) {
       anualidad: num(p.anualidad) || new Date().getFullYear(),
       superficieHa: num(p.superficieHa),
       autorizacionId: String(p.autorizacionId || ''),
+      geometria: validGeometry(p.geometria) || null,
+      limiteFuente: String(p.limiteFuente || ''),
       rodales: []
     };
     predio.rodales = (p.rodales || []).map((r) => {
@@ -509,8 +511,16 @@ function normalize(d) {
   for (const a of d.autorizaciones) {
     if (!a.predioId) continue;
     const p = d.predios.find((x) => x.id === a.predioId);
-    if (p) p.autorizacionId = a.id;
-    else a.predioId = '';
+    if (p) {
+      p.autorizacionId = a.id;
+      if (!p.geometria) {
+        const ag = authGeometry(a);
+        if (ag) {
+          p.geometria = ag;
+          if (!p.limiteFuente) p.limiteFuente = 'oficio';
+        }
+      }
+    } else a.predioId = '';
   }
   return d;
 }
@@ -813,6 +823,55 @@ function utmToLatLng(easting, northing, zone, south) {
   return { lat: lat * 180 / Math.PI, lng: lon * 180 / Math.PI };
 }
 
+/* Conversión inversa WGS84 → UTM (metros) para mostrar coordenadas en campo. */
+function latLngToUtm(lat, lng, zone) {
+  const a = 6378137;
+  const f = 1 / 298.257223563;
+  const e2 = f * (2 - f);
+  const k0 = 0.9996;
+  const latNum = num(lat), lngNum = num(lng);
+  if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return null;
+  const z = Math.max(1, Math.min(60, Math.round(num(zone)) || (Math.floor((lngNum + 180) / 6) + 1)));
+  const lon0 = ((z - 1) * 6 - 180 + 3) * Math.PI / 180;
+  const phi = latNum * Math.PI / 180;
+  const lam = lngNum * Math.PI / 180;
+  const sinPhi = Math.sin(phi), cosPhi = Math.cos(phi), tanPhi = Math.tan(phi);
+  const N = a / Math.sqrt(1 - e2 * sinPhi * sinPhi);
+  const T = tanPhi * tanPhi;
+  const C = (e2 / (1 - e2)) * cosPhi * cosPhi;
+  const A = cosPhi * (lam - lon0);
+  const M = a * (
+    (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * phi -
+    (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.sin(2 * phi) +
+    (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.sin(4 * phi) -
+    (35 * e2 * e2 * e2 / 3072) * Math.sin(6 * phi)
+  );
+  const easting = k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * e2) * A ** 5 / 120) + 500000;
+  let northing = k0 * (M + N * tanPhi * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * e2) * A ** 6 / 720));
+  if (latNum < 0) northing += 10000000;
+  const band = 'CDEFGHJKLMNPQRSTUVWX'.charAt(Math.max(0, Math.min(19, Math.floor((latNum + 80) / 8))));
+  return {
+    zone: z,
+    band,
+    hemisphere: latNum < 0 ? 'S' : 'N',
+    label: 'Zona ' + z + band,
+    easting: round(easting, 2),
+    northing: round(northing, 2)
+  };
+}
+
+function geoCoordsText(lat, lng) {
+  const a = Math.abs(num(lat)).toFixed(6);
+  const b = Math.abs(num(lng)).toFixed(6);
+  return 'Lat ' + a + '° ' + (num(lat) >= 0 ? 'N' : 'S') + ' · Lon ' + b + '° ' + (num(lng) >= 0 ? 'E' : 'W');
+}
+
+function utmCoordsText(lat, lng, zone) {
+  const u = latLngToUtm(lat, lng, zone);
+  if (!u) return '';
+  return u.label + ' · E ' + fmt(u.easting, 0) + ' m · N ' + fmt(u.northing, 0) + ' m';
+}
+
 function polygonFromAuthVertices(vertices, zone) {
   const list = (Array.isArray(vertices) ? vertices : [])
     .map((v, i) => ({ n: Math.round(num(v && v.n)) || i + 1, x: num(v && v.x), y: num(v && v.y) }))
@@ -935,6 +994,7 @@ function authAnualidadForYear(a, year) {
 /* ---------------- carga del oficio: QR, imagen, PDF o texto ---------------- */
 let qrStream = null, qrRAF = 0;
 let authFormCtx = null;
+let predioFormCtx = null;
 
 function ensureScript(src) {
   return new Promise((resolve, reject) => {
@@ -1006,8 +1066,8 @@ function qrSheet(mode, predioId, opts) {
     '</div>' +
     '<p id="qr-status" class="micro-help" style="text-align:left;margin:10px 0 0"></p>' +
     '<div id="qr-result"></div>' +
-    (pending ? '<p class="micro-help" style="text-align:left">Al guardar, la autorización se vinculará al predio seleccionado.</p>' :
-      (creating ? '<p class="micro-help" style="text-align:left">Al guardar la autorización se creará un predio nuevo con los datos del oficio.</p>' : ''))
+    (pending ? '<p class="micro-help" style="text-align:left">Al analizar el oficio se abrirá la ficha del predio seleccionado con los datos para revisar y guardar.</p>' :
+      (creating ? '<p class="micro-help" style="text-align:left">Al analizar el oficio se abrirá la ficha del predio con los datos para revisar y guardar.</p>' : ''))
   );
   qrTab(mode || 'camera');
 }
@@ -1266,14 +1326,15 @@ function handleQrPayload(raw, source) {
 
   const parsed = parseResolutivo(text);
   if (parsed.predio || parsed.anualidades.length) {
-    authForm(normalizeAutorizacion({
+    const rec = normalizeAutorizacion({
       ...parsed,
       url: info.url,
       resolutivoId: info.resolutivoId,
       fechaCarga: info.fechaCarga,
       origen: 'qr',
       predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : ''
-    }));
+    });
+    openPredioFormFromAuth(rec, 'QR del oficio');
     return;
   }
 
@@ -1311,7 +1372,33 @@ function handleAuthText(text, source) {
   }
   parsed.origen = source || 'texto';
   parsed.predioId = authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : '';
-  authForm(normalizeAutorizacion(parsed));
+  openPredioFormFromAuth(normalizeAutorizacion(parsed), source === 'pdf' ? 'PDF del oficio' : source === 'qr' ? 'QR del oficio' : 'texto del oficio');
+}
+
+/* Abre la ficha unificada del predio con los datos leídos del oficio.
+   Si el QR se lanzó desde un predio existente se edita ese predio; si no,
+   se crea uno nuevo. Los campos son los mismos de la captura manual. */
+function openPredioFormFromAuth(rec, sourceLabel) {
+  const ctx = authFormCtx || {};
+  const pid = ctx.predioId || (rec && rec.predioId) || '';
+  const existing = pid ? getPredio(pid) : null;
+  const a = normalizeAutorizacion({
+    ...rec,
+    predioId: existing ? existing.id : '',
+    origen: (rec && rec.origen) || 'qr',
+    url: (rec && rec.url) || ctx.pendingUrl || '',
+    resolutivoId: (rec && rec.resolutivoId) || ctx.pendingResolutivo || '',
+    fechaCarga: (rec && rec.fechaCarga) || ctx.pendingFecha || ''
+  });
+  predioForm(existing, {
+    auth: a,
+    origen: a.origen || 'qr',
+    texto: a.texto || '',
+    url: a.url || '',
+    resolutivoId: a.resolutivoId || '',
+    fechaCarga: a.fechaCarga || '',
+    sourceLabel: sourceLabel || 'el oficio SEMARNAT'
+  });
 }
 
 /* ---------------- formulario y edición de la autorización ---------------- */
@@ -1452,6 +1539,7 @@ function setAuthPredio(rec, selected) {
     if (p.autorizacionId === rec.id && p.id !== selected) p.autorizacionId = '';
   }
   let p = null;
+  const authGeom = authGeometry(rec);
   if (selected === '__new' || (!selected && !rec.predioId)) {
     if (selected === '__new') {
       p = {
@@ -1462,13 +1550,21 @@ function setAuthPredio(rec, selected) {
         anualidad: authCurrentYear(rec),
         superficieHa: rec.superficieAprovecharHa || rec.superficieTotalHa || 0,
         autorizacionId: rec.id,
+        geometria: authGeom || null,
+        limiteFuente: authGeom ? 'oficio' : '',
         rodales: []
       };
       db.predios.unshift(p);
     }
   } else if (selected) {
     p = getPredio(selected);
-    if (p) p.autorizacionId = rec.id;
+    if (p) {
+      p.autorizacionId = rec.id;
+      if (!p.geometria && authGeom) {
+        p.geometria = authGeom;
+        p.limiteFuente = 'oficio';
+      }
+    }
   }
   rec.predioId = p ? p.id : '';
 }
@@ -1774,7 +1870,8 @@ function buildManifest(d) {
     m.predios[p.id] = {
       h: hv({
         id: p.id, nombre: p.nombre, municipio: p.municipio, estado: p.estado,
-        anualidad: p.anualidad, superficieHa: p.superficieHa, autorizacionId: p.autorizacionId
+        anualidad: p.anualidad, superficieHa: p.superficieHa, autorizacionId: p.autorizacionId,
+        geometria: p.geometria || null, limiteFuente: p.limiteFuente || ''
       })
     };
     for (const r of p.rodales || []) {
@@ -3309,6 +3406,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Municipio</span><strong>' + esc(p.municipio || '—') + (p.estado ? ', ' + esc(p.estado) : '') + '</strong></div>' +
       '<div class="kv"><span>Anualidad base</span><strong>' + p.anualidad + '</strong></div>' +
       '<div class="kv"><span>Superficie del predio</span><strong>' + fmt(p.superficieHa, 1) + ' ha</strong></div>' +
+      '<div class="kv"><span>Límite del predio</span><strong>' + (p.geometria ? fmt(areaHa(p.geometria), 2) + ' ha · ' + esc(limiteFuenteShort(p.limiteFuente || (auth ? 'oficio' : ''))) : 'Sin límite') + '</strong></div>' +
       '<div class="kv"><span>Rodales</span><strong>' + rodales.length + ' · ' + years.length + ' anualidad' + (years.length === 1 ? '' : 'es') + '</strong></div>' +
       '<div class="kv"><span>Volumen autorizado</span><strong>' + fmt(ps.aut, 0) + ' m³</strong></div>' +
       '<div class="kv"><span>Existencias reales</span><strong>' + fmt(ps.exist, 0) + ' m³</strong></div>' +
@@ -3319,9 +3417,10 @@ function viewPredio(p) {
     predioAuthCard(p, auth, reportYear, authY) +
     '<div class="row-actions" style="margin-top:10px">' +
       '<button class="btn primary" data-action="add-rodal" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo rodal</button>' +
-      '<button class="btn" data-action="map-predio" data-id="' + p.id + '">' + ICON.map + ' Ver mapa</button>' +
+      '<button class="btn" data-action="map-predio" data-id="' + p.id + '">' + ICON.map + (p.geometria ? ' Ver límite en mapa' : ' Ver mapa') + '</button>' +
     '</div>' +
     '<div class="row-actions" style="margin-top:8px">' +
+      (canManageData() ? '<button class="btn" data-action="edit-predio" data-id="' + p.id + '">' + ICON.edit + (p.geometria ? ' Editar límite' : ' Agregar límite') + '</button>' : '') +
       '<button class="btn" data-action="import-geo" data-predio="' + p.id + '">' + ICON.upload + ' Importar KML/SHP</button>' +
       '<button class="btn" data-action="open-informe-anualidad" data-predio="' + p.id + '" data-year="' + esc(reportYear) + '">' + ICON.book + ' Reporte de anualidad ' + esc(reportYear) + '</button>' +
     '</div>' +
@@ -4100,7 +4199,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.8</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.9</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -4221,21 +4320,222 @@ function newPredioSheet() {
   );
 }
 
-function predioForm(p) {
+function limiteFuenteLabel(src) {
+  const s = String(src || '');
+  if (s === 'oficio') return 'Polígono del oficio SEMARNAT';
+  if (s === 'archivo') return 'Archivo KML/SHP/GeoJSON importado';
+  if (s === 'manual') return 'Vértices capturados';
+  if (s === 'demo') return 'Límite de ejemplo';
+  return s || 'Geometría del predio';
+}
+function limiteFuenteShort(src) {
+  const s = String(src || '');
+  if (s === 'oficio') return 'Polígono del oficio';
+  if (s === 'archivo') return 'Archivo importado';
+  if (s === 'manual') return 'Vértices capturados';
+  if (s === 'demo') return 'Ejemplo';
+  return s || 'Geometría';
+}
+
+/* Une los polígonos de un KML/SHP/GeoJSON en una sola geometría del predio. */
+function combineGeometries(geoms) {
+  const polys = [];
+  for (const g0 of geoms || []) {
+    const g = validGeometry(g0);
+    if (!g) continue;
+    if (g.type === 'Polygon') polys.push(g.coordinates);
+    else polys.push(...g.coordinates);
+  }
+  if (!polys.length) return null;
+  return validGeometry(polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys });
+}
+
+/* Vértices pegados: un renglón por vértice con “lat, lon”. */
+function verticesTextToGeometry(text) {
+  const pts = String(text || '').split(/\n+/).map((line) => line.trim()).filter(Boolean)
+    .map((line) => line.split(/[,;\s]+/).map(num).filter((n) => Number.isFinite(n)))
+    .filter((a) => a.length >= 2 && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180);
+  if (pts.length < 3) return null;
+  const ring = pts.map((a) => [a[1], a[0]]);
+  ring.push([ring[0][0], ring[0][1]]);
+  return validGeometry({ type: 'Polygon', coordinates: [ring] });
+}
+
+function predioLimitStatusHTML() {
+  const ctx = predioFormCtx || {};
+  const geom = ctx.quitarLimite ? null : validGeometry(ctx.geometria);
+  if (!geom) {
+    return '<div class="limit-status empty" id="predio-limit-status">' +
+      '<b>Sin límite definido</b>' +
+      '<span>Importa un KML, KMZ, SHP o GeoJSON del predio, o pega sus vértices.</span>' +
+    '</div>';
+  }
+  return '<div class="limit-status" id="predio-limit-status">' +
+    '<b>Límite definido · ' + fmt(areaHa(geom), 2) + ' ha</b>' +
+    '<span>' + esc(limiteFuenteLabel(ctx.limiteFuente)) + (ctx.limiteNombre ? ' · ' + esc(ctx.limiteNombre) : '') + '</span>' +
+  '</div>';
+}
+
+function updateLimitStatusUI() {
+  const box = $('#predio-limit-box');
+  if (box) box.innerHTML = predioLimitStatusHTML();
+  const btn = $('#predio-limit-clear');
+  if (btn) btn.hidden = !(predioFormCtx && predioFormCtx.geometria && !predioFormCtx.quitarLimite);
+}
+
+async function importPredioLimitFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  predioFormCtx = predioFormCtx || {};
+  const box = $('#predio-limit-box');
+  if (box) box.innerHTML = '<div class="limit-status loading" id="predio-limit-status"><b>Leyendo ' + esc(files.map((f) => f.name).join(', ')) + '…</b><span>KML · KMZ · SHP/ZIP · GeoJSON</span></div>';
+  try {
+    const features = await parseGeoFiles(files);
+    const geom = combineGeometries(features.map((f) => f.geometria));
+    if (!geom) throw new Error('No se encontraron polígonos válidos');
+    predioFormCtx.geometria = geom;
+    predioFormCtx.limiteFuente = 'archivo';
+    predioFormCtx.limiteNombre = files.map((f) => f.name).join(', ');
+    predioFormCtx.quitarLimite = false;
+    updateLimitStatusUI();
+    toast('Límite importado · ' + features.length + ' polígono' + (features.length === 1 ? '' : 's') + ' · ' + fmt(areaHa(geom), 2) + ' ha');
+  } catch (err) {
+    console.error(err);
+    updateLimitStatusUI();
+    toast('No se pudo leer el límite: ' + (err && err.message ? err.message : 'formato no compatible'));
+  } finally {
+    const input = $('#predio-limit-file');
+    if (input) input.value = '';
+  }
+}
+
+function predioForm(p, opts) {
+  opts = opts || {};
   const edit = !!p;
-  p = p || { nombre: '', municipio: '', estado: 'Chihuahua', anualidad: new Date().getFullYear(), superficieHa: '' };
+  const auth = opts.auth || (p ? authForPredio(p) : null);
+  const a = auth || normalizeAutorizacion({});
+  const geom = (p && validGeometry(p.geometria)) || (auth ? authGeometry(auth) : null);
+  const geomSource = p && p.geometria ? (p.limiteFuente || (auth ? 'oficio' : '')) : (geom ? 'oficio' : '');
+  predioFormCtx = {
+    predioId: edit ? p.id : '',
+    authId: auth ? auth.id : '',
+    originalAuth: auth || null,
+    geometria: geom || null,
+    limiteFuente: geom ? geomSource : '',
+    quitarLimite: false,
+    limiteNombre: '',
+    texto: opts.texto || (auth && auth.texto) || '',
+    url: opts.url || (auth && auth.url) || '',
+    resolutivoId: opts.resolutivoId || (auth && auth.resolutivoId) || '',
+    fechaCarga: opts.fechaCarga || (auth && auth.fechaCarga) || '',
+    origen: opts.origen || (auth && auth.origen) || 'manual',
+    sourceLabel: opts.sourceLabel || ''
+  };
+  const nombre = edit ? p.nombre : (a.predio || '');
+  const municipio = edit ? (p.municipio || '') : (a.municipio || '');
+  const estado = edit ? (p.estado || '') : (a.estado || 'Chihuahua');
+  const anualidad = edit ? p.anualidad : (auth ? authCurrentYear(a) : new Date().getFullYear());
+  const superficieHa = edit ? (p.superficieHa || '') : (a.superficieAprovecharHa || a.superficieTotalHa || (geom ? round(areaHa(geom), 2) : ''));
+  const field = (name, label, value, attrs) =>
+    '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';
+  const years = (a.anualidades && a.anualidades.length) ? a.anualidades : [{}];
+  const yearRows = years.map(authYearRow).join('');
+  const sourceNote = predioFormCtx.sourceLabel
+    ? '<p class="hint-text" style="margin-top:-6px">Datos leídos de ' + esc(predioFormCtx.sourceLabel) + '. Revisa y corrige lo que haga falta antes de guardar.</p>'
+    : '';
+  const sub = edit
+    ? 'Datos generales, límite del predio y (si existe) la autorización SEMARNAT vinculada.'
+    : 'Datos generales y límite del predio. Si escaneaste o cargaste el oficio, sus campos vienen en esta misma ficha.';
   openSheet(
-    sheetHead(edit ? 'Editar predio' : 'Nuevo predio', 'Datos generales y anualidad de aprovechamiento.') +
+    sheetHead(edit ? 'Editar predio' : 'Nuevo predio', sub) +
     '<form data-form="predio" data-id="' + (edit ? p.id : '') + '">' +
-      '<label class="field"><span>Nombre del predio</span><input name="nombre" value="' + esc(p.nombre) + '" required placeholder="Ej. El Cajón"></label>' +
+      sourceNote +
+      '<div class="form-sub">Datos generales</div>' +
+      '<label class="field"><span>Nombre del predio</span><input name="nombre" value="' + esc(nombre) + '" required placeholder="Ej. El Cajón"></label>' +
       '<div class="field-row">' +
-        '<label class="field"><span>Municipio</span><input name="municipio" value="' + esc(p.municipio) + '" placeholder="Madera"></label>' +
-        '<label class="field"><span>Estado</span><input name="estado" value="' + esc(p.estado) + '"></label>' +
+        '<label class="field"><span>Municipio</span><input name="municipio" value="' + esc(municipio) + '" placeholder="Madera"></label>' +
+        '<label class="field"><span>Estado</span><input name="estado" value="' + esc(estado) + '"></label>' +
       '</div>' +
       '<div class="field-row">' +
-        '<label class="field"><span>Anualidad</span><input name="anualidad" type="number" inputmode="numeric" value="' + p.anualidad + '"></label>' +
-        '<label class="field"><span>Superficie (ha)</span><input name="superficieHa" type="number" step="0.1" inputmode="decimal" value="' + (p.superficieHa || '') + '"></label>' +
+        '<label class="field"><span>Anualidad</span><input name="anualidad" type="number" inputmode="numeric" value="' + anualidad + '"></label>' +
+        '<label class="field"><span>Superficie (ha)</span><input name="superficieHa" type="number" step="0.01" inputmode="decimal" value="' + (superficieHa || '') + '" placeholder="' + (geom ? fmt(areaHa(geom), 2) : '') + '"></label>' +
       '</div>' +
+      '<p class="hint-text">Si dejas la superficie vacía se calcula del límite del predio.</p>' +
+
+      '<div class="form-sub">Límite del predio</div>' +
+      '<div id="predio-limit-box">' + predioLimitStatusHTML() + '</div>' +
+      '<label class="file-drop compact">' +
+        '<input type="file" id="predio-limit-file" accept=".kml,.kmz,.zip,.geojson,.json,.shp,.shx,.dbf,.prj" multiple>' +
+        '<span class="file-ico">' + ICON.upload + '</span>' +
+        '<b>Importar límite (KML, KMZ, SHP o GeoJSON)</b>' +
+        '<small>Para SHP elige .shp + .dbf + .prj o un .zip con el shapefile</small>' +
+      '</label>' +
+      '<div class="row-actions" style="margin-top:8px">' +
+        '<button type="button" class="btn small" id="predio-limit-clear" data-action="predio-limit-clear"' + (geom ? '' : ' hidden') + '>' + ICON.trash + ' Quitar límite</button>' +
+      '</div>' +
+      '<label class="field" style="margin-top:10px"><span>O pega los vértices del límite (lat, lon por línea)</span><textarea name="limiteVertices" rows="3" placeholder="24.9180, -105.8020&#10;24.9180, -105.7980&#10;24.9220, -105.7980"></textarea></label>' +
+      '<p class="hint-text">El polígono importado o el del oficio se guarda como límite del predio y se muestra en el mapa. Si pegas vértices, se usan en lugar del límite actual.</p>' +
+
+      '<div class="form-sub">Oficio SEMARNAT (opcional)</div>' +
+      '<p class="hint-text" style="margin-top:-4px">Estos campos se llenan solos al leer el QR, el PDF o el texto del oficio; también puedes capturarlos a mano. Si los dejas vacíos solo se guarda el predio.</p>' +
+      '<div class="field-row">' +
+        field('oficio', 'Oficio', a.oficio) +
+        field('bitacora', 'Bitácora', a.bitacora) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('fecha', 'Fecha del oficio', a.fecha, 'type="date"') +
+        field('vigencia', 'Vigencia al', a.vigencia, 'type="date"') +
+      '</div>' +
+      '<label class="field"><span>Titular</span><input name="titular" value="' + esc(a.titular) + '" placeholder="Titular o representante"></label>' +
+
+      '<div class="form-sub">Superficies y volumen</div>' +
+      '<div class="field-row">' +
+        field('superficieTotalHa', 'Superficie total (ha)', a.superficieTotalHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+        field('superficieForestalHa', 'Superficie forestal (ha)', a.superficieForestalHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+      '</div>' +
+      '<div class="field-row">' +
+        field('superficieAprovecharHa', 'A aprovechar (ha)', a.superficieAprovecharHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+        field('superficieIntervenirHa', 'A intervenir (ha)', a.superficieIntervenirHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+      '</div>' +
+      field('volumenTotalM3', 'Volumen total autorizado (m³)', a.volumenTotalM3 || '', 'type="number" step="0.01" inputmode="decimal"') +
+
+      '<div class="form-sub">Manejo forestal</div>' +
+      '<div class="field-row">' +
+        field('turno', 'Turno (años)', a.turno || '', 'type="number" inputmode="numeric"') +
+        field('cicloCorta', 'Ciclo de corta (años)', a.cicloCorta || '', 'type="number" inputmode="numeric"') +
+      '</div>' +
+      '<div class="field-row">' +
+        field('sistemaSilvicola', 'Sistema silvícola', a.sistemaSilvicola) +
+        field('metodo', 'Método de manejo', a.metodo) +
+      '</div>' +
+      '<label class="field"><span>Responsable técnico</span><input name="responsable" value="' + esc(a.responsable) + '"></label>' +
+      '<div class="field-row">' +
+        field('registroForestal', 'Registro forestal', a.registroForestal) +
+        field('codigoIdentificacion', 'Código de identificación', a.codigoIdentificacion) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('martillo', 'Marqueo / martillo', a.martillo) +
+        field('monograma', 'Monograma', a.monograma) +
+      '</div>' +
+      '<div class="field-row">' +
+        field('datum', 'Datum', a.datum || 'WGS84') +
+        field('zonaUtm', 'Zona UTM', a.zonaUtm || 13, 'type="number" min="1" max="60" inputmode="numeric"') +
+      '</div>' +
+      '<p class="hint-text">Los vértices del oficio se interpretan como UTM (metros) en la zona indicada y se convierten a WGS84 para el mapa y el KML.</p>' +
+
+      '<div class="form-sub">Especies y normas</div>' +
+      '<label class="field"><span>Especies (separadas por coma)</span><textarea name="especies" rows="2">' + esc((a.especies || []).join(', ')) + '</textarea></label>' +
+      '<label class="field"><span>Normas (separadas por coma)</span><textarea name="normas" rows="2">' + esc((a.normas || []).join(', ')) + '</textarea></label>' +
+
+      '<div class="form-sub">Volúmenes por anualidad</div>' +
+      '<div id="predio-years">' + yearRows + '</div>' +
+      '<button type="button" class="btn small" data-action="predio-add-year">' + ICON.plus + ' Agregar anualidad</button>' +
+      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad).</p>' +
+
+      '<div class="form-sub">Observaciones</div>' +
+      '<label class="field"><span>Notas internas</span><textarea name="observaciones" rows="3" placeholder="Condicionantes, aclaraciones o datos por verificar">' + esc(a.observaciones) + '</textarea></label>' +
+      (predioFormCtx.texto ? '<p class="hint-text">Se conservará el texto original del oficio (' + predioFormCtx.texto.length.toLocaleString('es-MX') + ' caracteres).</p>' : '') +
+
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
         '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Crear predio') + '</button>' +
@@ -4465,10 +4765,12 @@ function topbarMapa() {
 
 function viewMapa() {
   const auth = route.authId ? autorizacionById(route.authId) : null;
+  const predioLimit = !auth && route.predioId ? getPredio(route.predioId) : null;
   const legend = auth
     ? '<span><i style="background:#0e7490"></i> Polígono autorizado</span>' +
       '<span><i style="background:#b08d3c"></i> Vértices del oficio</span>'
-    : '<span><i style="background:#2f7d4f"></i> &lt;80 %</span>' +
+    : (predioLimit && predioLimit.geometria ? '<span><i style="background:#1d4ed8"></i> Límite del predio</span>' : '') +
+      '<span><i style="background:#2f7d4f"></i> &lt;80 %</span>' +
       '<span><i style="background:#c98a2e"></i> 80–100 %</span>' +
       '<span><i style="background:#b3261e"></i> &gt;100 %</span>';
   return '<div class="map-shell">' +
@@ -4497,7 +4799,11 @@ function viewMapa() {
 
 function destroyMap() {
   if (mapState && mapState.map) {
-    try { mapState.map.remove(); } catch (e) {}
+    const m = mapState.map;
+    /* Cierra la animación de zoom antes de desmontar el mapa: si el usuario
+       sale durante un zoom animado, Leaflet intenta mover un pane ya eliminado. */
+    try { if (m._animatingZoom) m._onZoomTransitionEnd(); } catch (e) {}
+    try { m.remove(); } catch (e) {}
   }
   mapState = null;
 }
@@ -4522,6 +4828,7 @@ function mountMap() {
     map,
     rodalLayers: new Map(),
     authLayer: null,
+    predioLimitLayer: null,
     baseLayer: null,
     baseId: null,
     gpsMarker: null,
@@ -4537,6 +4844,7 @@ function mountMap() {
   fitMap();
   renderRodalLayers();
   renderAuthLayer();
+  renderPredioLimitLayer();
   renderTreeMarkers();
   restoreGps();
   bindDraw();
@@ -4658,6 +4966,42 @@ function renderAuthLayer() {
   }
 }
 
+/* Límite del predio: se dibuja como trazo continuo azul, distinto del
+   punteado del polígono del oficio, y encuadra el mapa del predio. */
+const PREDIO_LIMIT_COLOR = '#1d4ed8';
+
+function renderPredioLimitLayer() {
+  if (!mapState) return;
+  if (mapState.predioLimitLayer) {
+    try { mapState.map.removeLayer(mapState.predioLimitLayer); } catch (e) {}
+    mapState.predioLimitLayer = null;
+  }
+  if (route.authId) return;
+  const pid = route.predioId || (route.name === 'predio' ? route.id : '');
+  const p = pid ? getPredio(pid) : null;
+  if (!p) return;
+  const geom = validGeometry(p.geometria);
+  if (!geom) return;
+  const layer = L.geoJSON(geom, {
+    style: () => ({ color: PREDIO_LIMIT_COLOR, weight: 3.5, opacity: 0.95, fillColor: PREDIO_LIMIT_COLOR, fillOpacity: 0.06 }),
+    bubblingMouseEvents: false
+  });
+  const ha = areaHa(geom);
+  const src = limiteFuenteLabel(p.limiteFuente || (authForPredio(p) ? 'oficio' : ''));
+  layer.bindTooltip('Límite del predio · ' + fmt(ha, 2) + ' ha', { sticky: true, direction: 'top' });
+  layer.bindPopup(
+    '<div class="map-pop"><div class="pop-kicker">Límite del predio</div>' +
+    '<h3>' + esc(p.nombre) + '</h3>' +
+    '<div class="pop-row"><span>Superficie</span><b>' + fmt(ha, 2) + ' ha</b></div>' +
+    '<div class="pop-row"><span>Fuente</span><b>' + esc(src) + '</b></div>' +
+    (canManageData() ? '<button class="btn primary small block" style="margin-top:10px" data-action="edit-predio" data-id="' + p.id + '">' + ICON.edit + ' Editar límite</button>' : '') +
+    '</div>',
+    { maxWidth: 300, minWidth: 230 }
+  );
+  layer.addTo(mapState.map);
+  mapState.predioLimitLayer = layer;
+}
+
 function fitMap() {
   if (!mapState) return;
   if (route.authId) {
@@ -4675,6 +5019,10 @@ function fitMap() {
   }
   const items = collectRodales(route.predioId);
   const bounds = L.latLngBounds([]);
+  const pFit = route.predioId ? getPredio(route.predioId) : null;
+  if (pFit && pFit.geometria) {
+    for (const ring of geomLatLngs(pFit.geometria)) for (const ll of ring) bounds.extend(ll);
+  }
   for (const { r } of items) {
     for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) bounds.extend(ll);
   }
@@ -4698,6 +5046,9 @@ function fitMap() {
 function mapFitAll() {
   if (!mapState) return;
   const bounds = L.latLngBounds([]);
+  if (mapState.predioLimitLayer) {
+    try { bounds.extend(mapState.predioLimitLayer.getBounds()); } catch (e) {}
+  }
   for (const { layer } of mapState.rodalLayers.values()) {
     try { bounds.extend(layer.getBounds()); } catch (e) {}
   }
@@ -4797,6 +5148,10 @@ function onGps(pos) {
 function onGpsError(err) {
   gps.active = false;
   gps.watchId = null;
+  gps.pos = null;
+  gps.insideId = null;
+  gps.centered = false;
+  removeGpsMarker();
   gps.error = err && err.code === 1
     ? 'Permiso de ubicación denegado. Habilítalo en el navegador.'
     : err && err.code === 3
@@ -4813,6 +5168,15 @@ function updateGpsUi() {
     fab.classList.toggle('on', gps.active);
     fab.setAttribute('aria-label', gps.active ? 'Desactivar GPS' : 'Activar GPS');
   }
+}
+
+function gpsCoordsHTML(lat, lng) {
+  const zone = Math.max(1, Math.min(60, Math.floor((num(lng) + 180) / 6) + 1));
+  const u = latLngToUtm(lat, lng, zone);
+  return '<div class="gps-coords" id="gps-coords">' +
+    '<div><span>Coordenadas geográficas</span><b>' + esc(geoCoordsText(lat, lng)) + '</b></div>' +
+    '<div><span>Coordenadas UTM' + (u ? ' · ' + esc(u.label) + ' · ' + esc(u.hemisphere) : '') + '</span><b>' + esc(utmCoordsText(lat, lng, zone)) + '</b></div>' +
+  '</div>';
 }
 
 function updateGpsCard() {
@@ -4856,6 +5220,7 @@ function updateGpsCard() {
         '<div><b>' + fmt(s.aut, 0) + '</b><span>m³ autorizados</span></div>' +
         '<div><b>' + fmt(s.pct * 100, 1) + '%</b><span>avance</span></div>' +
       '</div>' +
+      gpsCoordsHTML(gps.pos.lat, gps.pos.lng) +
       '<div class="gps-actions">' +
         '<button class="btn small primary" data-action="open-rodal" data-id="' + hit.r.id + '" data-predio="' + hit.p.id + '">Abrir marqueo</button>' +
         '<button class="btn small" data-action="gps-center">Centrar GPS</button>' +
@@ -4873,6 +5238,7 @@ function updateGpsCard() {
     (near
       ? '<div class="gps-sub">A ' + fmt(near.dist, 0) + ' m del rodal ' + esc(near.r.numero) + ' · ' + esc(near.p.nombre) + '</div>'
       : '<div class="gps-sub">Aún no hay rodales georreferenciados. Importa un KML o dibuja un polígono.</div>') +
+    gpsCoordsHTML(gps.pos.lat, gps.pos.lng) +
     '<div class="gps-actions">' +
       (near ? '<button class="btn small" data-action="map-rodal" data-id="' + near.r.id + '" data-predio="' + near.p.id + '">Ver rodal</button>' : '') +
       '<button class="btn small" data-action="gps-center">Centrar GPS</button>' +
@@ -5364,6 +5730,14 @@ function geoImportSheet(predioId) {
     '</select></label>' +
     '<label class="field" id="geo-new-wrap"' + (predioId || !allowNew ? ' hidden' : '') + '><span>Nombre del nuevo predio</span><input id="geo-new-name" placeholder="Ej. El Cajón"></label>' +
     '<p class="hint-text">Si el archivo trae campos como <em>volumen</em>, <em>pino</em>, <em>otras</em> u <em>hojosas</em>, se usan automáticamente. Puedes revisarlos antes de importar.</p>' +
+    '<div class="template-box">' +
+      '<div class="template-info"><b>Plantilla shapefile para rodales</b>' +
+        '<span>ZIP de ejemplo en WGS84 con los campos NUMERO, NOMBRE, SUP_HA, INTENSIDAD y volúmenes autorizados y reales.</span></div>' +
+      '<div class="row-actions">' +
+        '<a class="btn small" href="plantillas/plantilla_rodales_shp.zip" download>' + ICON.upload + ' Descargar plantilla (.zip)</a>' +
+        '<a class="btn small" href="plantillas/LEEME.txt" target="_blank" rel="noopener">' + ICON.doc + ' Léeme</a>' +
+      '</div>' +
+    '</div>' +
     '<div class="sheet-actions">' +
       '<button class="btn" data-action="close-sheet">Cancelar</button>' +
       '<button class="btn primary" data-action="parse-geo" id="geo-parse-btn" disabled>Analizar archivo</button>' +
@@ -6060,7 +6434,7 @@ const DATA_ACTIONS = new Set([
   'open-qr', 'qr-start', 'qr-analyze', 'qr-create', 'qr-fetch-pdf', 'auth-manual',
   'edit-autorizacion', 'delete-autorizacion', 'confirm-delete-autorizacion',
   'link-auth', 'link-auth-now', 'link-auth-predio', 'link-auth-new-predio',
-  'auth-add-year', 'auth-del-year'
+  'auth-add-year', 'auth-del-year', 'predio-add-year', 'predio-limit-clear'
 ]);
 const ADMIN_ACTIONS = new Set([
   'reset-demo', 'confirm-reset', 'import-json'
@@ -6228,13 +6602,30 @@ function onAction(action, el) {
     case 'qr-create': {
       const url = el.dataset.url || '';
       const info = parseAuthUrl(url);
-      authForm(normalizeAutorizacion({
+      openPredioFormFromAuth(normalizeAutorizacion({
         url,
         resolutivoId: el.dataset.resolutivo || info.resolutivoId,
         fechaCarga: el.dataset.fecha || info.fechaCarga,
         origen: 'qr',
         predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : ''
-      }));
+      }), 'QR del oficio');
+      break;
+    }
+    case 'predio-add-year': {
+      const wrap = $('#predio-years');
+      if (wrap) wrap.insertAdjacentHTML('beforeend', authYearRow({}));
+      break;
+    }
+    case 'predio-limit-clear': {
+      if (!predioFormCtx) break;
+      predioFormCtx.geometria = null;
+      predioFormCtx.limiteFuente = '';
+      predioFormCtx.limiteNombre = '';
+      predioFormCtx.quitarLimite = true;
+      const input = $('#predio-limit-file');
+      if (input) input.value = '';
+      updateLimitStatusUI();
+      toast('Límite quitado; guarda el predio para aplicarlo');
       break;
     }
     case 'auth-add-year': {
@@ -6248,8 +6639,8 @@ function onAction(action, el) {
       break;
     }
     case 'auth-manual': {
-      authFormCtx = { predioId: el.dataset.predio || '' };
-      authForm(null);
+      const p = el.dataset.predio ? getPredio(el.dataset.predio) : null;
+      predioForm(p, { origen: 'manual' });
       break;
     }
     case 'open-autorizacion': go({ name: 'autorizacion', id }); break;
@@ -6671,6 +7062,24 @@ function slug(s) {
 }
 
 /* ---------------- formularios ---------------- */
+function readAuthYearRows(form) {
+  return $$('[data-year-row]', form).map((row) => {
+    const g = (n) => {
+      const el = row.querySelector('[name="' + n + '"]');
+      return el ? el.value : '';
+    };
+    return {
+      anualidad: num(g('ay_anualidad')),
+      inicio: String(g('ay_inicio') || '').trim(),
+      fin: String(g('ay_fin') || '').trim(),
+      especie: String(g('ay_especie') || '').trim(),
+      superficieHa: num(g('ay_superficie')),
+      volumenM3: num(g('ay_volumen')),
+      unidad: String(g('ay_unidad') || '').trim() || 'Metros cúbicos v.t.a.'
+    };
+  }).filter((x) => x.anualidad || x.especie || x.volumenM3);
+}
+
 function onSubmit(e) {
   const form = e.target;
   if (!form.matches('form[data-form]')) return;
@@ -6705,26 +7114,142 @@ function onSubmit(e) {
   }
 
   if (type === 'predio') {
-    const payload = {
-      nombre: String(data.get('nombre') || '').trim(),
-      municipio: String(data.get('municipio') || '').trim(),
-      estado: String(data.get('estado') || '').trim(),
-      anualidad: num(data.get('anualidad')),
-      superficieHa: num(data.get('superficieHa'))
+    const ctx = predioFormCtx || {};
+    const nombre = String(data.get('nombre') || '').trim();
+    const municipio = String(data.get('municipio') || '').trim();
+    const estado = String(data.get('estado') || '').trim();
+    const anualidad = num(data.get('anualidad')) || new Date().getFullYear();
+    if (!nombre) { toast('Escribe el nombre del predio'); return; }
+    const list = (v) => String(v || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    const years = readAuthYearRows(form);
+    const oficio = {
+      oficio: String(data.get('oficio') || '').trim(),
+      bitacora: String(data.get('bitacora') || '').trim(),
+      fecha: String(data.get('fecha') || '').trim(),
+      vigencia: String(data.get('vigencia') || '').trim(),
+      titular: String(data.get('titular') || '').trim(),
+      datum: String(data.get('datum') || 'WGS84').trim(),
+      zonaUtm: Math.max(1, Math.min(60, Math.round(num(data.get('zonaUtm'))) || 13)),
+      turno: num(data.get('turno')),
+      cicloCorta: num(data.get('cicloCorta')),
+      sistemaSilvicola: String(data.get('sistemaSilvicola') || '').trim(),
+      metodo: String(data.get('metodo') || '').trim(),
+      superficieTotalHa: num(data.get('superficieTotalHa')),
+      superficieForestalHa: num(data.get('superficieForestalHa')),
+      superficieAprovecharHa: num(data.get('superficieAprovecharHa')),
+      superficieIntervenirHa: num(data.get('superficieIntervenirHa')),
+      volumenTotalM3: num(data.get('volumenTotalM3')),
+      responsable: String(data.get('responsable') || '').trim(),
+      registroForestal: String(data.get('registroForestal') || '').trim(),
+      martillo: String(data.get('martillo') || '').trim(),
+      monograma: String(data.get('monograma') || '').trim(),
+      codigoIdentificacion: String(data.get('codigoIdentificacion') || '').trim(),
+      especies: list(data.get('especies')),
+      normas: list(data.get('normas')),
+      observaciones: String(data.get('observaciones') || '').trim(),
+      anualidades: years
     };
-    if (!payload.nombre) { toast('Escribe el nombre del predio'); return; }
-    if (id) {
-      const p = getPredio(id);
-      Object.assign(p, payload);
-      toast('Predio actualizado');
-    } else {
-      const p = { id: uid(), ...payload, rodales: [] };
-      db.predios.unshift(p);
-      toast('Predio creado');
-      save(); closeSheet(); render();
-      go({ name: 'predio', id: p.id });
-      return;
+    const oficioHasData = Object.keys(oficio).some((k) => {
+      if (k === 'datum' || k === 'zonaUtm') return false;
+      if (k === 'anualidades') return oficio.anualidades.length > 0;
+      if (k === 'especies' || k === 'normas') return oficio[k].length > 0;
+      if (typeof oficio[k] === 'number') return oficio[k] > 0;
+      return String(oficio[k] || '').trim() !== '';
+    });
+    const hasAuth = !!(ctx.originalAuth || ctx.origen === 'qr' || ctx.origen === 'pdf' ||
+      ctx.resolutivoId || ctx.url || ctx.texto || oficioHasData);
+
+    /* Límite: archivo importado → vértices pegados → polígono del oficio → existente. */
+    let geom = ctx.quitarLimite ? null : (validGeometry(ctx.geometria) || null);
+    let limitSource = geom ? (ctx.limiteFuente || '') : '';
+    const pasted = String(data.get('limiteVertices') || '').trim();
+    if (!ctx.quitarLimite && pasted) {
+      const pg = verticesTextToGeometry(pasted);
+      if (!pg) { toast('Revisa los vértices: usa un renglón por vértice con lat, lon'); return; }
+      geom = pg;
+      limitSource = 'manual';
     }
+
+    const existingPredio = id ? getPredio(id) : null;
+    if (id && !existingPredio) { toast('Predio no encontrado'); return; }
+
+    /* Autorización: solo se crea/actualiza si hay datos del oficio. */
+    let authRec = null;
+    if (hasAuth) {
+      const orig = ctx.originalAuth || null;
+      const baseRec = orig ? autorizacionById(orig.id) : null;
+      const payload = {
+        ...(baseRec || {}),
+        ...oficio,
+        predio: nombre,
+        municipio,
+        estado,
+        resolutivoId: ctx.resolutivoId || (orig && orig.resolutivoId) || (baseRec && baseRec.resolutivoId) || '',
+        url: ctx.url || (orig && orig.url) || (baseRec && baseRec.url) || '',
+        fechaCarga: ctx.fechaCarga || (orig && orig.fechaCarga) || (baseRec && baseRec.fechaCarga) || '',
+        origen: ctx.origen || (orig && orig.origen) || (baseRec && baseRec.origen) || 'manual',
+        texto: ctx.texto || (orig && orig.texto) || (baseRec && baseRec.texto) || '',
+        folio: (baseRec && baseRec.folio) || (orig && orig.folio) || '',
+        areasProteccion: (baseRec && baseRec.areasProteccion) || (orig && orig.areasProteccion) || {},
+        vertices: (orig && orig.vertices && orig.vertices.length ? orig.vertices : (baseRec && baseRec.vertices) || [])
+      };
+      if (baseRec) { payload.id = baseRec.id; payload.creado = baseRec.creado; }
+      else if (orig) { payload.id = orig.id; payload.creado = orig.creado; }
+      authRec = normalizeAutorizacion(payload);
+      if (!baseRec) {
+        const dup = autorizacionById(authRec.id);
+        if (dup) { authRec.id = dup.id; authRec.creado = dup.creado; }
+      }
+    }
+
+    if (!geom && !ctx.quitarLimite && authRec) {
+      const ag = authGeometry(authRec);
+      if (ag) { geom = ag; limitSource = 'oficio'; }
+    }
+
+    let p;
+    if (existingPredio) {
+      p = existingPredio;
+    } else {
+      p = { id: uid(), rodales: [] };
+      db.predios.unshift(p);
+    }
+    p.nombre = nombre;
+    p.municipio = municipio;
+    p.estado = estado;
+    p.anualidad = anualidad;
+
+    if (authRec) {
+      authRec.predioId = p.id;
+      if (p.autorizacionId && p.autorizacionId !== authRec.id) {
+        const old = autorizacionById(p.autorizacionId);
+        if (old && old.predioId === p.id) old.predioId = '';
+      }
+      for (const other of db.predios) {
+        if (other.id !== p.id && other.autorizacionId === authRec.id) other.autorizacionId = '';
+      }
+      const idx = (db.autorizaciones || []).findIndex((x) => x.id === authRec.id);
+      if (idx >= 0) db.autorizaciones[idx] = authRec;
+      else { db.autorizaciones = db.autorizaciones || []; db.autorizaciones.unshift(authRec); }
+      p.autorizacionId = authRec.id;
+    }
+    p.geometria = geom || null;
+    p.limiteFuente = geom ? (limitSource || 'archivo') : '';
+    let sup = num(data.get('superficieHa'));
+    if (!sup && geom) sup = round(areaHa(geom), 2);
+    if (!sup && authRec) sup = num(authRec.superficieAprovecharHa) || num(authRec.superficieTotalHa);
+    p.superficieHa = round(sup, 2) || 0;
+
+    predioFormCtx = null;
+    save(); closeSheet();
+    if (existingPredio) {
+      toast('Predio actualizado' + (authRec ? ' con autorización' : ''));
+      render();
+    } else {
+      toast('Predio creado' + (authRec ? ' con autorización' : ''));
+      go({ name: 'predio', id: p.id });
+    }
+    return;
   }
 
   if (type === 'rodal') {
@@ -6795,21 +7320,7 @@ function onSubmit(e) {
   if (type === 'autorizacion') {
     const ctx = authFormCtx || {};
     const original = ctx.original || (id ? autorizacionById(id) : null);
-    const years = $$('[data-year-row]', form).map((row) => {
-      const g = (n) => {
-        const el = row.querySelector('[name="' + n + '"]');
-        return el ? el.value : '';
-      };
-      return {
-        anualidad: num(g('ay_anualidad')),
-        inicio: String(g('ay_inicio') || '').trim(),
-        fin: String(g('ay_fin') || '').trim(),
-        especie: String(g('ay_especie') || '').trim(),
-        superficieHa: num(g('ay_superficie')),
-        volumenM3: num(g('ay_volumen')),
-        unidad: String(g('ay_unidad') || '').trim() || 'Metros cúbicos v.t.a.'
-      };
-    }).filter((x) => x.anualidad || x.especie || x.volumenM3);
+    const years = readAuthYearRows(form);
 
     const list = (v) => String(v || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     const payload = {
@@ -6868,6 +7379,11 @@ function onSubmit(e) {
     const idx = (db.autorizaciones || []).findIndex((x) => x.id === rec.id);
     if (idx >= 0) db.autorizaciones[idx] = rec;
     else db.autorizaciones.unshift(rec);
+    const linked = rec.predioId ? getPredio(rec.predioId) : null;
+    if (linked && (!linked.geometria || linked.limiteFuente === 'oficio')) {
+      const ag = authGeometry(rec);
+      if (ag) { linked.geometria = ag; linked.limiteFuente = 'oficio'; }
+    }
     save(); closeSheet();
     if (creandoPredio && rec.predioId) {
       toast('Predio creado y autorización guardada');
@@ -6963,6 +7479,11 @@ document.addEventListener('change', (e) => {
   if (t.id === 'qr-pdf') {
     const f = t.files && t.files[0];
     if (f) qrFromPdf(f);
+    return;
+  }
+
+  if (t.id === 'predio-limit-file') {
+    if (t.files && t.files.length) importPredioLimitFiles(t.files);
     return;
   }
 
