@@ -13,6 +13,10 @@ const LS_KEY = 'rodal.marqueo.v1';
 const CLOUD_KEY = 'rodal.cloud.v1';
 const CLOUD_BASE_KEY = 'rodal.cloudbase.v1';
 const DEVICE_KEY = 'rodal.device.v1';
+const ACCESS_KEY = 'rodal.acceso.v1';
+const ACCESS_SESSION_KEY = 'rodal.sesion.v1';
+const ACCESS_SEEN_KEY = 'rodal.acceso.primero';
+const DEFAULT_ACCESS = { usuario: 'admin', clave: 'marqueo1' };
 
 const GRUPOS_BASE = [
   { id: 'pino',   nombre: 'Pino',         coef: 0.50, color: '#2f7d4f' },
@@ -4095,9 +4099,11 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.7</strong></div>' +
+      '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.8</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
+      '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
     '</div>' +
 
     '<div class="card credit" style="margin-top:20px">' +
@@ -6080,6 +6086,7 @@ function onAction(action, el) {
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
     case 'nav-usuarios': go({ name: 'usuarios' }); break;
+    case 'logout-local': logoutLocal(); break;
     case 'refresh-team': refreshCloudTeam(true); toast('Actualizando equipo…'); break;
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'open-rodal': go({ name: 'rodal', predioId: el.dataset.predio, id }); break;
@@ -7161,17 +7168,129 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('online', ensureSW);
 }
 
-/* ---------------- inicio ---------------- */
-ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
-render();
-renderNetStatus();
-probeInternet();
-refreshInstall();
-loadCloudDefaults();
-if (cloudSignedIn() && navigator.onLine) {
-  setTimeout(() => { if (cloudSignedIn() && navigator.onLine) runCloudSync({}); }, 900);
+/* ---------------- acceso local ---------------- */
+let appStarted = false;
+
+function getAccess() {
+  try {
+    const a = JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null');
+    if (a && a.usuario && a.clave) return a;
+  } catch (e) {}
+  return { ...DEFAULT_ACCESS };
 }
-setTimeout(() => { seedBundledTiles(); }, 1200);
+
+function accessSession() {
+  try { return sessionStorage.getItem(ACCESS_SESSION_KEY) || ''; } catch (e) { return ''; }
+}
+
+function accessGranted() {
+  const ses = accessSession();
+  return !!ses && ses === getAccess().usuario;
+}
+
+function setLoginError(message) {
+  const err = $('#login-error');
+  if (!err) return;
+  err.textContent = message || '';
+  err.hidden = !message;
+}
+
+function showLoginScreen(message) {
+  const app = document.querySelector('.app');
+  const gate = $('#login-screen');
+  if (app) app.hidden = true;
+  if (gate) gate.hidden = false;
+  const hint = $('#login-hint');
+  if (hint) {
+    let seen = false;
+    try { seen = localStorage.getItem(ACCESS_SEEN_KEY) === '1'; } catch (e) {}
+    hint.hidden = seen;
+  }
+  const pass = $('#login-pass');
+  if (pass) pass.value = '';
+  setLoginError(message || '');
+  const focusEl = ($('#login-user') && !$('#login-user').value) ? $('#login-user') : (pass || $('#login-user'));
+  if (focusEl) setTimeout(() => { try { focusEl.focus(); } catch (e) {} }, 60);
+}
+
+function hideLoginScreen() {
+  const app = document.querySelector('.app');
+  const gate = $('#login-screen');
+  if (gate) gate.hidden = true;
+  if (app) app.hidden = false;
+}
+
+function attemptLogin(user, pass) {
+  const a = getAccess();
+  if (String(user || '').trim() === a.usuario && String(pass || '') === a.clave) {
+    try {
+      sessionStorage.setItem(ACCESS_SESSION_KEY, a.usuario);
+      localStorage.setItem(ACCESS_SEEN_KEY, '1');
+    } catch (e) {}
+    return true;
+  }
+  return false;
+}
+
+function logoutLocal() {
+  try { sessionStorage.removeItem(ACCESS_SESSION_KEY); } catch (e) {}
+  if (sheetOpen) closeSheet();
+  const user = $('#login-user');
+  if (user) user.value = '';
+  showLoginScreen('');
+  try { window.scrollTo(0, 0); } catch (e) {}
+}
+
+function startApp() {
+  if (appStarted) return;
+  appStarted = true;
+  ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
+  render();
+  renderNetStatus();
+  probeInternet();
+  refreshInstall();
+  loadCloudDefaults();
+  if (cloudSignedIn() && navigator.onLine) {
+    setTimeout(() => { if (cloudSignedIn() && navigator.onLine) runCloudSync({}); }, 900);
+  }
+  setTimeout(() => { seedBundledTiles(); }, 1200);
+}
+
+function initAccess() {
+  const form = $('#login-form');
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = ($('#login-user') || {}).value || '';
+      const pass = ($('#login-pass') || {}).value || '';
+      if (!String(user).trim() || !String(pass)) {
+        setLoginError('Escribe usuario y contraseña.');
+        return;
+      }
+      if (!attemptLogin(user, pass)) {
+        setLoginError('Usuario o contraseña incorrectos.');
+        const p = $('#login-pass');
+        if (p) { p.value = ''; try { p.focus(); } catch (err) {} }
+        return;
+      }
+      hideLoginScreen();
+      startApp();
+    });
+    const u = $('#login-user');
+    if (u) {
+      u.addEventListener('input', () => { if (!$('#login-error').hidden) setLoginError(''); });
+    }
+  }
+  if (accessGranted()) {
+    hideLoginScreen();
+    startApp();
+  } else {
+    showLoginScreen('');
+  }
+}
+
+/* ---------------- inicio ---------------- */
+initAccess();
 
 /* API mínima para pruebas de campo y diagnóstico (no altera datos). */
 window.Rodal = {

@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.10 · 17 de diciembre de 2026  
+**Versión del documento:** 1.11 · 17 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -430,6 +430,10 @@ Buenas prácticas:
 
 ## 11. Seguridad, privacidad y respaldo
 
+- Antes de entrar, la app exige un **acceso local** por usuario y contraseña (primer
+  acceso: `admin` / `marqueo1`). La sesión se guarda por pestaña/app y se cierra desde
+  **Ajustes → Aplicación → Cerrar sesión**. Es una compuerta local al dispositivo; la
+  seguridad de la nube la siguen dando Supabase Auth, el RLS y las RPC.
 - Los datos permanecen en el dispositivo salvo que se configure Supabase.
 - El QR y el PDF se procesan localmente; no se envían a terceros.
 - El respaldo JSON permite reconstruir el estado completo.
@@ -554,6 +558,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.11 | 17 dic 2026 | Pantalla de ingreso por usuario antes de entrar a la app; primer acceso `admin` / `marqueo1`, sesión local y cierre de sesión en Ajustes; versión 2.8 |
 | 1.10 | 17 dic 2026 | Panel de control de usuarios con 3 niveles (Admin, Responsable Técnico, Auxiliar de campo), permisos por rol en interfaz y servidor, y esquema `rodal_miembros` ampliado; versión 2.7 |
 | 1.9 | 17 dic 2026 | La app detecta la Edge Function desplegada como `index` o `descargar-resolutivo` y reintenta con el nombre correcto; versión 2.6 |
 | 1.7 | 16 dic 2026 | Puerto 8080 permitido para resolutivos de `sngf.semarnat.gob.mx` y mensaje de error más preciso |

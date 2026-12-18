@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 17 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 2.7 · formato de datos v5)  
+**Aplicación:** `forestal-pwa/` (versión 2.8 · formato de datos v5)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -59,6 +59,9 @@
 > La nube usa una revisión por espacio y una mezcla de tres vías: los cambios distintos se
 > combinan y solo se pregunta cuando dos personas cambian el mismo dato. Las tablas son de
 > solo lectura vía RLS y la escritura pasa por RPC que validan rol y revisión.
+>
+> **Acceso local:** al abrir la app por primera vez se pide usuario **`admin`** y contraseña
+> **`marqueo1`**. La sesión se cierra desde **Ajustes → Aplicación → Cerrar sesión**.
 
 El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTACION.md`.
 

@@ -18,7 +18,25 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app">
+  <div class="login-screen" id="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="login-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 6.2 11h11.6L12 2.8Z"/><path d="M12 8.6 7.6 15h8.8L12 8.6Z"/><path d="M12 15v6.2"/><path d="M8.4 21.2h7.2"/></svg></span>
+        <div><strong>Sistema de Marqueo Forestal</strong><span>Acceso local · sin conexión</span></div>
+      </div>
+      <h1>Ingresa a la app</h1>
+      <p class="login-lead">Escribe tu usuario y contraseña para continuar.</p>
+      <form id="login-form" novalidate>
+        <label class="field"><span>Usuario</span><input id="login-user" name="user" type="text" autocapitalize="none" autocomplete="username" placeholder="admin" required></label>
+        <label class="field"><span>Contraseña</span><input id="login-pass" name="pass" type="password" autocomplete="current-password" placeholder="••••••••" required></label>
+        <p class="login-error" id="login-error" role="alert" hidden></p>
+        <button type="submit" class="btn primary block">Entrar</button>
+      </form>
+      <p class="login-hint" id="login-hint">Primer acceso: usuario <strong>admin</strong> · contraseña <strong>marqueo1</strong></p>
+    </div>
+  </div>
+
+  <div class="app" hidden>
     <header class="topbar" id="topbar"></header>
     <main class="view" id="view" tabindex="-1"></main>
     <nav class="tabbar" id="tabbar" aria-label="Navegación principal"></nav>

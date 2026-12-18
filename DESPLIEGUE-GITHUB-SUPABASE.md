@@ -608,7 +608,9 @@ Haz esta lista después del despliegue:
 
 ### D.1 GitHub Pages
 
-- [ ] La URL `https://unecofaez.github.io/Simafor/` abre la app.
+- [ ] La URL `https://unecofaez.github.io/Simafor/` abre la pantalla de ingreso.
+- [ ] El primer acceso entra con usuario `admin` y contraseña `marqueo1`.
+- [ ] **Ajustes → Cerrar sesión** regresa a la pantalla de ingreso.
 - [ ] El candado HTTPS está presente.
 - [ ] “Instalar app” funciona y abre a pantalla completa.
 - [ ] Recargar con `Ctrl+F5` no rompe nada.

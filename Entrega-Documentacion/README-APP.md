@@ -38,10 +38,17 @@ sin certificado el navegador no entrega la ubicación.
 
 En el navegador: menú → **Instalar app**. Queda a pantalla completa y funciona sin señal.
 
+Antes de entrar, la app pide **usuario y contraseña** en una pantalla de acceso local.
+El primer acceso es con **usuario `admin`** y **contraseña `marqueo1`**. La sesión se
+mantiene mientras la pestaña o app instalada siga abierta; en **Ajustes → Aplicación**
+está el botón **Cerrar sesión**. La verificación es local al dispositivo (no sustituye
+la autenticación de Supabase).
+
 ## Flujo implementado
 
 | Etapa | Dónde | Qué hace |
 |---|---|---|
+| Acceso | Pantalla de ingreso | Usuario `admin` · contraseña `marqueo1` en el primer acceso; bloquea la app hasta autenticar |
 | Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos opciones: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual** (nombre, municipio, estado, anualidad, superficie) |
 | Rodal | Predio → + | Número, anualidad, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |

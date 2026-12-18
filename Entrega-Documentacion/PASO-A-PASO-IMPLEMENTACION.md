@@ -90,11 +90,14 @@ http://127.0.0.1:8123
 
 ### Lista de comprobación local
 
-- [ ] La app abre y muestra “Rodal · Marqueo forestal”.
+- [ ] La app abre en la pantalla de ingreso y no deja entrar sin usuario y contraseña.
+- [ ] El primer acceso entra con usuario `admin` y contraseña `marqueo1`.
+- [ ] Una contraseña incorrecta muestra “Usuario o contraseña incorrectos”.
+- [ ] Tras entrar se ve “Rodal · Marqueo forestal”; **Ajustes → Cerrar sesión** regresa al ingreso.
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v38` aparece en DevTools → Application → Cache Storage.
+- [ ] El service worker queda registrado y la caché `rodal-v46` aparece en DevTools → Application → Cache Storage.
 
 ---
 

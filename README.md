@@ -16,7 +16,7 @@ cd "C:\TVH1\2026\Proyectos\17OpenCodeIA\1AppMarqueo\forestal-pwa"
 python -m http.server 8123 --bind 127.0.0.1
 ```
 
-Abre <http://127.0.0.1:8123>.
+Abre <http://127.0.0.1:8123>. Primer acceso: usuario **`admin`** y contraseña **`marqueo1`**.
 
 Para publicar con HTTPS y configurar Supabase sigue
 [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
