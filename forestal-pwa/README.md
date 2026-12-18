@@ -148,7 +148,9 @@ En **Inicio → botón + → “Desde oficio SEMARNAT”** (también disponible 
 El servidor de resolutivos de SEMARNAT no envía CORS, por eso la descarga directa desde el
 navegador no es posible y pasa por la Edge Function de Supabase
 (`supabase/functions/descargar-resolutivo/index.ts`, ver
-`../DESPLIEGUE-GITHUB-SUPABASE.md`, sección B.6.1). Sin internet el flujo manual sigue
+`../DESPLIEGUE-GITHUB-SUPABASE.md`, sección B.6.1). La app reconoce la función tanto con
+el nombre `descargar-resolutivo` como con el nombre por omisión del editor (`index`).
+Sin internet el flujo manual sigue
 igual: leer el QR → abrir/descargar el oficio → cargarlo en la pestaña **PDF**. Luego la
 app reconoce:
 

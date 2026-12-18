@@ -328,7 +328,9 @@ importarlo sin salir, el repositorio incluye la Edge Function
 
 - La app envía la liga del QR a
   `https://<proyecto>.supabase.co/functions/v1/descargar-resolutivo?url=...` usando la
-  sesión del usuario.
+  sesión del usuario. Si la función se desplegó con el nombre por omisión del editor
+  (`index`), la app la detecta y reintenta con
+  `https://<proyecto>.supabase.co/functions/v1/index?url=...` sin intervención del usuario.
 - La función valida que la liga sea `http`/`https` de `semarnat.gob.mx` o sus
   subdominios (`*.semarnat.gob.mx`), incluido `sngf.semarnat.gob.mx:8080`,
   sigue redirecciones oficiales (máximo 4), descarga el PDF (máximo 20 MB), comprueba
@@ -344,7 +346,8 @@ importarlo sin salir, el repositorio incluye la Edge Function
 **Desplegar (una sola vez, desde el navegador)**
 
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**.
-2. Nombre exacto: `descargar-resolutivo` (sin acentos, sin mayúsculas).
+2. Nombre recomendado: `descargar-resolutivo` (sin acentos, sin mayúsculas). La app
+   también funciona si la función queda como `index` (nombre por omisión del editor).
 3. Deja **Verify JWT** activado (valor por defecto).
 4. Borra el código de ejemplo y pega completo
    `supabase/functions/descargar-resolutivo/index.ts`.
@@ -367,8 +370,9 @@ Requiere `supabase login` y el proyecto vinculado. No es obligatorio para usar l
 4. También puedes pegar la liga en **PDF → Liga del PDF** y pulsar **Descargar e
    importar**.
 5. Si el oficio es un escaneo sin texto, usa la pestaña **Texto**.
-6. Si aparece *Falta desplegar la función descargar-resolutivo*, revisa el nombre y que
-   esté en el mismo proyecto de Supabase configurado en **Ajustes → Nube**.
+6. Si aparece *Falta desplegar la función descargar-resolutivo*, revisa el nombre
+   (`descargar-resolutivo` o `index`) y que esté en el mismo proyecto de Supabase
+   configurado en **Ajustes → Nube**.
 
 ### B.7 Configuración opcional para todos los dispositivos
 
@@ -471,7 +475,7 @@ Revisa en este orden:
 | `SIN_ACCESO` | Tu usuario no es miembro activo de ese espacio | Pide al administrador que te agregue en **Equipo** (o revisa `rodal_miembros`). |
 | `SIN_PERMISO` | Tu rol es **Campo** y la operación es de administrador | Cambia de rol desde una cuenta administradora, o pide que lo hagan. |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | Pulsa **Sincronizar ahora**: la app baja, mezcla y reintenta sola. Si aparece la hoja de conflictos, elige versión. |
-| `Falta desplegar la función descargar-resolutivo` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre exacto (sección B.6.1) en el mismo proyecto de la URL de Ajustes. |
+| `Falta desplegar la función descargar-resolutivo` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre `descargar-resolutivo` o `index` (sección B.6.1) en el mismo proyecto de la URL de Ajustes. |
 | La descarga directa del PDF pide iniciar sesión | No hay sesión de Supabase o expiró | Inicia sesión en **Ajustes → Nube**; también puedes abrir la liga y cargar el PDF manualmente en la pestaña **PDF**. |
 | `La liga no es de un dominio oficial` | La URL del QR no pertenece a `semarnat.gob.mx` o usa otro puerto | Usa el enlace oficial; `sngf.semarnat.gob.mx:8080` ya está permitido. Si la liga es de otro dominio, descarga el PDF y cárgalo manualmente. |
 | El PDF descargado no llena la ficha | El oficio es un escaneo sin capa de texto | Usa la pestaña **Texto** y pega el contenido del oficio. |

@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.8 · 16 de diciembre de 2026  
+**Versión del documento:** 1.9 · 17 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -552,7 +552,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
-| 1.8 | 16 dic 2026 | Portada solo con listado de predios; botón + abre alta desde oficio SEMARNAT o captura manual y crea el predio vinculado |
+| 1.9 | 17 dic 2026 | La app detecta la Edge Function desplegada como `index` o `descargar-resolutivo` y reintenta con el nombre correcto; versión 2.6 |\n| 1.8 | 16 dic 2026 | Portada solo con listado de predios; botón + abre alta desde oficio SEMARNAT o captura manual y crea el predio vinculado |
 | 1.7 | 16 dic 2026 | Puerto 8080 permitido para resolutivos de `sngf.semarnat.gob.mx` y mensaje de error más preciso |
 | 1.6 | 16 dic 2026 | Indicador real de conexión en el encabezado de inicio (En línea / Sin conexión) con eventos del navegador y comprobación de red |
 | 1.5 | 16 dic 2026 | Descarga directa del PDF del QR con Edge Function `descargar-resolutivo`, campo de liga en la pestaña PDF y avisos de respaldo |

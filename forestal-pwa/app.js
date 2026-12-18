@@ -1145,37 +1145,54 @@ function resolutivoErrorText(e) {
   return 'No se pudo descargar el PDF. Abre la liga y descárgalo manualmente.';
 }
 
+/* La función puede desplegarse como "descargar-resolutivo" o con el nombre
+ * por omisión del editor ("index"). Se prueba la que respondió la última vez. */
+const RESOLUTIVO_FUNCTIONS = ['descargar-resolutivo', 'index'];
+let resolutivoFunctionName = '';
+
 async function cloudFetchResolutivo(url, retried) {
   if (!cloudReady()) throw Object.assign(new Error('SIN_NUBE'), { code: 'SIN_NUBE' });
   if (!cloudSignedIn()) throw Object.assign(new Error('SIN_SESION'), { code: 'SIN_SESION' });
-  const endpoint = cloudCfg.url + '/functions/v1/descargar-resolutivo?url=' + encodeURIComponent(url);
-  const res = await fetch(endpoint, {
-    method: 'GET',
-    headers: { apikey: cloudCfg.key, Authorization: 'Bearer ' + cloudCfg.token }
-  });
-  if (res.status === 401 && !retried && cloudCfg.refresh) {
-    if (await cloudRefresh()) return cloudFetchResolutivo(url, true);
+  const names = resolutivoFunctionName ? [resolutivoFunctionName] : RESOLUTIVO_FUNCTIONS;
+  let lastError = null;
+  for (let i = 0; i < names.length; i++) {
+    const endpoint = cloudCfg.url + '/functions/v1/' + names[i] + '?url=' + encodeURIComponent(url);
+    const res = await fetch(endpoint, {
+      method: 'GET',
+      headers: { apikey: cloudCfg.key, Authorization: 'Bearer ' + cloudCfg.token }
+    });
+    if (res.status === 401 && !retried && cloudCfg.refresh) {
+      if (await cloudRefresh()) return cloudFetchResolutivo(url, true);
+    }
+    if (!res.ok) {
+      let code = '';
+      let message = '';
+      try {
+        const j = await res.json();
+        if (j && typeof j === 'object') { code = String(j.error || ''); message = String(j.message || ''); }
+      } catch (e) {}
+      /* 404 sin error propio = la función no existe con ese nombre. */
+      const missingFunction = !code && res.status === 404;
+      if (missingFunction && i < names.length - 1) {
+        lastError = Object.assign(new Error('FUNCION_NO_DESPLIEGUE'), { code: 'FUNCION_NO_DESPLIEGUE', status: 404 });
+        continue;
+      }
+      if (missingFunction) code = 'FUNCION_NO_DESPLIEGUE';
+      if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
+      const err = new Error(code || message || ('HTTP ' + res.status));
+      err.code = code;
+      err.status = res.status;
+      throw err;
+    }
+    const blob = await res.blob();
+    if (blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
+    const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+    const magic = String.fromCharCode.apply(null, head);
+    if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
+    resolutivoFunctionName = names[i];
+    return blob;
   }
-  if (!res.ok) {
-    let code = '';
-    let message = '';
-    try {
-      const j = await res.json();
-      if (j && typeof j === 'object') { code = String(j.error || ''); message = String(j.message || ''); }
-    } catch (e) {}
-    if (!code && res.status === 404) code = 'FUNCION_NO_DESPLIEGUE';
-    if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
-    const err = new Error(code || message || ('HTTP ' + res.status));
-    err.code = code;
-    err.status = res.status;
-    throw err;
-  }
-  const blob = await res.blob();
-  if (blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
-  const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
-  const magic = String.fromCharCode.apply(null, head);
-  if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
-  return blob;
+  throw lastError || Object.assign(new Error('FUNCION_NO_DESPLIEGUE'), { code: 'FUNCION_NO_DESPLIEGUE', status: 404 });
 }
 
 async function qrFromUrl(url) {
@@ -3984,7 +4001,7 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.5</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.6</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
     '</div>' +
