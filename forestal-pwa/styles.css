@@ -1681,8 +1681,32 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
   white-space: nowrap;
 }
 .role-badge.admin { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent-strong); }
+.role-badge.tecnico { background: color-mix(in srgb, #3a7ca5 18%, var(--surface)); color: #235878; }
 .role-badge.campo { background: color-mix(in srgb, var(--gold) 16%, var(--surface)); color: #7a5a12; }
+:root[data-theme="dark"] .role-badge.tecnico { color: #8bc4e6; }
 :root[data-theme="dark"] .role-badge.campo { color: var(--gold); }
+
+.role-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+.role-stat {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--surface-2); min-width: 0; text-align: center;
+}
+.role-stat b { font-size: 1.05rem; line-height: 1.1; }
+.role-stat span { font-size: .62rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; font-weight: 700; line-height: 1.2; }
+.role-stat.admin b { color: var(--accent-strong); }
+.role-stat.tecnico b { color: #235878; }
+.role-stat.campo b { color: #7a5a12; }
+:root[data-theme="dark"] .role-stat.tecnico b { color: #8bc4e6; }
+:root[data-theme="dark"] .role-stat.campo b { color: var(--gold); }
+.perm-card { padding: 4px 10px; overflow-x: auto; }
+.perm-table { width: 100%; border-collapse: collapse; font-size: .74rem; }
+.perm-table th, .perm-table td { padding: 8px 5px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.perm-table tr:last-child td { border-bottom: 0; }
+.perm-table th:first-child, .perm-table td:first-child { text-align: left; line-height: 1.35; }
+.perm-table th { color: var(--muted); font-size: .66rem; text-transform: uppercase; letter-spacing: .03em; }
+.perm-yes { color: var(--accent); font-weight: 800; font-size: .9rem; }
+.perm-no { color: var(--muted); opacity: .6; }
 .role-field { min-height: 46px; display: flex; align-items: center; }
 
 .notice-card {
@@ -1783,6 +1807,8 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
   .conflict-row { align-items: stretch; flex-direction: column; }
   .conflict-row select { width: 100%; }
   .member-actions { width: 100%; }
+  .role-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .perm-table { font-size: .7rem; }
 }
 
 

@@ -211,9 +211,11 @@ espacio compartido en Supabase:
 - **Sincronizar ahora** publica tus cambios y trae los de los demás. **Sincronización
   automática** (activada por defecto): guarda unos segundos después de cada cambio y
   sincroniza al recuperar internet.
-- **Roles por espacio:** el propietario y los administradores editan predios,
-  autorizaciones, configuración y equipo; el rol **Campo** marca árboles, rodales,
-  marqueos, fauna, mapas y reportes. Se administra en **Ajustes → Equipo** por correo.
+- **Roles por espacio (3 niveles):** panel **Ajustes → Panel de control de usuarios**.
+  - **Admin** (`admin`): control total; además administra usuarios y equipo.
+  - **Responsable Técnico** (`tecnico`): predios, autorizaciones, configuración, importación de geometrías y todo lo de campo; no administra usuarios ni reemplaza la nube.
+  - **Auxiliar de campo** (`campo`): marca árboles, rodales existentes, marqueos, fauna, mapas y reportes.
+  Los miembros se agregan por correo y se guardan en `rodal_miembros`.
 - **Colaboración segura:** la copia remota lleva una revisión; si otro usuario publicó
   antes, el servidor responde `CONFLICTO_REVISION` y no escribe. La app baja, mezcla en
   tres vías (base, local, nube) y reintenta. Dos personas pueden marcar rodales distintos

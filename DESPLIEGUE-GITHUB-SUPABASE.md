@@ -149,7 +149,7 @@ El script crea y protege:
 | Objeto | Función |
 |---|---|
 | `rodal_snapshots` | Copia exacta del estado por espacio, con `revision` y autor de la última publicación. |
-| `rodal_miembros` | Equipo autorizado por espacio: `rol` = `admin` o `campo`, con alta/baja por correo. |
+| `rodal_miembros` | Equipo autorizado por espacio: `rol` = `admin`, `tecnico` o `campo`, con alta/baja por correo. |
 | `rodal_predios` | Predios normalizados (con `autorizacion_id`). |
 | `rodal_rodales` | Rodales con anualidad, superficie, intensidad, volumen autorizado y existencias por grupo, validación contra la poligonal y geometría GeoJSON. |
 | `rodal_marqueos` | Marqueos parciales por rodal (nombre, folio, fecha, estado). |
@@ -191,7 +191,7 @@ predio, autorización, las 20 filas de volumen por anualidad y los 9 vértices.
 > También puedes generar este SQL desde la app: **Autorización → Descargar SQL**. Es la
 > misma estructura y sirve para cualquier oficio que cargues.
 
-### B.3 Crear usuarios y roles (administrador / campo)
+### B.3 Crear usuarios y roles (Admin / Responsable Técnico / Auxiliar de campo)
 
 La app usa autenticación por correo y contraseña. No necesitas pantalla de registro.
 
@@ -202,28 +202,31 @@ La app usa autenticación por correo y contraseña. No necesitas pantalla de reg
    - Correo: `admin@tupredio.mx`
    - Contraseña: una segura.
    - Marca **Auto Confirm User**.
-4. Repite **Add user** para cada técnico de campo (`campo1@…`, `campo2@…`). Todos deben
-   aparecer como *Confirmed*; si no, no podrán iniciar sesión.
+4. Repite **Add user** para cada **Responsable Técnico** y **Auxiliar de campo** (`tecnico1@…`, `campo1@…`). Todos deben aparecer como *Confirmed*; si no, no podrán iniciar sesión.
 
-**¿Quién es administrador y quién es de campo?**
+**¿Quién tiene cada rol?**
 
 - **Propietario del espacio:** el usuario que hizo la **primera publicación** de ese
   espacio (por ejemplo `admin@…` en el espacio `principal`). Siempre es administrador.
-- **Administrador:** puede crear/editar/eliminar predios, cargar o vincular
-  autorizaciones SEMARNAT, cambiar coeficientes y categorías, importar respaldos y
-  administrar al equipo.
-- **Campo:** marca árboles, crea y edita rodales, marqueos, registros de fauna, mapas y
-  reportes. **No** puede tocar predios, autorizaciones, configuración ni equipo; el
-  servidor rechaza esos cambios aunque se fuerce la petición.
+- **Admin (`admin`):** control total. Crea/edita/elimina predios, carga o vincula
+  autorizaciones SEMARNAT, cambia coeficientes y categorías, importa respaldos, reemplaza
+  la nube y administra al equipo desde el **Panel de control de usuarios**.
+- **Responsable Técnico (`tecnico`):** gestiona datos técnicos: predios, autorizaciones,
+  rodales, importación de geometrías y configuración. **No** administra usuarios ni
+  reemplaza la nube.
+- **Auxiliar de campo (`campo`):** marca árboles, crea y edita rodales existentes,
+  marqueos, registros de fauna, mapas y reportes. **No** puede tocar predios,
+  autorizaciones, configuración ni usuarios; el servidor rechaza esos cambios aunque se
+  fuerce la petición.
 
 **Agregar al equipo (desde la app):**
 
 1. Inicia sesión como administrador/propietario.
-2. **Ajustes → Equipo → Agregar por correo**.
-3. Escribe el correo **exactamente como está en Authentication → Users** y elige el rol
-   (`Campo` o `Administrador`). Pulsa **Agregar**.
-4. El miembro verá el espacio compartido al iniciar sesión. Puedes cambiar su rol,
-   desactivarlo temporalmente o quitarlo desde la misma tarjeta.
+2. **Ajustes → Panel de control de usuarios**.
+3. Escribe el correo **exactamente como está en Authentication → Users**, elige el rol
+   (**Auxiliar de campo**, **Responsable Técnico** o **Admin**) y pulsa **Agregar al equipo**.
+4. El miembro verá el espacio compartido al iniciar sesión. Desde el mismo panel puedes
+   cambiar su rol, desactivarlo temporalmente o quitarlo.
 
 > El rol se guarda en `rodal_miembros` y se valida en el servidor en cada sincronización.
 > El propietario del espacio no se puede quitar ni degradar. Un miembro desactivado deja
@@ -233,6 +236,7 @@ La app usa autenticación por correo y contraseña. No necesitas pantalla de reg
 
 ```sql
 select public.rodal_miembro_agregar('principal', 'campo1@tupredio.mx', 'campo', null);
+select public.rodal_miembro_agregar('principal', 'tecnico1@tupredio.mx', 'tecnico', null);
 select public.rodal_miembro_agregar('principal', 'supervisor@tupredio.mx', 'admin', null);
 select * from public.rodal_miembros;
 ```
@@ -260,8 +264,8 @@ select * from public.rodal_miembros;
    - **Clave anon**: pega la clave pública.
    - **Espacio de trabajo**: `principal` (o el nombre del predio/equipo).
    - **Correo** y **Contraseña** del usuario creado.
-3. **Iniciar sesión**. La app consulta tus espacios y muestra tu **rol** (Administrador o
-   Campo) junto al nombre del espacio.
+3. **Iniciar sesión**. La app consulta tus espacios y muestra tu **rol** (Admin,
+   Responsable Técnico o Auxiliar de campo) junto al nombre del espacio.
 4. **Probar conexión** → debe decir “Conexión correcta con Supabase”.
 5. **Sincronizar ahora** → publica tus cambios y trae los de los demás usuarios. La
    primera vez puede pedirte cómo unir los datos del dispositivo con los de la nube
@@ -299,9 +303,10 @@ sin pisarse**:
 5. **Control de revisión:** si otro usuario publicó mientras editabas, el servidor
    responde `CONFLICTO_REVISION` y **no escribe nada**. La app vuelve a bajar, mezcla y
    reintenta automáticamente (hasta 6 intentos).
-6. **Reglas por rol:** los cambios de predios, autorizaciones y configuración solo los
-   acepta el servidor si quien publica es administrador. Un usuario de campo puede
-   publicar rodales, marqueos, marcas, fauna, geometría de rodales y reportes.
+6. **Reglas por rol:** los cambios de predios, autorizaciones y configuración los
+   acepta el servidor si quien publica es `admin` o `tecnico` (Responsable Técnico).
+   Un usuario de campo (`campo`) puede publicar rodales, marqueos, marcas, fauna,
+   geometría de rodales y reportes. Solo `admin` administra usuarios y reemplaza la nube.
 
 **Primera sincronización en un dispositivo con datos previos:** la app muestra un
 resumen (predios en la nube, predios en el dispositivo, revisión y quién publicó) y ofrece:
@@ -450,8 +455,9 @@ order by updated_at desc;
   propietario o miembro activo (`rodal_es_miembro`).
 - **Sin DML directo:** `insert`, `update` y `delete` están revocados para `anon` y
   `authenticated`. La app escribe únicamente por las RPC, que validan rol y revisión.
-- **Roles:** el propietario del espacio siempre es administrador; los demás se administran
-  en **Ajustes → Equipo** o con las RPC `rodal_miembro_*`.
+- **Roles (3 niveles):** el propietario del espacio siempre es administrador; los demás se
+  administran en **Ajustes → Panel de control de usuarios** o con las RPC `rodal_miembro_*`
+  (solo `admin`). `tecnico` publica datos técnicos; `campo` solo rodales y operación de campo.
 - La clave `anon` es pública por diseño; no permite saltarse el RLS ni las RPC.
 - No publiques la clave `service_role`.
 - Supabase gratuito **pausa proyectos inactivos** (~1 semana). Entra al panel o sube
@@ -473,7 +479,7 @@ Revisa en este orden:
 | `Falta ejecutar el supabase/schema.sql actualizado` / `Could not find the function public.rodal_*` | El proyecto todavía tiene el esquema viejo | **SQL Editor →** pega y ejecuta el `supabase/schema.sql` nuevo. |
 | `relation ... does not exist` | No se ejecutó el esquema | Ejecuta `supabase/schema.sql` completo en **SQL Editor → Run**. |
 | `SIN_ACCESO` | Tu usuario no es miembro activo de ese espacio | Pide al administrador que te agregue en **Equipo** (o revisa `rodal_miembros`). |
-| `SIN_PERMISO` | Tu rol es **Campo** y la operación es de administrador | Cambia de rol desde una cuenta administradora, o pide que lo hagan. |
+| `SIN_PERMISO` | Tu rol es **Auxiliar de campo** y la operación es de administrador o responsable técnico | Cambia de rol desde una cuenta administradora en el Panel de control de usuarios, o pide que lo hagan. |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | Pulsa **Sincronizar ahora**: la app baja, mezcla y reintenta sola. Si aparece la hoja de conflictos, elige versión. |
 | `Falta desplegar la función descargar-resolutivo` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre `descargar-resolutivo` o `index` (sección B.6.1) en el mismo proyecto de la URL de Ajustes. |
 | La descarga directa del PDF pide iniciar sesión | No hay sesión de Supabase o expiró | Inicia sesión en **Ajustes → Nube**; también puedes abrir la liga y cargar el PDF manualmente en la pestaña **PDF**. |
@@ -631,14 +637,16 @@ Haz esta lista después del despliegue:
 
 ### D.5 Supabase
 
-- [ ] “Iniciar sesión” funciona y muestra tu rol (Administrador o Campo).
+- [ ] “Iniciar sesión” funciona y muestra tu rol (Admin, Responsable Técnico o Auxiliar de campo).
 - [ ] “Probar conexión” responde correctamente.
 - [ ] “Sincronizar ahora” crea/actualiza la fila en `rodal_snapshots` con `revision` y autor.
 - [ ] `rodal_marcas` tiene una fila por árbol.
 - [ ] Marca un árbol sin internet, recupera internet y confirma que se subió.
 - [ ] En otro dispositivo, inicia sesión en el mismo espacio y confirma que baja los datos.
-- [ ] Agrega un miembro en **Ajustes → Equipo** y confirma que puede iniciar sesión y ve el espacio.
-- [ ] Con la cuenta de campo, confirma que **no** aparecen “Nuevo predio”, edición de predios ni autorizaciones.
+- [ ] Agrega un miembro en **Ajustes → Panel de control de usuarios** y confirma que puede iniciar sesión y ve el espacio.
+- [ ] Con la cuenta de Auxiliar de campo, confirma que **no** aparecen “Nuevo predio”, edición de predios ni autorizaciones.
+- [ ] Con la cuenta de Responsable Técnico, confirma que puede editar predios y autorizaciones, pero no gestionar usuarios.
+- [ ] Con la cuenta Admin, confirma que puede agregar, cambiar rol, desactivar y quitar usuarios.
 - [ ] Dos usuarios marcan rodales distintos del mismo predio y ambos cambios quedan en la nube.
 - [ ] Si ambos editan **la misma** marca, aparece la hoja de conflictos y la elección se respeta.
 - [ ] Un segundo usuario **no** ve espacios donde no es miembro (RLS).

@@ -189,8 +189,8 @@ Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincr
 
 3. En la app: **Ajustes → Nube · Supabase**, escribe correo y contraseña del
    administrador → **Iniciar sesión** → **Sincronizar ahora**.
-4. En **Ajustes → Equipo**, agrega a cada técnico por correo con rol **Campo** (o
-   **Administrador** si también debe editar predios y autorizaciones).
+4. En **Ajustes → Panel de control de usuarios**, agrega a cada usuario por correo y
+   elige su rol: **Auxiliar de campo**, **Responsable Técnico** o **Admin**.
 
 La clave `anon` es pública; la seguridad real la dan el RLS y las RPC.
 
@@ -204,19 +204,24 @@ La clave `anon` es pública; la seguridad real la dan el RLS y las RPC.
 
 **Roles:**
 
-- **Administrador / propietario:** crea, edita y elimina predios; carga y vincula
-  autorizaciones; cambia coeficientes y categorías; importa respaldos; administra al equipo.
-- **Campo:** marca árboles, crea y edita rodales, marqueos, fauna, mapas y reportes. No
-  puede tocar predios, autorizaciones, configuración ni equipo.
+- **Admin / propietario:** crea, edita y elimina predios; carga y vincula autorizaciones;
+  cambia coeficientes y categorías; importa respaldos; administra usuarios y equipo.
+- **Responsable Técnico:** gestiona predios, autorizaciones, rodales, importación de
+  geometrías y configuración; no administra usuarios ni reemplaza la nube.
+- **Auxiliar de campo:** marca árboles, trabaja rodales existentes, marqueos, fauna,
+  mapas y reportes. No puede tocar predios, autorizaciones, configuración ni usuarios.
 
 ### 4.4 Verificar
 
 - [ ] La app muestra la nube conectada y tu **rol**.
+- [ ] Solo un **Admin** puede agregar, cambiar rol, desactivar o quitar usuarios en el Panel de control de usuarios.
+- [ ] **Responsable Técnico** edita predios y autorizaciones, pero no gestiona usuarios.
+- [ ] Un **Auxiliar de campo** solo ve operación de campo: sin alta de predios, autorizaciones ni configuración editable.
 - [ ] La URL del proyecto no incluye `/rest/v1/` y la sesión está iniciada.
 - [ ] **Sincronizar ahora** publica una revisión nueva en `rodal_snapshots`.
 - [ ] En otro dispositivo, inicia sesión en el mismo espacio y baja los datos.
-- [ ] **Equipo** lista al propietario y a los miembros agregados.
-- [ ] Con un usuario de campo, desaparecen las opciones de predios y autorizaciones.
+- [ ] Equipo / Panel de control de usuarios lista al propietario y a los miembros agregados.
+- [ ] Con un Auxiliar de campo, desaparecen las opciones de predios y autorizaciones.
 - [ ] Dos usuarios marcan rodales distintos del mismo predio y ambos cambios se conservan.
 
 ### 4.5 Cargar el oficio de ejemplo (opcional)
@@ -492,7 +497,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] `cloud-config.json` con URL y clave.
 - [ ] `schema.sql` actualizado ejecutado.
 - [ ] Sesión iniciada y rol visible.
-- [ ] Equipo agregado por correo (campo / admin).
+- [ ] Equipo agregado por correo (Auxiliar de campo, Responsable Técnico o Admin).
 - [ ] Sincronización probada con dos usuarios.
 - [ ] Conflictos del mismo dato resueltos en la hoja de la app.
 - [ ] Columnas de revisión y autor en `rodal_snapshots`.
@@ -515,7 +520,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | No aparece el informe | Bloqueador de ventanas | Permite ventanas emergentes |
 | La nube no sincroniza | URL/clave, sesión o esquema viejo | Revisa configuración, inicia sesión y ejecuta `schema.sql` |
 | `SIN_ACCESO` | No eres miembro del espacio | Pide al administrador que te agregue en **Equipo** |
-| `SIN_PERMISO` | Tu rol es Campo | Pide a un administrador que haga el cambio |
+| `SIN_PERMISO` | Tu rol es Auxiliar de campo | Pide a un administrador o responsable técnico que haga el cambio |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | **Sincronizar ahora**; elige en la hoja de conflictos si aparece |
 
 ---

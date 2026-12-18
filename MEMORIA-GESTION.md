@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.9 · 17 de diciembre de 2026  
+**Versión del documento:** 1.10 · 17 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -291,16 +291,18 @@ compartido** con control de concurrencia.
 | Rol | Alcance |
 | --- | --- |
 | Propietario del espacio | Administrador absoluto; no se puede quitar ni degradar |
-| Administrador (`admin`) | Predios, autorizaciones, configuración, importación/respaldo, equipo y todo lo de campo |
-| Campo (`campo`) | Rodales, marqueos, marcas, fauna, geometría de rodales, mapas y reportes |
+| Admin (`admin`) | Control total: predios, autorizaciones, configuración, importación/respaldo, usuarios y equipo, y todo lo de campo |
+| Responsable Técnico (`tecnico`) | Datos técnicos: predios, autorizaciones, rodales, importación de geometrías, configuración y todo lo de campo; no administra usuarios ni reemplaza la nube |
+| Auxiliar de campo (`campo`) | Rodales existentes, marqueos, marcas, fauna, geometría de rodales, mapas y reportes |
 
 - La pertenencia vive en `rodal_miembros (owner_id, workspace, user_id, email, rol, activo)`.
 - `rodal_rol(owner, workspace)` resuelve el rol: propietario → `admin`; miembro activo → su
-  rol; cualquier otro → `NULL`.
+  rol (`admin`, `tecnico` o `campo`); cualquier otro → `NULL`.
 - El **servidor** aplica el rol: en una publicación de `campo` conserva los metadatos de
   predios, las autorizaciones y la configuración que ya están en la nube y acepta solo los
-  rodales y sus hijos. La interfaz oculta además esas acciones, pero la seguridad no
-  depende de la interfaz.
+  rodales y sus hijos; `admin` y `tecnico` publican el estado completo. Las RPC de
+  administración de miembros exigen `admin`. La interfaz oculta además esas acciones,
+  pero la seguridad no depende de la interfaz.
 - Las tablas tienen RLS de **solo lectura** para miembros activos y el DML directo está
   revocado; toda escritura pasa por RPC `security definer`.
 
@@ -552,7 +554,8 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
-| 1.9 | 17 dic 2026 | La app detecta la Edge Function desplegada como `index` o `descargar-resolutivo` y reintenta con el nombre correcto; versión 2.6 |\n| 1.8 | 16 dic 2026 | Portada solo con listado de predios; botón + abre alta desde oficio SEMARNAT o captura manual y crea el predio vinculado |
+| 1.10 | 17 dic 2026 | Panel de control de usuarios con 3 niveles (Admin, Responsable Técnico, Auxiliar de campo), permisos por rol en interfaz y servidor, y esquema `rodal_miembros` ampliado; versión 2.7 |
+| 1.9 | 17 dic 2026 | La app detecta la Edge Function desplegada como `index` o `descargar-resolutivo` y reintenta con el nombre correcto; versión 2.6 |
 | 1.7 | 16 dic 2026 | Puerto 8080 permitido para resolutivos de `sngf.semarnat.gob.mx` y mensaje de error más preciso |
 | 1.6 | 16 dic 2026 | Indicador real de conexión en el encabezado de inicio (En línea / Sin conexión) con eventos del navegador y comprobación de red |
 | 1.5 | 16 dic 2026 | Descarga directa del PDF del QR con Edge Function `descargar-resolutivo`, campo de liga en la pestaña PDF y avisos de respaldo |

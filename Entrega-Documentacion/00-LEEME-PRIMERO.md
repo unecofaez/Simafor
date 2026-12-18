@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 16 de diciembre de 2026  
+**Fecha de la entrega:** 17 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 2.6 · formato de datos v5)  
+**Aplicación:** `forestal-pwa/` (versión 2.7 · formato de datos v5)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -46,7 +46,7 @@
 1. Abrir la carpeta 1AppMarqueo
 2. Ejecutar la app en local con Python
 3. Publicar en GitHub Pages (opcional pero recomendado)
-4. Configurar Supabase (opcional) y agregar al equipo con rol admin/campo
+4. Configurar Supabase (opcional) y agregar usuarios con rol Admin, Responsable Técnico o Auxiliar de campo
 5. Cargar la autorización SEMARNAT por QR, PDF o texto
 6. Crear o vincular el predio
 7. Importar KML/SHP con número, autorizado y existencias por especie

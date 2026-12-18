@@ -58,7 +58,8 @@ const ICON = {
   compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.2 8.8-1.8 4.6-4.6 1.8 1.8-4.6 4.6-1.8Z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.5 4.5"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M8 8h2v2H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2zM12 11h.01M11 12h.01"/></svg>',
-  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5M9 13h6M9 16.5h6"/></svg>'
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5M9 13h6M9 16.5h6"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.2 19.5a5.8 5.8 0 0 1 11.6 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6"/><path d="M17.2 14.4a5.8 5.8 0 0 1 3.6 5.1"/></svg>'
 };
 
 /* Geometrías de demostración (Sierra Tarahumara, Chihuahua).
@@ -1666,7 +1667,7 @@ function loadCloudCfg() {
       refresh: String(c.refresh || ''),
       userId: String(c.userId || ''),
       ownerId: String(c.ownerId || ''),
-      role: c.role === 'campo' ? 'campo' : 'admin',
+      role: c.role ? normalizeRole(c.role) : 'admin',
       rev: Number(c.rev) || 0,
       lastSync: c.lastSync || null,
       lastSyncBy: String(c.lastSyncBy || ''),
@@ -1681,12 +1682,27 @@ function saveCloudCfg() {
   try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg)); } catch (e) {}
 }
 
-/* El rol solo restringe cuando hay una sesión de Supabase iniciada.
+/* Roles del espacio:
+   admin    → control total, incluido el panel de usuarios.
+   tecnico  → Responsable Técnico: predios, autorizaciones, rodales y configuración.
+   campo    → Auxiliar de campo: marqueo, rodales existentes, fauna, mapas y reportes.
+   El rol solo restringe cuando hay una sesión de Supabase iniciada.
    Sin sesión, la app es local y el usuario del dispositivo tiene control total. */
-function isAdminRole() { return !cloudSignedIn() || cloudCfg.role !== 'campo'; }
-function isCampoRole() { return cloudSignedIn() && cloudCfg.role === 'campo'; }
+const ROLE_LABELS = { admin: 'Administrador', tecnico: 'Responsable Técnico', campo: 'Auxiliar de campo' };
+const ROLE_SHORT = { admin: 'Admin', tecnico: 'Responsable', campo: 'Auxiliar' };
+function normalizeRole(rol) {
+  const r = String(rol || '').toLowerCase();
+  return r === 'admin' || r === 'tecnico' || r === 'campo' ? r : 'campo';
+}
+function roleLabel(rol) { return ROLE_LABELS[normalizeRole(rol)]; }
+function roleCanEdit(rol) { const r = normalizeRole(rol); return r === 'admin' || r === 'tecnico'; }
+function isAdminRole() { return !cloudSignedIn() || normalizeRole(cloudCfg.role) === 'admin'; }
+function isTecnicoRole() { return cloudSignedIn() && normalizeRole(cloudCfg.role) === 'tecnico'; }
+function canManageData() { return !cloudSignedIn() || roleCanEdit(cloudCfg.role); }
+function isCampoRole() { return cloudSignedIn() && normalizeRole(cloudCfg.role) === 'campo'; }
 function roleBadge(rol) {
-  return '<span class="role-badge ' + (rol === 'admin' ? 'admin' : 'campo') + '">' + (rol === 'admin' ? 'Administrador' : 'Campo') + '</span>';
+  const r = normalizeRole(rol);
+  return '<span class="role-badge ' + r + '">' + roleLabel(r) + '</span>';
 }
 
 function getDeviceId() {
@@ -1810,7 +1826,7 @@ function collectState(d) {
 function mergeStates(baseManifest, localDb, remoteDb, opts) {
   opts = opts || {};
   const base = baseManifest || emptyManifest();
-  const role = opts.role || (cloudCfg.role === 'campo' ? 'campo' : 'admin');
+  const role = opts.role || (roleCanEdit(cloudCfg.role) ? 'admin' : 'campo');
   const choices = opts.choices || {};
   const localM = buildManifest(localDb);
   const remoteM = buildManifest(remoteDb);
@@ -1836,16 +1852,16 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
 
   const data = { version: 5, demo: false, config: null, predios: [], autorizaciones: [] };
 
-  /* Configuración: solo admin la edita. */
-  if (role === 'campo') {
+  /* Configuración: admin y responsable técnico la editan. */
+  if (!roleCanEdit(role)) {
     data.config = cloneData(remoteDb.config || localDb.config);
   } else {
     const s = pick('config', 'config', 'Configuración (coeficientes y categorías)');
     data.config = cloneData(s === 'remote' ? remoteDb.config : (s === 'local' ? localDb.config : (remoteDb.config || localDb.config)));
   }
 
-  /* Autorizaciones SEMARNAT: solo admin. */
-  if (role === 'campo') {
+  /* Autorizaciones SEMARNAT: admin y responsable técnico. */
+  if (!roleCanEdit(role)) {
     data.autorizaciones = cloneData(remoteDb.autorizaciones || []);
   } else {
     const out = [];
@@ -1953,7 +1969,7 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
   /* Predios y asignación de rodales. */
   const predioIds = [];
   const addPid = (pid) => { if (!predioIds.includes(pid)) predioIds.push(pid); };
-  if (role === 'campo') {
+  if (!roleCanEdit(role)) {
     for (const p of remoteDb.predios || []) addPid(p.id);
   } else {
     for (const p of localDb.predios || []) addPid(p.id);
@@ -1962,7 +1978,7 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
   const mergedPredios = new Map();
   for (const pid of predioIds) {
     let obj;
-    if (role === 'campo') {
+    if (!roleCanEdit(role)) {
       if (!R.predios.has(pid)) continue;
       obj = cloneData(R.predios.get(pid));
     } else {
@@ -2021,7 +2037,7 @@ function cloudErrorText(e) {
   const code = parts[0];
   const detail = parts.slice(1).join('|');
   if (code === 'CONFLICTO_REVISION') return 'Otro usuario publicó cambios (revisión ' + detail + '). Vuelve a intentar la sincronización.';
-  if (code === 'SIN_PERMISO') return detail || 'Solo un administrador puede hacer esta operación.';
+  if (code === 'SIN_PERMISO') return detail || 'Tu rol no permite esta operación.';
   if (code === 'SIN_ACCESO') return detail || 'No tienes acceso a este espacio de trabajo.';
   if (code === 'USUARIO_NO_ENCONTRADO') return detail || 'No existe una cuenta de Supabase con ese correo.';
   if (code === 'ES_PROPIETARIO') return detail || 'El propietario del espacio no se puede modificar ni quitar.';
@@ -2160,7 +2176,7 @@ function applyActiveSpace(ownerId, workspace, rol, reset) {
   }
   cloudCfg.ownerId = ownerId || '';
   cloudCfg.workspace = workspace || 'principal';
-  if (rol) cloudCfg.role = rol === 'campo' ? 'campo' : 'admin';
+  if (rol) cloudCfg.role = normalizeRole(rol);
   saveCloudCfg();
 }
 
@@ -2219,7 +2235,7 @@ async function refreshCloudTeam(force) {
   try {
     const res = await cloudRpc('rodal_miembros_listar', { p_workspace: cloudCfg.workspace || 'principal', p_owner: cloudCfg.ownerId || null });
     cloudTeam = { key, ownerId: res.owner_id, rol: res.rol, miembros: res.miembros || [] };
-    if (res.rol && cloudCfg.role !== res.rol) { cloudCfg.role = res.rol; saveCloudCfg(); }
+    if (res.rol && cloudCfg.role !== normalizeRole(res.rol)) { cloudCfg.role = normalizeRole(res.rol); saveCloudCfg(); }
   } catch (e) {
     cloudTeam = { key, error: cloudErrorText(e), miembros: [] };
   } finally {
@@ -2228,40 +2244,63 @@ async function refreshCloudTeam(force) {
     updateTeamDOM();
   }
 }
+function roleCountsHTML(miembros) {
+  const counts = { admin: 0, tecnico: 0, campo: 0 };
+  let activos = 0;
+  (miembros || []).forEach((m) => {
+    counts[normalizeRole(m.rol)] += 1;
+    if (m.activo) activos += 1;
+  });
+  const total = (miembros || []).length;
+  return '<div class="role-summary">' +
+    '<div class="role-stat admin"><b>' + counts.admin + '</b><span>Admin</span></div>' +
+    '<div class="role-stat tecnico"><b>' + counts.tecnico + '</b><span>Resp. Técnico</span></div>' +
+    '<div class="role-stat campo"><b>' + counts.campo + '</b><span>Auxiliar</span></div>' +
+    '<div class="role-stat total"><b>' + activos + '/' + total + '</b><span>Activos</span></div>' +
+  '</div>';
+}
+
 function teamCardBody() {
   if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión en Supabase para ver y administrar el equipo.</p>';
   const key = currentSpaceKey();
   if (!cloudTeam || cloudTeam.key !== key) return '<p class="hint-text" style="margin:0">Cargando equipo…</p>';
   if (cloudTeam.error) return '<p class="conflict-note">' + esc(cloudTeam.error) + '</p>';
-  const admin = cloudCfg.role !== 'campo';
-  const rows = (cloudTeam.miembros || []).map((m) => {
+  const admin = isAdminRole();
+  const miembros = cloudTeam.miembros || [];
+  const rows = miembros.map((m) => {
     const isOwner = !!m.propietario;
+    const isMe = m.user_id === cloudCfg.userId;
     let actions = '';
     if (admin && !isOwner) {
       actions = '<span class="member-actions">' +
         '<select data-member-role="' + esc(m.user_id) + '" aria-label="Rol de ' + esc(m.email) + '">' +
-          '<option value="campo"' + (m.rol === 'campo' ? ' selected' : '') + '>Campo</option>' +
-          '<option value="admin"' + (m.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+          '<option value="admin"' + (normalizeRole(m.rol) === 'admin' ? ' selected' : '') + '>Admin</option>' +
+          '<option value="tecnico"' + (normalizeRole(m.rol) === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
+          '<option value="campo"' + (normalizeRole(m.rol) === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
         '</select>' +
         '<button type="button" class="btn small" data-action="member-toggle" data-user="' + esc(m.user_id) + '" data-activo="' + (m.activo ? 'false' : 'true') + '">' + (m.activo ? 'Desactivar' : 'Activar') + '</button>' +
         '<button type="button" class="btn small danger" data-action="member-remove" data-user="' + esc(m.user_id) + '" data-email="' + esc(m.email) + '">Quitar</button>' +
       '</span>';
     }
     return '<div class="member-row' + (m.activo ? '' : ' inactive') + '">' +
-      '<span class="member-main"><strong>' + esc(m.email || m.user_id) + '</strong>' +
+      '<span class="member-main"><strong>' + esc(m.email || m.user_id) + (isMe ? ' · tú' : '') + '</strong>' +
         '<small>' + (isOwner ? 'Propietario · ' : '') + (m.activo ? 'Activo' : 'Desactivado') + '</small></span>' +
       roleBadge(m.rol) + actions + '</div>';
   }).join('');
   const addForm = admin
     ? '<form class="team-add" data-form="miembro">' +
         '<label class="field"><span>Agregar por correo</span><input name="email" type="email" placeholder="usuario@ejemplo.mx" required></label>' +
-        '<div class="field-row">' +
-          '<label class="field"><span>Rol</span><select name="rol"><option value="campo">Campo · marca y edita rodales</option><option value="admin">Administrador · también predios y equipo</option></select></label>' +
-          '<button type="submit" class="btn primary" style="align-self:flex-end;margin-bottom:12px">Agregar</button>' +
-        '</div>' +
+        '<label class="field"><span>Rol</span><select name="rol">' +
+          '<option value="campo">Auxiliar de campo</option>' +
+          '<option value="tecnico">Responsable Técnico</option>' +
+          '<option value="admin">Administrador</option>' +
+        '</select></label>' +
+        '<p class="micro-help" style="text-align:left;margin:0 0 8px">Campo: marqueo, rodales existentes, fauna, mapas y reportes. Técnico: también predios, autorizaciones y configuración. Admin: además usuarios y equipo.</p>' +
+        '<button type="submit" class="btn primary block" style="margin-top:4px">Agregar al equipo</button>' +
       '</form>'
     : '<p class="micro-help" style="text-align:left;margin:10px 0 0">Solo un administrador puede agregar, cambiar o quitar miembros.</p>';
-  return (rows ? '<div class="member-list">' + rows + '</div>' : '') +
+  return roleCountsHTML(miembros) +
+    (rows ? '<div class="member-list">' + rows + '</div>' : '<p class="hint-text" style="margin:0 0 10px">Aún no hay otros miembros en este espacio.</p>') +
     (admin ? addForm : '') +
     '<p class="micro-help" style="text-align:left;margin:8px 0 0">El miembro debe existir primero en Supabase → Authentication → Users. El propietario del espacio siempre es administrador.</p>';
 }
@@ -2269,11 +2308,11 @@ function updateTeamDOM() {
   const el = $('#team-body');
   if (el) el.innerHTML = teamCardBody();
   const st = $('#team-status');
-  if (st) st.textContent = cloudSignedIn() ? (cloudCfg.role === 'admin' ? 'administrador' : 'solo lectura') : 'sin sesión';
+  if (st) st.textContent = cloudSignedIn() ? roleLabel(cloudCfg.role) : 'sin sesión';
 }
 
 function maybeRefreshCloudData() {
-  if (!cloudSignedIn() || !navigator.onLine || route.name !== 'ajustes') return;
+  if (!cloudSignedIn() || !navigator.onLine || (route.name !== 'ajustes' && route.name !== 'usuarios')) return;
   const now = Date.now();
   if (!cloudSpacesBusy && now - cloudSpacesAt > 12000) {
     cloudSpacesBusy = true;
@@ -2323,7 +2362,7 @@ function isLocalDemoOrEmpty(d) {
 
 function afterPush(res, stateDb, key, manifest) {
   const rev = num(res && res.revision);
-  if (res && res.rol) cloudCfg.role = res.rol === 'campo' ? 'campo' : 'admin';
+  if (res && res.rol) cloudCfg.role = normalizeRole(res.rol);
   cloudCfg.rev = rev;
   cloudCfg.lastSync = (res && res.updated_at) || nowISO();
   cloudCfg.lastSyncBy = (res && res.updated_by_email) || cloudCfg.email || '';
@@ -2336,7 +2375,7 @@ function adoptRemoteData(remote, remoteData, remoteM, key) {
   db = normalize(cloneData(remoteData));
   save({ skipCloud: true });
   const rev = num(remote.revision);
-  if (remote.rol) cloudCfg.role = remote.rol === 'campo' ? 'campo' : 'admin';
+  if (remote.rol) cloudCfg.role = normalizeRole(remote.rol);
   cloudCfg.rev = rev;
   cloudCfg.lastSync = remote.updated_at || nowISO();
   cloudCfg.lastSyncBy = remote.updated_by_email || '';
@@ -2356,7 +2395,7 @@ async function cloudSync(opts) {
     const key = currentSpaceKey();
     const remoteRev = remote ? num(remote.revision) : 0;
     if (remote && remote.rol) {
-      const rr = remote.rol === 'campo' ? 'campo' : 'admin';
+      const rr = normalizeRole(remote.rol);
       if (cloudCfg.role !== rr) { cloudCfg.role = rr; saveCloudCfg(); }
     }
     /* Sin fila remota: primera publicación de este espacio. */
@@ -2393,7 +2432,7 @@ async function cloudSync(opts) {
         return { status: 'adopted' };
       }
       if (firstChoice === 'upload') {
-        if (cloudCfg.role === 'campo') throw new Error('SIN_PERMISO|Solo un administrador puede reemplazar la nube');
+        if (!isAdminRole()) throw new Error('SIN_PERMISO|Solo un administrador puede reemplazar la nube');
         /* La base pasa a ser la nube actual y en la siguiente vuelta se sube lo local. */
         saveCloudBase({ key: key, rev: remoteRev, manifest: remoteM });
         cloudCfg.rev = remoteRev;
@@ -2495,7 +2534,7 @@ function openFirstSyncSheet(state) {
   const nCloud = (rd.predios || []).length;
   const nLocal = (db.predios || []).length;
   const when = r.updated_at ? new Date(r.updated_at).toLocaleString('es-MX') : '—';
-  const admin = cloudCfg.role !== 'campo';
+  const admin = roleCanEdit(cloudCfg.role);
   openSheet(
     sheetHead('Primera sincronización', 'Este dispositivo y la nube tienen datos distintos. Elige cómo unirlos; nada se sobrescribe sin tu decisión.') +
     '<div class="card" style="margin:0 0 14px;box-shadow:none">' +
@@ -2614,7 +2653,7 @@ function refreshCloudStatus() {
   const el = $('#cloud-status');
   if (el) {
     let txt = 'opcional';
-    if (cloudSignedIn()) txt = (cloudCfg.role === 'campo' ? 'campo' : 'admin') + ' · ' + (cloudCfg.workspace || 'principal') + (cloudBusy ? ' · sincronizando…' : '');
+    if (cloudSignedIn()) txt = roleLabel(cloudCfg.role).toLowerCase() + ' · ' + (cloudCfg.workspace || 'principal') + (cloudBusy ? ' · sincronizando…' : '');
     else if (cloudReady()) txt = 'configurada';
     el.textContent = txt;
     el.style.color = cloudSignedIn() ? 'var(--accent)' : '';
@@ -3026,6 +3065,9 @@ function render() {
     if (!a) { route = { name: 'predios' }; return render(); }
     top.innerHTML = topbarAutorizacion(a);
     view.innerHTML = viewAutorizacion(a);
+  } else if (route.name === 'usuarios') {
+    top.innerHTML = topbarUsuarios();
+    view.innerHTML = viewUsuarios();
   } else if (route.name === 'guia') {
     top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas y buenas prácticas');
     view.innerHTML = viewGuia();
@@ -3125,7 +3167,7 @@ function topbarPredios() {
 function topbarPredio(p) {
   return '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>' +
     '<div class="titles"><h1>' + esc(p.nombre) + '</h1><p>' + esc(p.municipio || 'Sin municipio') + ' · ' + p.anualidad + '</p></div>' +
-    (isAdminRole() ? '<button class="icon-btn" data-action="edit-predio" data-id="' + p.id + '" aria-label="Editar predio">' + ICON.edit + '</button>' : '<span class="role-badge campo">Campo</span>');
+    (canManageData() ? '<button class="icon-btn" data-action="edit-predio" data-id="' + p.id + '" aria-label="Editar predio">' + ICON.edit + '</button>' : roleBadge(cloudCfg.role));
 }
 function topbarRodal(p, r) {
   return '<button class="icon-btn ghost" data-action="nav-predio" data-id="' + p.id + '" aria-label="Volver">' + ICON.back + '</button>' +
@@ -3139,11 +3181,11 @@ function topbarSimple(title, sub) {
 function topbarAutorizacion(a) {
   return '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>' +
     '<div class="titles"><h1>Autorización</h1><p>' + esc(a.predio || 'SEMARNAT') + ' · ' + esc(a.vigencia || 'sin vigencia') + '</p></div>' +
-    (isAdminRole() ? '<button class="icon-btn" data-action="edit-autorizacion" data-id="' + a.id + '" aria-label="Editar autorización">' + ICON.edit + '</button>' : '<span class="role-badge campo">Campo</span>');
+    (canManageData() ? '<button class="icon-btn" data-action="edit-autorizacion" data-id="' + a.id + '" aria-label="Editar autorización">' + ICON.edit + '</button>' : roleBadge(cloudCfg.role));
 }
 
 function renderTabbar() {
-  const active = route.name === 'guia' ? 'guia' : route.name === 'ajustes' ? 'ajustes' : route.name === 'mapa' ? 'mapa' : 'predios';
+  const active = route.name === 'guia' ? 'guia' : (route.name === 'ajustes' || route.name === 'usuarios') ? 'ajustes' : route.name === 'mapa' ? 'mapa' : 'predios';
   const item = (id, icon, label) =>
     '<button data-action="nav-' + id + '"' + (active === id ? ' aria-current="page"' : '') + '>' +
     icon + '<span>' + label + '</span></button>';
@@ -3177,14 +3219,14 @@ function progressBar(pct, cls = '') {
 
 function viewPredios() {
   if (!db.predios.length) {
-    const admin = isAdminRole();
+    const editor = canManageData();
     return '<div class="empty" style="margin-top:28px">' +
       '<div class="empty-ico">' + ICON.tree + '</div>' +
-      '<h3>' + (admin ? 'Empieza tu primer marqueo' : 'Sin predios en el espacio') + '</h3>' +
-      '<p>' + (admin
+      '<h3>' + (editor ? 'Empieza tu primer marqueo' : 'Sin predios en el espacio') + '</h3>' +
+      '<p>' + (editor
         ? 'Agrega un predio desde el oficio SEMARNAT o con captura manual y empieza a marcar árboles aunque no tengas señal.'
-        : 'Tu rol es de campo. Pide a un administrador que cree los predios o que sincronice la nube.') + '</p>' +
-      (admin
+        : 'Tu rol es Auxiliar de campo. Pide a un administrador o responsable técnico que cree los predios o que sincronice la nube.') + '</p>' +
+      (editor
         ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>'
         : '') +
       '</div>';
@@ -3206,7 +3248,7 @@ function viewPredios() {
   return '<div class="section-head" style="margin-top:0;align-items:center"><h2>Predios</h2>' +
     '<div class="section-side">' +
       '<span class="hint">' + db.predios.length + ' registrados' + (isCampoRole() ? ' · solo lectura' : '') + '</span>' +
-      (isAdminRole() ? '<button class="section-add" data-action="add-predio" aria-label="Agregar predio" title="Agregar predio">' + ICON.plus + '</button>' : '') +
+      (canManageData() ? '<button class="section-add" data-action="add-predio" aria-label="Agregar predio" title="Agregar predio">' + ICON.plus + '</button>' : '') +
     '</div></div>' +
     '<div class="card flush">' + list + '</div>';
 }
@@ -3226,21 +3268,21 @@ function authModuleHTML() {
     '</button>';
   }).join('');
 
-  const admin = isAdminRole();
+  const editor = canManageData();
   return '<section class="card auth-entry">' +
     '<div class="auth-entry-head">' +
       '<span class="auth-qr-ico">' + ICON.qr + '</span>' +
-      '<div><strong>Autorización SEMARNAT</strong><span>' + (admin
+      '<div><strong>Autorización SEMARNAT</strong><span>' + (editor
         ? 'Carga el oficio desde el QR, el PDF o el texto y llena los campos automáticamente.'
-        : 'Consulta las autorizaciones cargadas por el administrador.') + '</span></div>' +
+        : 'Consulta las autorizaciones cargadas por el administrador o responsable técnico.') + '</span></div>' +
     '</div>' +
-    (admin
+    (editor
       ? '<div class="row-actions">' +
           '<button class="btn primary" data-action="open-qr">' + ICON.qr + ' Escanear QR del oficio</button>' +
           '<button class="btn" data-action="open-qr" data-mode="pdf">' + ICON.upload + ' Cargar PDF o texto</button>' +
         '</div>' +
         '<p class="micro-help" style="text-align:left;margin:8px 2px 0">El QR de los resolutivos contiene el enlace al PDF oficial. Escanea el QR para descargarlo e importarlo directo (requiere internet y sesión en Supabase) o descarga el oficio y cárgalo aquí: el análisis se hace en el dispositivo.</p>'
-      : '<p class="micro-help" style="text-align:left;margin:8px 2px 0">Solo un administrador puede cargar, vincular o editar autorizaciones.</p>') +
+      : '<p class="micro-help" style="text-align:left;margin:8px 2px 0">Solo un administrador o responsable técnico puede cargar, vincular o editar autorizaciones.</p>') +
     (items ? '<div class="auth-list">' + items + '</div>' : '') +
     '</section>';
 }
@@ -3306,7 +3348,7 @@ function viewPredio(p) {
     '<div class="section-head" style="margin-top:20px"><h2>Rodales</h2><span class="hint" id="rodal-count">' + rodales.length + '</span></div>' +
     filters +
     '<div id="rodal-list">' + rodalRowsHTML(p) + '</div>' +
-    (isAdminRole()
+    (canManageData()
       ? '<div class="section foot-actions">' +
           '<button class="btn danger block" data-action="del-predio" data-id="' + p.id + '">' + ICON.trash + ' Eliminar predio</button>' +
         '</div>'
@@ -3384,12 +3426,12 @@ function predioAuthCard(p, auth, reportYear, authY) {
           (any ? 'Hay ' + any + ' autorización' + (any === 1 ? '' : 'es') + ' cargada' + (any === 1 ? '' : 's') + '; vincula la de este predio.' : 'Escanea el QR del oficio para cargar volúmenes, vigencia y condicionantes.') +
         '</span></div>' +
       '</div>' +
-      (isAdminRole()
+      (canManageData()
         ? '<div class="row-actions">' +
             (any ? '<button class="btn" data-action="link-auth" data-predio="' + p.id + '">' + ICON.doc + ' Vincular autorización</button>' : '') +
             '<button class="btn ' + (any ? '' : 'primary') + '" data-action="open-qr" data-predio="' + p.id + '">' + ICON.qr + ' Escanear QR</button>' +
           '</div>'
-        : '<p class="micro-help" style="text-align:left;margin:8px 2px 0">Sin autorización vinculada. Solo un administrador puede cargarla o vincularla.</p>') +
+        : '<p class="micro-help" style="text-align:left;margin:8px 2px 0">Sin autorización vinculada. Solo un administrador o responsable técnico puede cargarla o vincularla.</p>') +
     '</section>';
   }
   const grupos = db.config.grupos.map((g) => {
@@ -3482,9 +3524,9 @@ function viewAutorizacion(a) {
       '<div class="row-actions" style="margin-top:10px">' +
         (p
           ? '<button class="btn primary" data-action="nav-predio" data-id="' + p.id + '">' + ICON.tree + ' Abrir predio</button>'
-          : (isAdminRole()
+          : (canManageData()
               ? '<button class="btn primary" data-action="link-auth-predio" data-id="' + a.id + '">' + ICON.tree + ' Vincular o crear predio</button>'
-              : '<span class="micro-help">Sin predio vinculado · solo un administrador puede vincularlo</span>')) +
+              : '<span class="micro-help">Sin predio vinculado · solo un administrador o responsable técnico puede vincularlo</span>')) +
         '<button class="btn" data-action="download-auth-sql" data-id="' + a.id + '">' + ICON.down + ' Descargar SQL</button>' +
       '</div>' +
       (a.url ? '<p class="micro-help" style="text-align:left;margin:8px 2px 0">QR: <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.url) + '</a></p>' : '') +
@@ -3565,7 +3607,7 @@ function viewAutorizacion(a) {
       (a.observaciones ? '<p class="hint-text" style="margin:10px 0 0">' + esc(a.observaciones) + '</p>' : '') +
     '</section>' +
 
-    (isAdminRole()
+    (canManageData()
       ? '<div class="row-actions" style="margin-top:14px">' +
           '<button class="btn" data-action="edit-autorizacion" data-id="' + a.id + '">' + ICON.edit + ' Editar datos</button>' +
           '<button class="btn danger" data-action="delete-autorizacion" data-id="' + a.id + '">' + ICON.trash + ' Eliminar</button>' +
@@ -3944,10 +3986,59 @@ function viewGuia() {
 }
 
 /* ---------------- ajustes ---------------- */
+function topbarUsuarios() {
+  return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver">' + ICON.back + '</button>' +
+    '<div class="titles"><h1>Usuarios</h1><p>' + (cloudSignedIn()
+      ? esc(roleLabel(cloudCfg.role)) + ' · ' + esc(cloudCfg.workspace || 'principal')
+      : 'Sin sesión en Supabase') + '</p></div>';
+}
+
+function rolePermissionMatrix() {
+  const rows = [
+    ['Ver predios, rodales, mapa y reportes', true, true, true],
+    ['Marcar árboles, marqueos y fauna', true, true, true],
+    ['Crear y editar rodales e importar geometrías', true, true, true],
+    ['Crear, editar y eliminar predios', true, true, false],
+    ['Cargar, editar y vincular autorizaciones SEMARNAT', true, true, false],
+    ['Ajustar categorías de marqueo y coeficiente mórfico', true, true, false],
+    ['Sincronizar con Supabase', true, true, true],
+    ['Importar respaldo o restablecer demo', true, false, false],
+    ['Reemplazar la nube con los datos del dispositivo', true, false, false],
+    ['Agregar, cambiar rol, desactivar o quitar usuarios', true, false, false]
+  ];
+  const cell = (ok) => '<td class="' + (ok ? 'perm-yes' : 'perm-no') + '">' + (ok ? '✓' : '—') + '</td>';
+  return '<div class="card perm-card"><table class="perm-table">' +
+    '<thead><tr><th>Acción</th><th>Admin</th><th>Resp.<br>Técnico</th><th>Auxiliar<br>de campo</th></tr></thead>' +
+    '<tbody>' + rows.map((r) =>
+      '<tr><td>' + r[0] + '</td>' + cell(r[1]) + cell(r[2]) + cell(r[3]) + '</tr>'
+    ).join('') + '</tbody>' +
+  '</table></div>';
+}
+
+function viewUsuarios() {
+  const admin = isAdminRole();
+  const signed = cloudSignedIn();
+  return '<div class="section-head" style="margin-top:0"><h2>Panel de control de usuarios</h2><span class="hint">' +
+      (signed ? esc(cloudCfg.workspace || 'principal') : 'sin sesión') + '</span></div>' +
+    (signed
+      ? '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>'
+      : '<div class="card"><p class="hint-text" style="margin:0">Inicia sesión en Supabase (Ajustes → Nube) para ver el equipo del espacio y administrar sus roles.</p></div>') +
+    '<div class="section-head" style="margin-top:20px"><h2>Permisos por rol</h2><span class="hint">referencia</span></div>' +
+    rolePermissionMatrix() +
+    (signed && !admin
+      ? '<p class="micro-help" style="text-align:left;margin:10px 0 0">Tu rol es <strong>' + esc(roleLabel(cloudCfg.role)) + '</strong>. Solo un administrador puede agregar, cambiar de rol, desactivar o quitar usuarios.</p>'
+      : '') +
+    (signed
+      ? '<div class="row-actions" style="margin-top:14px"><button class="btn" data-action="refresh-team">' + ICON.undo + ' Actualizar lista</button></div>'
+      : '') +
+    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios se crean primero en Supabase → Authentication → Users. Después se agregan aquí con su correo y rol.</p>';
+}
+
 function viewAjustes() {
   const cfg = db.config;
   const admin = isAdminRole();
-  const ro = admin ? '' : ' disabled';
+  const editor = canManageData();
+  const ro = editor ? '' : ' disabled';
   const grupos = cfg.grupos.map((g) =>
     '<label class="field coef-row"><span><i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + '</span>' +
       '<input type="number" step="0.01" min="0.2" max="0.8" value="' + g.coef + '" data-coef="' + g.id + '" inputmode="decimal"' + ro + '>' +
@@ -3955,8 +4046,8 @@ function viewAjustes() {
   ).join('');
 
   return '' +
-    (admin ? '' : '<div class="notice-card">' + roleBadge('campo') + ' <span>Tu rol es de campo: puedes marcar árboles, rodales, fauna, mapas y reportes. Predios, autorizaciones y configuración los administra un administrador.</span></div>') +
-    '<div class="section-head"><h2>Categorías de marqueo</h2><span class="hint">' + (admin ? 'separadas por coma' : 'solo lectura') + '</span></div>' +
+    (editor ? '' : '<div class="notice-card">' + roleBadge('campo') + ' <span>Tu rol es <strong>Auxiliar de campo</strong>: puedes marcar árboles, rodales, fauna, mapas y reportes. Predios, autorizaciones y configuración los edita un administrador o un responsable técnico.</span></div>') +
+    '<div class="section-head"><h2>Categorías de marqueo</h2><span class="hint">' + (editor ? 'separadas por coma' : 'solo lectura') + '</span></div>' +
     '<div class="card">' +
       '<label class="field"><span>Diámetros (cm)</span><input value="' + cfg.diametros.join(', ') + '" data-cfg="diametros" inputmode="numeric"' + ro + '></label>' +
       '<label class="field" style="margin-bottom:0"><span>Alturas (m)</span><input value="' + cfg.alturas.join(', ') + '" data-cfg="alturas" inputmode="numeric"' + ro + '></label>' +
@@ -3980,10 +4071,13 @@ function viewAjustes() {
         : '') +
     '</div>' +
 
-    '<div class="section-head" style="margin-top:20px"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (cloudSignedIn() ? (cloudCfg.role === 'campo' ? 'campo' : 'admin') + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (cloudSignedIn() ? roleLabel(cloudCfg.role).toLowerCase() + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
     cloudSettingsCard() +
 
-    '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (cloudSignedIn() ? (cloudCfg.role === 'admin' ? 'administrador' : 'solo lectura') : 'sin sesión') + '</span></div>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (cloudSignedIn() ? roleLabel(cloudCfg.role) : 'sin sesión') + '</span></div>' +
+    (cloudSignedIn()
+      ? '<div class="row-actions" style="margin-bottom:10px"><button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button></div>'
+      : '') +
     '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>' +
 
     '<div class="section-head" style="margin-top:20px"><h2>Mapa sin conexión</h2><span class="hint" id="tile-status">calculando…</span></div>' +
@@ -4001,7 +4095,7 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.6</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>2.7</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
     '</div>' +
@@ -5245,8 +5339,8 @@ async function parseGeoFiles(files) {
 function geoImportSheet(predioId) {
   geoFiles = [];
   geoDraft = null;
-  const allowNew = isAdminRole();
-  if (!allowNew && !db.predios.length) { toast('No hay predios; pide a un administrador que cree uno'); return; }
+  const allowNew = canManageData();
+  if (!allowNew && !db.predios.length) { toast('No hay predios; pide a un administrador o responsable técnico que cree uno'); return; }
   const options = db.predios.map((p) =>
     '<option value="' + p.id + '"' + (p.id === predioId ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'
   ).join('');
@@ -5410,7 +5504,7 @@ function commitGeoImport() {
   const download = $('#geo-download') && $('#geo-download').checked;
   let p;
   let target = geoDraft.target;
-  if (target === '__new' && isCampoRole()) { toast('Solo un administrador puede crear predios nuevos'); return; }
+  if (target === '__new' && !canManageData()) { toast('Solo un administrador o responsable técnico puede crear predios nuevos'); return; }
   if (target === '__new') {
     p = {
       id: uid(), nombre: geoDraft.newName || fileBase(geoDraft.fileName),
@@ -5955,12 +6049,14 @@ function exportGeoJSON(rodalId, predioId) {
   toast('GeoJSON descargado');
 }
 
-const ADMIN_ACTIONS = new Set([
+const DATA_ACTIONS = new Set([
   'add-predio', 'new-predio-oficio', 'new-predio-manual', 'edit-predio', 'del-predio', 'confirm-del-predio',
   'open-qr', 'qr-start', 'qr-analyze', 'qr-create', 'qr-fetch-pdf', 'auth-manual',
   'edit-autorizacion', 'delete-autorizacion', 'confirm-delete-autorizacion',
   'link-auth', 'link-auth-now', 'link-auth-predio', 'link-auth-new-predio',
-  'auth-add-year', 'auth-del-year',
+  'auth-add-year', 'auth-del-year'
+]);
+const ADMIN_ACTIONS = new Set([
   'reset-demo', 'confirm-reset', 'import-json'
 ]);
 
@@ -5969,6 +6065,10 @@ function onAction(action, el) {
   const predioId = el.dataset.predio;
   const marqueoId = el.dataset.marqueo || '';
 
+  if (DATA_ACTIONS.has(action) && !canManageData()) {
+    toast('Solo un administrador o responsable técnico puede hacer esta operación');
+    return;
+  }
   if (ADMIN_ACTIONS.has(action) && !isAdminRole()) {
     toast('Solo un administrador puede hacer esta operación');
     return;
@@ -5979,6 +6079,8 @@ function onAction(action, el) {
     case 'nav-predio': if (id) ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
+    case 'nav-usuarios': go({ name: 'usuarios' }); break;
+    case 'refresh-team': refreshCloudTeam(true); toast('Actualizando equipo…'); break;
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'open-rodal': go({ name: 'rodal', predioId: el.dataset.predio, id }); break;
     case 'back': history.length > 1 ? history.back() : go({ name: 'predios' }); break;
@@ -6571,8 +6673,8 @@ function onSubmit(e) {
   const id = form.dataset.id;
   const predioId = form.dataset.predio;
 
-  if ((type === 'predio' || type === 'autorizacion') && !isAdminRole()) {
-    toast('Solo un administrador puede modificar ' + (type === 'predio' ? 'predios' : 'autorizaciones'));
+  if ((type === 'predio' || type === 'autorizacion') && !canManageData()) {
+    toast('Solo un administrador o responsable técnico puede modificar ' + (type === 'predio' ? 'predios' : 'autorizaciones'));
     return;
   }
 
@@ -6580,7 +6682,7 @@ function onSubmit(e) {
     if (!isAdminRole()) { toast('Solo un administrador puede agregar miembros'); return; }
     if (!cloudSignedIn()) { toast('Inicia sesión en Supabase'); return; }
     const email = String(data.get('email') || '').trim();
-    const rol = String(data.get('rol') || 'campo') === 'admin' ? 'admin' : 'campo';
+    const rol = normalizeRole(data.get('rol'));
     if (!email) { toast('Escribe el correo del usuario'); return; }
     if (cloudBusy) return;
     cloudBusy = true;
@@ -6894,7 +6996,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset && t.dataset.memberRole) {
     if (!isAdminRole()) { toast('Solo un administrador puede cambiar roles'); render(); return; }
     const targetUser = t.dataset.memberRole;
-    const rol = t.value === 'admin' ? 'admin' : 'campo';
+    const rol = normalizeRole(t.value);
     cloudRpc('rodal_miembro_actualizar', { p_workspace: cloudCfg.workspace || 'principal', p_user_id: targetUser, p_rol: rol, p_activo: null, p_owner: cloudCfg.ownerId || null })
       .then(() => { toast('Rol actualizado'); refreshCloudTeam(true); })
       .catch((e) => { toast('No se pudo cambiar el rol: ' + cloudErrorText(e)); refreshCloudTeam(true); });
@@ -6906,8 +7008,8 @@ document.addEventListener('change', (e) => {
     return;
   }
 
-  if (t.dataset && (t.dataset.cfg || t.dataset.coef) && !isAdminRole()) {
-    toast('Solo un administrador puede cambiar la configuración');
+  if (t.dataset && (t.dataset.cfg || t.dataset.coef) && !canManageData()) {
+    toast('Solo un administrador o responsable técnico puede cambiar la configuración');
     render();
     return;
   }

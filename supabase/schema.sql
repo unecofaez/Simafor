@@ -9,10 +9,10 @@
 --     marcas, fauna, config) para consultas y reportes SQL.
 --   • Expone la función RPC public.rodal_sync(...) que la app llama al recuperar
 --     internet: inserta/actualiza lo nuevo y elimina lo que ya no existe.
---   • Privilegios por espacio de trabajo (rodal_miembros): el propietario es
---     administrador; los administradores crean/editan predios, autorizaciones,
---     configuración y equipo; los usuarios de campo trabajan rodales, marqueo,
---     fauna, mapas y reportes.
+--   • Privilegios por espacio de trabajo (rodal_miembros) con tres niveles:
+--     admin (control total, incluido el panel de usuarios), tecnico
+--     (Responsable Técnico: predios, autorizaciones, rodales y configuración)
+--     y campo (Auxiliar de campo: rodales, marqueo, fauna, mapas y reportes).
 --   • Sincronización colaborativa con bloqueo optimista por revisión: cada
 --     escritura exige la revisión base y falla con CONFLICTO_REVISION si otro
 --     usuario ya publicó; la app hace mezcla de tres vías y reintenta.
@@ -48,15 +48,20 @@ create table if not exists public.rodal_miembros (
   workspace  text        not null default 'principal',
   user_id    uuid        not null references auth.users (id) on delete cascade,
   email      text        not null default '',
-  rol        text        not null default 'campo' check (rol in ('admin', 'campo')),
+  rol        text        not null default 'campo' check (rol in ('admin', 'tecnico', 'campo')),
   activo     boolean     not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (owner_id, workspace, user_id)
 );
 
+-- Migración para proyectos ya creados: amplía la restricción de rol a tres niveles.
+alter table public.rodal_miembros drop constraint if exists rodal_miembros_rol_check;
+alter table public.rodal_miembros add constraint rodal_miembros_rol_check
+  check (rol in ('admin', 'tecnico', 'campo'));
+
 comment on table public.rodal_miembros is
-  'Equipo autorizado por espacio de trabajo. rol: admin (igual que el propietario) o campo.';
+  'Equipo autorizado por espacio de trabajo. rol: admin (control total), tecnico (Responsable Técnico) o campo (Auxiliar de campo).';
 
 create index if not exists rodal_miembros_user_idx
   on public.rodal_miembros (user_id, activo);
@@ -256,9 +261,9 @@ create index if not exists rodal_auto_vertices_idx
 -- ----------------------------------------------------------------------------
 -- 3.1 Roles del espacio de trabajo -------------------------------------------
 --     El propietario del espacio (user_id en las tablas de datos) es admin.
---     Los demás usuarios tienen el rol guardado en rodal_miembros ('admin' o
---     'campo'). Las funciones son security definer para consultar la membresía
---     sin recursión de RLS.
+--     Los demás usuarios tienen el rol guardado en rodal_miembros ('admin',
+--     'tecnico' o 'campo'). Las funciones son security definer para consultar
+--     la membresía sin recursión de RLS.
 create or replace function public.rodal_rol(p_owner uuid, p_workspace text)
 returns text
 language plpgsql
@@ -653,8 +658,8 @@ begin
   if not public.rodal_es_admin(v_owner, v_ws) then
     raise exception 'SIN_PERMISO|Solo un administrador puede gestionar el equipo' using errcode = '42501';
   end if;
-  if v_rol not in ('admin', 'campo') then
-    raise exception 'ROL_INVALIDO|El rol debe ser admin o campo';
+  if v_rol not in ('admin', 'tecnico', 'campo') then
+    raise exception 'ROL_INVALIDO|El rol debe ser admin, tecnico o campo';
   end if;
   if v_email = '' then
     raise exception 'CORREO_REQUERIDO|Escribe el correo del usuario';
@@ -710,8 +715,8 @@ begin
   if p_user_id = v_owner then
     raise exception 'ES_PROPIETARIO|El propietario del espacio no se puede modificar';
   end if;
-  if v_rol is not null and v_rol not in ('admin', 'campo') then
-    raise exception 'ROL_INVALIDO|El rol debe ser admin o campo';
+  if v_rol is not null and v_rol not in ('admin', 'tecnico', 'campo') then
+    raise exception 'ROL_INVALIDO|El rol debe ser admin, tecnico o campo';
   end if;
 
   update public.rodal_miembros
@@ -813,8 +818,10 @@ $$;
 --     "p_owner": "<uuid del propietario>", "p_base_revision": 7 }
 -- Si la revisión base no coincide con la guardada lanza
 -- 'CONFLICTO_REVISION|<revision_actual>' y no escribe nada.
--- Para rol 'campo' el servidor conserva predios (metadatos), autorizaciones y
--- configuración del administrador; solo acepta rodales, marqueos, marcas y
+-- Para los roles 'admin' y 'tecnico' (Responsable Técnico) el servidor acepta
+-- el estado completo (predios, autorizaciones, configuración, rodales, etc.).
+-- Para rol 'campo' (Auxiliar de campo) conserva predios (metadatos),
+-- autorizaciones y configuración; solo acepta rodales, marqueos, marcas y
 -- fauna del payload.
 drop function if exists public.rodal_sync(jsonb, text, text);
 drop function if exists public.rodal_sync(jsonb, text, text, uuid, bigint);
@@ -883,7 +890,7 @@ begin
   end if;
 
   -- Construye el estado final permitido según el rol.
-  if v_rol = 'admin' then
+  if v_rol in ('admin', 'tecnico') then
     v_final := jsonb_build_object(
       'version', coalesce(payload -> 'version', '4'::jsonb),
       'config', coalesce(payload -> 'config', '{}'::jsonb),
