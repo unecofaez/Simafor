@@ -334,34 +334,81 @@ function authAreaHa(a){
   }
   return areaHa(authGeometry(a));
 }
+function authYearFromText(v){
+  var m=String(v==null?'':v).match(/(19|20|21)\d{2}/);
+  return m?num(m[0]):0;
+}
+function authClaveDe(r){
+  r=r||{};
+  var clave=num(r.clave);
+  if(clave>=1900&&clave<=2200) return clave;
+  var p=authYearFromText(r.periodo)||authYearFromText(r.inicio)||authYearFromText(r.fin);
+  if(p) return p;
+  var a=Math.round(num(r.anualidad));
+  return a>0?a:0;
+}
 function authAnualidadNum(a, year){
   var rows=(a&&a.anualidades)||[];
   if(!rows.length) return null;
   var y=num(year);
-  if(rows.some(function(r){return num(r.anualidad)===y;})) return y;
-  var ranges={};
-  rows.forEach(function(r){
-    var ini=parseInt(String(r.inicio||'').slice(0,4),10)||0;
-    var fin=parseInt(String(r.fin||'').slice(0,4),10)||0;
-    var k=num(r.anualidad);
-    if(ini&&fin&&y>=ini&&y<=fin&&!ranges[k]) ranges[k]={ini:ini,fin:fin};
-  });
-  var keys=Object.keys(ranges).map(Number);
-  if(!keys.length) return null;
-  var pick=keys.filter(function(k){return ranges[k].fin===y;})[0];
-  if(pick==null) pick=keys.filter(function(k){return ranges[k].ini===y;})[0];
-  if(pick==null) pick=keys[0];
-  return pick;
+  if(rows.some(function(r){return authClaveDe(r)===y;})) return y;
+  return null;
 }
-function authAnualidadData(a, n){
-  var rows=((a&&a.anualidades)||[]).filter(function(r){return num(r.anualidad)===num(n);});
+function authAnualidadData(a, clave){
+  var rows=((a&&a.anualidades)||[]).filter(function(r){return authClaveDe(r)===num(clave);});
   if(!rows.length) return null;
+  var byGroup={};
+  ((db&&db.config&&db.config.grupos)||[]).forEach(function(g){byGroup[g.id]=0;});
+  rows.forEach(function(r){
+    var sp=String(r.especie||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    var gid=/^pinus/.test(sp)?'pino':(/^quercus/.test(sp)?'hojosa':'oconif');
+    byGroup[gid]=(byGroup[gid]||0)+num(r.volumenM3);
+  });
   return {
-    year:num(n), rows:rows,
+    year:num(clave), clave:num(clave), rows:rows, byGroup:byGroup,
     total:sum(rows,function(r){return r.volumenM3;}),
     superficieHa:Math.max.apply(null,rows.map(function(r){return num(r.superficieHa);}).concat([0])),
     inicio:rows[0].inicio||'', fin:rows[0].fin||''
   };
+}
+/* Control de la clave de anualidad para el informe consolidado. */
+function claveControlHTML(authY, s, groups, year){
+  if(!authY) return '';
+  function badge(aG, asG, mG){
+    if(!aG && !asG && !mG) return pill('na','Sin volumen');
+    if(!aG) return pill('warn','Sin cupo');
+    if(asG > aG + 0.01) return pill('bad','Asignado excedido');
+    if(mG > aG + 0.01) return pill('bad','Marcado excedido');
+    if(asG <= 0) return pill('warn','Sin asignar');
+    if(aG - asG > 0.01) return pill('warn','Faltan '+fmt(aG-asG,0)+' m³');
+    return pill('ok','Completo');
+  }
+  var rows='', tA=0, tAs=0, tM=0;
+  groups.forEach(function(g){
+    var aG = num(authY.byGroup && authY.byGroup[g.id]);
+    var asG = num(s.byGrupo[g.id] && s.byGrupo[g.id].aut);
+    var mG = num(s.byGrupo[g.id] && s.byGrupo[g.id].vol);
+    tA += aG; tAs += asG; tM += mG;
+    rows += '<tr><td>'+esc(g.nombre)+'</td>'+
+      '<td class="num">'+fmt(aG,3)+'</td>'+
+      '<td class="num">'+fmt(asG,3)+'</td>'+
+      '<td class="num">'+fmt(mG,3)+'</td>'+
+      '<td class="num">'+fmt(Math.max(0,aG-asG),3)+'</td>'+
+      '<td>'+badge(aG,asG,mG)+'</td></tr>';
+  });
+  rows += '<tr class="total"><td>TOTAL</td>'+
+    '<td class="num">'+fmt(tA,3)+'</td>'+
+    '<td class="num">'+fmt(tAs,3)+'</td>'+
+    '<td class="num">'+fmt(tM,3)+'</td>'+
+    '<td class="num">'+fmt(Math.max(0,tA-tAs),3)+'</td>'+
+    '<td>'+badge(tA,tAs,tM)+'</td></tr>';
+  var note='';
+  if(tAs > tA + 0.01) note='<div class="note">El volumen asignado a los rodales excede el autorizado de la clave '+esc(year)+' en '+fmt(tAs-tA,0)+' m³. Corrige los rodales antes de entregar.</div>';
+  else if(tA - tAs > 0.01) note='<div class="note">Faltan '+fmt(tA-tAs,0)+' m³ por asignar en la clave '+esc(year)+'. La captura puede continuar mientras no se exceda el volumen autorizado del periodo.</div>';
+  else if(tA > 0) note='<div class="note">El volumen asignado a los rodales coincide con el autorizado para la clave '+esc(year)+'.</div>';
+  if(tM > tA + 0.01) note += '<div class="note">El volumen marcado supera el autorizado del periodo en '+fmt(tM-tA,0)+' m³.</div>';
+  return '<h3 class="sec">CONTROL DE LA CLAVE DE ANUALIDAD '+esc(year)+'</h3>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th>Grupo</th><th class="num">Autorizado (m³)</th><th class="num">Asignado en rodales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+note;
 }
 function authFicha(a){
   var f=function(s){ return s==null||s===''?'—':String(s); };
@@ -381,11 +428,12 @@ function authFicha(a){
 function authSheet(a, no, year){
   if(!a) return '';
   var extra=authFicha(a);
-  var rows=(a.anualidades||[]).slice().sort(function(x,y){return num(x.anualidad)-num(y.anualidad)||String(x.especie||'').localeCompare(String(y.especie||''));});
+  var rows=(a.anualidades||[]).slice().sort(function(x,y){return authClaveDe(x)-authClaveDe(y)||num(x.anualidad)-num(y.anualidad)||String(x.especie||'').localeCompare(String(y.especie||''));});
   var target=authAnualidadNum(a, year);
   var body=rows.map(function(r){
-    var hl=target!=null&&num(r.anualidad)===num(target);
+    var hl=target!=null&&authClaveDe(r)===num(target);
     return '<tr'+(hl?' style="background:#f1f6ef;font-weight:600"':'')+'>'+
+      '<td class="c">'+esc(authClaveDe(r)||'—')+'</td>'+
       '<td class="c">'+esc(r.anualidad)+'</td>'+
       '<td class="c">'+esc((r.inicio||'—')+' – '+(r.fin||'—'))+'</td>'+
       '<td>'+esc(r.especie||'—')+'</td>'+
@@ -394,7 +442,7 @@ function authSheet(a, no, year){
       '<td>'+esc(r.unidad||'m³')+'</td></tr>';
   }).join('');
   var years={};
-  rows.forEach(function(r){ years[num(r.anualidad)]=1; });
+  rows.forEach(function(r){ years[authClaveDe(r)]=1; });
   var anios=Object.keys(years).length;
   return '<section class="sheet">'+
     shead(no+'. RESPALDO DE LA AUTORIZACIÓN SEMARNAT', (a.oficio||a.resolutivoId||'Autorización')+' · '+anios+' anualidades')+
@@ -426,11 +474,11 @@ function authSheet(a, no, year){
       kv('Datum', a.datum||'—')+
     '</div>'+
     '<h3 class="sec">B. VOLÚMENES AUTORIZADOS POR ANUALIDAD</h3>'+
-    '<div class="avoid" style="overflow-x:auto"><table><thead><tr><th class="c">Anualidad</th><th class="c">Periodo</th><th>Especie</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th><th>Unidad</th></tr></thead><tbody>'+
-      (body || '<tr><td colspan="6" class="muted">La autorización no tiene anualidades capturadas.</td></tr>')+
-      '<tr class="total"><td class="c" colspan="4">TOTAL AUTORIZADO</td><td class="num">'+fmt(a.volumenTotalM3||sum(rows,function(r){return r.volumenM3;}),3)+'</td><td>m³</td></tr>'+
+    '<div class="avoid" style="overflow-x:auto"><table><thead><tr><th class="c">Clave</th><th class="c">Anualidad</th><th class="c">Periodo</th><th>Especie</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th><th>Unidad</th></tr></thead><tbody>'+
+      (body || '<tr><td colspan="7" class="muted">La autorización no tiene anualidades capturadas.</td></tr>')+
+      '<tr class="total"><td class="c" colspan="5">TOTAL AUTORIZADO</td><td class="num">'+fmt(a.volumenTotalM3||sum(rows,function(r){return r.volumenM3;}),3)+'</td><td>m³</td></tr>'+
     '</tbody></table></div>'+
-    (target!=null ? '<div class="note">La anualidad <b>'+esc(target)+'</b> corresponde al periodo de este informe y aparece resaltada en la tabla.</div>' : '<div class="note">No se pudo asociar la anualidad del informe con un periodo de la autorización; verifica las fechas en la app.</div>')+
+    (target!=null ? '<div class="note">La clave de anualidad <b>'+esc(target)+'</b> (año de inicio del periodo) corresponde a este informe y aparece resaltada en la tabla.</div>' : '<div class="note">No se pudo asociar la clave de anualidad del informe con un periodo de la autorización; verifica las fechas en la app.</div>')+
     '<h3 class="sec">C. ESPECIES, NORMAS Y ÁREAS SEGREGADAS</h3>'+
     '<div class="kvrow">'+
       kv('Especies autorizadas', extra.especies)+
@@ -635,7 +683,7 @@ function render(p, r, mq){
       kv('Volumen autorizado del rodal', fmt(s.aut,3)+' m³')+
       kv('Existencias reales del rodal', s.exist?fmt(s.exist,3)+' m³':'—')+
       kv('Autorización SEMARNAT', auth?(auth.oficio||auth.resolutivoId||'Vinculada'):'Sin vincular')+
-      kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (anualidad '+authNum+')':'—')+
+      kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (clave '+authNum+')':'-')+
       kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'—')+
     '</div>'+
     '<h3 class="sec">B. DATOS DEL CONJUNTO MARCADO</h3>'+
@@ -952,7 +1000,7 @@ function renderAnualidad(p, year){
       '<dl>'+dt('Estado')+dd(p.estado||'—')+dt('Anualidad')+dd(year)+'</dl>'+
       '<dl>'+dt('Rodales considerados')+dd(rodales.length)+dt('Superficie acumulada')+dd(fmt(sup,2)+' ha')+'</dl>'+
       '<dl>'+dt('Periodo de marqueo')+dd(fdateRange(tMin,tMax))+dt('Responsable(s)')+dd(marcadores.join(', ')||'—')+'</dl>'+
-      (auth ? '<dl>'+dt('Autorización SEMARNAT')+dd(auth.oficio||auth.resolutivoId||'—')+dt('Volumen anual autorizado')+dd(authY?fmt(authY.total,3)+' m³':'—')+'</dl>' : '')+
+      (auth ? '<dl>'+dt('Autorización SEMARNAT')+dd(auth.oficio||auth.resolutivoId||'—')+dt('Volumen de la clave '+authNum+' autorizado')+dd(authY?fmt(authY.total,3)+' m³':'—')+'</dl>' : '')+
       '<div class="cards">'+cards+'</div>' +
       '<div class="toc">'+
         '<h2>CONTENIDO DEL INFORME</h2>'+
@@ -994,12 +1042,13 @@ function renderAnualidad(p, year){
       (rodalRows || '<tr><td colspan="10" class="muted">Sin rodales en esta anualidad</td></tr>')+
       '<tr class="total"><td class="c" colspan="2">TOTAL</td><td class="num">'+fmt(s.sup,2)+'</td><td class="num">'+fmt(s.aut,3)+'</td><td class="num">'+fmt(s.exist,3)+'</td><td class="num">'+fmt(s.vol,3)+'</td><td class="num">'+fmt(s.n)+'</td><td class="num">'+fmt(s.pct*100,1)+' %</td><td class="c">'+rodales.reduce(function(a,r){return a+(r.marqueos||[]).length;},0)+'</td><td class="c">—</td></tr>'+
     '</tbody></table>'+
+    claveControlHTML(authY, s, groups, year)+
     '<div class="note">El resumen integra todos los rodales de la anualidad. Cada marqueo parcial conserva su propio reporte individual y su folio.</div>'+
     '<h3 class="sec">D. CONTROL DOCUMENTAL Y METADATOS MRV</h3>'+
     '<div class="kvrow">'+
       kv('Folio del informe', folio)+
       kv('Autorización SEMARNAT', auth?(auth.oficio||auth.resolutivoId||'Vinculada'):'Sin vincular')+
-      kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (anualidad '+authNum+')':'—')+
+      kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (clave '+authNum+')':'—')+
       kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'—')+
       kv('Fecha de generación', now.toLocaleString('es-MX'))+
       kv('Sistema de captura', 'Sistema para el · Marqueo forestal')+

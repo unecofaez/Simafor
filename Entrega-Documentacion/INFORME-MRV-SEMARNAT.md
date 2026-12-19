@@ -74,16 +74,18 @@ leer el QR → descargar el oficio → cargarlo en la pestaña **PDF** (o pegar 
 La ficha guarda oficio, bitácora, fecha, vigencia, turno, ciclo, sistema silvícola, método,
 superficies, volumen total, responsable técnico, registro forestal, martillo, monograma,
 código de identificación, especies, normas, áreas segregadas, vértices y las 20 filas de
-volumen por anualidad. El **texto completo del oficio** también queda almacenado.
+volumen por anualidad con su **clave de anualidad** (año de inicio del periodo). El **texto
+completo del oficio** también queda almacenado.
 
 Cuando el predio está vinculado a una autorización:
 
 - La portada y la sección 1 muestran oficio, vigencia y volumen autorizado para la
-  anualidad del informe.
+  clave de anualidad del informe.
 - Se agrega la hoja **“Respaldo de la autorización SEMARNAT”** con la tabla completa de
-  volúmenes por anualidad (la anualidad del informe aparece resaltada).
-- El consolidado de anualidad incluye la misma hoja y compara el volumen marcado con el
-  volumen autorizado del oficio.
+  volúmenes por clave/anualidad (la clave del informe aparece resaltada).
+- El consolidado de anualidad incluye la misma hoja, la tabla **Control de la clave de
+  anualidad** (autorizado, asignado en rodales, marcado y faltante por grupo) y compara el
+  volumen marcado con el volumen autorizado del oficio.
 
 El oficio de ejemplo (Ejido Quebrada de Cebollas, Santiago Papasquiaro) está precargado en
 `supabase/carga_autorizacion_quebrada_cebollas.sql`; el detalle operativo está en
@@ -107,16 +109,18 @@ Ambos entregables comparten el mismo orden institucional:
    no tiene geometría, se dibuja la **poligonal autorizada** que viene en el oficio
    (vértices UTM convertidos a WGS84).
 8. **Respaldo de la autorización SEMARNAT** — ficha del oficio vinculado, superficies,
-   vigencia, especies, normas, áreas segregadas y tabla de volúmenes por anualidad, con la
-   anualidad del informe resaltada. Aparece cuando el predio tiene una autorización cargada.
+   vigencia, especies, normas, áreas segregadas y tabla de volúmenes por
+   clave/anualidad, con la clave del informe resaltada. Aparece cuando el predio tiene una
+   autorización cargada.
 9. **Anexos** — metodología, marco legal referencial, glosario y control documental.
 
 ### Alcances del informe vivo
 
 - **Rodal completo**: todas las marcas del rodal.
 - **Marqueo parcial**: solo las marcas de una campaña, brigada o fecha, con su nombre y folio.
-- **Anualidad**: consolidado de todos los rodales del predio en un año; incluye tabla por
-  rodal, distribución por grupo/producto, gráficas, MRV y croquis con todos los polígonos.
+- **Anualidad**: consolidado de todos los rodales del predio en una clave de anualidad; incluye
+  tabla por rodal, control de la clave por grupo (autorizado, asignado, marcado y faltante),
+  distribución por grupo/producto, gráficas, MRV y croquis con todos los polígonos.
   Está pensado para predios con cientos de rodales (hasta ~300 por anualidad) y se genera
   desde el botón **“Reporte de anualidad”** del predio.
 

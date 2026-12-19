@@ -50,13 +50,13 @@ la autenticación de Supabase).
 |---|---|---|
 | Acceso | Pantalla de ingreso | Usuario `admin` · contraseña `marqueo1` en el primer acceso; bloquea la app hasta autenticar |
 | Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos entradas: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**. Ambas abren la **misma ficha unificada** (datos generales, límite del predio y sección opcional de oficio/autorización). El límite del predio se importa en KML, KMZ, SHP o GeoJSON, se pega por vértices o se toma del polígono del oficio, y se dibuja en el mapa |
-| Rodal | Predio → + | Número, anualidad, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
+| Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
 | Geometría | Rodal → Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa. La hoja de importación ofrece la **plantilla shapefile** descargable |
 | Marqueo | Rodal → Marqueo | Grupo de especie → categoría diamétrica → categoría de altura. El volumen se calcula al tocar y se acumula |
 | Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
 | GPS | Mapa → botón de ubicación | Muestra el punto, la precisión, el rodal en el que estás y las **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** del lugar; si estás fuera, indica el más cercano |
-| Control | Panel superior | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles |
+| Control | Panel superior y ficha del predio | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles. Por **clave de anualidad** compara asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante por asignar y bloqueo al exceder |
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
 | Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
@@ -162,8 +162,28 @@ propio conjunto de marcas; el volumen autorizado del rodal se comparte entre tod
 - En **Rodal → Marqueos** se crean, editan, cierran, reactivan y eliminan marqueos parciales.
 - En **Rodal → Resumen** el informe y las exportaciones usan el marqueo activo; el botón
   “Informe de todo el rodal” genera el consolidado.
-- Cada **rodal tiene su propia anualidad** (por defecto la del predio). El predio agrupa los
-  rodales por anualidad y permite filtrar y generar un **reporte consolidado de anualidad**.
+- Cada **rodal tiene su propia clave de anualidad** (por defecto la del predio). El predio agrupa los
+  rodales por clave y permite filtrar y generar un **reporte consolidado de anualidad**.
+
+### Clave de anualidad y control de volumen
+
+El campo **PERIODO** de cada fila de volúmenes por anualidad de la autorización genera la
+**clave de anualidad**: el año de inicio del periodo (por ejemplo `01/07/2026–30/06/2027`
+→ clave `2026`, también si el periodo cruza años). La clave se puede capturar manualmente
+en la fila; si el campo está vacío o se dejó el autocompletado, se recalcula al cambiar el
+inicio. La clave se guarda en la fila de anualidad y **se hereda al rodal**; el formulario
+del rodal y la importación KML/KMZ/SHP/GeoJSON muestran solo las claves del autorizado.
+
+- El **control de la clave** compara la suma del **volumen autorizado de los rodales** de
+  ese año, del **volumen marcado** y del **volumen autorizado del periodo**, **total y por
+  grupo de especie** (Pino, Otras coníferas, Hojosas).
+- La regla es **máximo con aviso de faltante**: el control muestra cuánto falta por asignar
+  o marcar, y **bloquea** al guardar un rodal o importar si la suma excede el autorizado
+  del periodo (total o de un grupo con cupo). El volumen marcado por encima del autorizado
+  solo genera aviso, no bloquea la captura de marcas.
+- Si el oficio no trae volumen autorizado para un grupo, se avisa **Sin cupo** sin bloquear.
+- El control se ve en la ficha del predio, en la vista de la autorización, en la vista
+  previa de importación y en el informe de la anualidad.
 
 El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
 anualidades para probar la búsqueda, los filtros y el reporte consolidado.
@@ -197,7 +217,7 @@ app reconoce:
 - oficio, bitácora, fecha y vigencia;
 - turno, ciclo de corta, sistema silvícola y método;
 - superficies total, forestal, a aprovechar y a intervenir, y volumen total;
-- las 20 filas de volumen por anualidad y especie;
+- las 20 filas de volumen por anualidad y especie, cada una con su **clave de anualidad** derivada del periodo (editable);
 - responsable técnico, registro forestal, martillo, monograma y código;
 - especies, normas citadas y superficies segregadas;
 - los vértices de la poligonal (datum WGS84).
@@ -215,8 +235,8 @@ descarga de **mapas sin conexión** recortada al polígono. El informe MRV usa e
 poligonal como croquis cuando el rodal todavía no tiene geometría. También agrega una hoja
 “Respaldo de la autorización SEMARNAT” con la ficha y la tabla de volúmenes anuales.
 
-El SQL generado usa las tablas `rodal_autorizaciones`, `rodal_autorizacion_anualidades` y
-`rodal_autorizacion_vertices`. Para el oficio de ejemplo ya está listo
+El SQL generado usa las tablas `rodal_autorizaciones`, `rodal_autorizacion_anualidades`
+(incluida la columna `clave`) y `rodal_autorizacion_vertices`. Para el oficio de ejemplo ya está listo
 `supabase/carga_autorizacion_quebrada_cebollas.sql`.
 
 ### Mapas sin conexión
@@ -288,7 +308,9 @@ También se puede generar el **consolidado de una anualidad** desde el predio.
   conjunto, cadena de custodia, lista de verificación y firmas.
 - Croquis SVG generado desde el polígono y las coordenadas GPS de las marcas.
 - **Respaldo de la autorización SEMARNAT**: ficha del oficio, vigencia, superficies,
-  especies, normas, áreas segregadas y tabla de volúmenes por anualidad.
+  especies, normas, áreas segregadas y tabla de volúmenes por anualidad con columna **Clave**.
+- En el **consolidado de anualidad** incluye el **control de la clave**: autorizado del
+  periodo, asignado en rodales, marcado y faltante por asignar, total y por grupo.
 - Variantes: **rodal completo**, **marqueo parcial** (con su folio) y **anualidad**
   (tabla por rodal, totales, MRV y croquis con todos los polígonos).
 

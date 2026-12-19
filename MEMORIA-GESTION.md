@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.11 · 17 de diciembre de 2026  
+**Versión del documento:** 1.13 · 18 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -166,7 +166,8 @@ prellena la **ficha unificada del predio** con:
 - oficio, bitácora, fecha, vigencia, turno y ciclo de corta;
 - sistema silvícola y método;
 - superficies total, forestal, a aprovechar y a intervenir;
-- volumen total y filas de volumen por anualidad y especie;
+- volumen total y filas de volumen por anualidad y especie, cada una con su **clave de
+  anualidad** derivada del campo PERIODO (año de inicio del periodo, editable);
 - responsable técnico, registro forestal, martillo, monograma y código;
 - especies, normas y áreas de protección;
 - vértices de la poligonal.
@@ -213,7 +214,10 @@ La app ofrece además la **plantilla shapefile** `forestal-pwa/plantillas/planti
 WGS84 con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`,
 `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el DBF).
 La vista previa permite corregir número, superficie, volúmenes e intensidad antes de
-importar. También permite crear un predio nuevo o agregar los rodales a uno existente.
+importar. También permite crear un predio nuevo o agregar los rodales a uno existente y
+elegir la **clave de anualidad** destino (solo claves autorizadas del predio). Antes de
+confirmar, la hoja compara los volúmenes importados con el cupo autorizado de la clave,
+total y por grupo: avisa cuánto falta por asignar y bloquea la importación si excede.
 
 ### 5.4 Validación espacial
 
@@ -400,6 +404,31 @@ marcado, el porcentaje y el volumen autorizado del predio. La portada muestra so
 listado de predios; el alta se hace con el botón **+**, eligiendo **Desde oficio SEMARNAT**
 (QR, PDF o texto) o **Captura manual**.
 
+### 8.1 Clave de anualidad y control por periodo
+
+Cada fila de volumen de la autorización tiene su **PERIODO** (`inicio`–`fin`) y una
+**clave de anualidad**: el año de inicio del periodo (por ejemplo,
+`01/07/2026–30/06/2027` → clave `2026`, también cuando el periodo cruza años). La clave se
+guarda en la fila (`autorizacion.anualidades[].clave`), se puede editar manualmente y se
+autocompleta desde el inicio mientras no se haya capturado otra. Los rodales heredan la
+clave en su campo `anualidad`, y el selector de clave del rodal y la importación usan las
+claves existentes en el oficio.
+
+El **control de la clave** suma los volúmenes de todos los rodales de ese año y los compara
+contra el volumen autorizado del periodo, **total y por grupo de especie** (Pino, Otras
+coníferas, Hojosas):
+
+| Concepto | Regla |
+| --- | --- |
+| Volumen asignado en rodales | Suma de `rodal.autorizado` por grupo y total; no debe exceder el autorizado del periodo |
+| Volumen marcado | Suma del volumen de las marcas; si supera el autorizado solo avisa, no bloquea la captura |
+| Faltante por asignar | Se muestra cuánto falta para completar el autorizado; no bloquea si queda por debajo |
+| Exceso al guardar rodal o importar | Se **bloquea** con detalle del grupo, lo asignado, lo disponible y el exceso |
+| Grupo sin cupo autorizado | Aviso **Sin cupo** sin bloquear |
+
+El control se muestra en la ficha del predio, en la vista de la autorización (tabla por
+clave), en la vista previa de importación y en el informe consolidado de la anualidad.
+
 El informe MRV incluye una columna de **existencias reales** en la tabla por grupo y en el
 resumen por rodal de la anualidad.
 
@@ -515,6 +544,10 @@ Para el oficio de ejemplo:
 | QR / PDF hacia la ficha unificada | El texto extraído prellena nombre, municipio, oficio, anualidades y límite del oficio sin usar una ficha separada |
 | Plantilla shapefile | `plantilla_rodales_shp.zip` descargable, legible y con 3 rodales: `NUMERO`, `SUP_HA`, volúmenes autorizados y reales por grupo e `INTENSIDAD` mapeados |
 | GPS con coordenadas | Muestra latitud/longitud con hemisferio y UTM (zona, banda, este, norte) coherentes con el fix |
+| Clave de anualidad | Derivada del año de inicio del periodo (cruce 2026–2027 → 2026); editable manualmente y con autocompletado desde el inicio |
+| Control de volumen por clave | Suma asignado y marcado contra el autorizado del periodo, total y por grupo; muestra faltante y bloquea exceso al guardar rodal e importar (el marcado excedido solo avisa) |
+| Importación por clave | Permite elegir la clave destino, avisa el cupo y el faltante por asignar, y bloquea la importación que excede |
+| Informe consolidado por clave | Incluye la tabla de control de la clave (autorizado, asignado, marcado y faltante) |
 | Sin Edge Function desplegada | Aviso en español y se conservan **Abrir PDF oficial**, PDF manual y Texto |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
@@ -549,6 +582,7 @@ Para el oficio de ejemplo:
 | Marqueo | Selección y marcado de árboles a cortar |
 | Marqueo parcial | Campaña, brigada o fecha dentro de un rodal |
 | Anualidad | Año del programa de manejo |
+| Clave de anualidad | Año de inicio del periodo del oficio que agrupa los rodales de esa anualidad y define el cupo autorizado |
 | Existencias reales | Volumen del inventario en pie |
 | Volumen autorizado | Cupo de corta de la anualidad |
 | Poligonal autorizada | Límite del área del oficio |
@@ -586,6 +620,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.13 | 18 dic 2026 | Clave de anualidad por año derivada del PERIODO (año de inicio), editable y heredada al rodal; control de volumen asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante y bloqueo de exceso en rodal e importación; columna `clave` en Supabase; informe consolidado con control; versión 3.0, caché `rodal-v48` |
 | 1.12 | 18 dic 2026 | Ficha unificada de alta de predios (QR/PDF/texto y captura manual), límite del predio importable en KML/KMZ/SHP/GeoJSON o vértices y visible en el mapa, plantilla shapefile de rodales descargable y coordenadas geográficas/UTM del GPS; versión 2.9, caché `rodal-v47` |
 | 1.11 | 17 dic 2026 | Pantalla de ingreso por usuario antes de entrar a la app; primer acceso `admin` / `marqueo1`, sesión local y cierre de sesión en Ajustes; versión 2.8 |
 | 1.10 | 17 dic 2026 | Panel de control de usuarios con 3 niveles (Admin, Responsable Técnico, Auxiliar de campo), permisos por rol en interfaz y servidor, y esquema `rodal_miembros` ampliado; versión 2.7 |

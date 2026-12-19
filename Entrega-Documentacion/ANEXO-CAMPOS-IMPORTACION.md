@@ -18,6 +18,13 @@
 
 Si no hay superficie, la app la calcula del polígono.
 
+> **Clave de anualidad:** el archivo no necesita traer el año; en la hoja de importación se
+> elige la **Clave de anualidad para los rodales** entre las autorizadas del predio (año de
+> inicio del PERIODO del oficio; para un predio nuevo se usa el año actual). La clave se
+> hereda a cada rodal importado. Con un predio vinculado, la vista previa compara la suma
+> del volumen autorizado de los rodales y del marcado contra el autorizado del periodo,
+> total y por grupo, muestra cuánto falta por asignar y bloquea la importación si excede.
+
 ---
 
 ## 2. Nombres de campo aceptados
@@ -173,6 +180,7 @@ apoyo; no sustituye una intersección catastral.
 | Campos no detectados | Nombres distintos o truncados | Usar un alias de este anexo |
 | Rodal “fuera” | Polígono fuera del oficio | Revisar el mapa; corregir o excluir |
 | Número duplicado | Dos polígonos con la misma clave | La app agrega sufijo; revisar en la vista previa |
+| La importación se bloquea por volumen | La suma de los rodales supera el autorizado de la clave elegida (total o grupo) | Revisar la clave de anualidad y reducir o redistribuir los volúmenes; el aviso indica disponible y exceso |
 | SHP sin atributos | Falta el `.dbf` | Incluir `.shp`, `.shx` y `.dbf` |
 | SHP mal ubicado | Falta el `.prj` | Incluir el `.prj` o reproyectar |
 

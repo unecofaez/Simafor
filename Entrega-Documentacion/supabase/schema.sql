@@ -216,6 +216,7 @@ create table if not exists public.rodal_autorizacion_anualidades (
   workspace        text    not null default 'principal',
   autorizacion_id  text    not null,
   anualidad        integer not null,
+  clave            integer,
   inicio           date,
   fin              date,
   especie          text    not null default 'General',
@@ -225,6 +226,14 @@ create table if not exists public.rodal_autorizacion_anualidades (
   updated_at       timestamptz not null default now(),
   primary key (user_id, workspace, autorizacion_id, anualidad, especie)
 );
+
+-- La clave es el año de inicio del periodo del oficio (editable). Agrupa los
+-- rodales y marqueos de esa anualidad y sirve de tope de volumen por periodo.
+alter table public.rodal_autorizacion_anualidades
+  add column if not exists clave integer;
+update public.rodal_autorizacion_anualidades
+  set clave = extract(year from inicio)::integer
+  where clave is null and inicio is not null;
 
 create table if not exists public.rodal_autorizacion_vertices (
   user_id          uuid    not null default auth.uid() references auth.users (id) on delete cascade,
@@ -253,6 +262,8 @@ create index if not exists rodal_autorizaciones_predio_idx
   on public.rodal_autorizaciones (user_id, workspace, predio_id);
 create index if not exists rodal_auto_anualidades_idx
   on public.rodal_autorizacion_anualidades (user_id, workspace, autorizacion_id, anualidad);
+create index if not exists rodal_auto_anualidades_clave_idx
+  on public.rodal_autorizacion_anualidades (user_id, workspace, autorizacion_id, clave);
 create index if not exists rodal_auto_vertices_idx
   on public.rodal_autorizacion_vertices (user_id, workspace, autorizacion_id);
 
@@ -1164,11 +1175,16 @@ begin
   get diagnostics v_autores = row_count;
 
   insert into public.rodal_autorizacion_anualidades
-    (user_id, workspace, autorizacion_id, anualidad, inicio, fin, especie, superficie_ha, volumen_m3, unidad, updated_at)
+    (user_id, workspace, autorizacion_id, anualidad, clave, inicio, fin, especie, superficie_ha, volumen_m3, unidad, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(a ->> 'id', ''), md5(a::text)),
     coalesce(nullif(y ->> 'anualidad', '')::integer, 0),
+    coalesce(
+      nullif(y ->> 'clave', '')::integer,
+      substring(y ->> 'inicio' from 1 for 4)::integer,
+      substring(y ->> 'fin' from 1 for 4)::integer
+    ),
     public.rodal_fecha(y ->> 'inicio'),
     public.rodal_fecha(y ->> 'fin'),
     coalesce(nullif(y ->> 'especie', ''), 'General'),
@@ -1179,7 +1195,8 @@ begin
   from jsonb_array_elements(coalesce(v_final -> 'autorizaciones', '[]'::jsonb)) a
   cross join lateral jsonb_array_elements(coalesce(a -> 'anualidades', '[]'::jsonb)) y
   on conflict (user_id, workspace, autorizacion_id, anualidad, especie) do update set
-    inicio = excluded.inicio, fin = excluded.fin, superficie_ha = excluded.superficie_ha,
+    clave = excluded.clave, inicio = excluded.inicio, fin = excluded.fin,
+    superficie_ha = excluded.superficie_ha,
     volumen_m3 = excluded.volumen_m3, unidad = excluded.unidad, updated_at = excluded.updated_at;
   get diagnostics v_aut_anios = row_count;
 
@@ -1448,6 +1465,7 @@ select
   a.predio,
   a.resolutivo_id,
   y.anualidad,
+  y.clave,
   y.inicio,
   y.fin,
   y.especie,

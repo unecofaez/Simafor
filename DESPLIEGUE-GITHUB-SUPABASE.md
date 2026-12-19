@@ -156,7 +156,7 @@ El script crea y protege:
 | `rodal_marcas` | Una fila por árbol marcado (marqueo, Ø, altura, volumen, GPS, fecha). |
 | `rodal_fauna` | Registros de fauna por rodal. |
 | `rodal_autorizaciones` | Ficha completa del oficio SEMARNAT y texto original. |
-| `rodal_autorizacion_anualidades` | Volumen autorizado por anualidad y especie. |
+| `rodal_autorizacion_anualidades` | Volumen autorizado por anualidad y especie, con la columna `clave` (año de inicio del periodo) que agrupa los rodales y define el cupo del periodo. |
 | `rodal_autorizacion_vertices` | Vértices de la poligonal autorizada (WGS84). |
 | `rodal_config` | Categorías, grupos y coeficientes configurados. |
 | `rodal_mis_espacios()` | RPC: espacios propios y compartidos del usuario, con rol y revisión. |
@@ -173,7 +173,8 @@ El script crea y protege:
 
 > Es idempotente: puedes volver a ejecutarlo para actualizar el esquema.
 > Si ya habías ejecutado una versión anterior, este script reemplaza vistas, políticas y
-> funciones, y conserva los datos.
+> funciones, y conserva los datos. Al reejecutarlo agrega la columna `clave` a
+> `rodal_autorizacion_anualidades` y la rellena con el año de `inicio` de las filas existentes.
 
 ### B.2.1 Cargar una autorización SEMARNAT ya preparada
 
@@ -425,7 +426,7 @@ select * from public.rodal_marqueos_v order by predio, anualidad, rodal, fecha;
 -- Autorización cargada y sus volúmenes anuales
 select * from public.rodal_autorizaciones_v;
 select * from public.rodal_autorizacion_anualidades_v
-order by predio, anualidad, especie;
+order by predio, clave, anualidad, especie;
 
 -- Últimas marcas con coordenadas
 select predio, anualidad, rodal, marqueo, grupo, diametro_cm, altura_m, volumen_m3, lat, lng, fecha

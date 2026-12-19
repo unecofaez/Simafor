@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 18 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 2.9 · formato de datos v5 · caché `rodal-v47`)  
+**Aplicación:** `forestal-pwa/` (versión 3.0 · formato de datos v5 · caché `rodal-v48`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -51,10 +51,11 @@
 4. Configurar Supabase (opcional) y agregar usuarios con rol Admin, Responsable Técnico o Auxiliar de campo
 5. Dar de alta el predio: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**, en la misma ficha unificada (datos generales, límite del predio y oficio opcional)
 6. Importar el límite del predio en KML/KMZ/SHP/GeoJSON o por vértices; se dibuja en el mapa
-7. Importar KML/SHP con número, autorizado y existencias por especie (hay plantilla shapefile descargable)
-8. Validar los rodales contra la poligonal
-9. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
-10. Sincronizar, generar informes, respaldar y archivar
+7. Importar KML/SHP con número, autorizado y existencias por especie (hay plantilla shapefile descargable) y elegir la clave de anualidad
+8. Revisar el control de la clave: la suma de volúmenes no debe exceder el autorizado del periodo
+9. Validar los rodales contra la poligonal
+10. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
+11. Sincronizar, generar informes, respaldar y archivar
 ```
 
 > **Trabajo en equipo:** varios técnicos pueden marcar rodales distintos del mismo predio.
@@ -78,7 +79,8 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`.
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.
 - **Rodales fuera:** se desactivan por defecto; requieren confirmación explícita.
-- **Informes:** por rodal, por marqueo parcial y por anualidad.
+- **Clave de anualidad:** año de inicio del PERIODO del oficio (ej. `01/07/2026–30/06/2027` → `2026`), editable; agrupa los rodales y controla que la suma de volúmenes no exceda el autorizado del periodo, total y por grupo, con aviso de faltante y bloqueo de exceso.
+- **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).
 
 ---
 

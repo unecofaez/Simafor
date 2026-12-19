@@ -97,7 +97,7 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v47` aparece en DevTools → Application → Cache Storage.
+- [ ] El service worker queda registrado y la caché `rodal-v48` aparece en DevTools → Application → Cache Storage.
 
 ---
 
@@ -250,7 +250,7 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 4. En la ficha unificada revisa:
    - **Datos generales:** nombre, municipio, estado, anualidad y superficie.
    - **Límite del predio:** importa KML, KMZ, SHP (`.zip` o suelto) o GeoJSON, o pega vértices `lat, lon` por línea; el estado muestra la superficie y la fuente, y **Quitar límite** lo elimina. Si el predio no tiene límite propio y el oficio trae poligonal, se toma del oficio.
-   - **Oficio SEMARNAT (opcional):** oficio, bitácora, fecha y vigencia; turno, ciclo, sistema y método; superficies y volumen total; anualidades y volumen por especie; titular y responsable técnico; vértices y normas. Si se deja vacío, no se crea autorización.
+   - **Oficio SEMARNAT (opcional):** oficio, bitácora, fecha y vigencia; turno, ciclo, sistema y método; superficies y volumen total; anualidades y volumen por especie; titular y responsable técnico; vértices y normas. Cada fila de anualidad muestra su **clave de anualidad**, calculada del año de inicio del PERIODO (ej. 01/07/2026–30/06/2027 → `2026`) y editable si se requiere. Si se deja vacío, no se crea autorización.
 5. Corrige lo necesario y guarda. Si hay datos del oficio, el predio se crea o actualiza vinculado a la autorización; si solo capturaste datos manuales, se guarda el predio sin autorización.
 
 > Los vértices del oficio se interpretan como **UTM en metros**, zona **13N** por defecto, y se convierten a WGS84. La zona es editable en la ficha.
@@ -278,7 +278,7 @@ Antes de importar, confirma en la tarjeta del predio:
 
 - [ ] Autorización vinculada (si existe).
 - [ ] Límite del predio y poligonal visibles en el mapa.
-- [ ] Volumen de la anualidad correcto.
+- [ ] Volumen de la anualidad correcto y **clave de anualidad** del periodo revisada.
 - [ ] Botón **Validar rodales** disponible.
 
 ---
@@ -321,16 +321,18 @@ truncados a 10 caracteres se reconocen con alias cortos.
 2. Elige los archivos.
 3. Selecciona el predio destino (o crea uno nuevo).
 4. Pulsa **Analizar archivo**.
-5. Revisa la vista previa:
+5. Elige la **Clave de anualidad para los rodales** (solo aparecen las claves autorizadas del predio; para un predio nuevo se usa el año actual y el control se aplica al vincular el oficio).
+6. Revisa la vista previa:
    - N.º de rodal.
    - Superficie.
    - Volumen autorizado por grupo.
    - Existencias reales por grupo.
    - Intensidad.
    - Etiqueta de validación.
-6. Corrige cualquier valor.
-7. Desmarca los rodales que no quieras importar.
-8. Pulsa **Importar seleccionados**.
+   - **Control de la clave**: autorizado del periodo, ya asignado, lo que importa, disponible, faltante por asignar y estado por grupo.
+7. Corrige cualquier valor. El control se recalcula y avisa cuánto falta por asignar en ese periodo.
+8. Desmarca los rodales que no quieras importar.
+9. Pulsa **Importar seleccionados**. Si la suma excede el volumen autorizado del periodo o de un grupo con cupo, la app bloquea la importación con el detalle del exceso y ofrece **Volver a revisar**.
 
 ### Reglas de decisión
 
@@ -443,8 +445,9 @@ El informe incluye:
 5. Gráficas.
 6. MRV, cadena de custodia y firmas.
 7. Croquis.
-8. Respaldo de la autorización SEMARNAT.
-9. Anexos.
+8. Respaldo de la autorización SEMARNAT (con la columna **Clave** de cada anualidad).
+9. Control de la clave de anualidad: autorizado, asignado en rodales, marcado y faltante por grupo.
+10. Anexos.
 
 Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión porque
 `informe.html` está en la caché.
@@ -484,9 +487,10 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Autorización cargada y revisada.
 - [ ] Predio creado o vinculado.
 - [ ] Poligonal visible y con superficie correcta.
-- [ ] Rodales importados con número, superficie, autorizado y existencias.
+- [ ] Rodales importados con número, superficie, autorizado, existencias y **clave de anualidad**.
+- [ ] La suma de volúmenes de los rodales de cada clave no excede el autorizado del periodo.
 - [ ] Rodales fuera revisados o excluidos.
-- [ ] Reporte de anualidad generado y revisado.
+- [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -521,6 +525,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | La descarga directa del PDF falla | Sin sesión, sin internet o Edge Function no desplegada | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); o abre la liga y carga el PDF manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |
+| Excede el volumen autorizado al guardar/importar | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso |
+| Faltan m³ por asignar | Los rodales de la clave aún no completan el autorizado del periodo | Es un aviso, no un error; asigna el resto o verifica la clave |
 | Campos vacíos | Nombres de columna distintos | Corrige en la vista previa o usa un alias |
 | Rodal marcado “fuera” | Polígono fuera del oficio | Revisa el mapa, corrige o excluye |
 | No hay mapas offline | Teselas no descargadas | Descarga la zona con Wi-Fi |

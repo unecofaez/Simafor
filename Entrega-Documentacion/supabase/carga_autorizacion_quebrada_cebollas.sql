@@ -252,6 +252,9 @@ Tels: (618) 827 02 00; delegado@durango.semarnat.gob.mx   Página
     (v_user, 'principal', v_auth, 9, '2025-01-01'::date, '2025-12-31'::date, 'Quercus spp.', 282.07, 737, 'Metros cúbicos v.t.a.'),
     (v_user, 'principal', v_auth, 10, '2026-01-01'::date, '2026-12-31'::date, 'Pinus spp.', 374.9, 9931, 'Metros cúbicos v.t.a.'),
     (v_user, 'principal', v_auth, 10, '2026-01-01'::date, '2026-12-31'::date, 'Quercus spp.', 374.9, 459, 'Metros cúbicos v.t.a.');
+  update public.rodal_autorizacion_anualidades
+     set clave = extract(year from inicio)::integer
+   where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth and clave is null;
 
   delete from public.rodal_autorizacion_vertices
    where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth;

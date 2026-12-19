@@ -662,10 +662,13 @@ function parseResolutivo(raw) {
     const re = /(\d{1,2})\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s+([^\d]+?)\s+([\d.,]+)\s+([\d.,]+)\s+(Metros\s+c.bicos(?:\s+v\.t\.a\.)?)/gi;
     let m;
     while ((m = re.exec(sec3))) {
+      const inicio = parseAuthDate(m[2]);
+      const fin = parseAuthDate(m[3]);
       out.anualidades.push({
         anualidad: numInt(m[1]),
-        inicio: parseAuthDate(m[2]),
-        fin: parseAuthDate(m[3]),
+        clave: authKeyFromPeriod({ inicio, fin }),
+        inicio,
+        fin,
         especie: repairAuthText(m[4]),
         superficieHa: num(m[5]),
         volumenM3: num(m[6]),
@@ -718,15 +721,22 @@ function parseAuthUrl(url) {
 
 function normalizeAutorizacion(a) {
   a = a || {};
-  const anualidades = (Array.isArray(a.anualidades) ? a.anualidades : []).map((x) => ({
-    anualidad: Math.max(0, Math.round(num(x && x.anualidad))),
-    inicio: String((x && x.inicio) || ''),
-    fin: String((x && x.fin) || ''),
-    especie: String((x && x.especie) || ''),
-    superficieHa: num(x && x.superficieHa),
-    volumenM3: num(x && x.volumenM3),
-    unidad: String((x && x.unidad) || 'Metros cúbicos v.t.a.')
-  })).filter((x) => x.anualidad && (x.especie || x.volumenM3));
+  const anualidades = (Array.isArray(a.anualidades) ? a.anualidades : []).map((x) => {
+    const inicio = String((x && x.inicio) || '');
+    const fin = String((x && x.fin) || '');
+    const periodo = String((x && x.periodo) || '');
+    return {
+      anualidad: Math.max(0, Math.round(num(x && x.anualidad))),
+      clave: authYearKey({ anualidad: x && x.anualidad, clave: x && x.clave, periodo, inicio, fin }),
+      periodo,
+      inicio,
+      fin,
+      especie: String((x && x.especie) || ''),
+      superficieHa: num(x && x.superficieHa),
+      volumenM3: num(x && x.volumenM3),
+      unidad: String((x && x.unidad) || 'Metros cúbicos v.t.a.')
+    };
+  }).filter((x) => x.anualidad || x.clave || x.especie || x.volumenM3);
   const vertices = (Array.isArray(a.vertices) ? a.vertices : []).map((v, i) => ({
     n: Math.round(num(v && v.n)) || i + 1,
     x: num(v && v.x),
@@ -932,23 +942,74 @@ function authForPredio(p) {
   return a || null;
 }
 
+function predioForAuth(a) {
+  if (!a) return null;
+  let p = a.predioId ? getPredio(a.predioId) : null;
+  if (!p) p = (db.predios || []).find((x) => x.autorizacionId === a.id) || null;
+  return p;
+}
+
+/* La clave de anualidad es el año de inicio del periodo del oficio. Agrupa
+   los rodales y marqueos de ese año y sirve de tope de volumen. */
+function yearFromText(v) {
+  const m = String(v == null ? '' : v).match(/(19|20|21)\d{2}/);
+  return m ? num(m[0]) : 0;
+}
+
+/* Año de inicio del periodo. Es la base de la clave, sin tomar en cuenta
+   una clave ya capturada (sirve para autocompletar el formulario). */
+function authKeyFromPeriod(x) {
+  x = x || {};
+  const periodo = yearFromText(x.periodo);
+  if (periodo) return periodo;
+  const inicio = yearFromText(x.inicio);
+  if (inicio) return inicio;
+  const fin = yearFromText(x.fin);
+  if (fin) return fin;
+  const anualidad = Math.round(num(x.anualidad));
+  if (anualidad > 0) return anualidad;
+  return 0;
+}
+
+/* La clave guardada manda; si no existe se calcula del periodo. */
+function authYearKey(x) {
+  x = x || {};
+  const clave = num(x.clave);
+  if (clave >= 1900 && clave <= 2200) return clave;
+  return authKeyFromPeriod(x);
+}
+
+function authSpeciesGroup(especie) {
+  const s = stripAccents(String(especie || '')).toLowerCase();
+  if (/^pinus/.test(s)) return 'pino';
+  if (/^quercus/.test(s)) return 'hojosa';
+  return 'oconif';
+}
+
+function authRowsForKey(a, key) {
+  const k = num(key);
+  if (!k) return [];
+  return (a && a.anualidades ? a.anualidades : []).filter((x) => authYearKey(x) === k);
+}
+
 function authYears(a) {
-  const set = new Set((a && a.anualidades ? a.anualidades : []).map((x) => String(x.anualidad)));
-  return Array.from(set).map(num).filter(Boolean).sort((x, y) => y - x);
+  const set = new Set((a && a.anualidades ? a.anualidades : []).map(authYearKey).filter(Boolean));
+  return Array.from(set).sort((x, y) => y - x);
 }
 
 function authYear(a, year) {
   const yearNum = num(year);
-  const rows = (a && a.anualidades ? a.anualidades : []).filter((x) => String(x.anualidad) === String(yearNum));
+  const rows = authRowsForKey(a, yearNum);
   const byGroup = {};
   for (const g of db.config.grupos) byGroup[g.id] = 0;
   for (const r of rows) {
-    const g = /^pinus/i.test(stripAccents(r.especie)) ? 'pino' : /^quercus/i.test(stripAccents(r.especie)) ? 'hojosa' : 'oconif';
+    const g = authSpeciesGroup(r.especie);
     if (!(g in byGroup)) byGroup[g] = 0;
     byGroup[g] += num(r.volumenM3);
   }
   return {
     year: yearNum,
+    clave: yearNum,
     rows,
     byGroup,
     total: sum(rows, (r) => r.volumenM3),
@@ -962,25 +1023,25 @@ function authCurrentYear(a) {
   const rows = a && a.anualidades ? a.anualidades : [];
   const now = new Date().getFullYear();
   if (!rows.length) return now;
-  if (authAnualidadForYear(a, now)) return now;
-  const ends = rows.map((r) => parseInt(String(r.fin || '').slice(0, 4), 10)).filter((y) => y > 0);
-  return ends.length ? Math.max(...ends) : now;
+  const keys = authYears(a);
+  if (keys.includes(now)) return now;
+  const ends = rows.map((r) => yearFromText(r.fin)).filter((y) => y > 0);
+  return ends.length ? Math.max(...ends) : (keys[0] || now);
 }
 
-/* La autorización numera sus anualidades (1, 2, …), mientras la app usa el
-   año calendario del rodal. Devuelve el número de anualidad que cubre el año. */
+/* Devuelve la clave (año de inicio) del periodo que cubre el año indicado. */
 function authAnualidadForYear(a, year) {
   const y = num(year);
   const rows = a && a.anualidades ? a.anualidades : [];
   if (!rows.length) return null;
-  if (rows.some((r) => num(r.anualidad) === y)) return y;
+  if (rows.some((r) => authYearKey(r) === y)) return y;
   const ranges = {};
   for (const r of rows) {
-    const ini = parseInt(String(r.inicio || '').slice(0, 4), 10) || 0;
-    const fin = parseInt(String(r.fin || '').slice(0, 4), 10) || 0;
+    const ini = yearFromText(r.inicio);
+    const fin = yearFromText(r.fin);
     if (ini && y >= ini && y <= fin) {
-      const k = num(r.anualidad);
-      if (!ranges[k]) ranges[k] = { ini, fin };
+      const k = authYearKey(r);
+      if (k) ranges[k] = { ini, fin };
     }
   }
   const keys = Object.keys(ranges).map(Number);
@@ -989,6 +1050,140 @@ function authAnualidadForYear(a, year) {
   if (pick == null) pick = keys.find((k) => ranges[k].ini === y);
   if (pick == null) pick = keys[0];
   return pick;
+}
+
+/* Control de una clave: volumen autorizado del periodo contra lo asignado a
+   los rodales de ese año y lo realmente marcado. */
+function authControlForYear(a, p, year, excludeRodalId) {
+  const key = num(year);
+  const auth = authYear(a, key);
+  const rodales = (p && p.rodales ? p.rodales : []).filter((r) => num(r.anualidad) === key && r.id !== excludeRodalId);
+  const assignedByGroup = {};
+  const markedByGroup = {};
+  for (const g of db.config.grupos) {
+    assignedByGroup[g.id] = 0;
+    markedByGroup[g.id] = 0;
+  }
+  for (const r of rodales) {
+    const s = stats(r);
+    for (const g of db.config.grupos) {
+      assignedByGroup[g.id] += num((r.autorizado || {})[g.id]);
+      markedByGroup[g.id] += num(s.byGrupo[g.id] ? s.byGrupo[g.id].vol : 0);
+    }
+  }
+  const assignedTotal = sum(Object.values(assignedByGroup), (x) => x);
+  const markedTotal = sum(Object.values(markedByGroup), (x) => x);
+  const groups = db.config.grupos.map((g) => {
+    const authG = num(auth.byGroup[g.id]);
+    const assignedG = num(assignedByGroup[g.id]);
+    const markedG = num(markedByGroup[g.id]);
+    return {
+      id: g.id,
+      nombre: g.nombre,
+      auth: authG,
+      assigned: assignedG,
+      marked: markedG,
+      shortfall: Math.max(0, authG - assignedG),
+      /* Solo se considera exceso de grupo cuando el oficio autorizó volumen
+         para ese grupo; si no hay cupo capturado no se bloquea. */
+      overAssigned: authG > 0 && assignedG > authG + 0.01,
+      overMarked: authG > 0 && markedG > authG + 0.01,
+      noQuota: authG <= 0 && (assignedG > 0.01 || markedG > 0.01)
+    };
+  });
+  return {
+    key,
+    auth,
+    rodales,
+    assignedByGroup,
+    markedByGroup,
+    assignedTotal,
+    markedTotal,
+    groups,
+    shortfall: Math.max(0, auth.total - assignedTotal),
+    overAssigned: auth.total > 0 && assignedTotal > auth.total + 0.01,
+    overMarked: auth.total > 0 && markedTotal > auth.total + 0.01,
+    pct: auth.total > 0 ? assignedTotal / auth.total : 0
+  };
+}
+
+function predioYearKeys(p) {
+  const set = new Set();
+  if (p && p.anualidad) set.add(num(p.anualidad));
+  for (const r of (p && p.rodales) || []) if (r.anualidad) set.add(num(r.anualidad));
+  const auth = p ? authForPredio(p) : null;
+  if (auth) for (const y of authYears(auth)) set.add(y);
+  return Array.from(set).filter(Boolean).sort((x, y) => y - x);
+}
+
+function authControlBadge(control, gid) {
+  if (!control) return '<span class="tag muted">Sin predio</span>';
+  const auth = gid ? num(control.auth.byGroup[gid]) : control.auth.total;
+  const assigned = gid ? num(control.assignedByGroup[gid]) : control.assignedTotal;
+  const marked = gid ? num(control.markedByGroup[gid]) : control.markedTotal;
+  if (!auth && !assigned && !marked) return '<span class="tag muted">Sin volumen</span>';
+  if (!auth) return '<span class="tag warn">Sin cupo</span>';
+  if (!gid && control.overAssigned) return '<span class="tag bad">Asignado excedido</span>';
+  if (!gid && control.overMarked) return '<span class="tag bad">Marcado excedido</span>';
+  if (auth > 0 && assigned > auth + 0.01) return '<span class="tag bad">Asignado excedido</span>';
+  if (auth > 0 && marked > auth + 0.01) return '<span class="tag bad">Marcado excedido</span>';
+  if (assigned <= 0) return '<span class="tag warn">Sin asignar</span>';
+  if (auth - assigned > 0.01) return '<span class="tag warn">Faltan ' + fmt(auth - assigned, 0) + ' m³</span>';
+  return '<span class="tag ok">Completo</span>';
+}
+
+/* Tabla de control por grupo para una clave de anualidad. */
+function authControlTableHTML(control) {
+  if (!control) return '';
+  const rows = control.groups.map((g) =>
+    '<tr>' +
+      '<td><i class="dot" style="background:' + esc((grupoById(g.id) || {}).color || '#888') + '"></i> ' + esc(g.nombre) + '</td>' +
+      '<td class="num">' + fmt(g.auth, 0) + '</td>' +
+      '<td class="num">' + fmt(g.assigned, 0) + '</td>' +
+      '<td class="num">' + fmt(g.marked, 0) + '</td>' +
+      '<td class="num">' + fmt(g.shortfall, 0) + '</td>' +
+      '<td>' + authControlBadge(control, g.id) + '</td>' +
+    '</tr>'
+  ).join('');
+  const totalRow = '<tr class="auth-total-row">' +
+    '<td><b>Total</b></td>' +
+    '<td class="num"><b>' + fmt(control.auth.total, 0) + '</b></td>' +
+    '<td class="num"><b>' + fmt(control.assignedTotal, 0) + '</b></td>' +
+    '<td class="num"><b>' + fmt(control.markedTotal, 0) + '</b></td>' +
+    '<td class="num"><b>' + fmt(control.shortfall, 0) + '</b></td>' +
+    '<td>' + authControlBadge(control) + '</td>' +
+  '</tr>';
+  return '<div class="auth-table-wrap"><table class="auth-table control-table">' +
+    '<thead><tr><th>Grupo</th><th class="num">Autorizado</th><th class="num">Asignado</th><th class="num">Marcado</th><th class="num">Falta</th><th>Estado</th></tr></thead>' +
+    '<tbody>' + rows + totalRow + '</tbody></table></div>';
+}
+
+/* Aviso de faltante o exceso de una clave. */
+function authControlNoteHTML(control) {
+  if (!control) return '';
+  const overGroups = control.groups.filter((g) => g.overAssigned);
+  const overMarkedGroups = control.groups.filter((g) => g.overMarked);
+  let html = '';
+  if (control.overAssigned || overGroups.length) {
+    const detail = overGroups.map((g) => g.nombre + ' (' + fmt(g.assigned - g.auth, 0) + ' m³)').join(', ');
+    html += '<div class="auth-note warn"><b>Volumen asignado excedido.</b> ' +
+      (control.overAssigned ? 'El total de los rodales supera el autorizado del periodo.' : '') +
+      (detail ? ' Grupos por arriba del cupo: ' + esc(detail) + '.' : '') +
+      ' Ajusta el volumen autorizado de los rodales antes de continuar.</div>';
+  } else if (control.shortfall > 0.01) {
+    html += '<div class="auth-note"><b>Faltan ' + fmt(control.shortfall, 0) + ' m³ por asignar</b> en esta anualidad. ' +
+      'Puedes seguir capturando rodales; el sistema no bloquea mientras no se exceda el volumen del periodo.</div>';
+  } else if (control.auth.total > 0) {
+    html += '<div class="auth-note"><b>Volumen completo.</b> La suma de los rodales coincide con el volumen autorizado del periodo.</div>';
+  } else if (control.assignedTotal > 0 || control.markedTotal > 0) {
+    html += '<div class="auth-note warn">La clave no tiene volumen autorizado capturado en el oficio; no se aplica tope de volumen.</div>';
+  }
+  if (control.overMarked || overMarkedGroups.length) {
+    html += '<div class="auth-note warn"><b>Volumen marcado excedido.</b> Lo marcado supera el cupo autorizado del periodo' +
+      (overMarkedGroups.length ? ' en: ' + esc(overMarkedGroups.map((g) => g.nombre).join(', ')) + '.' : '.') +
+      ' Revisa los marqueos o solicita una ampliación.</div>';
+  }
+  return html;
 }
 
 /* ---------------- carga del oficio: QR, imagen, PDF o texto ---------------- */
@@ -1406,21 +1601,26 @@ function authYearRow(y) {
   y = y || {};
   const field = (name, label, value, attrs) =>
     '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';
+  const derived = authKeyFromPeriod(y);
+  const clave = num(y.clave) || derived;
+  const auto = (!num(y.clave) || num(y.clave) === derived) ? ' data-auto="1"' : '';
   return '<div class="auth-year-edit" data-year-row>' +
     '<div class="field-row three">' +
       field('ay_anualidad', 'Anualidad', y.anualidad || '', 'type="number" inputmode="numeric" min="1"') +
-      field('ay_inicio', 'Inicio', y.inicio || '', 'type="date"') +
-      field('ay_fin', 'Fin', y.fin || '', 'type="date"') +
+      field('ay_clave', 'Clave (año)', clave || '', 'type="number" inputmode="numeric" min="1900" max="2200"' + auto) +
+      field('ay_especie', 'Especie', y.especie || '', 'placeholder="Pinus spp."') +
     '</div>' +
     '<div class="field-row three">' +
-      field('ay_especie', 'Especie', y.especie || '', 'placeholder="Pinus spp."') +
+      field('ay_inicio', 'Inicio del periodo', y.inicio || '', 'type="date"') +
+      field('ay_fin', 'Fin del periodo', y.fin || '', 'type="date"') +
       field('ay_superficie', 'Superficie (ha)', y.superficieHa || '', 'type="number" step="0.01" inputmode="decimal"') +
-      field('ay_volumen', 'Volumen (m³)', y.volumenM3 || '', 'type="number" step="0.01" inputmode="decimal"') +
     '</div>' +
     '<div class="field-row">' +
+      field('ay_volumen', 'Volumen (m³)', y.volumenM3 || '', 'type="number" step="0.01" inputmode="decimal"') +
       field('ay_unidad', 'Unidad', y.unidad || 'Metros cúbicos v.t.a.') +
       '<div class="auth-year-del"><button type="button" class="link-btn danger" data-action="auth-del-year">Quitar</button></div>' +
     '</div>' +
+    '<p class="hint-text">La clave se calcula del año de inicio del periodo. Agrúpala con las demás especies de la misma anualidad y ajústala solo si el oficio lo requiere.</p>' +
   '</div>';
 }
 
@@ -1520,7 +1720,7 @@ function authForm(a) {
       '<div class="form-sub">Volúmenes por anualidad</div>' +
       '<div id="auth-years">' + yearRows + '</div>' +
       '<button type="button" class="btn small" data-action="auth-add-year">' + ICON.plus + ' Agregar anualidad</button>' +
-      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad).</p>' +
+      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad). La clave es el año de inicio del periodo (por ejemplo, 01/07/2026–30/06/2027 → 2026) y agrupa los rodales de esa anualidad.</p>' +
 
       '<div class="form-sub">Observaciones</div>' +
       '<label class="field"><span>Notas internas</span><textarea name="observaciones" rows="3" placeholder="Condicionantes, aclaraciones o datos por verificar">' + esc(a.observaciones) + '</textarea></label>' +
@@ -1698,9 +1898,9 @@ function authSQL(a) {
   out += "   where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth;\n";
   if ((a.anualidades || []).length) {
     out += '  insert into public.rodal_autorizacion_anualidades\n';
-    out += '    (user_id, workspace, autorizacion_id, anualidad, inicio, fin, especie, superficie_ha, volumen_m3, unidad)\n  values\n';
+    out += '    (user_id, workspace, autorizacion_id, anualidad, clave, inicio, fin, especie, superficie_ha, volumen_m3, unidad)\n  values\n';
     out += (a.anualidades || []).map((y) =>
-      '    (v_user, \'principal\', v_auth, ' + sqlNum(y.anualidad) + ', ' + (y.inicio ? sqlText(y.inicio) + '::date' : 'null') + ', ' + (y.fin ? sqlText(y.fin) + '::date' : 'null') + ', ' +
+      '    (v_user, \'principal\', v_auth, ' + sqlNum(y.anualidad) + ', ' + sqlNum(authYearKey(y)) + ', ' + (y.inicio ? sqlText(y.inicio) + '::date' : 'null') + ', ' + (y.fin ? sqlText(y.fin) + '::date' : 'null') + ', ' +
       sqlText(y.especie) + ', ' + sqlNum(y.superficieHa) + ', ' + sqlNum(y.volumenM3) + ', ' + sqlText(y.unidad || 'Metros cúbicos v.t.a.') + ')'
     ).join(',\n') + ';\n\n';
   }
@@ -3357,7 +3557,7 @@ function viewPredios() {
 function authModuleHTML() {
   const list = db.autorizaciones || [];
   const items = list.map((a) => {
-    const p = a.predioId ? getPredio(a.predioId) : null;
+    const p = predioForAuth(a);
     return '<button class="auth-item" data-action="open-autorizacion" data-id="' + a.id + '">' +
       '<span class="auth-seal">SEMARNAT</span>' +
       '<span class="auth-item-body">' +
@@ -3391,15 +3591,14 @@ function authModuleHTML() {
 function viewPredio(p) {
   const ps = predioStats(p);
   const rodales = p.rodales || [];
-  const years = Array.from(new Set([p.anualidad].concat(rodales.map((r) => r.anualidad)).filter(Boolean)))
-    .sort((a, b) => b - a);
+  const years = predioYearKeys(p);
   if (ui.rodalYear && !years.some((y) => String(y) === String(ui.rodalYear))) ui.rodalYear = '';
   const conGeo = rodales.filter((r) => r.geometria).length;
   const conMarcas = rodales.filter((r) => (r.marcas || []).length).length;
-  const reportYear = ui.rodalYear || p.anualidad;
   const auth = authForPredio(p);
-  const authNum = auth ? authAnualidadForYear(auth, reportYear) : null;
-  const authY = auth && authNum ? authYear(auth, authNum) : null;
+  const reportYear = ui.rodalYear || (auth ? authCurrentYear(auth) : p.anualidad);
+  const authY = auth ? authYear(auth, reportYear) : null;
+  const control = auth ? authControlForYear(auth, p, reportYear) : null;
 
   const header =
     '<section class="card predio-head">' +
@@ -3415,6 +3614,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Árboles marcados</span><strong>' + fmt(ps.n) + '</strong></div>' +
     '</section>' +
     predioAuthCard(p, auth, reportYear, authY) +
+    predioControlCard(p, auth, reportYear, control) +
     '<div class="row-actions" style="margin-top:10px">' +
       '<button class="btn primary" data-action="add-rodal" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo rodal</button>' +
       '<button class="btn" data-action="map-predio" data-id="' + p.id + '">' + ICON.map + (p.geometria ? ' Ver límite en mapa' : ' Ver mapa') + '</button>' +
@@ -3459,8 +3659,7 @@ function viewPredio(p) {
 }
 
 function rodalYearList(p) {
-  return Array.from(new Set([p.anualidad].concat((p.rodales || []).map((r) => r.anualidad)).filter(Boolean)))
-    .sort((a, b) => b - a);
+  return predioYearKeys(p);
 }
 
 function rodalFiltered(p) {
@@ -3546,7 +3745,7 @@ function predioAuthCard(p, auth, reportYear, authY) {
       '<div class="auth-mini-body">' +
         '<strong>' + esc(auth.resolutivoId || auth.oficio || 'Autorización') + '</strong>' +
         '<span>Vigencia ' + esc(auth.vigencia || '—') + ' · Turno ' + fmt(auth.turno) + ' años · Ciclo ' + fmt(auth.cicloCorta) + ' años</span>' +
-        (authY ? '<span class="auth-year">Anualidad ' + authY.year + ' · ' + esc(reportYear) + ': <b>' + fmt(authY.total, 0) + ' m³</b> autorizados' + (authY.superficieHa ? ' en ' + fmt(authY.superficieHa, 2) + ' ha' : '') + '</span>' : '') +
+        (authY ? '<span class="auth-year">Clave ' + esc(authY.clave || authY.year) + (authY.inicio ? ' · ' + esc(authY.inicio) + ' – ' + esc(authY.fin) : '') + ': <b>' + fmt(authY.total, 0) + ' m³</b> autorizados' + (authY.superficieHa ? ' en ' + fmt(authY.superficieHa, 2) + ' ha' : '') + '</span>' : '') +
         (grupos ? '<div class="auth-groups">' + grupos + '</div>' : '') +
       '</div>' +
     '</div>' +
@@ -3559,6 +3758,20 @@ function predioAuthCard(p, auth, reportYear, authY) {
   '</section>';
 }
 
+/* Control de volumen de la clave seleccionada en la ficha del predio:
+   asignado a rodales y marcado contra lo autorizado por periodo y grupo. */
+function predioControlCard(p, auth, reportYear, control) {
+  if (!auth || !control) return '';
+  if (!(control.auth.total > 0) && !(control.assignedTotal > 0) && !(control.markedTotal > 0)) return '';
+  return '<section class="card control-card" style="margin-top:10px">' +
+    '<div class="section-head"><h2>Control de la clave ' + esc(reportYear) + '</h2>' +
+      authControlBadge(control) + '</div>' +
+    '<p class="micro-help" style="text-align:left;margin:0 0 8px">Autorizado del periodo contra la suma capturada en los rodales de esta clave y el volumen marcado por grupo de especie.</p>' +
+    authControlTableHTML(control) +
+    authControlNoteHTML(control) +
+  '</section>';
+}
+
 function updateRodalList() {
   if (route.name !== 'predio') return;
   const p = getPredio(route.id);
@@ -3568,7 +3781,7 @@ function updateRodalList() {
 }
 
 function viewAutorizacion(a) {
-  const p = a.predioId ? getPredio(a.predioId) : null;
+  const p = predioForAuth(a);
   const years = authYears(a).sort((x, y) => y - x);
   const now = new Date().getFullYear();
   const kvRow = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v || '—') + '</b></div>';
@@ -3585,24 +3798,37 @@ function viewAutorizacion(a) {
 
   let annualityRows = '';
   let total = 0;
+  const controlByYear = [];
   for (const y of years) {
     const ay = authYear(a, y);
     total += ay.total;
     const isNow = Number(y) === now;
+    const ctl = p ? authControlForYear(a, p, y) : null;
+    if (ctl) controlByYear.push({ y, ctl });
+    const numAnualidad = ay.rows.length ? ay.rows[0].anualidad : '—';
     annualityRows += '<tr class="auth-year-row' + (isNow ? ' current' : '') + '">' +
-      '<td><b>' + y + '</b>' + (isNow ? ' <span class="tag">actual</span>' : '') + '</td>' +
+      '<td><b>' + esc(y) + '</b>' + (isNow ? ' <span class="tag">actual</span>' : '') + '</td>' +
+      '<td>' + esc(numAnualidad) + '</td>' +
       '<td>' + esc(ay.inicio || '—') + ' – ' + esc(ay.fin || '—') + '</td>' +
       '<td class="num">' + (ay.superficieHa ? fmt(ay.superficieHa, 2) : '—') + '</td>' +
       '<td class="num"><b>' + fmt(ay.total, 0) + '</b></td>' +
+      '<td>' + (ctl ? authControlBadge(ctl) : '—') + '</td>' +
     '</tr>';
     for (const row of ay.rows) {
       annualityRows += '<tr class="auth-species-row">' +
-        '<td></td><td>' + esc(row.especie || '—') + '</td>' +
+        '<td></td><td></td><td>' + esc(row.especie || '—') + '</td>' +
         '<td class="num">' + (row.superficieHa ? fmt(row.superficieHa, 2) : '—') + '</td>' +
-        '<td class="num">' + fmt(row.volumenM3, 0) + '</td>' +
+        '<td class="num">' + fmt(row.volumenM3, 0) + '</td><td></td>' +
       '</tr>';
     }
   }
+  const controlSections = controlByYear.map(({ y, ctl }) =>
+    '<div class="control-key">' +
+      '<div class="section-head" style="margin-top:14px"><h2>Clave ' + esc(y) + '</h2>' + authControlBadge(ctl) + '</div>' +
+      authControlTableHTML(ctl) +
+      authControlNoteHTML(ctl) +
+    '</div>'
+  ).join('');
 
   const especies = (a.especies || []).map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ');
   const normas = (a.normas || []).map((x) => '<span class="tag norm">' + esc(x) + '</span>').join(' ');
@@ -3647,12 +3873,19 @@ function viewAutorizacion(a) {
       '</div>' +
     '</section>' +
 
-    '<div class="section-head" style="margin-top:18px"><h2>Volúmenes por anualidad</h2><span class="hint">Pinus y Quercus</span></div>' +
+    '<div class="section-head" style="margin-top:18px"><h2>Volúmenes por anualidad</h2><span class="hint">Clave por año de inicio y especie</span></div>' +
     '<section class="card flush auth-table-wrap">' +
-      '<table class="auth-table"><thead><tr><th>Anualidad</th><th>Periodo</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th></tr></thead><tbody>' +
-        (annualityRows || '<tr><td colspan="4">Sin anualidades capturadas</td></tr>') +
+      '<table class="auth-table"><thead><tr><th>Clave</th><th>Anualidad</th><th>Periodo</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th><th>Control</th></tr></thead><tbody>' +
+        (annualityRows || '<tr><td colspan="6">Sin anualidades capturadas</td></tr>') +
       '</tbody></table>' +
     '</section>' +
+
+    (controlSections
+      ? '<div class="section-head" style="margin-top:18px"><h2>Control de anualidades' + (p ? ' · ' + esc(p.nombre) : '') + '</h2><span class="hint">Asignado y marcado contra el periodo</span></div>' +
+        '<section class="card control-card">' +
+          (p ? controlSections : '<p class="hint-text">Vincula un predio para comparar el volumen de sus rodales con el autorizado.</p>') +
+        '</section>'
+      : '') +
 
     '<div class="section-head" style="margin-top:18px"><h2>Manejo y marqueo</h2></div>' +
     '<section class="card">' +
@@ -4199,7 +4432,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>2.9</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.0</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -4530,7 +4763,7 @@ function predioForm(p, opts) {
       '<div class="form-sub">Volúmenes por anualidad</div>' +
       '<div id="predio-years">' + yearRows + '</div>' +
       '<button type="button" class="btn small" data-action="predio-add-year">' + ICON.plus + ' Agregar anualidad</button>' +
-      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad).</p>' +
+      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad). La clave se calcula del año de inicio del periodo y agrupa los rodales de esa anualidad para controlar que su volumen no exceda el autorizado.</p>' +
 
       '<div class="form-sub">Observaciones</div>' +
       '<label class="field"><span>Notas internas</span><textarea name="observaciones" rows="3" placeholder="Condicionantes, aclaraciones o datos por verificar">' + esc(a.observaciones) + '</textarea></label>' +
@@ -4544,9 +4777,59 @@ function predioForm(p, opts) {
   );
 }
 
+function predioDefaultYear(p) {
+  const keys = rodalYearList(p);
+  if (ui.rodalYear && keys.some((k) => String(k) === String(ui.rodalYear))) return num(ui.rodalYear);
+  if (keys.includes(num(p.anualidad))) return num(p.anualidad);
+  const auth = authForPredio(p);
+  if (auth) return authCurrentYear(auth);
+  return keys[0] || new Date().getFullYear();
+}
+
+/* Cupo disponible de una clave para capturar o editar un rodal. */
+function rodalCupoHTML(p, year, excludeId) {
+  const auth = authForPredio(p);
+  if (!auth) return '<span class="muted">Sin autorización SEMARNAT vinculada.</span>';
+  const ay = authYear(auth, year);
+  if (!(ay.total > 0)) return '<span class="muted">La clave ' + esc(year) + ' no tiene volumen autorizado capturado en el oficio.</span>';
+  const ctl = authControlForYear(auth, p, year, excludeId);
+  const parts = ctl.groups.map((g) => {
+    if (!(g.auth > 0)) return esc(g.nombre) + ': sin cupo';
+    const avail = Math.max(0, g.auth - g.assigned);
+    return esc(g.nombre) + ': <b>' + fmt(avail, 0) + '</b> m³';
+  }).join(' · ');
+  return 'Cupo disponible por grupo en la clave ' + esc(year) + ': ' + parts +
+    ' · Total: <b>' + fmt(Math.max(0, ay.total - ctl.assignedTotal), 0) + '</b> m³' +
+    (ctl.overAssigned ? ' <span class="tag bad">Excedido</span>' : '');
+}
+
+/* Mensajes de exceso al asignar autorizado a un rodal (excluye el rodal que se edita). */
+function rodalExcessMessages(p, year, autorizado, excludeId) {
+  const auth = authForPredio(p);
+  if (!auth) return [];
+  const ay = authYear(auth, year);
+  if (!(ay.total > 0)) return [];
+  const ctl = authControlForYear(auth, p, year, excludeId);
+  const msgs = [];
+  let totalAdd = 0;
+  for (const g of db.config.grupos) {
+    const add = num(autorizado[g.id]);
+    totalAdd += add;
+    const gAuth = num(ay.byGroup[g.id]);
+    const assigned = num(ctl.assignedByGroup[g.id]);
+    if (gAuth > 0 && assigned + add > gAuth + 0.01) {
+      msgs.push(g.nombre + ': asignas ' + fmt(add, 0) + ' m³ y solo quedan ' + fmt(Math.max(0, gAuth - assigned), 0) + ' m³ disponibles (exceso de ' + fmt(assigned + add - gAuth, 0) + ' m³)');
+    }
+  }
+  if (ctl.assignedTotal + totalAdd > ay.total + 0.01) {
+    msgs.push('Total: asignas ' + fmt(totalAdd, 0) + ' m³ y solo quedan ' + fmt(Math.max(0, ay.total - ctl.assignedTotal), 0) + ' m³ del periodo (exceso de ' + fmt(ctl.assignedTotal + totalAdd - ay.total, 0) + ' m³)');
+  }
+  return msgs;
+}
+
 function rodalForm(p, r) {
   const edit = !!r;
-  r = r || { numero: '', superficieHa: '', intensidad: 30, autorizado: {}, existencias: {}, anualidad: p.anualidad };
+  r = r || { numero: '', superficieHa: '', intensidad: 30, autorizado: {}, existencias: {}, anualidad: predioDefaultYear(p) };
   const autorizado = r.autorizado || {};
   const existencias = r.existencias || {};
   const grupos = db.config.grupos.map((g) =>
@@ -4559,17 +4842,19 @@ function rodalForm(p, r) {
   ).join('');
   const geoHa = r.geometria ? round(areaHa(r.geometria), 2) : 0;
   const years = rodalYearList(p);
-  const yearOpts = years.map((y) => '<option value="' + y + '"' + (String(y) === String(r.anualidad || p.anualidad) ? ' selected' : '') + '>' + y + '</option>').join('') +
-    (years.includes(num(r.anualidad)) ? '' : '<option value="' + num(r.anualidad || p.anualidad) + '" selected>' + num(r.anualidad || p.anualidad) + '</option>');
+  const current = num(r.anualidad) || predioDefaultYear(p);
+  if (!years.includes(current)) years.push(current);
+  const yearOpts = years.map((y) => '<option value="' + y + '"' + (String(y) === String(current) ? ' selected' : '') + '>' + y + '</option>').join('');
 
   openSheet(
-    sheetHead(edit ? 'Editar rodal ' + r.numero : 'Nuevo rodal', 'Volumen autorizado por grupo, existencias reales e intensidad de corta.') +
+    sheetHead(edit ? 'Editar rodal ' + r.numero : 'Nuevo rodal', 'Clave de anualidad, volumen autorizado por grupo, existencias reales e intensidad de corta.') +
     '<form data-form="rodal" data-id="' + (edit ? r.id : '') + '" data-predio="' + p.id + '">' +
       '<div class="field-row three">' +
         '<label class="field"><span>Número de rodal</span><input name="numero" value="' + esc(r.numero) + '" required placeholder="1"></label>' +
-        '<label class="field"><span>Anualidad</span><select name="anualidad">' + yearOpts + '</select></label>' +
+        '<label class="field"><span>Clave de anualidad</span><select name="anualidad">' + yearOpts + '</select></label>' +
         '<label class="field"><span>Superficie (ha)</span><input name="superficieHa" type="number" step="0.01" inputmode="decimal" value="' + (r.superficieHa || '') + '" placeholder="' + (geoHa ? fmt(geoHa, 2) : '') + '"></label>' +
       '</div>' +
+      '<p class="hint-text" id="rodal-cupo">' + rodalCupoHTML(p, current, edit ? r.id : '') + '</p>' +
       '<label class="field"><span>Intensidad autorizada (%)</span><input name="intensidad" type="number" step="1" min="0" max="100" inputmode="numeric" value="' + (r.intensidad || 0) + '"></label>' +
       (edit && r.validacion ? '<div class="valid-line">' + validacionBadge(r.validacion) +
         (r.validacion.fecha ? '<small> · ' + esc(String(r.validacion.fecha).slice(0, 10)) + '</small>' : '') +
@@ -5747,6 +6032,13 @@ function geoImportSheet(predioId) {
 
 function renderGeoPreview() {
   if (!geoDraft) return;
+  const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
+  const year = num(geoDraft.year) || new Date().getFullYear();
+  const keys = p ? rodalYearList(p) : [year];
+  if (!keys.includes(year)) keys.push(year);
+  const yearOpts = keys.sort((a, b) => b - a).map((y) =>
+    '<option value="' + y + '"' + (String(y) === String(year) ? ' selected' : '') + '>' + y + '</option>'
+  ).join('');
   const rows = geoDraft.features.map((f, i) =>
     '<div class="import-row" data-idx="' + i + '">' +
       '<div class="import-head">' +
@@ -5770,6 +6062,10 @@ function renderGeoPreview() {
   openSheet(
     sheetHead('Revisar importación', geoDraft.features.length + ' polígonos detectados en ' + geoDraft.fileName) +
     '<div class="import-summary" id="geo-summary"></div>' +
+    (p ? '<div class="field-row" style="margin-top:10px">' +
+      '<label class="field"><span>Clave de anualidad para los rodales</span><select id="geo-year">' + yearOpts + '</select></label>' +
+    '</div>' : '') +
+    '<div id="geo-control"></div>' +
     '<p class="hint-text" id="geo-validation-note"></p>' +
     '<div class="import-list" id="geo-preview">' + rows + '</div>' +
     '<label class="check-row"><input type="checkbox" id="geo-download"' + (navigator.onLine ? ' checked' : '') + (navigator.onLine ? '' : ' disabled') + '> Descargar imágenes satelitales de esta zona</label>' +
@@ -5779,6 +6075,50 @@ function renderGeoPreview() {
     '</div>'
   );
   updateGeoSummary();
+}
+
+function geoFeatureAut(f, gid) {
+  if (f && f.autorizado && f.autorizado[gid] != null) return num(f.autorizado[gid]);
+  return num(f && f[gid]);
+}
+
+/* Compara la importación seleccionada con el cupo autorizado de la clave. */
+function geoImportControl(p, year, sel) {
+  if (!p) return null;
+  const auth = authForPredio(p);
+  if (!auth) return null;
+  const ay = authYear(auth, year);
+  if (!(ay.total > 0)) return null;
+  const ctl = authControlForYear(auth, p, year);
+  const addBy = {};
+  let addTotal = 0;
+  for (const g of db.config.grupos) addBy[g.id] = 0;
+  for (const f of sel) {
+    for (const g of db.config.grupos) {
+      const v = geoFeatureAut(f, g.id);
+      addBy[g.id] += v;
+      addTotal += v;
+    }
+  }
+  const msgs = [];
+  const groups = db.config.grupos.map((g) => {
+    const gAuth = num(ay.byGroup[g.id]);
+    const assigned = num(ctl.assignedByGroup[g.id]);
+    const add = addBy[g.id];
+    const after = assigned + add;
+    const avail = gAuth > 0 ? Math.max(0, gAuth - assigned) : 0;
+    const over = gAuth > 0 && after > gAuth + 0.01;
+    if (over) msgs.push(g.nombre + ': se asignan ' + fmt(add, 0) + ' m³ y solo quedan ' + fmt(avail, 0) + ' m³ disponibles (exceso de ' + fmt(after - gAuth, 0) + ' m³)');
+    return { id: g.id, nombre: g.nombre, auth: gAuth, assigned, add, after, avail, over, noQuota: gAuth <= 0 && after > 0.01 };
+  });
+  const totalAfter = ctl.assignedTotal + addTotal;
+  const totalOver = ay.total > 0 && totalAfter > ay.total + 0.01;
+  const totalAvail = Math.max(0, ay.total - ctl.assignedTotal);
+  if (totalOver) msgs.push('Total: se asignan ' + fmt(addTotal, 0) + ' m³ y solo quedan ' + fmt(totalAvail, 0) + ' m³ del periodo (exceso de ' + fmt(totalAfter - ay.total, 0) + ' m³)');
+  return {
+    year, ay, ctl, addBy, addTotal, groups, totalAfter, totalOver, totalAvail, msgs,
+    shortfallAfter: Math.max(0, ay.total - totalAfter)
+  };
 }
 
 function updateGeoSummary() {
@@ -5799,6 +6139,47 @@ function updateGeoSummary() {
       '<span class="valid-tag bad">' + counts.fuera + ' fuera</span>' +
       (counts.sin_autorizacion ? '<span class="valid-tag muted">' + counts.sin_autorizacion + ' sin validar</span>' : '') +
     '</div>';
+
+  const ctlEl = $('#geo-control');
+  if (ctlEl) {
+    const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
+    const year = num(geoDraft.year) || new Date().getFullYear();
+    const info = geoImportControl(p, year, sel);
+    if (!info) {
+      ctlEl.innerHTML = p
+        ? (authForPredio(p)
+            ? '<p class="hint-text">La clave ' + esc(year) + ' no tiene volumen autorizado capturado en el oficio; no se aplicará tope de volumen.</p>'
+            : '<p class="hint-text">Este predio no tiene autorización vinculada; no se aplicará tope de volumen.</p>')
+        : '<p class="hint-text">Predio nuevo: el control de volumen se aplicará al vincular el oficio SEMARNAT.</p>';
+    } else {
+      const rows = info.groups.map((g) => {
+        const state = g.noQuota ? '<span class="tag warn">Sin cupo</span>'
+          : g.over ? '<span class="tag bad">Excede</span>'
+          : g.after <= 0 ? '<span class="tag muted">Sin asignar</span>'
+          : g.auth - g.after > 0.01 ? '<span class="tag warn">Faltan ' + fmt(g.auth - g.after, 0) + ' m³</span>'
+          : '<span class="tag ok">Completo</span>';
+        return '<tr><td>' + esc(g.nombre) + '</td>' +
+          '<td class="num">' + fmt(g.auth, 0) + '</td>' +
+          '<td class="num">' + fmt(g.assigned, 0) + '</td>' +
+          '<td class="num">' + fmt(g.add, 0) + '</td>' +
+          '<td class="num">' + fmt(g.avail, 0) + '</td>' +
+          '<td>' + state + '</td></tr>';
+      }).join('');
+      const totalState = info.totalOver ? '<span class="tag bad">Excede el periodo</span>'
+        : info.shortfallAfter > 0.01 ? '<span class="tag warn">Faltan ' + fmt(info.shortfallAfter, 0) + ' m³</span>'
+        : '<span class="tag ok">Completo</span>';
+      ctlEl.innerHTML = '<div class="section-head" style="margin-top:10px"><h2>Control de la clave ' + esc(year) + '</h2>' + totalState + '</div>' +
+        '<div class="auth-table-wrap"><table class="auth-table control-table"><thead><tr><th>Grupo</th><th class="num">Autorizado</th><th class="num">Ya asignado</th><th class="num">Importa</th><th class="num">Disponible</th><th>Estado</th></tr></thead><tbody>' +
+        rows +
+        '<tr class="auth-total-row"><td><b>Total</b></td><td class="num"><b>' + fmt(info.ay.total, 0) + '</b></td><td class="num"><b>' + fmt(info.ctl.assignedTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.addTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.totalAvail, 0) + '</b></td><td>' + totalState + '</td></tr>' +
+        '</tbody></table></div>' +
+        (info.msgs.length
+          ? '<div class="auth-note warn"><b>La importación excede el volumen autorizado.</b><br>' + info.msgs.map(esc).join('<br>') + '</div>'
+          : '<div class="auth-note">La importación cabe en el volumen autorizado de la clave ' + esc(year) + '. ' +
+            (info.shortfallAfter > 0.01 ? 'Después de importar faltarán <b>' + fmt(info.shortfallAfter, 0) + ' m³</b> por asignar.' : 'El cupo queda completo.') + '</div>');
+    }
+  }
+
   const note = $('#geo-validation-note');
   if (note) {
     const auth = geoDraft.auth;
@@ -5841,7 +6222,8 @@ function parseGeoImport() {
       target,
       newName,
       fileName: geoFiles[0].name,
-      auth
+      auth,
+      year: p ? predioDefaultYear(p) : new Date().getFullYear()
     };
     renderGeoPreview();
   }).catch((err) => {
@@ -5855,9 +6237,39 @@ function confirmGeoImport() {
   if (!geoDraft) return;
   const sel = geoDraft.features.filter((f) => f.include);
   if (!sel.length) { toast('Selecciona al menos un rodal'); return; }
+  const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
+  const year = num(geoDraft.year) || new Date().getFullYear();
+  const info = p ? geoImportControl(p, year, sel) : null;
+  if (info && info.msgs.length) { geoVolumeWarning(info); return; }
   const risk = sel.filter((f) => f.validacion && (f.validacion.estado === 'fuera' || f.validacion.estado === 'parcial'));
   if (risk.length) { geoImportWarning(risk, sel); return; }
   commitGeoImport();
+}
+
+function geoVolumeWarning(info) {
+  openSheet(
+    sheetHead('Volumen excedido', 'La clave ' + info.year + ' no permite asignar más volumen que el autorizado en el oficio.') +
+    '<div class="auth-note warn"><b>No se puede importar.</b> Ajusta los volúmenes de los rodales seleccionados o cambia la clave de anualidad.</div>' +
+    authControlTableHTML({
+      auth: { total: info.ay.total, byGroup: info.ay.byGroup },
+      assignedByGroup: (() => { const o = {}; for (const g of info.groups) o[g.id] = g.assigned + g.add; return o; })(),
+      markedByGroup: info.ctl.markedByGroup,
+      assignedTotal: info.totalAfter,
+      markedTotal: info.ctl.markedTotal,
+      groups: info.groups.map((g) => ({
+        id: g.id, nombre: g.nombre, auth: g.auth, assigned: g.assigned + g.add,
+        marked: num(info.ctl.markedByGroup[g.id]), shortfall: Math.max(0, g.auth - (g.assigned + g.add)),
+        overAssigned: g.over, overMarked: false, noQuota: g.noQuota
+      })),
+      shortfall: info.shortfallAfter,
+      overAssigned: info.totalOver || info.groups.some((g) => g.over),
+      overMarked: false
+    }) +
+    '<div class="auth-note warn"><b>Detalle:</b><br>' + info.msgs.map(esc).join('<br>') + '</div>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn primary" data-action="back-geo-preview">Volver a revisar</button>' +
+    '</div>'
+  );
 }
 
 function geoImportWarning(risk, sel) {
@@ -5884,23 +6296,26 @@ function commitGeoImport() {
   const download = $('#geo-download') && $('#geo-download').checked;
   let p;
   let target = geoDraft.target;
+  const year = num(geoDraft.year) || new Date().getFullYear();
   if (target === '__new' && !canManageData()) { toast('Solo un administrador o responsable técnico puede crear predios nuevos'); return; }
-  if (target === '__new') {
+  if (target !== '__new') {
+    p = getPredio(target);
+    if (!p) { toast('Predio no encontrado'); return; }
+    const info = geoImportControl(p, year, sel);
+    if (info && info.msgs.length) { geoVolumeWarning(info); return; }
+  } else {
     p = {
       id: uid(), nombre: geoDraft.newName || fileBase(geoDraft.fileName),
-      municipio: '', estado: 'Durango', anualidad: new Date().getFullYear(),
+      municipio: '', estado: 'Durango', anualidad: year,
       superficieHa: round(sum(sel, (f) => f.superficieHa), 2), rodales: []
     };
     db.predios.unshift(p);
-  } else {
-    p = getPredio(geoDraft.target);
-    if (!p) { toast('Predio no encontrado'); return; }
   }
   for (const f of sel) {
     const autorizado = {};
     const existencias = {};
     for (const g of db.config.grupos) {
-      autorizado[g.id] = num((f.autorizado || {})[g.id] != null ? f.autorizado[g.id] : f[g.id]);
+      autorizado[g.id] = geoFeatureAut(f, g.id);
       existencias[g.id] = num((f.existencias || {})[g.id] != null
         ? f.existencias[g.id]
         : f['ex' + g.id.charAt(0).toUpperCase() + g.id.slice(1)]);
@@ -5910,7 +6325,7 @@ function commitGeoImport() {
       id: uid(),
       numero: uniqueNumero(p.rodales, f.numero || f.nombre || String(p.rodales.length + 1)),
       nombre: f.nombre || '',
-      anualidad: p.anualidad,
+      anualidad: year,
       superficieHa: num(f.superficieHa) || round(areaHa(f.geometria), 2),
       intensidad: Math.max(0, Math.min(100, num(f.intensidad) || 30)),
       autorizado,
@@ -7068,16 +7483,22 @@ function readAuthYearRows(form) {
       const el = row.querySelector('[name="' + n + '"]');
       return el ? el.value : '';
     };
+    const anualidad = num(g('ay_anualidad'));
+    const inicio = String(g('ay_inicio') || '').trim();
+    const fin = String(g('ay_fin') || '').trim();
+    const claveRaw = num(g('ay_clave'));
+    const clave = (claveRaw >= 1900 && claveRaw <= 2200) ? claveRaw : authKeyFromPeriod({ anualidad, inicio, fin });
     return {
-      anualidad: num(g('ay_anualidad')),
-      inicio: String(g('ay_inicio') || '').trim(),
-      fin: String(g('ay_fin') || '').trim(),
+      anualidad,
+      clave,
+      inicio,
+      fin,
       especie: String(g('ay_especie') || '').trim(),
       superficieHa: num(g('ay_superficie')),
       volumenM3: num(g('ay_volumen')),
       unidad: String(g('ay_unidad') || '').trim() || 'Metros cúbicos v.t.a.'
     };
-  }).filter((x) => x.anualidad || x.especie || x.volumenM3);
+  }).filter((x) => x.anualidad || x.clave || x.especie || x.volumenM3);
 }
 
 function onSubmit(e) {
@@ -7261,9 +7682,15 @@ function onSubmit(e) {
       autorizado[g.id] = num(data.get('auto_' + g.id));
       existencias[g.id] = num(data.get('exi_' + g.id));
     }
+    const year = num(data.get('anualidad')) || p.anualidad;
+    const excess = rodalExcessMessages(p, year, autorizado, id || '');
+    if (excess.length) {
+      toast('Excede el volumen autorizado de la clave ' + year + ' · ' + excess[0]);
+      return;
+    }
     const payload = {
       numero: String(data.get('numero') || '').trim(),
-      anualidad: num(data.get('anualidad')) || p.anualidad,
+      anualidad: year,
       superficieHa: num(data.get('superficieHa')),
       intensidad: Math.max(0, Math.min(100, num(data.get('intensidad')))),
       autorizado,
@@ -7438,6 +7865,30 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
 
+  if ((t.name === 'ay_inicio' || t.name === 'ay_fin') && t.closest('[data-year-row]')) {
+    const row = t.closest('[data-year-row]');
+    const claveEl = row.querySelector('[name="ay_clave"]');
+    if (claveEl && (claveEl.dataset.auto === '1' || !claveEl.value)) {
+      const derived = authKeyFromPeriod({
+        inicio: (row.querySelector('[name="ay_inicio"]') || {}).value,
+        fin: (row.querySelector('[name="ay_fin"]') || {}).value
+      });
+      if (derived) { claveEl.value = derived; claveEl.dataset.auto = '1'; }
+    }
+    return;
+  }
+  if (t.name === 'ay_clave' && t.closest('[data-year-row]')) {
+    delete t.dataset.auto;
+    return;
+  }
+  if (t.name === 'anualidad' && t.tagName === 'SELECT' && t.closest('form[data-form="rodal"]')) {
+    const form = t.closest('form');
+    const p = getPredio(form.dataset.predio);
+    const cupo = $('#rodal-cupo');
+    if (p && cupo) cupo.innerHTML = rodalCupoHTML(p, num(t.value), form.dataset.id || '');
+    return;
+  }
+
   if (t.id === 'hero-predio') {
     ui.heroPredioId = t.value;
     render();
@@ -7496,6 +7947,12 @@ document.addEventListener('change', (e) => {
   if (t.id === 'geo-predio') {
     const wrap = $('#geo-new-wrap');
     if (wrap) wrap.hidden = t.value !== '__new';
+    return;
+  }
+
+  if (t.id === 'geo-year' && geoDraft) {
+    geoDraft.year = num(t.value) || geoDraft.year;
+    updateGeoSummary();
     return;
   }
 

@@ -51,7 +51,8 @@ Para publicar con HTTPS y configurar Supabase sigue
    - número de rodal;
    - superficie;
    - volumen autorizado por especie;
-   - existencias reales por especie.
+   - existencias reales por especie;
+   - **clave de anualidad** (año de inicio del periodo del oficio, por ejemplo 2026 para 01/07/2026–30/06/2027), que agrupa los rodales de ese año y controla que su suma no exceda el volumen autorizado del periodo.
 5. Validar cada rodal contra la poligonal del oficio.
 6. Descargar mapas sin conexión.
 7. Marcar árboles por grupo, diámetro y altura.
@@ -87,8 +88,9 @@ Para publicar con HTTPS y configurar Supabase sigue
 - Validación `dentro` / `parcial` / `fuera` contra la poligonal.
 - Rodales fuera desactivados por defecto y confirmación explícita.
 - Hasta cientos de rodales por anualidad y marqueos parciales.
+- **Clave de anualidad por año**: se deriva del campo PERIODO (año de inicio, editable) y hereda a cada rodal; el control compara la suma del volumen asignado a los rodales y del volumen marcado contra el autorizado del periodo, **total y por grupo de especie**, con aviso de faltante por asignar y bloqueo al exceder.
 - GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
-- Informe MRV por rodal, por marqueo y por anualidad.
+- Informe MRV por rodal, por marqueo y por anualidad, con el control de la clave de anualidad.
 - Respaldo local y espacio de trabajo opcional en Supabase.
 - Roles por espacio **Admin**, **Responsable Técnico** y **Auxiliar de campo**, con panel de control de usuarios y permisos por rol.
 - Sincronización colaborativa con control de revisión: dos técnicos pueden marcar rodales
@@ -102,7 +104,9 @@ Para publicar con HTTPS y configurar Supabase sigue
 La versión documentada fue probada con KML y SHP, rodales dentro y fuera de la poligonal,
 importación forzada, edición de existencias, reportes por rodal y anualidad, ficha
 unificada de predio, importación de límite KML/SHP, límite visible en el mapa, lectura de
-la plantilla shapefile y coordenadas GPS geográficas/UTM, y apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles, conflictos
+la plantilla shapefile, coordenadas GPS geográficas/UTM, clave de anualidad derivada del
+periodo con control de volumen por grupo (total, faltante y bloqueo de exceso) y apertura
+sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles, conflictos
 de revisión y mezcla de cambios concurrentes. El detalle está en
 [`MEMORIA-GESTION.md`](MEMORIA-GESTION.md), sección 13.
 

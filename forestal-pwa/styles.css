@@ -1555,6 +1555,10 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .tag-open { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
 .tag-closed { background: var(--surface-2); color: var(--muted); }
 .tag-active { background: var(--accent); color: #fff; }
+.tag.ok { color: #1f6b3a; background: #e6f4ea; border: 1px solid #b9e0c5; }
+.tag.warn { color: #8a651d; background: #fbf1da; border: 1px solid #ecd49b; }
+.tag.bad { color: #a03528; background: #fbe7e3; border: 1px solid #edbdb4; }
+.tag.muted { color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); }
 
 /* Tarjetas de marqueo parcial */
 .mq-list { display: flex; flex-direction: column; gap: 10px; }
@@ -1748,6 +1752,15 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .auth-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .auth-year-row.current td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .auth-species-row td { color: var(--muted); font-size: .74rem; padding-top: 4px; padding-bottom: 4px; }
+.control-card { display: flex; flex-direction: column; gap: 10px; }
+.control-card .section-head { margin: 0; }
+.control-key + .control-key { border-top: 1px solid var(--line); padding-top: 10px; }
+.control-key .section-head { margin: 4px 0 8px; }
+.control-table td { white-space: nowrap; }
+.control-table td:first-child { white-space: normal; }
+.auth-total-row td { border-top: 2px solid var(--line); background: var(--surface-2); }
+.control-card .auth-note { margin-top: 10px; }
+.control-card .auth-note + .auth-note { margin-top: 6px; }
 .auth-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .auth-tags-label { font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
 .auth-fulltext summary { cursor: pointer; font-weight: 700; font-size: .86rem; color: var(--accent); }
