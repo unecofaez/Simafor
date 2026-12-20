@@ -2,8 +2,8 @@
 
 **Proyecto:** PWA offline para marqueo forestal, importación de rodales y validación contra la poligonal autorizada  
 **Carpeta raíz:** `1AppMarqueo/`  
-**Actualizado:** 14 de diciembre de 2026  
-**Alcance:** instalación local, publicación en GitHub Pages, Supabase, carga del oficio, importación KML/SHP, validación, mapas offline, marqueo e informes.
+**Actualizado:** 20 de diciembre de 2026  
+**Alcance:** instalación local, publicación en GitHub Pages, Supabase, carga del oficio, importación KML/SHP (incluido el shapefile real `pmf_rodal_utm`), validación, listado vinculado al mapa, mapas offline, marqueo e informes.
 
 > Herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
@@ -97,7 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v48` aparece en DevTools → Application → Cache Storage.
+- [ ] El service worker queda registrado y la caché `rodal-v49` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.1` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -167,10 +168,13 @@ Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincr
 3. Ejecuta **Run**. Debe terminar sin errores.
 
 > Si ya existía una versión anterior, vuelve a ejecutar el script completo. Es idempotente y agrega:
-> `nombre`, `existencias`, `exist_total` y `validacion` a `rodal_rodales`, la tabla
-> `rodal_miembros`, las columnas `revision`, `updated_by` y `updated_by_email` en
-> `rodal_snapshots`, las políticas de solo lectura y las RPC de equipo y sincronización,
-> sin borrar datos.
+> `nombre`, `existencias`, `exist_total`, `validacion`, `clas_sup`, `tratamiento` y
+> `subclas` a `rodal_rodales`, la tabla `rodal_miembros`, las columnas `revision`,
+> `updated_by` y `updated_by_email` en `rodal_snapshots`, las políticas de solo lectura,
+> la RPC ligera `rodal_estado_meta` y las demás RPC de equipo y sincronización, sin borrar
+> datos. La app funciona aunque falte `rodal_estado_meta` (usa el flujo completo de
+> sincronización), pero conviene ejecutarlo para aprovechar la ruta rápida y conservar la
+> clasificación del shapefile en la nube.
 
 > **Cambio importante:** las tablas ya no aceptan escrituras directas. La app escribe solo
 > por las RPC (`rodal_sync`, `rodal_miembro_*`), que validan rol y revisión. Si el esquema
@@ -222,6 +226,7 @@ La clave `anon` es pública; la seguridad real la dan el RLS y las RPC.
 - [ ] Un **Auxiliar de campo** solo ve operación de campo: sin alta de predios, autorizaciones ni configuración editable.
 - [ ] La URL del proyecto no incluye `/rest/v1/` y la sesión está iniciada.
 - [ ] **Sincronizar ahora** publica una revisión nueva en `rodal_snapshots`.
+- [ ] Si no hubo cambios, la sincronización usa la ruta rápida (`rodal_estado_meta`) sin bajar todo el estado.
 - [ ] En otro dispositivo, inicia sesión en el mismo espacio y baja los datos.
 - [ ] Equipo / Panel de control de usuarios lista al propietario y a los miembros agregados.
 - [ ] Con un Auxiliar de campo, desaparecen las opciones de predios y autorizaciones.
@@ -295,6 +300,14 @@ Antes de importar, confirma en la tarjeta del predio:
 | GeoJSON | `.geojson`, `.json` |
 
 > **Plantilla shapefile:** la hoja de importación incluye la descarga de `plantillas/plantilla_rodales_shp.zip` (con `LEEME.txt`). Trae 3 rodales de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el límite del DBF). Se puede importar tal cual o usar como base para estandarizar la captura.
+>
+> **Shapefile real del programa de manejo (`pmf_rodal_utm`):** se reconoce directamente con
+> los campos `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`,
+> `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP`, sin renombrar columnas. `VOL_PINO` se asigna
+> a Pino, `VOL_ENC` (encino/hojosa) a Hojosas y el remanente
+> `VOL_TOTAL − VOL_PINO − VOL_ENC` a Otras coníferas. Se agrupan los rodales por
+> `ANUALIDAD` (un archivo con varias anualidades se importa en una sola operación) y se
+> excluyen por defecto las filas sin volumen o con `ANUALIDAD = 0`.
 
 ### 7.2 Campos que reconoce
 
@@ -303,36 +316,52 @@ Antes de importar, confirma en la tarjeta del predio:
 | Número de rodal | `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID` |
 | Nombre | `NOMBRE`, `NAME`, `DESCRIPCION` |
 | Superficie | `SUPERFICIE`, `SUP_HA`, `AREA_HA`, `HECTAREAS` |
-| Autorizado pino | `VOL_AUT_PINO`, `AUT_PINO`, `PINO_AUT`, `VOLUMEN AUTORIZADO PINO` |
-| Autorizado otras | `VOL_AUT_OCONIF`, `AUT_OCON`, `OTRAS`, `CONIFERAS` |
-| Autorizado hojosas | `VOL_AUT_HOJOSA`, `AUT_HOJ`, `HOJOSAS`, `LATIFOLIADAS` |
+| Anualidad del archivo | `ANUALIDAD`, `ANIO`, `ANO`, `EJERCICIO` |
+| Clasificación / tratamiento | `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS`, `NSUP` |
+| Intensidad | `INTENSIDAD`, `INT_PCT` |
+| Autorizado pino | `VOL_AUT_PINO`, `AUT_PINO`, `PINO_AUT`, `VOLUMEN AUTORIZADO PINO`, `PINO`, `VOL_PINO` |
+| Autorizado otras | `VOL_AUT_OCONIF`, `AUT_OCON`, `OTRAS`, `CONIFERAS` (en SHP real: remanente de `VOL_TOTAL`) |
+| Autorizado hojosas | `VOL_AUT_HOJOSA`, `AUT_HOJ`, `HOJOSAS`, `LATIFOLIADAS`, `VOL_ENC` |
 | Existencias pino | `EXIST_PINO`, `PINO_EXIST`, `VOL_REAL_PINO`, `EXISTENCIAS REALES PINO` |
 | Existencias otras | `EXIST_OCONIF`, `EXIST_OCON`, `VOL_REAL_OCONIF` |
 | Existencias hojosas | `EXIST_HOJOSA`, `EXIST_HOJ`, `VOL_REAL_HOJOSA` |
-| Intensidad | `INTENSIDAD`, `INT_PCT` |
-| Totales | `VOL_AUT`, `AUTORIZADO`, `EXISTENCIAS`, `VOL_REAL` |
+| Totales | `VOL_AUT`, `AUTORIZADO`, `EXISTENCIAS`, `VOL_REAL`, `VOL_TOTAL` |
 
 Los nombres se comparan sin distinguir mayúsculas, acentos ni separadores. Los campos DBF
 truncados a 10 caracteres se reconocen con alias cortos.
 
 ### 7.3 Procedimiento
 
-1. Abre el predio → **Importar KML/SHP**.
+1. Abre el predio → **Importar KML/SHP** (o **Inicio → Importar KML/SHP**).
 2. Elige los archivos.
 3. Selecciona el predio destino (o crea uno nuevo).
 4. Pulsa **Analizar archivo**.
-5. Elige la **Clave de anualidad para los rodales** (solo aparecen las claves autorizadas del predio; para un predio nuevo se usa el año actual y el control se aplica al vincular el oficio).
-6. Revisa la vista previa:
-   - N.º de rodal.
-   - Superficie.
+5. Si el archivo trae `ANUALIDAD`, deja activada la casilla **Usar ANUALIDAD del archivo**
+   para que cada rodal herede su clave; si la desactivas, elige la **Clave de anualidad
+   para los rodales** (solo aparecen las claves autorizadas del predio; para un predio
+   nuevo se usa el año actual y el control se aplica al vincular el oficio).
+6. Revisa la vista previa **paginada** (40 filas por página). En cada fila se edita:
+   - N.º de rodal y nombre.
+   - Superficie e intensidad.
    - Volumen autorizado por grupo.
    - Existencias reales por grupo.
-   - Intensidad.
+   - Clave/anualidad del rodal.
    - Etiqueta de validación.
-   - **Control de la clave**: autorizado del periodo, ya asignado, lo que importa, disponible, faltante por asignar y estado por grupo.
-7. Corrige cualquier valor. El control se recalcula y avisa cuánto falta por asignar en ese periodo.
-8. Desmarca los rodales que no quieras importar.
-9. Pulsa **Importar seleccionados**. Si la suma excede el volumen autorizado del periodo o de un grupo con cupo, la app bloquea la importación con el detalle del exceso y ofrece **Volver a revisar**.
+   La hoja muestra además **Control por cada clave detectada**: autorizado del periodo, ya
+   asignado, lo que importa, disponible, faltante por asignar y estado por grupo.
+7. Corrige cualquier valor. El control se recalcula y avisa cuánto falta por asignar en ese
+   periodo.
+8. Desmarca los rodales que no quieras importar (las filas sin volumen o con `ANUALIDAD = 0`
+   ya vienen excluidas por defecto).
+9. Pulsa **Importar seleccionados**. Si la suma excede el volumen autorizado del periodo o
+   de un grupo con cupo en **cualquiera** de las claves, la app bloquea toda la importación
+   con el detalle del exceso, conserva la vista previa y ofrece **Volver a revisar** para
+   excluir filas o ajustar volúmenes.
+
+> **Rendimiento:** la geometría se redondea a 6 decimales (~11 cm) para reducir el tamaño
+> del estado local y de la nube. El shapefile real de ejemplo (2 558 polígonos, 450 con
+> volumen en 10 anualidades) se analiza e importa en unos 2–3 segundos. Si el estado supera
+> la cuota de `localStorage`, se respalda automáticamente en IndexedDB (sección 12).
 
 ### Reglas de decisión
 
@@ -342,6 +371,14 @@ truncados a 10 caracteres se reconocen con alias cortos.
 4. Si no hay superficie, se calcula del polígono.
 5. Si la superficie declarada es más de 8 veces la del polígono, se usa la del polígono.
 6. Si hay duplicados de número, la app agrega un sufijo para no sobrescribir.
+7. Si vienen `VOL_PINO`, `VOL_ENC` o `VOL_TOTAL` (shapefile real), se mapean a
+   Pino/Hojosas y el remanente del total a Otras coníferas; `VOL_TOTAL` se completa con la
+   suma si es menor y nunca se generan remanentes negativos.
+8. Con `ANUALIDAD` válida cada fila se incluye en su clave; se excluyen por defecto las
+   filas sin volumen o con año 0 y se admiten varias claves en una sola pasada.
+9. `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conservan en el rodal (`clasSup`,
+   `tratamiento`, `subclas`, `nsup`) y se guardan en Supabase cuando el esquema está
+   actualizado.
 
 ---
 
@@ -372,6 +409,15 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
 1. Vuelve a la revisión y desmárcalo.
 2. O corrige el archivo de origen y reproyecta a WGS84.
 3. O confirma **Importar de todos modos** bajo tu responsabilidad.
+
+### Listado de rodales vinculado al mapa
+
+- El listado del predio filtra por **anualidad**, **estado** y **búsqueda**.
+- Cada fila tiene **Ver en mapa**: abre el mapa con los mismos filtros, encuadra el rodal,
+  resalta su polígono y abre su ficha emergente.
+- El mapa muestra una barra de filtros con contador de rodales visibles; al cambiarla se
+  actualizan las capas y se limpia el rodal seleccionado.
+- El regreso desde el mapa conserva el predio; al volver al listado se recuerdan los filtros.
 
 ---
 
@@ -460,7 +506,16 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 
 1. **Ajustes → Respaldo**.
 2. Descarga el JSON.
-3. Guárdalo con fecha: `respaldo-rodal-2026-12-14.json`.
+3. Guárdalo con fecha: `respaldo-rodal-2026-12-20.json`.
+
+### Almacenamiento local
+
+- El estado se guarda en `localStorage`. Si supera la cuota (~5 MB, por ejemplo tras
+  importar cientos de rodales), la app lo respalda en **IndexedDB** y lo hidrata antes del
+  primer render; el modo activo se muestra en **Ajustes → Aplicación** como
+  `Respaldo ampliado (IndexedDB)`.
+- Al volver a caber en `localStorage`, la app regresa a `Local del dispositivo` y limpia la
+  marca de respaldo.
 
 ### Actualizar la app
 
@@ -475,6 +530,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 2. Inicia sesión en Supabase y elige el espacio de trabajo.
 3. **Sincronizar ahora** (o **Ajustes → Restaurar respaldo** con un JSON).
 4. Verifica predios, rodales, marcas y autorizaciones.
+5. Si la sincronización falla por red, la app reintenta con retroceso y reenvía los cambios
+   pendientes; también puedes pulsar **Sincronizar ahora** de nuevo.
 
 > Nunca borres los datos del sitio sin haber exportado el respaldo o sincronizado.
 
@@ -490,7 +547,9 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales importados con número, superficie, autorizado, existencias y **clave de anualidad**.
 - [ ] La suma de volúmenes de los rodales de cada clave no excede el autorizado del periodo.
 - [ ] Rodales fuera revisados o excluidos.
+- [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
+- [ ] **Ajustes → Aplicación** muestra la versión `3.1` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -506,7 +565,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 ### Nube (si se usa)
 
 - [ ] `cloud-config.json` con URL y clave.
-- [ ] `schema.sql` actualizado ejecutado.
+- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_estado_meta` y columnas `clas_sup`, `tratamiento`, `subclas`).
 - [ ] Sesión iniciada y rol visible.
 - [ ] Equipo agregado por correo (Auxiliar de campo, Responsable Técnico o Admin).
 - [ ] Sincronización probada con dos usuarios.
@@ -525,7 +584,12 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | La descarga directa del PDF falla | Sin sesión, sin internet o Edge Function no desplegada | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); o abre la liga y carga el PDF manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |
-| Excede el volumen autorizado al guardar/importar | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso |
+| Excede el volumen autorizado al guardar/importar | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso. El formulario o la vista previa quedan abiertos para corregir |
+| La importación se bloquea y no deja guardar | Alguna de las claves del archivo excede su cupo | Pulsa **Volver a revisar**, excluye filas o ajusta volúmenes hasta que todas las claves queden dentro del cupo |
+| No aparecen filas del shapefile | Filas sin volumen o con `ANUALIDAD = 0` (excluidas por defecto) | Revisa la casilla de excluir filas sin volumen o corrige el archivo de origen |
+| El estado no cabe en el dispositivo | `localStorage` supera su cuota (~5 MB) | La app usa **IndexedDB** automáticamente; confirma en **Ajustes → Aplicación** el modo `Respaldo ampliado (IndexedDB)` y exporta respaldo JSON |
+| No se ven todos los rodales en el mapa | Filtros de anualidad, estado o búsqueda del listado/mapa | Limpia los filtros en la barra superior del mapa o pulsa **Ver en mapa** desde el rodal del listado |
+| La sincronización tarda o se reintenta | Red lenta o error transitorio | La app tiene tiempo de espera, reintentos con retroceso y cambios pendientes; espera o pulsa **Sincronizar ahora** |
 | Faltan m³ por asignar | Los rodales de la clave aún no completan el autorizado del periodo | Es un aviso, no un error; asigna el resto o verifica la clave |
 | Campos vacíos | Nombres de columna distintos | Corrige en la vista previa o usa un alias |
 | Rodal marcado “fuera” | Polígono fuera del oficio | Revisa el mapa, corrige o excluye |

@@ -1376,6 +1376,96 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
   font-size: .78rem;
   margin-bottom: 10px;
 }
+.import-meta {
+  margin: 4px 0 0 27px;
+  font-size: .64rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.geo-year-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.geo-year-row .check-row { margin: 0; }
+.geo-use-year { font-size: .72rem; }
+.geo-control-year { margin-bottom: 8px; }
+.geo-list-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  font-size: .67rem;
+  color: var(--muted);
+}
+.geo-list-tools .row-actions { margin: 0; gap: 6px; }
+.geo-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: .7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.geo-pager .btn { min-height: 34px; padding: 5px 10px; }
+.plot-wrap { border-bottom: 1px solid var(--line); }
+.plot-wrap:last-child { border-bottom: 0; }
+.plot-wrap .plot-item { border-bottom: 0; }
+.plot-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -6px 12px 9px 62px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: .68rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.plot-map-link svg { width: 13px; height: 13px; }
+.map-filters {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  z-index: 960;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .95);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+}
+.map-filters .map-search {
+  min-height: 38px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  background: #fff;
+}
+.map-filters .map-search input { min-height: 34px; font-size: 15px; }
+.map-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.map-filter-row .field { margin: 0; gap: 2px; }
+.map-filter-row .field > span { font-size: .56rem; }
+.map-filter-row select { min-height: 34px; padding: 4px 6px; font-size: .76rem; }
+.map-filter-count {
+  margin-top: 4px;
+  font-size: .65rem;
+  color: var(--muted);
+}
+.map-filters + .map-legend { top: 152px; }
 .import-list {
   max-height: 42vh;
   overflow-y: auto;

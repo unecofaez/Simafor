@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 18 de diciembre de 2026  
+**Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.0 · formato de datos v5 · caché `rodal-v48`)  
+**Aplicación:** `forestal-pwa/` (versión 3.1 · formato de datos v5 · caché `rodal-v49`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -22,12 +22,19 @@
 | `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
 | `LEEME-plantilla.txt` | Instrucciones y campos DBF de la plantilla shapefile |
 | `README-APP.md` | Manual técnico y funcional de la aplicación |
-| `supabase/schema.sql` | Tablas, RLS de solo lectura, roles, sincronización con revisión y vistas |
+| `supabase/schema.sql` | Tablas, RLS de solo lectura, roles, sincronización con revisión, `rodal_estado_meta` y vistas |
 | `supabase/functions/descargar-resolutivo/index.ts` | Edge Function que descarga el PDF oficial del QR con JWT y lista blanca de `semarnat.gob.mx` |
 | `supabase/carga_autorizacion_quebrada_cebollas.sql` | Carga del oficio de ejemplo |
 
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
+
+> **Novedades de la versión 3.1:** importación del shapefile real `pmf_rodal_utm`
+> (agrupación por `ANUALIDAD`, remanente del total a otras coníferas, exclusión de filas sin
+> volumen, vista previa paginada, clasificación silvícola conservada), respaldo automático en
+> **IndexedDB** cuando `localStorage` se llena, sincronización con ruta rápida
+> `rodal_estado_meta`, tiempos de espera, reintentos y cambios pendientes, y **listado de
+> rodales vinculado al mapa** con filtros compartidos y **Ver en mapa**.
 
 ---
 
@@ -51,9 +58,9 @@
 4. Configurar Supabase (opcional) y agregar usuarios con rol Admin, Responsable Técnico o Auxiliar de campo
 5. Dar de alta el predio: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**, en la misma ficha unificada (datos generales, límite del predio y oficio opcional)
 6. Importar el límite del predio en KML/KMZ/SHP/GeoJSON o por vértices; se dibuja en el mapa
-7. Importar KML/SHP con número, autorizado y existencias por especie (hay plantilla shapefile descargable) y elegir la clave de anualidad
-8. Revisar el control de la clave: la suma de volúmenes no debe exceder el autorizado del periodo
-9. Validar los rodales contra la poligonal
+7. Importar KML/SHP con número, autorizado y existencias por especie (también el shapefile real `pmf_rodal_utm`, con varias anualidades en una sola operación)
+8. Revisar el control de cada clave: la suma de volúmenes no debe exceder el autorizado del periodo
+9. Validar los rodales contra la poligonal y vincular el listado con el mapa (**Ver en mapa**)
 10. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
 11. Sincronizar, generar informes, respaldar y archivar
 ```
@@ -77,9 +84,12 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Existencias reales por especie:** `EXIST_PINO`, `EXIST_OCON`, `EXIST_HOJ`, `VOL_REAL_PINO`, etc.
 - **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa.
 - **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`.
+- **Shapefile real:** `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se reconocen directamente.
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.
 - **Rodales fuera:** se desactivan por defecto; requieren confirmación explícita.
 - **Clave de anualidad:** año de inicio del PERIODO del oficio (ej. `01/07/2026–30/06/2027` → `2026`), editable; agrupa los rodales y controla que la suma de volúmenes no exceda el autorizado del periodo, total y por grupo, con aviso de faltante y bloqueo de exceso.
+- **Listado ↔ mapa:** filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** encuadra y resalta el rodal.
+- **Almacenamiento:** si `localStorage` se llena, el estado se respalda en **IndexedDB** y se hidrata antes del primer render; el modo se muestra en **Ajustes → Aplicación**.
 - **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).
 
 ---

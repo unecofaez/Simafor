@@ -16,6 +16,10 @@ const DEVICE_KEY = 'rodal.device.v1';
 const ACCESS_KEY = 'rodal.acceso.v1';
 const ACCESS_SESSION_KEY = 'rodal.sesion.v1';
 const ACCESS_SEEN_KEY = 'rodal.acceso.primero';
+const IDB_NAME = 'rodal-almacen';
+const IDB_STORE = 'estado';
+const IDB_STATE_KEY = 'actual';
+const IDB_META_KEY = 'rodal.idbmeta.v1';
 const DEFAULT_ACCESS = { usuario: 'admin', clave: 'marqueo1' };
 
 const GRUPOS_BASE = [
@@ -83,10 +87,15 @@ const DEMO_GEOM = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
+let cloudPending = false;
+let cloudRetrying = false;
+let cloudRetryAttempt = 0;
+let cloudLastError = '';
+let storageMode = 'local';
 
 /* ---------------- utilidades ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -161,6 +170,21 @@ function validGeometry(g) {
   }
   if (!clean.length) return null;
   return clean.length === 1 ? { type: 'Polygon', coordinates: clean[0] } : { type: 'MultiPolygon', coordinates: clean };
+}
+/* Redondeo de coordenadas para reducir el tamaño del JSON que se guarda y
+   se sincroniza (6 decimales ≈ 11 cm; suficiente para rodales). */
+function roundCoord(v, d) {
+  const p = Math.pow(10, d == null ? 6 : d);
+  return Math.round(num(v) * p) / p;
+}
+function roundRing(ring, d) {
+  return (ring || []).map((p) => [roundCoord(p[0], d), roundCoord(p[1], d)]);
+}
+function roundGeometry(g, d) {
+  g = validGeometry(g);
+  if (!g) return null;
+  if (g.type === 'Polygon') return { type: 'Polygon', coordinates: g.coordinates.map((r) => roundRing(r, d)) };
+  return { type: 'MultiPolygon', coordinates: g.coordinates.map((poly) => poly.map((r) => roundRing(r, d))) };
 }
 function geometryRings(geom) {
   if (!geom) return [];
@@ -479,6 +503,10 @@ function normalize(d) {
         anualidad: num(r.anualidad) || predio.anualidad,
         superficieHa: sup,
         intensidad: num(r.intensidad),
+        clasSup: String(r.clasSup || ''),
+        tratamiento: String(r.tratamiento || ''),
+        subclas: String(r.subclas || ''),
+        nsup: num(r.nsup),
         autorizado,
         existencias,
         existTotal,
@@ -523,6 +551,77 @@ function normalize(d) {
     } else a.predioId = '';
   }
   return d;
+}
+
+function readIdbMeta() {
+  try {
+    const m = JSON.parse(localStorage.getItem(IDB_META_KEY) || 'null');
+    if (m && typeof m.ts === 'number') return m;
+  } catch (e) {}
+  return null;
+}
+/* Respaldo ampliado en IndexedDB: localStorage tiene ~5 MB por origen y un
+   listado shapefile completo con geometrías puede superarlo. Cuando la cuota
+   se agota, el estado se guarda en IndexedDB y se marca la fecha para
+   hidratarlo al abrir la app. */
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('IndexedDB no disponible')); return; }
+    let req;
+    try { req = window.indexedDB.open(IDB_NAME, 1); } catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => {
+      try {
+        const idb = req.result;
+        if (!idb.objectStoreNames.contains(IDB_STORE)) idb.createObjectStore(IDB_STORE);
+      } catch (e) {}
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB no disponible'));
+    req.onblocked = () => reject(new Error('IndexedDB bloqueado'));
+  });
+}
+async function idbGetRaw(key) {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = idb.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('Lectura IndexedDB falló'));
+      tx.oncomplete = () => { try { idb.close(); } catch (e) {} };
+    } catch (e) { try { idb.close(); } catch (err) {} reject(e); }
+  });
+}
+async function idbPutRaw(key, val) {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = idb.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+      tx.oncomplete = () => { try { idb.close(); } catch (e) {} resolve(true); };
+      tx.onerror = () => { try { idb.close(); } catch (e) {} reject(tx.error || new Error('Escritura IndexedDB falló')); };
+      tx.onabort = () => { try { idb.close(); } catch (e) {} reject(tx.error || new Error('Escritura IndexedDB cancelada')); };
+    } catch (e) { try { idb.close(); } catch (err) {} reject(e); }
+  });
+}
+async function idbHydrate() {
+  const meta = readIdbMeta();
+  if (!meta) return false;
+  try {
+    const rec = await idbGetRaw(IDB_STATE_KEY);
+    if (!rec || !rec.data || !Array.isArray(rec.data.predios)) return false;
+    db = normalize(rec.data);
+    storageMode = 'idb';
+    return true;
+  } catch (e) {
+    console.warn('No se pudo leer el respaldo ampliado', e);
+    return false;
+  }
+}
+function storageModeLabel() {
+  if (storageMode === 'idb') return 'Respaldo ampliado (IndexedDB)';
+  if (storageMode === 'error') return 'Solo memoria · sin espacio';
+  return 'Local del dispositivo';
 }
 
 function load() {
@@ -1924,15 +2023,43 @@ function authSQL(a) {
 }
 
 
+let idbSaveSeq = 0;
 function save(opts) {
   opts = opts || {};
   /* Cualquier edición real del usuario convierte los datos demo en datos propios. */
   if (db.demo && !opts.skipCloud && !opts.keepDemo) db.demo = false;
+  const seq = ++idbSaveSeq;
+  let json = null;
+  let localOk = false;
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(db));
+    json = JSON.stringify(db);
+    localStorage.setItem(LS_KEY, json);
+    localOk = true;
   } catch (e) {
-    toast('No se pudo guardar en el dispositivo');
-    console.error(e);
+    console.warn('localStorage sin espacio; se usará el respaldo ampliado (IndexedDB)', e && e.name ? e.name : e);
+  }
+  if (localOk) {
+    storageMode = 'local';
+    try { if (localStorage.getItem(IDB_META_KEY)) localStorage.removeItem(IDB_META_KEY); } catch (e) {}
+  } else {
+    storageMode = 'idb';
+    const rec = { ts: Date.now(), data: db };
+    idbPutRaw(IDB_STATE_KEY, rec).then(() => {
+      if (seq !== idbSaveSeq) return;
+      const meta = JSON.stringify({ ts: rec.ts, chars: json ? json.length : 0 });
+      try { localStorage.setItem(IDB_META_KEY, meta); }
+      catch (e2) {
+        /* Si ni la marca cabe, se libera el estado viejo de localStorage. */
+        try { localStorage.removeItem(LS_KEY); localStorage.setItem(IDB_META_KEY, meta); } catch (e3) {}
+      }
+      const el = document.querySelector('#storage-mode');
+      if (el) el.textContent = storageModeLabel();
+    }).catch((err) => {
+      if (seq !== idbSaveSeq) return;
+      storageMode = 'error';
+      toast('No se pudo guardar en el dispositivo');
+      console.error(err);
+    });
   }
   if (!opts.skipCloud) scheduleCloudSync();
 }
@@ -2080,6 +2207,8 @@ function buildManifest(d) {
         h: hv({
           id: r.id, numero: r.numero, nombre: r.nombre, anualidad: r.anualidad,
           superficieHa: r.superficieHa, intensidad: r.intensidad,
+          clasSup: r.clasSup || '', tratamiento: r.tratamiento || '',
+          subclas: r.subclas || '', nsup: r.nsup || 0,
           autorizado: r.autorizado || {}, existencias: r.existencias || {},
           existTotal: r.existTotal, validacion: r.validacion || null, geometria: r.geometria || null
         })
@@ -2310,11 +2439,23 @@ async function cloudRequest(path, opts) {
   headers['apikey'] = cloudCfg.key;
   headers['Content-Type'] = 'application/json';
   if (!opts.noAuth && cloudCfg.token) headers['Authorization'] = 'Bearer ' + cloudCfg.token;
-  const res = await fetch(cloudCfg.url + path, {
-    method: opts.method || 'GET',
-    headers,
-    body: opts.body
-  });
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutMs = num(opts.timeoutMs) || 30000;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs) : null;
+  let res;
+  try {
+    res = await fetch(cloudCfg.url + path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body,
+      signal: ctrl ? ctrl.signal : undefined
+    });
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    if (e && e.name === 'AbortError') throw new Error('Tiempo de espera agotado al conectar con Supabase');
+    throw e;
+  }
+  if (timer) clearTimeout(timer);
   const raw = await res.text();
   let body = null;
   if (raw) { try { body = JSON.parse(raw); } catch (e) { body = raw; } }
@@ -2329,8 +2470,8 @@ async function cloudRequest(path, opts) {
   }
   return body;
 }
-function cloudRpc(fn, args) {
-  return cloudRequest('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args || {}) });
+function cloudRpc(fn, args, opts) {
+  return cloudRequest('/rest/v1/rpc/' + fn, Object.assign({ method: 'POST', body: JSON.stringify(args || {}) }, opts || {}));
 }
 function cloudErrorText(e) {
   const raw = String(e && e.message ? e.message : e || '');
@@ -2633,8 +2774,29 @@ async function cloudPull() {
   if (!cloudSignedIn()) throw new Error('Inicia sesión con tu usuario de Supabase');
   if (!navigator.onLine) throw new Error('Sin conexión: no se puede consultar la nube');
   const ws = cloudCfg.workspace || 'principal';
-  const res = await cloudRpc('rodal_estado', { p_workspace: ws, p_owner: cloudCfg.ownerId || null });
+  const args = { p_workspace: ws };
+  if (cloudCfg.ownerId) args.p_owner = cloudCfg.ownerId;
+  const res = await cloudRpc('rodal_estado', args, { timeoutMs: 60000 });
   return res && res.data ? res : null;
+}
+
+/* Consulta ligera de revisión y rol. Si el SQL aún no tiene la función,
+   devuelve { supported:false } y la app usa el flujo completo anterior. */
+async function cloudEstadoMeta() {
+  if (!cloudSignedIn()) throw new Error('Inicia sesión con tu usuario de Supabase');
+  if (!navigator.onLine) throw new Error('Sin conexión: no se puede consultar la nube');
+  const args = { p_workspace: cloudCfg.workspace || 'principal' };
+  if (cloudCfg.ownerId) args.p_owner = cloudCfg.ownerId;
+  let res;
+  try {
+    res = await cloudRpc('rodal_estado_meta', args, { timeoutMs: 20000 });
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e || '');
+    if (/could not find the function|PGRST202|schema cache|rodal_estado_meta/i.test(msg)) return { supported: false };
+    throw e;
+  }
+  if (!res || typeof res !== 'object' || (typeof res.exists !== 'boolean' && res.revision == null)) return { supported: false };
+  return { supported: true, meta: res };
 }
 
 async function cloudPushRaw(stateDb, baseRev) {
@@ -2650,7 +2812,7 @@ async function cloudPushRaw(stateDb, baseRev) {
   };
   const args = { payload: payload, p_workspace: ws, p_device: getDeviceId(), p_base_revision: num(baseRev) };
   if (cloudCfg.ownerId) args.p_owner = cloudCfg.ownerId;
-  return cloudRequest('/rest/v1/rpc/rodal_sync', { method: 'POST', body: JSON.stringify(args) });
+  return cloudRequest('/rest/v1/rpc/rodal_sync', { method: 'POST', body: JSON.stringify(args), timeoutMs: 120000 });
 }
 
 function isRevisionConflict(e) {
@@ -2692,8 +2854,55 @@ async function cloudSync(opts) {
   let choices = opts._choices || null;
 
   for (let attempt = 0; attempt < 6; attempt++) {
-    const remote = await cloudPull();
     const key = currentSpaceKey();
+    const base0 = loadCloudBase();
+    const baseKnown = !!(base0 && base0.key === key && base0.manifest &&
+      num(base0.rev) === num(cloudCfg.rev));
+
+    /* Camino rápido: si la revisión de la nube no cambió, no hace falta
+       descargar todo el estado (puede pesar varios MB con geometrías). */
+    if (baseKnown && !opts._forcePull) {
+      const metaRes = await cloudEstadoMeta();
+      if (metaRes.supported) {
+        const meta = metaRes.meta || {};
+        if (meta.rol) {
+          const rr = normalizeRole(meta.rol);
+          if (cloudCfg.role !== rr) { cloudCfg.role = rr; saveCloudCfg(); }
+        }
+        if (meta.exists === false) {
+          if (num(cloudCfg.rev) > 0) { cloudCfg.rev = 0; clearCloudBase(); saveCloudCfg(); }
+          try {
+            const res = await cloudPushRaw(db, 0);
+            afterPush(res, db, key, buildManifest(db));
+            return { status: 'pushed', revision: num(res.revision), initial: true };
+          } catch (e) {
+            if (isRevisionConflict(e)) continue;
+            throw e;
+          }
+        }
+        const metaRev = num(meta.revision);
+        if (metaRev === num(cloudCfg.rev)) {
+          const localM = buildManifest(db);
+          if (manifestsEqual(base0.manifest, localM)) {
+            cloudCfg.lastSync = meta.updated_at || cloudCfg.lastSync || nowISO();
+            cloudCfg.lastSyncBy = meta.updated_by_email || cloudCfg.lastSyncBy || '';
+            saveCloudCfg();
+            return { status: 'synced', unchanged: true };
+          }
+          try {
+            const push = await cloudPushRaw(db, metaRev);
+            afterPush(push, db, key, localM);
+            return { status: 'pushed', revision: num(push.revision) };
+          } catch (e) {
+            if (isRevisionConflict(e)) continue;
+            throw e;
+          }
+        }
+        /* La nube avanzó: se baja el estado completo para mezclar abajo. */
+      }
+    }
+
+    const remote = await cloudPull();
     const remoteRev = remote ? num(remote.revision) : 0;
     if (remote && remote.rol) {
       const rr = normalizeRole(remote.rol);
@@ -2916,12 +3125,33 @@ async function runCloudSync(opts) {
   if (!navigator.onLine) { if (opts.manual) toast('Sin conexión: los cambios quedan guardados en este dispositivo'); return null; }
   if (!opts.manual && (pendingFirst || pendingConflict)) return null;
   if (opts.manual) cloudFirstDismissed = '';
-  if (cloudBusy) return null;
+  if (cloudBusy) { cloudPending = true; kickCloudPending(800); return null; }
   cloudBusy = true;
+  cloudPending = false;
+  cloudRetrying = false;
+  cloudRetryAttempt = 0;
+  cloudLastError = '';
   refreshCloudStatus();
   let res = null;
+  let lastErr = null;
+  const attempts = opts.manual ? 3 : 2;
   try {
-    res = await cloudSync(opts);
+    for (let i = 0; i < attempts; i++) {
+      try {
+        res = await cloudSync(opts);
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (!isTransientCloudError(e) || i === attempts - 1 || !navigator.onLine) break;
+        cloudRetrying = true;
+        cloudRetryAttempt = i + 1;
+        refreshCloudStatus();
+        await cloudDelay(opts._retryDelay != null ? opts._retryDelay : [1500, 4000, 9000][i]);
+        if (!navigator.onLine) break;
+      }
+    }
+    if (lastErr) throw lastErr;
     if (res && res.status === 'first') {
       pendingFirst = res;
       openFirstSyncSheet(res);
@@ -2941,11 +3171,19 @@ async function runCloudSync(opts) {
       refreshCloudStatus();
     }
   } catch (e) {
+    cloudLastError = cloudErrorText(e);
     console.warn('Sincronización falló', e);
-    if (opts.manual || opts.toastErrors) toast('Error de sincronización: ' + cloudErrorText(e));
+    if (opts.manual || opts.toastErrors) toast('Error de sincronización: ' + cloudLastError);
   } finally {
     cloudBusy = false;
+    cloudRetrying = false;
+    cloudRetryAttempt = 0;
     refreshCloudStatus();
+    if (cloudPending) {
+      /* Llegaron cambios mientras se sincronizaba: se deja la bandera y se
+         vuelve a empujar en cuanto el proceso actual libere cloudBusy. */
+      kickCloudPending(500);
+    }
   }
   return res;
 }
@@ -2954,14 +3192,20 @@ function refreshCloudStatus() {
   const el = $('#cloud-status');
   if (el) {
     let txt = 'opcional';
-    if (cloudSignedIn()) txt = roleLabel(cloudCfg.role).toLowerCase() + ' · ' + (cloudCfg.workspace || 'principal') + (cloudBusy ? ' · sincronizando…' : '');
-    else if (cloudReady()) txt = 'configurada';
+    if (cloudSignedIn()) {
+      txt = roleLabel(cloudCfg.role).toLowerCase() + ' · ' + (cloudCfg.workspace || 'principal');
+      if (cloudBusy) txt += cloudRetrying ? ' · reintentando (' + cloudRetryAttempt + ')' : ' · sincronizando…';
+      else if (cloudPending) txt += ' · cambios pendientes';
+      else if (cloudLastError) txt += ' · error de sincronización';
+    } else if (cloudReady()) txt = 'configurada';
     el.textContent = txt;
-    el.style.color = cloudSignedIn() ? 'var(--accent)' : '';
+    el.style.color = cloudLastError ? 'var(--danger)' : cloudSignedIn() ? 'var(--accent)' : '';
   }
   const last = $('#cloud-last');
   if (last) {
-    if (cloudCfg.lastSync) {
+    if (cloudLastError) {
+      last.textContent = 'Último error: ' + cloudLastError + ' · los cambios siguen guardados en este dispositivo.';
+    } else if (cloudCfg.lastSync) {
       const t = new Date(cloudCfg.lastSync).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
       last.textContent = 'Última sincronización: ' + fechaCorta(cloudCfg.lastSync) + ' ' + t +
         (cloudCfg.rev ? ' · rev ' + fmt(cloudCfg.rev, 0) : '') +
@@ -3006,9 +3250,30 @@ function fillCloudForm() {
   }
 }
 
+function cloudDelay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, Math.max(0, num(ms))));
+}
+function isTransientCloudError(e) {
+  const msg = String(e && e.message ? e.message : e || '');
+  if (/CONFLICTO_REVISION|SIN_ACCESO|SIN_PERMISO|SIN_ESPACIO|ES_PROPIETARIO|ROL_INVALIDO|MIEMBRO_NO_ENCONTRADO|CORREO_REQUERIDO|invalid login|invalid_grant|credentials|email not confirmed|Falta ejecutar|permission denied|relation .* does not exist|could not find the function|invalid path|PGRST/i.test(msg)) return false;
+  if (/HTTP (400|401|403|404|409|422)\b/i.test(msg)) return false;
+  return true;
+}
+let cloudPendingTimer = null;
+function kickCloudPending(delay) {
+  if (!cloudSignedIn() || !navigator.onLine || pendingFirst || pendingConflict) return;
+  if (cloudPendingTimer) return;
+  cloudPendingTimer = setTimeout(() => {
+    cloudPendingTimer = null;
+    if (cloudBusy) { kickCloudPending(1200); return; }
+    if (cloudPending) runCloudSync({});
+  }, Math.max(0, num(delay)));
+}
+
 function scheduleCloudSync() {
   if (!cloudCfg.auto || !cloudSignedIn() || !navigator.onLine) return;
   if (pendingFirst || pendingConflict) return;
+  if (cloudBusy) { cloudPending = true; kickCloudPending(1200); return; }
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
@@ -3662,16 +3927,23 @@ function rodalYearList(p) {
   return predioYearKeys(p);
 }
 
-function rodalFiltered(p) {
-  let list = (p.rodales || []).slice();
+function rodalMatchesFilters(r) {
+  if (!r) return false;
+  if (ui.rodalYear && String(r.anualidad) !== String(ui.rodalYear)) return false;
+  const st = ui.rodalStatus || 'all';
+  if (st === 'con' && !((r.marcas || []).length)) return false;
+  if (st === 'sin' && (r.marcas || []).length) return false;
+  if (st === 'sobre' && !stats(r).sobrepasado) return false;
   const q = normKey(ui.rodalQuery);
-  if (ui.rodalYear) list = list.filter((r) => String(r.anualidad) === String(ui.rodalYear));
-  if (ui.rodalStatus === 'con') list = list.filter((r) => (r.marcas || []).length > 0);
-  else if (ui.rodalStatus === 'sin') list = list.filter((r) => !(r.marcas || []).length);
-  else if (ui.rodalStatus === 'sobre') list = list.filter((r) => stats(r).sobrepasado);
   if (q) {
-    list = list.filter((r) => normKey(r.numero).includes(q) || normKey('rodal ' + r.numero).includes(q));
+    const hay = normKey(r.numero) + ' ' + normKey('rodal ' + r.numero) + ' ' + normKey(r.nombre || '');
+    if (!hay.includes(q)) return false;
   }
+  return true;
+}
+
+function rodalFiltered(p) {
+  const list = (p.rodales || []).filter(rodalMatchesFilters);
   list.sort((a, b) => {
     if (Number(a.anualidad) !== Number(b.anualidad)) return Number(b.anualidad) - Number(a.anualidad);
     return String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true });
@@ -3703,17 +3975,22 @@ function rodalRowsHTML(p) {
     }
     const s = stats(r);
     const mqCount = (r.marqueos || []).length;
-    out += '<button class="plot-item compact" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
-      '<span class="plot-badge">' + esc(r.numero) + '</span>' +
-      '<span class="plot-body">' +
-        '<span class="plot-name">Rodal ' + esc(r.numero) + (String(r.anualidad) !== String(p.anualidad) ? ' <small class="year-tag">' + esc(r.anualidad) + '</small>' : '') + '</span>' +
-        '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ aut. · ' + fmt(s.exist, 0) + ' m³ exist. · ' + fmt(r.intensidad, 0) + '% · ' + (mqCount ? mqCount + ' marqueo' + (mqCount === 1 ? '' : 's') : 'sin marqueos') + '</span>' +
-        progressBar(s.pct, s.sobrepasado ? 'over' : '') +
-        '<span class="plot-meta" style="margin-top:5px">' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%) · ' + fmt(s.n) + ' árboles</span>' +
-        (r.validacion && r.validacion.estado !== 'dentro' ? '<span class="plot-meta">' + validacionBadge(r.validacion, true) + '</span>' : '') +
-      '</span>' +
-      '<span class="chev">' + ICON.chev + '</span>' +
-      '</button>';
+    out += '<div class="plot-wrap">' +
+      '<button class="plot-item compact" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+        '<span class="plot-badge">' + esc(r.numero) + '</span>' +
+        '<span class="plot-body">' +
+          '<span class="plot-name">Rodal ' + esc(r.numero) + (String(r.anualidad) !== String(p.anualidad) ? ' <small class="year-tag">' + esc(r.anualidad) + '</small>' : '') + '</span>' +
+          '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ aut. · ' + fmt(s.exist, 0) + ' m³ exist. · ' + fmt(r.intensidad, 0) + '% · ' + (mqCount ? mqCount + ' marqueo' + (mqCount === 1 ? '' : 's') : 'sin marqueos') + '</span>' +
+          progressBar(s.pct, s.sobrepasado ? 'over' : '') +
+          '<span class="plot-meta" style="margin-top:5px">' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%) · ' + fmt(s.n) + ' árboles</span>' +
+          (r.validacion && r.validacion.estado !== 'dentro' ? '<span class="plot-meta">' + validacionBadge(r.validacion, true) + '</span>' : '') +
+        '</span>' +
+        '<span class="chev">' + ICON.chev + '</span>' +
+      '</button>' +
+      (r.geometria
+        ? '<button class="plot-map-link" data-action="locate-rodal" data-id="' + r.id + '" data-predio="' + p.id + '" aria-label="Ver rodal ' + esc(r.numero) + ' en el mapa">' + ICON.map + ' Ver en mapa</button>'
+        : '') +
+    '</div>';
   }
   out += '</div>';
   return out;
@@ -4429,10 +4706,10 @@ function viewAjustes() {
     '<div class="section-head" style="margin-top:20px"><h2>Aplicación</h2></div>' +
     '<div class="card">' +
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
-      '<div class="kv"><span>Almacenamiento</span><strong>Este dispositivo</strong></div>' +
+      '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.0</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.1</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5058,8 +5335,35 @@ function viewMapa() {
       '<span><i style="background:#2f7d4f"></i> &lt;80 %</span>' +
       '<span><i style="background:#c98a2e"></i> 80–100 %</span>' +
       '<span><i style="background:#b3261e"></i> &gt;100 %</span>';
+  let filterBar = '';
+  if (!auth) {
+    const years = new Set();
+    if (predioLimit) for (const y of predioYearKeys(predioLimit)) years.add(y);
+    else for (const p of db.predios || []) for (const r of p.rodales || []) if (r.anualidad) years.add(num(r.anualidad));
+    const yList = Array.from(years).filter(Boolean).sort((a, b) => b - a);
+    if (ui.rodalYear) yList.push(num(ui.rodalYear));
+    const uniqYears = Array.from(new Set(yList)).sort((a, b) => b - a);
+    filterBar = '<div class="map-filters" role="search" aria-label="Filtrar rodales en el mapa">' +
+      '<label class="search-field map-search"><span aria-hidden="true">' + ICON.search + '</span>' +
+        '<input id="map-rodal-search" type="search" inputmode="search" placeholder="Buscar rodal por número…" value="' + esc(ui.rodalQuery) + '" aria-label="Buscar rodal en el mapa"></label>' +
+      '<div class="map-filter-row">' +
+        '<label class="field compact"><span>Anualidad</span><select id="map-rodal-year">' +
+          '<option value="">Todas</option>' +
+          uniqYears.map((y) => '<option value="' + y + '"' + (String(ui.rodalYear) === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') +
+        '</select></label>' +
+        '<label class="field compact"><span>Estado</span><select id="map-rodal-status">' +
+          '<option value="all"' + (ui.rodalStatus === 'all' ? ' selected' : '') + '>Todos</option>' +
+          '<option value="con"' + (ui.rodalStatus === 'con' ? ' selected' : '') + '>Con marcas</option>' +
+          '<option value="sin"' + (ui.rodalStatus === 'sin' ? ' selected' : '') + '>Sin marcas</option>' +
+          '<option value="sobre"' + (ui.rodalStatus === 'sobre' ? ' selected' : '') + '>Cupo excedido</option>' +
+        '</select></label>' +
+      '</div>' +
+      '<div class="map-filter-count" id="map-filter-count"></div>' +
+    '</div>';
+  }
   return '<div class="map-shell">' +
     '<div id="map" class="map-canvas" aria-label="' + (auth ? 'Polígono autorizado' : 'Mapa de rodales') + '"></div>' +
+    filterBar +
     '<div class="map-legend">' + legend + '</div>' +
     '<div class="map-tools">' +
       (auth
@@ -5126,8 +5430,8 @@ function mountMap() {
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 100 }).addTo(map);
   setBaseLayer(localStorage.getItem(MAP_PREF_KEY) || 'sat', true);
-  fitMap();
   renderRodalLayers();
+  fitMap();
   renderAuthLayer();
   renderPredioLimitLayer();
   renderTreeMarkers();
@@ -5195,7 +5499,14 @@ function popupHTML(p, r) {
 
 function renderRodalLayers() {
   if (!mapState) return;
-  for (const { p, r } of collectRodales(route.predioId)) {
+  for (const item of mapState.rodalLayers.values()) {
+    try { mapState.map.removeLayer(item.layer); } catch (e) {}
+  }
+  mapState.rodalLayers.clear();
+  const all = collectRodales(route.predioId);
+  const visible = all.filter(({ r }) => rodalMatchesFilters(r));
+  for (const { p, r } of visible) {
+    if (!r.geometria) continue;
     const layer = L.geoJSON(r.geometria, {
       style: () => styleFor(r, r.id === route.rodalId),
       bubblingMouseEvents: false
@@ -5206,6 +5517,36 @@ function renderRodalLayers() {
     layer.addTo(mapState.map);
     mapState.rodalLayers.set(r.id, { layer, p, r });
   }
+  const count = $('#map-filter-count');
+  if (count) {
+    const total = all.length;
+    const shown = visible.length;
+    const active = !!(ui.rodalYear || ui.rodalStatus !== 'all' || normKey(ui.rodalQuery));
+    count.textContent = active
+      ? shown + ' de ' + total + ' rodales visibles' + (ui.rodalYear ? ' · anualidad ' + ui.rodalYear : '')
+      : total + ' rodales en el mapa';
+  }
+}
+
+function refreshMapFilters() {
+  if (route.name !== 'mapa' || !mapState) return;
+  renderRodalLayers();
+  fitMap();
+  if (route.rodalId) {
+    const item = mapState.rodalLayers.get(route.rodalId);
+    if (item) {
+      highlightRodal(route.rodalId);
+      setTimeout(() => { try { item.layer.openPopup(); } catch (e) {} }, 260);
+    }
+  }
+}
+let mapFilterTimer = null;
+function scheduleMapFilterRefresh() {
+  if (mapFilterTimer) clearTimeout(mapFilterTimer);
+  mapFilterTimer = setTimeout(() => {
+    mapFilterTimer = null;
+    refreshMapFilters();
+  }, 260);
 }
 
 function highlightRodal(id) {
@@ -5302,17 +5643,32 @@ function fitMap() {
       return;
     }
   }
-  const items = collectRodales(route.predioId);
+  if (route.rodalId) {
+    const r = getRodal(route.predioId, route.rodalId);
+    if (r && r.geometria) {
+      const b = L.latLngBounds([]);
+      for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) b.extend(ll);
+      if (b.isValid()) {
+        mapState.map.fitBounds(b, { padding: [48, 48], maxZoom: 17 });
+        mapState.fitDone = true;
+      }
+      highlightRodal(route.rodalId);
+      const item = mapState.rodalLayers.get(route.rodalId);
+      if (item) setTimeout(() => { try { item.layer.openPopup(); } catch (e) {} }, 380);
+      return;
+    }
+  }
+  const items = collectRodales(route.predioId).filter(({ r }) => rodalMatchesFilters(r));
   const bounds = L.latLngBounds([]);
   const pFit = route.predioId ? getPredio(route.predioId) : null;
-  if (pFit && pFit.geometria) {
+  if (pFit && pFit.geometria && !items.length) {
     for (const ring of geomLatLngs(pFit.geometria)) for (const ll of ring) bounds.extend(ll);
   }
   for (const { r } of items) {
     for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) bounds.extend(ll);
   }
   if (bounds.isValid()) {
-    mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
+    mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 16 });
     mapState.fitDone = true;
   } else if (gps.pos) {
     mapState.map.setView([gps.pos.lat, gps.pos.lng], 16);
@@ -5760,9 +6116,27 @@ const GEO_FIELDS = {
     /(rodal|parcela|pol[ií]gono)/i
   ],
   nombre: [/^(nombre|name|descripcion|descripción)$/i, /(nombre|name)/i],
-  sup: [/(superficie|sup[._\s-]|hect|area[._\s-]*ha|area\b|ha$)/i],
+  sup: [/(superficie|sup[._\s-]|hect|area[._\s-]*ha|area\b|ha$)/i, /^nsup$/i],
   intens: [/(intens)/i]
 };
+
+function geoProp(props, names) {
+  const wanted = new Set(names.map((n) => normKey(n)));
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || String(v).trim() === '') continue;
+    if (wanted.has(normKey(k))) return v;
+  }
+  return null;
+}
+
+/* ANUALIDAD puede venir como año (2026) o como periodo (01/07/2026–...). */
+function geoYearValue(v) {
+  if (v == null) return 0;
+  const direct = Math.round(parseNumFlexible(v));
+  if (direct >= 1900 && direct <= 2200) return direct;
+  const m = String(v).match(/(19|20|21)\d{2}/);
+  return m ? Number(m[0]) : 0;
+}
 
 const GEO_EXIST_EXCLUDE = [/aut|autoriz|oficial|aprov|program/i];
 const GEO_AUT_EXCLUDE = [/exist|real|invent|crec|actual|residual/i];
@@ -5770,7 +6144,7 @@ const GEO_AUT_EXCLUDE = [/exist|real|invent|crec|actual|residual/i];
 function geoGroupTokens(gid) {
   if (gid === 'pino') return '(pin(o|os|us)?|pinus)';
   if (gid === 'oconif') return '(oconif|ocon|otras?[._\\s-]*(con[ií]fer(a|as)?)?|con[ií]fer(a|as)?|otros?|pinus[._\\s-]*spp)';
-  if (gid === 'hojosa') return '(hojosa|hojosas|hoj|latifoli|hoja)';
+  if (gid === 'hojosa') return '(hojosa|hojosas|hoj|latifoli\\w*|hoja|enc(ino|inos)?|quercus)';
   const g = db.config.grupos.find((x) => x.id === gid);
   return g ? stripAccents(g.nombre).toLowerCase().replace(/[^a-z0-9]+/g, '[._\\s-]*') : gid;
 }
@@ -5784,8 +6158,12 @@ function geoGroupNum(props, gid, kind) {
   const re2 = new RegExp('^' + tok + '[._\\s-]*(vol|volumen)?[._\\s-]*' + kindRe + '$', 'i');
   const re3 = new RegExp('^' + tok + '$', 'i');
   const re0 = new RegExp('^' + kindRe + '[._\\s-]*' + tok + '$', 'i');
+  /* Shapefiles de programas de manejo suelen traer VOL_PINO, VOL_ENC y
+     VOL_TOTAL sin la palabra AUT: se aceptan como volumen autorizado. */
+  const reVol = new RegExp('^(vol|volumen)[._\\s-]*' + tok + '$', 'i');
   const excluders = kind === 'existencias' ? GEO_EXIST_EXCLUDE : GEO_AUT_EXCLUDE;
-  const hit = firstKVExcluding(props, [re0, re1, re2, re3], excluders);
+  const list = kind === 'existencias' ? [re0, re1, re2, re3] : [re0, re1, re2, re3, reVol];
+  const hit = firstKVExcluding(props, list, excluders);
   return hit ? parseNumFlexible(hit.v) : 0;
 }
 
@@ -5886,51 +6264,101 @@ function normalizeGeoFeatures(obj) {
     }
     g = validGeometry(g);
     if (!g) continue;
+    /* Redondeo a 6 decimales (~11 cm): reduce mucho el JSON del shapefile
+       real sin afectar el dibujo ni la validación del polígono. */
+    g = roundGeometry(g, 6) || g;
     const raw = f.properties || {};
     const props = {};
     for (const [k, v] of Object.entries(raw)) props[stripAccents(String(k).toLowerCase().trim())] = v;
     const calc = round(areaHa(g), 2);
     const nk = firstKV(props, GEO_FIELDS.numero);
+    const rawRod = geoProp(props, ['RODAL', 'NUMERO', 'NUM_RODAL', 'NUM', 'RODAL_NUM']);
     const nomk = firstKV(props, GEO_FIELDS.nombre);
-    const nombre = nomk ? String(nomk.v).trim() : '';
-    let numero = nk ? String(nk.v).trim() : nombre;
+    const rawNom = geoProp(props, ['NOMBRE', 'NOM', 'DESCRIPCION']);
+    const nombre = rawNom != null ? String(rawNom).trim() : (nomk ? String(nomk.v).trim() : '');
+    let numero = rawRod != null ? String(rawRod).trim() : (nk ? String(nk.v).trim() : nombre);
     numero = numero.replace(/^(rodal|pol[ií]gono|parcela)\s*[#:.\-]?\s*/i, '').trim();
     if (!numero) numero = String(out.length + 1);
     const sk = firstKV(props, GEO_FIELDS.sup);
-    let superficie = sk ? parseNumFlexible(sk.v) : calc;
-    if (sk && /m2|m²|metros/i.test(sk.k)) superficie = superficie / 10000;
+    const rawSup = geoProp(props, ['SUPERFICIE', 'SUP_HA', 'SUPERFICIE_HA']);
+    let superficie = rawSup != null ? parseNumFlexible(rawSup) : (sk ? parseNumFlexible(sk.v) : calc);
+    if (rawSup == null && sk && /m2|m²|metros/i.test(sk.k)) superficie = superficie / 10000;
     if (!superficie || superficie > calc * 8) superficie = calc;
     const ik = firstKV(props, GEO_FIELDS.intens);
-    const intensidad = ik ? parseNumFlexible(ik.v) : 30;
+    const rawInt = geoProp(props, ['INTENSIDAD']);
+    const intensidad = rawInt != null ? parseNumFlexible(rawInt) : (ik ? parseNumFlexible(ik.v) : 0);
 
-    const autorizado = {}, existencias = {};
-    for (const g of db.config.grupos) {
-      autorizado[g.id] = geoGroupNum(props, g.id, 'autorizado');
-      existencias[g.id] = geoGroupNum(props, g.id, 'existencias');
+    /* Campos del shapefile real de programas de manejo (pmf_rodal_utm):
+       RODAL, SUPERFICIE, ANUALIDAD, CLAS_SUP, TRAT_SILV, SUBCLAS,
+       VOL_PINO, VOL_ENC y VOL_TOTAL. El volumen de otras coníferas es el
+       remanente del total después de pino y encino/hojosa. */
+    const rawYear = geoProp(props, ['ANUALIDAD', 'ANIO', 'ANO', 'EJERCICIO']);
+    const hasYearField = rawYear != null;
+    const anualidad = hasYearField ? geoYearValue(rawYear) : 0;
+    const clasSup = String(geoProp(props, ['CLAS_SUP', 'CLASIFICACION', 'CLAS']) ?? '').trim();
+    const tratamiento = String(geoProp(props, ['TRAT_SILV', 'TRATAMIENTO', 'TRAT']) ?? '').trim();
+    const subclas = String(geoProp(props, ['SUBCLAS', 'SUBCLASE']) ?? '').trim();
+    const nsup = parseNumFlexible(geoProp(props, ['NSUP', 'NUM_ARBOLES', 'ARBOLES']));
+
+    let autorizado = {};
+    let existencias = {};
+    const vPinoRaw = geoProp(props, ['VOL_PINO']);
+    const vEncRaw = geoProp(props, ['VOL_ENC', 'VOL_ENCINO', 'VOL_HOJOSA', 'VOL_HOJOSAS', 'VOL_LATIFOLIADA']);
+    const vTotRaw = geoProp(props, ['VOL_TOTAL']);
+    const hasShpVols = vPinoRaw != null || vEncRaw != null || vTotRaw != null;
+    if (hasShpVols) {
+      let pinoV = Math.max(0, parseNumFlexible(vPinoRaw));
+      let hojV = Math.max(0, parseNumFlexible(vEncRaw));
+      let totV = Math.max(0, parseNumFlexible(vTotRaw));
+      if (totV <= 0) totV = pinoV + hojV;
+      if (totV < pinoV + hojV) totV = pinoV + hojV;
+      if (!pinoV && !hojV && totV > 0) pinoV = totV;
+      const oconV = Math.max(0, round(totV - pinoV - hojV, 6));
+      autorizado = { pino: pinoV, oconif: oconV, hojosa: hojV };
+      /* Grupos adicionales configurados por el usuario quedan en cero. */
+      for (const gg of db.config.grupos) if (!(gg.id in autorizado)) autorizado[gg.id] = 0;
+      existencias = {};
+      for (const gg of db.config.grupos) existencias[gg.id] = 0;
+    } else {
+      for (const gg of db.config.grupos) {
+        autorizado[gg.id] = geoGroupNum(props, gg.id, 'autorizado');
+        existencias[gg.id] = geoGroupNum(props, gg.id, 'existencias');
+      }
+      let autTotal = geoTotalNum(props, 'autorizado');
+      const exiTotal = geoTotalNum(props, 'existencias');
+      if (!autTotal && props.descripcion) {
+        const m = String(props.descripcion).match(/(?:volumen(?:\s+autorizado)?|autorizado|vol\.?)[^\d]{0,24}([\d.,]+)/i);
+        if (m) autTotal = parseNumFlexible(m[1]);
+      }
+      const autSum = sum(Object.values(autorizado));
+      if (!autSum && autTotal) autorizado.pino = autTotal;
+      else if (autTotal > autSum + 0.01) {
+        /* Si el archivo trae total y sólo algunos grupos, el resto es otras coníferas. */
+        const extra = autTotal - autSum;
+        autorizado.oconif = num(autorizado.oconif) + extra;
+      }
+      if (!sum(Object.values(existencias)) && exiTotal) existencias.pino = exiTotal;
     }
-    let autTotal = geoTotalNum(props, 'autorizado');
-    const exiTotal = geoTotalNum(props, 'existencias');
-    if (!autTotal && props.descripcion) {
-      const m = String(props.descripcion).match(/(?:volumen(?:\s+autorizado)?|autorizado|vol\.?)[^\d]{0,24}([\d.,]+)/i);
-      if (m) autTotal = parseNumFlexible(m[1]);
-    }
-    /* Si el archivo sólo trae el total, se asigna al grupo pino para no
-       perder el dato; el usuario puede redistribuirlo en la vista previa. */
-    if (!sum(Object.values(autorizado)) && autTotal) autorizado.pino = autTotal;
-    if (!sum(Object.values(existencias)) && exiTotal) existencias.pino = exiTotal;
+    const autSum = sum(Object.values(autorizado));
+    const exSum = sum(Object.values(existencias));
+    const volAny = autSum + exSum;
+    const include = volAny > 0.000001 && (!hasYearField || anualidad > 0);
 
     out.push({
       numero, nombre, geometria: g, areaHa: calc,
       superficieHa: Math.max(0, superficie || calc),
+      anualidad: anualidad || 0,
+      hasYearField,
       autorizado,
       existencias,
-      autTotal: sum(Object.values(autorizado)),
-      existTotal: sum(Object.values(existencias)),
+      clasSup, tratamiento, subclas, nsup,
+      autTotal: autSum,
+      existTotal: exSum,
       /* Compatibilidad con la vista previa anterior. */
       pino: num(autorizado.pino), oconif: num(autorizado.oconif), hojosa: num(autorizado.hojosa),
       exPino: num(existencias.pino), exOconif: num(existencias.oconif), exHojosa: num(existencias.hojosa),
       intensidad: intensidad || 30,
-      include: true, props: raw,
+      include, props: raw,
       validacion: null
     });
   }
@@ -6030,24 +6458,57 @@ function geoImportSheet(predioId) {
   );
 }
 
+const GEO_PAGE_SIZE = 40;
+
+function geoFeatureYear(f) {
+  if (geoDraft && geoDraft.useFileYear && f && num(f.anualidad) > 0) return num(f.anualidad);
+  return num(geoDraft && geoDraft.year) || new Date().getFullYear();
+}
+
+function geoControlGroups(sel) {
+  const map = new Map();
+  for (const f of sel) {
+    const y = geoFeatureYear(f);
+    if (!map.has(y)) map.set(y, { year: y, features: [] });
+    map.get(y).features.push(f);
+  }
+  return Array.from(map.values()).sort((a, b) => b.year - a.year);
+}
+
+function geoPageCount() {
+  if (!geoDraft) return 1;
+  return Math.max(1, Math.ceil((geoDraft.features || []).length / GEO_PAGE_SIZE));
+}
+
 function renderGeoPreview() {
   if (!geoDraft) return;
   const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
   const year = num(geoDraft.year) || new Date().getFullYear();
-  const keys = p ? rodalYearList(p) : [year];
-  if (!keys.includes(year)) keys.push(year);
-  const yearOpts = keys.sort((a, b) => b - a).map((y) =>
+  const fileYears = Array.from(new Set(geoDraft.features.map((f) => num(f.anualidad)).filter((y) => y >= 1900 && y <= 2200)));
+  const keySet = new Set(p ? rodalYearList(p) : []);
+  for (const y of fileYears) keySet.add(y);
+  keySet.add(year);
+  const keys = Array.from(keySet).sort((a, b) => b - a);
+  const yearOpts = keys.map((y) =>
     '<option value="' + y + '"' + (String(y) === String(year) ? ' selected' : '') + '>' + y + '</option>'
   ).join('');
-  const rows = geoDraft.features.map((f, i) =>
-    '<div class="import-row" data-idx="' + i + '">' +
+  geoDraft.page = Math.max(0, Math.min(geoPageCount() - 1, num(geoDraft.page)));
+  const start = geoDraft.page * GEO_PAGE_SIZE;
+  const pageRows = geoDraft.features.slice(start, start + GEO_PAGE_SIZE);
+  const rows = pageRows.map((f, j) => {
+    const i = start + j;
+    const fy = geoFeatureYear(f);
+    const extra = [f.clasSup, f.tratamiento, f.subclas ? 'Subclase ' + f.subclas : ''].filter(Boolean).join(' · ');
+    return '<div class="import-row" data-idx="' + i + '">' +
       '<div class="import-head">' +
         '<input type="checkbox" data-inc' + (f.include ? ' checked' : '') + ' aria-label="Incluir">' +
         '<label class="import-num"><span>N.º rodal</span>' +
           '<input class="import-name" data-field="numero" value="' + esc(f.numero || '') + '" aria-label="Número de rodal"></label>' +
         '<span class="import-area">' + fmt(f.superficieHa, 2) + ' ha</span>' +
+        (f.anualidad || f.hasYearField ? '<span class="tag ' + (f.include ? 'ok' : 'muted') + '">' + esc(fy) + '</span>' : '') +
         '<span class="import-valid">' + validacionBadge(f.validacion) + '</span>' +
       '</div>' +
+      (extra ? '<div class="import-meta">' + esc(extra) + '</div>' : '') +
       '<div class="import-vols">' +
         '<label>Pino aut.<input type="number" min="0" step="1" inputmode="decimal" data-field="pino" value="' + (f.pino || '') + '" placeholder="0"></label>' +
         '<label>Otras aut.<input type="number" min="0" step="1" inputmode="decimal" data-field="oconif" value="' + (f.oconif || '') + '" placeholder="0"></label>' +
@@ -6057,17 +6518,38 @@ function renderGeoPreview() {
         '<label class="real">Hojosas real<input type="number" min="0" step="1" inputmode="decimal" data-field="exHojosa" value="' + (f.exHojosa || '') + '" placeholder="0"></label>' +
         '<label>Int. %<input type="number" min="0" max="100" step="1" inputmode="numeric" data-field="intensidad" value="' + (f.intensidad || 30) + '"></label>' +
       '</div>' +
-    '</div>'
-  ).join('');
+    '</div>';
+  }).join('');
+  const pageCount = geoPageCount();
+  const pager = pageCount > 1
+    ? '<div class="geo-pager">' +
+        '<button class="btn small" data-action="geo-page-prev"' + (geoDraft.page <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
+        '<span>' + (start + 1) + '–' + (start + pageRows.length) + ' de ' + geoDraft.features.length + '</span>' +
+        '<button class="btn small" data-action="geo-page-next"' + (geoDraft.page >= pageCount - 1 ? ' disabled' : '') + '>Siguiente ›</button>' +
+      '</div>'
+    : '';
+  const useYear = geoDraft.useFileYear && fileYears.length > 0;
   openSheet(
     sheetHead('Revisar importación', geoDraft.features.length + ' polígonos detectados en ' + geoDraft.fileName) +
     '<div class="import-summary" id="geo-summary"></div>' +
-    (p ? '<div class="field-row" style="margin-top:10px">' +
-      '<label class="field"><span>Clave de anualidad para los rodales</span><select id="geo-year">' + yearOpts + '</select></label>' +
-    '</div>' : '') +
+    (p
+      ? '<div class="geo-year-row">' +
+          '<label class="field"><span>Clave de anualidad (respaldo)</span><select id="geo-year">' + yearOpts + '</select></label>' +
+          '<label class="check-row geo-use-year"><input type="checkbox" id="geo-use-year"' + (useYear ? ' checked' : '') + (fileYears.length ? '' : ' disabled') + '> Usar ANUALIDAD del archivo</label>' +
+        '</div>'
+      : '<p class="hint-text">Predio nuevo: la clave de anualidad de cada rodal saldrá del campo ANUALIDAD del archivo (o de la anualidad base del predio).</p>') +
     '<div id="geo-control"></div>' +
     '<p class="hint-text" id="geo-validation-note"></p>' +
+    '<div class="geo-list-tools">' +
+      '<span>Filas sin volumen o con ANUALIDAD 0 se excluyen automáticamente.</span>' +
+      '<div class="row-actions">' +
+        '<button class="btn small" data-action="geo-select-vol">Seleccionar con volumen</button>' +
+        '<button class="btn small" data-action="geo-select-none">Quitar selección</button>' +
+      '</div>' +
+    '</div>' +
+    pager +
     '<div class="import-list" id="geo-preview">' + rows + '</div>' +
+    pager +
     '<label class="check-row"><input type="checkbox" id="geo-download"' + (navigator.onLine ? ' checked' : '') + (navigator.onLine ? '' : ' disabled') + '> Descargar imágenes satelitales de esta zona</label>' +
     '<div class="sheet-actions">' +
       '<button class="btn" data-action="close-sheet">Cancelar</button>' +
@@ -6121,6 +6603,39 @@ function geoImportControl(p, year, sel) {
   };
 }
 
+function geoControlBlockHTML(year, info) {
+  if (!info) {
+    return '<div class="geo-control-year"><p class="hint-text">La clave ' + esc(year) + ' no tiene volumen autorizado capturado en el oficio; no se aplicará tope de volumen para esa anualidad.</p></div>';
+  }
+  const rows = info.groups.map((g) => {
+    const state = g.noQuota ? '<span class="tag warn">Sin cupo</span>'
+      : g.over ? '<span class="tag bad">Excede</span>'
+      : g.after <= 0 ? '<span class="tag muted">Sin asignar</span>'
+      : g.auth - g.after > 0.01 ? '<span class="tag warn">Faltan ' + fmt(g.auth - g.after, 0) + ' m³</span>'
+      : '<span class="tag ok">Completo</span>';
+    return '<tr><td>' + esc(g.nombre) + '</td>' +
+      '<td class="num">' + fmt(g.auth, 0) + '</td>' +
+      '<td class="num">' + fmt(g.assigned, 0) + '</td>' +
+      '<td class="num">' + fmt(g.add, 0) + '</td>' +
+      '<td class="num">' + fmt(g.avail, 0) + '</td>' +
+      '<td>' + state + '</td></tr>';
+  }).join('');
+  const totalState = info.totalOver ? '<span class="tag bad">Excede el periodo</span>'
+    : info.shortfallAfter > 0.01 ? '<span class="tag warn">Faltan ' + fmt(info.shortfallAfter, 0) + ' m³</span>'
+    : '<span class="tag ok">Completo</span>';
+  return '<div class="geo-control-year">' +
+    '<div class="section-head" style="margin-top:10px"><h2>Control de la clave ' + esc(year) + '</h2>' + totalState + '</div>' +
+    '<div class="auth-table-wrap"><table class="auth-table control-table"><thead><tr><th>Grupo</th><th class="num">Autorizado</th><th class="num">Ya asignado</th><th class="num">Importa</th><th class="num">Disponible</th><th>Estado</th></tr></thead><tbody>' +
+      rows +
+      '<tr class="auth-total-row"><td><b>Total</b></td><td class="num"><b>' + fmt(info.ay.total, 0) + '</b></td><td class="num"><b>' + fmt(info.ctl.assignedTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.addTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.totalAvail, 0) + '</b></td><td>' + totalState + '</td></tr>' +
+    '</tbody></table></div>' +
+    (info.msgs.length
+      ? '<div class="auth-note warn"><b>La importación excede el volumen autorizado.</b><br>' + info.msgs.map((m) => esc(m)).join('<br>') + '</div>'
+      : '<div class="auth-note">La importación cabe en el volumen autorizado de la clave ' + esc(year) + '. ' +
+        (info.shortfallAfter > 0.01 ? 'Después de importar faltarán <b>' + fmt(info.shortfallAfter, 0) + ' m³</b> por asignar.' : 'El cupo queda completo.') + '</div>') +
+    '</div>';
+}
+
 function updateGeoSummary() {
   if (!geoDraft) return;
   const el = $('#geo-summary');
@@ -6131,8 +6646,10 @@ function updateGeoSummary() {
   const exi = sum(sel, (f) => num(f.exPino) + num(f.exOconif) + num(f.exHojosa));
   const counts = { dentro: 0, parcial: 0, fuera: 0, sin_autorizacion: 0 };
   for (const f of sel) counts[(f.validacion && f.validacion.estado) || 'sin_autorizacion']++;
+  const groups = geoControlGroups(sel);
   el.innerHTML = '<b>' + sel.length + '</b> de ' + geoDraft.features.length + ' rodales · <b>' + fmt(ha, 2) + ' ha</b>' +
     ' · <b>' + fmt(vol, 0) + ' m³</b> autorizados · <b>' + fmt(exi, 0) + ' m³</b> de existencias reales' +
+    (groups.length ? ' · <b>' + groups.length + '</b> anualidad' + (groups.length === 1 ? '' : 'es') : '') +
     '<div class="valid-counts">' +
       '<span class="valid-tag ok">' + counts.dentro + ' dentro</span>' +
       '<span class="valid-tag warn">' + counts.parcial + ' parciales</span>' +
@@ -6143,40 +6660,15 @@ function updateGeoSummary() {
   const ctlEl = $('#geo-control');
   if (ctlEl) {
     const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
-    const year = num(geoDraft.year) || new Date().getFullYear();
-    const info = geoImportControl(p, year, sel);
-    if (!info) {
-      ctlEl.innerHTML = p
-        ? (authForPredio(p)
-            ? '<p class="hint-text">La clave ' + esc(year) + ' no tiene volumen autorizado capturado en el oficio; no se aplicará tope de volumen.</p>'
-            : '<p class="hint-text">Este predio no tiene autorización vinculada; no se aplicará tope de volumen.</p>')
-        : '<p class="hint-text">Predio nuevo: el control de volumen se aplicará al vincular el oficio SEMARNAT.</p>';
+    const auth = p ? authForPredio(p) : null;
+    if (!p) {
+      ctlEl.innerHTML = '<p class="hint-text">Predio nuevo: el control de volumen se aplicará al vincular el oficio SEMARNAT.</p>';
+    } else if (!auth) {
+      ctlEl.innerHTML = '<p class="hint-text">Este predio no tiene autorización vinculada; no se aplicará tope de volumen.</p>';
+    } else if (!sel.length) {
+      ctlEl.innerHTML = '<p class="hint-text">Selecciona al menos un rodal para calcular el control de volumen.</p>';
     } else {
-      const rows = info.groups.map((g) => {
-        const state = g.noQuota ? '<span class="tag warn">Sin cupo</span>'
-          : g.over ? '<span class="tag bad">Excede</span>'
-          : g.after <= 0 ? '<span class="tag muted">Sin asignar</span>'
-          : g.auth - g.after > 0.01 ? '<span class="tag warn">Faltan ' + fmt(g.auth - g.after, 0) + ' m³</span>'
-          : '<span class="tag ok">Completo</span>';
-        return '<tr><td>' + esc(g.nombre) + '</td>' +
-          '<td class="num">' + fmt(g.auth, 0) + '</td>' +
-          '<td class="num">' + fmt(g.assigned, 0) + '</td>' +
-          '<td class="num">' + fmt(g.add, 0) + '</td>' +
-          '<td class="num">' + fmt(g.avail, 0) + '</td>' +
-          '<td>' + state + '</td></tr>';
-      }).join('');
-      const totalState = info.totalOver ? '<span class="tag bad">Excede el periodo</span>'
-        : info.shortfallAfter > 0.01 ? '<span class="tag warn">Faltan ' + fmt(info.shortfallAfter, 0) + ' m³</span>'
-        : '<span class="tag ok">Completo</span>';
-      ctlEl.innerHTML = '<div class="section-head" style="margin-top:10px"><h2>Control de la clave ' + esc(year) + '</h2>' + totalState + '</div>' +
-        '<div class="auth-table-wrap"><table class="auth-table control-table"><thead><tr><th>Grupo</th><th class="num">Autorizado</th><th class="num">Ya asignado</th><th class="num">Importa</th><th class="num">Disponible</th><th>Estado</th></tr></thead><tbody>' +
-        rows +
-        '<tr class="auth-total-row"><td><b>Total</b></td><td class="num"><b>' + fmt(info.ay.total, 0) + '</b></td><td class="num"><b>' + fmt(info.ctl.assignedTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.addTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.totalAvail, 0) + '</b></td><td>' + totalState + '</td></tr>' +
-        '</tbody></table></div>' +
-        (info.msgs.length
-          ? '<div class="auth-note warn"><b>La importación excede el volumen autorizado.</b><br>' + info.msgs.map(esc).join('<br>') + '</div>'
-          : '<div class="auth-note">La importación cabe en el volumen autorizado de la clave ' + esc(year) + '. ' +
-            (info.shortfallAfter > 0.01 ? 'Después de importar faltarán <b>' + fmt(info.shortfallAfter, 0) + ' m³</b> por asignar.' : 'El cupo queda completo.') + '</div>');
+      ctlEl.innerHTML = groups.map((g) => geoControlBlockHTML(g.year, geoImportControl(p, g.year, g.features))).join('');
     }
   }
 
@@ -6191,6 +6683,8 @@ function updateGeoSummary() {
         ? 'El predio nuevo todavía no tiene poligonal autorizada. Podrás validar los rodales al vincular el oficio SEMARNAT.'
         : 'Este predio no tiene una poligonal autorizada vinculada. Carga el oficio para validar la ubicación de los rodales.';
   }
+  const btn = document.querySelector('[data-action="confirm-import-geo"]');
+  if (btn) btn.disabled = !sel.length;
 }
 
 function parseGeoImport() {
@@ -6223,7 +6717,9 @@ function parseGeoImport() {
       newName,
       fileName: geoFiles[0].name,
       auth,
-      year: p ? predioDefaultYear(p) : new Date().getFullYear()
+      useFileYear: features.some((f) => num(f.anualidad) > 0),
+      year: p ? predioDefaultYear(p) : (features.find((f) => num(f.anualidad) > 0) || {}).anualidad || new Date().getFullYear(),
+      page: 0
     };
     renderGeoPreview();
   }).catch((err) => {
@@ -6238,19 +6734,22 @@ function confirmGeoImport() {
   const sel = geoDraft.features.filter((f) => f.include);
   if (!sel.length) { toast('Selecciona al menos un rodal'); return; }
   const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
-  const year = num(geoDraft.year) || new Date().getFullYear();
-  const info = p ? geoImportControl(p, year, sel) : null;
-  if (info && info.msgs.length) { geoVolumeWarning(info); return; }
+  if (p) {
+    const infos = geoControlGroups(sel)
+      .map((g) => geoImportControl(p, g.year, g.features))
+      .filter((info) => info && info.msgs.length);
+    if (infos.length) { geoVolumeWarning(infos); return; }
+  }
   const risk = sel.filter((f) => f.validacion && (f.validacion.estado === 'fuera' || f.validacion.estado === 'parcial'));
   if (risk.length) { geoImportWarning(risk, sel); return; }
   commitGeoImport();
 }
 
 function geoVolumeWarning(info) {
-  openSheet(
-    sheetHead('Volumen excedido', 'La clave ' + info.year + ' no permite asignar más volumen que el autorizado en el oficio.') +
-    '<div class="auth-note warn"><b>No se puede importar.</b> Ajusta los volúmenes de los rodales seleccionados o cambia la clave de anualidad.</div>' +
-    authControlTableHTML({
+  const list = Array.isArray(info) ? info : [info];
+  const years = list.map((i) => i.year).join(', ');
+  const blocks = list.map((info) => {
+    const control = {
       auth: { total: info.ay.total, byGroup: info.ay.byGroup },
       assignedByGroup: (() => { const o = {}; for (const g of info.groups) o[g.id] = g.assigned + g.add; return o; })(),
       markedByGroup: info.ctl.markedByGroup,
@@ -6264,8 +6763,15 @@ function geoVolumeWarning(info) {
       shortfall: info.shortfallAfter,
       overAssigned: info.totalOver || info.groups.some((g) => g.over),
       overMarked: false
-    }) +
-    '<div class="auth-note warn"><b>Detalle:</b><br>' + info.msgs.map(esc).join('<br>') + '</div>' +
+    };
+    return (list.length > 1 ? '<div class="section-head" style="margin-top:12px"><h2>Clave ' + esc(info.year) + '</h2>' + authControlBadge(control) + '</div>' : '') +
+      authControlTableHTML(control) +
+      '<div class="auth-note warn"><b>Detalle:</b><br>' + info.msgs.map((m) => esc(m)).join('<br>') + '</div>';
+  }).join('');
+  openSheet(
+    sheetHead('Volumen excedido', 'La clave ' + years + ' no permite asignar más volumen que el autorizado en el oficio.') +
+    '<div class="auth-note warn"><b>No se puede importar.</b> Ajusta los volúmenes de los rodales seleccionados, desmarca los que exceden o cambia la clave de anualidad.</div>' +
+    blocks +
     '<div class="sheet-actions">' +
       '<button class="btn primary" data-action="back-geo-preview">Volver a revisar</button>' +
     '</div>'
@@ -6296,38 +6802,49 @@ function commitGeoImport() {
   const download = $('#geo-download') && $('#geo-download').checked;
   let p;
   let target = geoDraft.target;
-  const year = num(geoDraft.year) || new Date().getFullYear();
+  const firstYear = (sel.find((f) => num(f.anualidad) > 0) || {}).anualidad;
+  const baseYear = (geoDraft.useFileYear && firstYear) || num(geoDraft.year) || new Date().getFullYear();
   if (target === '__new' && !canManageData()) { toast('Solo un administrador o responsable técnico puede crear predios nuevos'); return; }
   if (target !== '__new') {
     p = getPredio(target);
     if (!p) { toast('Predio no encontrado'); return; }
-    const info = geoImportControl(p, year, sel);
-    if (info && info.msgs.length) { geoVolumeWarning(info); return; }
+    const infos = geoControlGroups(sel)
+      .map((g) => geoImportControl(p, g.year, g.features))
+      .filter((info) => info && info.msgs.length);
+    if (infos.length) { geoVolumeWarning(infos); return; }
   } else {
     p = {
       id: uid(), nombre: geoDraft.newName || fileBase(geoDraft.fileName),
-      municipio: '', estado: 'Durango', anualidad: year,
+      municipio: '', estado: 'Durango', anualidad: baseYear,
       superficieHa: round(sum(sel, (f) => f.superficieHa), 2), rodales: []
     };
     db.predios.unshift(p);
   }
+  const usedYears = new Set();
   for (const f of sel) {
+    const year = geoFeatureYear(f);
+    usedYears.add(year);
     const autorizado = {};
     const existencias = {};
     for (const g of db.config.grupos) {
-      autorizado[g.id] = geoFeatureAut(f, g.id);
+      autorizado[g.id] = num((f.autorizado || {})[g.id] != null ? f.autorizado[g.id] : f[g.id]);
       existencias[g.id] = num((f.existencias || {})[g.id] != null
         ? f.existencias[g.id]
         : f['ex' + g.id.charAt(0).toUpperCase() + g.id.slice(1)]);
     }
     const existTotal = sum(Object.values(existencias), (x) => x);
+    const sameYear = p.rodales.filter((x) => String(x.anualidad) === String(year));
     p.rodales.push({
       id: uid(),
-      numero: uniqueNumero(p.rodales, f.numero || f.nombre || String(p.rodales.length + 1)),
+      numero: uniqueNumero(sameYear, f.numero || f.nombre || String(p.rodales.length + 1)),
       nombre: f.nombre || '',
       anualidad: year,
       superficieHa: num(f.superficieHa) || round(areaHa(f.geometria), 2),
       intensidad: Math.max(0, Math.min(100, num(f.intensidad) || 30)),
+      clasSup: f.clasSup || '',
+      tratamiento: f.tratamiento || '',
+      subclas: f.subclas || '',
+      nsup: num(f.nsup),
       autorizado,
       existencias,
       existTotal,
@@ -6349,7 +6866,9 @@ function commitGeoImport() {
   geoFiles = [];
   closeSheet();
   go({ name: 'mapa', predioId: p.id });
-  toast(sel.length + ' rodales importados' + (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''));
+  toast(sel.length + ' rodales importados' +
+    (usedYears.size > 1 ? ' en ' + usedYears.size + ' anualidades' : usedYears.size ? ' · clave ' + Array.from(usedYears)[0] : '') +
+    (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''));
   if (download && bounds && navigator.onLine) {
     setTimeout(() => downloadTilesSheet({ areas: [{ bounds, ha, label }], label }), 650);
   }
@@ -6879,6 +7398,20 @@ function onAction(action, el) {
     case 'refresh-team': refreshCloudTeam(true); toast('Actualizando equipo…'); break;
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'open-rodal': go({ name: 'rodal', predioId: el.dataset.predio, id }); break;
+    case 'locate-rodal': {
+      const p = predioId ? getPredio(predioId) : null;
+      const r = p ? (p.rodales || []).find((x) => x.id === id) : null;
+      if (!p || !r) return;
+      if (!r.geometria) { toast('El rodal no tiene geometría para mostrar en el mapa'); return; }
+      /* El listado y el mapa comparten los filtros: se ajustan para que el
+         rodal elegido quede visible, resaltado y encuadrado. */
+      ui.rodalYear = r.anualidad ? String(r.anualidad) : '';
+      ui.rodalStatus = 'all';
+      ui.rodalQuery = '';
+      ui.selectedRodalId = r.id;
+      go({ name: 'mapa', predioId: p.id, rodalId: r.id });
+      break;
+    }
     case 'back': history.length > 1 ? history.back() : go({ name: 'predios' }); break;
 
     case 'tab': ui.tab = el.dataset.tab; ui.diam = null; render(); break;
@@ -6961,6 +7494,25 @@ function onAction(action, el) {
       geoImportSheet(el.dataset.predio || (route.name === 'predio' ? route.id : null));
       break;
     case 'parse-geo': parseGeoImport(); break;
+    case 'geo-page-prev':
+      if (geoDraft) { geoDraft.page = Math.max(0, num(geoDraft.page) - 1); renderGeoPreview(); }
+      break;
+    case 'geo-page-next':
+      if (geoDraft) { geoDraft.page = Math.min(geoPageCount() - 1, num(geoDraft.page) + 1); renderGeoPreview(); }
+      break;
+    case 'geo-select-vol':
+      if (geoDraft) {
+        for (const f of geoDraft.features) {
+          f.include = (f.autTotal + f.existTotal > 0.000001 || num(f.pino) + num(f.oconif) + num(f.hojosa) > 0.000001) &&
+            (!f.hasYearField || num(f.anualidad) > 0) &&
+            (!(f.validacion && f.validacion.estado === 'fuera'));
+        }
+        renderGeoPreview();
+      }
+      break;
+    case 'geo-select-none':
+      if (geoDraft) { for (const f of geoDraft.features) f.include = false; renderGeoPreview(); }
+      break;
     case 'confirm-import-geo': confirmGeoImport(); break;
     case 'confirm-import-geo-force': commitGeoImport(); break;
     case 'back-geo-preview': renderGeoPreview(); break;
@@ -7859,6 +8411,12 @@ document.addEventListener('input', (e) => {
   if (t.id === 'rodal-search') {
     ui.rodalQuery = t.value;
     updateRodalList();
+    return;
+  }
+  if (t.id === 'map-rodal-search') {
+    ui.rodalQuery = t.value;
+    if (route.rodalId) delete route.rodalId;
+    scheduleMapFilterRefresh();
   }
 });
 
@@ -7922,6 +8480,19 @@ document.addEventListener('change', (e) => {
     return;
   }
 
+  if (t.id === 'map-rodal-year') {
+    ui.rodalYear = t.value;
+    if (route.rodalId) delete route.rodalId;
+    refreshMapFilters();
+    return;
+  }
+  if (t.id === 'map-rodal-status') {
+    ui.rodalStatus = t.value;
+    if (route.rodalId) delete route.rodalId;
+    refreshMapFilters();
+    return;
+  }
+
   if (t.id === 'qr-image') {
     const f = t.files && t.files[0];
     if (f) qrFromImage(f);
@@ -7952,6 +8523,12 @@ document.addEventListener('change', (e) => {
 
   if (t.id === 'geo-year' && geoDraft) {
     geoDraft.year = num(t.value) || geoDraft.year;
+    updateGeoSummary();
+    return;
+  }
+
+  if (t.id === 'geo-use-year' && geoDraft) {
+    geoDraft.useFileYear = !!t.checked;
     updateGeoSummary();
     return;
   }
@@ -8222,16 +8799,29 @@ function logoutLocal() {
 function startApp() {
   if (appStarted) return;
   appStarted = true;
-  ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
-  render();
-  renderNetStatus();
-  probeInternet();
-  refreshInstall();
-  loadCloudDefaults();
-  if (cloudSignedIn() && navigator.onLine) {
-    setTimeout(() => { if (cloudSignedIn() && navigator.onLine) runCloudSync({}); }, 900);
+  const boot = () => {
+    ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
+    render();
+    renderNetStatus();
+    probeInternet();
+    refreshInstall();
+    loadCloudDefaults();
+    if (cloudSignedIn() && navigator.onLine) {
+      setTimeout(() => { if (cloudSignedIn() && navigator.onLine) runCloudSync({}); }, 900);
+    }
+    setTimeout(() => { seedBundledTiles(); }, 1200);
+  };
+  /* Si el último guardado no cupo en localStorage, el estado completo vive
+     en IndexedDB. Se hidrata antes del primer render para no mostrar una
+     versión vieja ni perder geometrías. */
+  if (readIdbMeta()) {
+    idbHydrate().then(boot).catch((e) => {
+      console.warn('No se pudo hidratar el respaldo ampliado', e);
+      boot();
+    });
+  } else {
+    boot();
   }
-  setTimeout(() => { seedBundledTiles(); }, 1200);
 }
 
 function initAccess() {

@@ -1,6 +1,6 @@
 # Anexo · Campos para importar rodales (KML / KMZ / SHP / GeoJSON)
 
-**Actualizado:** 18 de diciembre de 2026  
+**Actualizado:** 20 de diciembre de 2026  
 **Uso:** referencia rápida para preparar los archivos de rodales antes de importarlos en
 `Rodal · Marqueo forestal`.
 
@@ -18,18 +18,57 @@
 
 Si no hay superficie, la app la calcula del polígono.
 
-> **Clave de anualidad:** el archivo no necesita traer el año; en la hoja de importación se
-> elige la **Clave de anualidad para los rodales** entre las autorizadas del predio (año de
-> inicio del PERIODO del oficio; para un predio nuevo se usa el año actual). La clave se
-> hereda a cada rodal importado. Con un predio vinculado, la vista previa compara la suma
-> del volumen autorizado de los rodales y del marcado contra el autorizado del periodo,
-> total y por grupo, muestra cuánto falta por asignar y bloquea la importación si excede.
+> **Clave de anualidad:** el archivo puede traer el campo `ANUALIDAD` (o `ANIO`, `ANO`,
+> `EJERCICIO`). Si lo trae, la importación agrupa los rodales por cada clave detectada y
+> cada uno hereda su `anualidad`; la casilla **Usar ANUALIDAD del archivo** viene activada.
+> Si se desactiva o el archivo no trae año, se usa la **Clave de anualidad** elegida en el
+> selector (claves autorizadas del predio; para un predio nuevo, el año actual). Con un
+> predio vinculado, la vista previa muestra un bloque de **Control de la clave** por cada
+> año detectado: compara la suma del volumen autorizado de los rodales y del marcado contra
+> el autorizado del periodo, total y por grupo, avisa cuánto falta por asignar y bloquea la
+> importación si excede. Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
 
 ---
 
 ## 2. Nombres de campo aceptados
 
 La comparación ignora mayúsculas, acentos, espacios, puntos y guiones.
+
+### Shapefile real de programas de manejo (`pmf_rodal_utm`)
+
+Los shapefiles de programas de manejo con campos abreviados se reconocen y agrupan por
+anualidad:
+
+| Campo DBF | Contenido | Destino en la app |
+|---|---|---|
+| `RODAL` | Número o clave del rodal | `rodal.numero` |
+| `SUPERFICIE` | Superficie del rodal (ha) | `rodal.superficieHa` |
+| `ANUALIDAD` | Año/clave de la anualidad del rodal | `rodal.anualidad` y agrupación del control |
+| `VOL_PINO` | Volumen autorizado de pino (m³) | `rodal.autorizado.pino` |
+| `VOL_ENC` | Volumen autorizado de encino/hojosa (m³) | `rodal.autorizado.hojosa` |
+| `VOL_TOTAL` | Volumen autorizado total (m³) | Remanente → `rodal.autorizado.oconif` = `VOL_TOTAL − VOL_PINO − VOL_ENC` |
+| `CLAS_SUP` | Clasificación de sitio | `rodal.clasSup` |
+| `TRAT_SILV` | Tratamiento silvícola | `rodal.tratamiento` |
+| `SUBCLAS` | Subclase | `rodal.subclas` |
+| `NSUP` | Número de árboles (o dato de apoyo) | `rodal.nsup` |
+
+Reglas del shapefile real:
+
+1. Se mapean `VOL_PINO` → Pino, `VOL_ENC` → Hojosas y el remanente del total → Otras
+   coníferas (nunca negativo; si `VOL_TOTAL` es menor que la suma, se usa la suma).
+2. Cada polígono con `ANUALIDAD` entre 1900 y 2200 se agrupa en su clave; un archivo con
+   varias anualidades (por ejemplo 2017–2026) se importa en una sola operación y la vista
+   previa muestra un bloque de control por clave.
+3. Por defecto se seleccionan las filas con volumen autorizado y `ANUALIDAD` válida; las
+   filas sin volumen o con `ANUALIDAD = 0` quedan excluidas (pueden marcarse manualmente).
+4. La vista previa es paginada (40 filas por página) con número, superficie, anualidad,
+   validación, metadatos de clasificación y volúmenes editables.
+5. La geometría se redondea a 6 decimales (~11 cm) para reducir el tamaño del estado local
+   y de la sincronización.
+6. `NSUP` se conserva como número de apoyo del rodal; el marqueo de la app usa sus propias
+   marcas y categorías.
+
+### Volumen autorizado y existencias por alias
 
 ### Número y nombre
 
@@ -180,7 +219,10 @@ apoyo; no sustituye una intersección catastral.
 | Campos no detectados | Nombres distintos o truncados | Usar un alias de este anexo |
 | Rodal “fuera” | Polígono fuera del oficio | Revisar el mapa; corregir o excluir |
 | Número duplicado | Dos polígonos con la misma clave | La app agrega sufijo; revisar en la vista previa |
-| La importación se bloquea por volumen | La suma de los rodales supera el autorizado de la clave elegida (total o grupo) | Revisar la clave de anualidad y reducir o redistribuir los volúmenes; el aviso indica disponible y exceso |
+| La importación se bloquea por volumen | La suma de los rodales supera el autorizado de una clave (total o grupo) | Revisar la clave de anualidad y reducir, excluir o redistribuir los volúmenes; el bloqueo indica el disponible y el exceso por clave y grupo |
+| Se importan menos filas de las esperadas | Filas sin volumen o con `ANUALIDAD = 0` excluidas por defecto | Revisar la vista previa o el archivo; si corresponde, marcar la casilla de la fila |
+| Rodales repartidos en muchas claves | El campo `ANUALIDAD` del archivo es distinto al esperado | Desactivar **Usar ANUALIDAD del archivo** y elegir la clave de respaldo en el selector |
+| El estado pesa demasiado en `localStorage` | Muchos rodales con geometrías | La app usa automáticamente IndexedDB (`Respaldo ampliado`) y lo indica en Ajustes |
 | SHP sin atributos | Falta el `.dbf` | Incluir `.shp`, `.shx` y `.dbf` |
 | SHP mal ubicado | Falta el `.prj` | Incluir el `.prj` o reproyectar |
 

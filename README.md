@@ -53,11 +53,13 @@ Para publicar con HTTPS y configurar Supabase sigue
    - volumen autorizado por especie;
    - existencias reales por especie;
    - **clave de anualidad** (año de inicio del periodo del oficio, por ejemplo 2026 para 01/07/2026–30/06/2027), que agrupa los rodales de ese año y controla que su suma no exceda el volumen autorizado del periodo.
+   El shapefile real de programas de manejo (`RODAL`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS`, `NSUP`) se agrupa por `ANUALIDAD` —varias claves en una sola importación— y se revisa en una vista previa paginada; las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
 5. Validar cada rodal contra la poligonal del oficio.
-6. Descargar mapas sin conexión.
-7. Marcar árboles por grupo, diámetro y altura.
-8. Generar informes por rodal, marqueo parcial o anualidad.
-9. Respaldar en JSON o Supabase.
+6. Ver el listado de rodales vinculado al mapa: los filtros de anualidad, estado y búsqueda son compartidos y el botón **Ver en mapa** abre, encuadra y resalta el rodal elegido.
+7. Descargar mapas sin conexión.
+8. Marcar árboles por grupo, diámetro y altura.
+9. Generar informes por rodal, marqueo parcial o anualidad.
+10. Respaldar en JSON o Supabase.
 
 ---
 
@@ -84,10 +86,12 @@ Para publicar con HTTPS y configurar Supabase sigue
 - **Límite del predio** propio (KML, KMZ, SHP, GeoJSON o vértices pegados), independiente del polígono del oficio; se edita después y se dibuja en el mapa con el botón **Ver límite en mapa**.
 - Carga de autorización por QR (con descarga directa del PDF oficial vía Edge Function), imagen, PDF o texto.
 - Poligonal autorizada: superficie, vértices, mapa y KML.
-- Importación KML/KMZ/SHP/GeoJSON con campos por especie y **plantilla shapefile** descargable desde la hoja de importación (`forestal-pwa/plantillas/plantilla_rodales_shp.zip`).
+- Importación KML/KMZ/SHP/GeoJSON con campos por especie, **shapefile real por `ANUALIDAD`** (varias claves, filas sin volumen/`ANUALIDAD = 0` excluidas, vista previa paginada, geometría redondeada a 6 decimales y conservación de `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP`) y **plantilla shapefile** descargable desde la hoja de importación (`forestal-pwa/plantillas/plantilla_rodales_shp.zip`).
 - Validación `dentro` / `parcial` / `fuera` contra la poligonal.
 - Rodales fuera desactivados por defecto y confirmación explícita.
 - Hasta cientos de rodales por anualidad y marqueos parciales.
+- **Listado y mapa vinculados**: filtros compartidos de anualidad, estado (con/sin marcas, cupo excedido) y búsqueda; el mapa muestra la barra de filtros, cuenta los rodales visibles y el botón **Ver en mapa** del listado encuadra y resalta el rodal seleccionado.
+- **Almacenamiento ampliado**: si `localStorage` agota su cuota (por ejemplo con cientos de rodales y geometrías), el estado se guarda en IndexedDB y se hidrata antes del primer render; en **Ajustes** se muestra el modo de almacenamiento.
 - **Clave de anualidad por año**: se deriva del campo PERIODO (año de inicio, editable) y hereda a cada rodal; el control compara la suma del volumen asignado a los rodales y del volumen marcado contra el autorizado del periodo, **total y por grupo de especie**, con aviso de faltante por asignar y bloqueo al exceder.
 - GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
 - Informe MRV por rodal, por marqueo y por anualidad, con el control de la clave de anualidad.
@@ -95,19 +99,26 @@ Para publicar con HTTPS y configurar Supabase sigue
 - Roles por espacio **Admin**, **Responsable Técnico** y **Auxiliar de campo**, con panel de control de usuarios y permisos por rol.
 - Sincronización colaborativa con control de revisión: dos técnicos pueden marcar rodales
   distintos del mismo predio sin reemplazarse; los choques del mismo dato se resuelven
-  eligiendo versión.
+  eligiendo versión. Incluye consulta ligera de revisión (`rodal_estado_meta`) para no bajar
+  todo el estado cuando no cambió, tiempos de espera con cancelación, reintentos con
+  retroceso ante fallos transitorios y reenvío automático de cambios hechos durante una
+  sincronización en curso.
 
 ---
 
 ## Verificación
 
-La versión documentada fue probada con KML y SHP, rodales dentro y fuera de la poligonal,
+La versión documentada fue probada con KML y SHP, el shapefile real `pmf_rodal_utm`
+(2 558 polígonos, 450 rodales en 10 anualidades), rodales dentro y fuera de la poligonal,
 importación forzada, edición de existencias, reportes por rodal y anualidad, ficha
 unificada de predio, importación de límite KML/SHP, límite visible en el mapa, lectura de
 la plantilla shapefile, coordenadas GPS geográficas/UTM, clave de anualidad derivada del
-periodo con control de volumen por grupo (total, faltante y bloqueo de exceso) y apertura
-sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles, conflictos
-de revisión y mezcla de cambios concurrentes. El detalle está en
+periodo con control de volumen por grupo (total, faltante y bloqueo de exceso), importación
+del SHP real sobre un predio con autorización y cupo por clave, listado vinculado al mapa
+(filtros compartidos, **Ver en mapa**), respaldo en IndexedDB con hidratación al recargar,
+sincronización simulada de la nube (ruta rápida, fallback, reintentos y cambios pendientes) y
+apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles,
+conflictos de revisión y mezcla de cambios concurrentes. El detalle está en
 [`MEMORIA-GESTION.md`](MEMORIA-GESTION.md), sección 13.
 
 ---

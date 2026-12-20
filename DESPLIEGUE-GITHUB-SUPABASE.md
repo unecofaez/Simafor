@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 14 de diciembre de 2026 · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 20 de diciembre de 2026 · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.
@@ -112,7 +112,7 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. Haz cambios en `forestal-pwa/`.
 2. Si cambiaste `app.js`, `styles.css` o `index.html`, sube el número de caché en
-   `sw.js` (por ejemplo `rodal-v42` → `rodal-v43`) para forzar la actualización.
+   `sw.js` (por ejemplo `rodal-v49` → `rodal-v50`) para forzar la actualización.
 3. `git add forestal-pwa supabase .github *.md`
 4. `git commit -m "cambios"` y `git push`.
 5. En el teléfono, cierra y abre la app dos veces: la primera instala el nuevo service
@@ -140,9 +140,11 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 3. **Run**. Debe terminar sin errores (`Success. No rows returned`).
 
 > Si ya tenías la versión anterior, vuelve a ejecutar el script completo: es idempotente
-> y agrega las columnas de revisión, la tabla `rodal_miembros`, las políticas RLS de
-> solo lectura y las nuevas funciones de espacio/equipo/sincronización. **No borra datos**:
-> tus predios, rodales y marcas siguen igual y la primera sincronización los conserva.
+> y agrega las columnas de revisión y de clasificación (`clas_sup`, `tratamiento`,
+> `subclas`), la tabla `rodal_miembros`, las políticas RLS de solo lectura, la RPC ligera
+> `rodal_estado_meta` y las nuevas funciones de espacio/equipo/sincronización. **No borra
+> datos**: tus predios, rodales y marcas siguen igual y la primera sincronización los
+> conserva.
 
 El script crea y protege:
 
@@ -151,7 +153,7 @@ El script crea y protege:
 | `rodal_snapshots` | Copia exacta del estado por espacio, con `revision` y autor de la última publicación. |
 | `rodal_miembros` | Equipo autorizado por espacio: `rol` = `admin`, `tecnico` o `campo`, con alta/baja por correo. |
 | `rodal_predios` | Predios normalizados (con `autorizacion_id`). |
-| `rodal_rodales` | Rodales con anualidad, superficie, intensidad, volumen autorizado y existencias por grupo, validación contra la poligonal y geometría GeoJSON. |
+| `rodal_rodales` | Rodales con anualidad, superficie, intensidad, volumen autorizado y existencias por grupo, validación contra la poligonal, geometría GeoJSON y clasificación (`clas_sup`, `tratamiento`, `subclas`). |
 | `rodal_marqueos` | Marqueos parciales por rodal (nombre, folio, fecha, estado). |
 | `rodal_marcas` | Una fila por árbol marcado (marqueo, Ø, altura, volumen, GPS, fecha). |
 | `rodal_fauna` | Registros de fauna por rodal. |
@@ -162,6 +164,7 @@ El script crea y protege:
 | `rodal_mis_espacios()` | RPC: espacios propios y compartidos del usuario, con rol y revisión. |
 | `rodal_miembros_listar/agregar/actualizar/quitar(...)` | RPC: administración del equipo (solo administradores). |
 | `rodal_estado(...)` | RPC: devuelve la copia exacta, la revisión y quién publicó. |
+| `rodal_estado_meta(...)` | RPC ligera: devuelve solo revisión, rol y autor; permite decidir si hace falta bajar el estado completo. |
 | `rodal_sync(...)` | RPC: publica el estado con control de revisión y de rol. |
 | `rodal_marcas_v`, `rodal_marqueos_v`, `rodal_resumen_v` | Vistas para reportes SQL (incluyen marqueo y anualidad). |
 | `rodal_autorizaciones_v`, `rodal_autorizacion_anualidades_v` | Vistas de la autorización y sus anualidades. |
@@ -174,7 +177,11 @@ El script crea y protege:
 > Es idempotente: puedes volver a ejecutarlo para actualizar el esquema.
 > Si ya habías ejecutado una versión anterior, este script reemplaza vistas, políticas y
 > funciones, y conserva los datos. Al reejecutarlo agrega la columna `clave` a
-> `rodal_autorizacion_anualidades` y la rellena con el año de `inicio` de las filas existentes.
+> `rodal_autorizacion_anualidades`, las columnas `clas_sup`, `tratamiento` y `subclas` a
+> `rodal_rodales`, y la RPC `rodal_estado_meta`, y rellena lo que falte sin tocar el
+> contenido existente. La app sigue funcionando si `rodal_estado_meta` aún no existe
+> (sincroniza con el flujo completo), pero conviene ejecutarlo para aprovechar la ruta
+> rápida y guardar la clasificación del shapefile en la nube.
 
 ### B.2.1 Cargar una autorización SEMARNAT ya preparada
 
@@ -308,6 +315,13 @@ sin pisarse**:
    acepta el servidor si quien publica es `admin` o `tecnico` (Responsable Técnico).
    Un usuario de campo (`campo`) puede publicar rodales, marqueos, marcas, fauna,
    geometría de rodales y reportes. Solo `admin` administra usuarios y reemplaza la nube.
+7. **Ruta rápida y tolerancia a fallos:** antes de bajar todo el estado, la app consulta
+   `rodal_estado_meta` (revisión, rol y autor). Si la revisión coincide y no hay cambios
+   locales, no descarga nada; si hay cambios locales, publica directo con `rodal_sync`.
+   Si la nube avanzó, baja y mezcla. Cuando la RPC no existe (esquema anterior), usa el
+   flujo completo. Cada petición tiene tiempo de espera con cancelación y los fallos
+   transitorios se reintentan con retroceso; los cambios hechos durante una sincronización
+   en curso quedan pendientes y se reenvían.
 
 **Primera sincronización en un dispositivo con datos previos:** la app muestra un
 resumen (predios en la nube, predios en el dispositivo, revisión y quién publicó) y ofrece:
@@ -439,6 +453,15 @@ select workspace, device_id, revision, updated_at, updated_by_email,
        jsonb_array_length(data -> 'predios') as predios
 from public.rodal_snapshots;
 
+-- Ruta rápida de sincronización (solo revisión, rol y autor)
+select * from public.rodal_estado_meta('principal', null);
+
+-- Clasificación del shapefile conservada en los rodales
+select predio, anualidad, rodal, clas_sup, tratamiento, subclas
+from public.rodal_rodales
+order by predio, anualidad, rodal
+limit 20;
+
 -- Equipo y roles del espacio
 select owner_id, workspace, email, rol, activo, created_at
 from public.rodal_miembros
@@ -477,7 +500,7 @@ Revisa en este orden:
 | `Falta la URL o la clave anon de Supabase` | Campos vacíos o `cloud-config.json` sin datos | Escribe la URL y la clave en **Ajustes → Nube**, o edita `forestal-pwa/cloud-config.json`. |
 | `La clave anon no es válida` | Clave de otro proyecto o incompleta | Copia de nuevo **Project Settings → API → anon public** (o *publishable key*). |
 | `permission denied for table ...` | No hay sesión iniciada, o el esquema es el anterior | Inicia sesión; si persiste, vuelve a ejecutar `supabase/schema.sql` completo (quita el DML directo). |
-| `Falta ejecutar el supabase/schema.sql actualizado` / `Could not find the function public.rodal_*` | El proyecto todavía tiene el esquema viejo | **SQL Editor →** pega y ejecuta el `supabase/schema.sql` nuevo. |
+| `Falta ejecutar el supabase/schema.sql actualizado` / `Could not find the function public.rodal_*` | El proyecto todavía tiene el esquema viejo | **SQL Editor →** pega y ejecuta el `supabase/schema.sql` nuevo. Si solo falta `rodal_estado_meta`, la app sigue sincronizando con el flujo completo, pero la ruta rápida no se activa hasta ejecutarlo. |
 | `relation ... does not exist` | No se ejecutó el esquema | Ejecuta `supabase/schema.sql` completo en **SQL Editor → Run**. |
 | `SIN_ACCESO` | Tu usuario no es miembro activo de ese espacio | Pide al administrador que te agregue en **Equipo** (o revisa `rodal_miembros`). |
 | `SIN_PERMISO` | Tu rol es **Auxiliar de campo** y la operación es de administrador o responsable técnico | Cambia de rol desde una cuenta administradora en el Panel de control de usuarios, o pide que lo hagan. |
@@ -695,10 +718,10 @@ Haz esta lista después del despliegue:
 
 | Archivo | Qué contiene |
 |---|---|
-| `forestal-pwa/app.js` | App, mapa, GPS, importación, caché de teselas y cliente Supabase. |
+| `forestal-pwa/app.js` | App, mapa, GPS, importación (incluido SHP real), listado-mapa, IndexedDB y cliente Supabase. |
 | `forestal-pwa/sw.js` | Service worker (app shell + teselas). Sube el número de `CACHE` al publicar cambios. |
 | `forestal-pwa/styles.css` | Estilos móvil primero. |
-| `supabase/schema.sql` | Tablas, RLS, vistas y función `rodal_sync`. |
+| `supabase/schema.sql` | Tablas, RLS, vistas, `rodal_estado_meta` y función `rodal_sync`. |
 | `.github/workflows/pages.yml` | Publicación automática en GitHub Pages. |
 | `forestal-pwa/cloud-config.example.json` | Plantilla opcional de configuración de Supabase. |
 

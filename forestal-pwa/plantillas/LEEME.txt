@@ -39,6 +39,20 @@ CAMPOS (maximo 10 caracteres, como exige el formato DBF)
 La app tambien reconoce variantes como VOLUMEN_AUTORIZADO, PINO,
 OTRAS_CONIFERAS, HOJOSAS, EXISTENCIAS_PINO, etc. (ver ANEXO-CAMPOS-IMPORTACION.md).
 
+SHAPEFILE REAL DEL PROGRAMA DE MANEJO (pmf_rodal_utm)
+  No hace falta renombrar columnas. La app reconoce directamente:
+    RODAL       Numero o clave del rodal.
+    SUPERFICIE  Superficie en hectareas.
+    ANUALIDAD   Ano de la clave; agrupa los rodales por periodo.
+    VOL_PINO    Volumen de pino (m3) -> Pino.
+    VOL_ENC     Volumen de encino/hojosa (m3) -> Hojosas.
+    VOL_TOTAL   Volumen total (m3); el remanente a Pino y Hojosas se asigna a
+                Otras coniferas.
+    CLAS_SUP, TRAT_SILV, SUBCLAS, NSUP  Se conservan en el rodal.
+  Las filas sin volumen o con ANUALIDAD = 0 se excluyen por defecto. Un archivo
+  con varias anualidades se importa en una sola operacion y la vista previa es
+  paginada.
+
 NOTAS
   - Los poligonos deben estar en grados (longitud, latitud) WGS84.
   - Los rodales fuera de la poligonal del oficio se desactivan en la vista previa.

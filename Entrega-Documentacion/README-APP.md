@@ -100,6 +100,14 @@ el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
   `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. Sirve para
   estandarizar la captura en campo y se puede importar tal cual o adaptar a los datos
   reales. Los nombres de campo de un `.dbf` están limitados a 10 caracteres.
+- **Shapefile real de programas de manejo:** además de los alias por especie, reconoce
+  `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`,
+  `TRAT_SILV`, `SUBCLAS` y `NSUP`. Mapea `VOL_PINO` → Pino, `VOL_ENC` (encino/hojosa) →
+  Hojosas y el remanente `VOL_TOTAL − VOL_PINO − VOL_ENC` → Otras coníferas. Con
+  `ANUALIDAD` agrupa los polígonos por clave (varias anualidades en una sola importación),
+  excluye por defecto las filas sin volumen o con `ANUALIDAD = 0` y permite revisar todas las
+  filas en una **vista previa paginada** (40 por página). La geometría se redondea a 6
+  decimales (~11 cm) para reducir el tamaño del estado sin perder precisión de rodal.
 - **GeoJSON**: `FeatureCollection`, `Feature`, `Polygon` o `MultiPolygon`.
 
 El asistente muestra una vista previa editable por polígono. Reconoce, entre otros, estos
@@ -136,6 +144,21 @@ El resultado se guarda en `rodal.validacion` y puede recalcularse desde
 **Predio → Validar rodales** o desde la ficha del rodal. La validación es geométrica
 (punto en polígono sobre vértices y centroide), no una intersección catastral; para
 casos limítrofes conviene revisar el rodal en el mapa.
+
+#### Listado de rodales vinculado al mapa
+
+El listado del predio y el mapa comparten los mismos filtros (`ui.rodalYear`,
+`ui.rodalStatus` y `ui.rodalQuery`):
+
+- En el listado: búsqueda por número/nombre y filtros de anualidad y estado (todos, con
+  marcas, sin marcas, cupo excedido).
+- En el mapa: barra de filtros con anualidad, estado y búsqueda, y contador de rodales
+  visibles (`#map-filter-count`). Al cambiar un filtro se redibujan las capas y se encuadra
+  el área visible.
+- Cada rodal con geometría del listado muestra **Ver en mapa**: ajusta los filtros a su
+  anualidad, abre el mapa del predio, encuadra y resalta el polígono y abre su ficha
+  emergente.
+- Al elegir un rodal en el mapa se resalta su contorno con mayor grosor.
 
 ### GPS dentro del rodal
 
@@ -183,7 +206,13 @@ del rodal y la importación KML/KMZ/SHP/GeoJSON muestran solo las claves del aut
   solo genera aviso, no bloquea la captura de marcas.
 - Si el oficio no trae volumen autorizado para un grupo, se avisa **Sin cupo** sin bloquear.
 - El control se ve en la ficha del predio, en la vista de la autorización, en la vista
-  previa de importación y en el informe de la anualidad.
+  previa de importación —con un bloque por cada clave detectada en el archivo— y en el
+  informe de la anualidad.
+- Al importar un archivo con `ANUALIDAD`, la casilla **Usar ANUALIDAD del archivo** está
+  activa por defecto; si se desactiva, todos los rodales se asignan a la clave de respaldo
+  elegida en el selector. Antes de confirmar se recalcula el cupo por clave y se bloquea
+  cualquier exceso, indicando grupo, disponible y exceso; al volver a la vista previa se
+  pueden excluir filas o corregir volúmenes.
 
 El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
 anualidades para probar la búsqueda, los filtros y el reporte consolidado.
@@ -270,6 +299,14 @@ espacio compartido en Supabase:
 - **Sincronizar ahora** publica tus cambios y trae los de los demás. **Sincronización
   automática** (activada por defecto): guarda unos segundos después de cada cambio y
   sincroniza al recuperar internet.
+- **Sincronización rápida y tolerante a fallos:** cuando el espacio ya tiene base local,
+  la app consulta primero `rodal_estado_meta` (revisión, rol y autor, muy liviano) y evita
+  bajar el estado completo si la nube no cambió; si hay cambios locales los publica con
+  `rodal_sync`. Si la función `rodal_estado_meta` aún no existe en la base, degrada al flujo
+  completo sin fallar. Las peticiones usan tiempo de espera con cancelación, reintentos con
+  retroceso ante errores transitorios (hasta 3 en modo manual) y los cambios hechos durante
+  una sincronización en curso quedan marcados como pendientes y se reenvían solos al
+  terminar.
 - **Roles por espacio (3 niveles):** panel **Ajustes → Panel de control de usuarios**.
   - **Admin** (`admin`): control total; además administra usuarios y equipo.
   - **Responsable Técnico** (`tecnico`): predios, autorizaciones, configuración, importación de geometrías y todo lo de campo; no administra usuarios ni reemplaza la nube.
@@ -282,7 +319,9 @@ espacio compartido en Supabase:
 - La función SQL `rodal_sync` actualiza en una sola llamada las tablas normalizadas
   (`rodal_predios`, `rodal_rodales`, `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`,
   `rodal_autorizaciones`, `rodal_autorizacion_anualidades`, `rodal_autorizacion_vertices`)
-  y la copia exacta.
+  y la copia exacta. Las columnas `clas_sup`, `tratamiento` y `subclas` de
+  `rodal_rodales` conservan la clasificación de sitio, el tratamiento silvícola y la
+  subclase que vienen del shapefile.
 - RLS de **solo lectura** para miembros activos; el DML directo está revocado y toda
   escritura pasa por RPC que validan rol y revisión.
 
@@ -343,7 +382,12 @@ el sistema central; aquí el coeficiente cumple ese papel y queda visible y audi
 ## Datos
 
 Todo se guarda primero en `localStorage` del dispositivo (`rodal.marqueo.v1`, formato
-interno versión 5). La app funciona sin cuentas ni servidor. Opcionalmente puedes
+interno versión 5). Si el estado supera la cuota de `localStorage` (por ejemplo cientos de
+rodales con geometrías), la app guarda el respaldo completo en **IndexedDB**
+(`rodal-almacen` / `estado` / `actual`), deja la marca `rodal.idbmeta.v1` y al abrir la app
+hidrata ese respaldo antes del primer render; en **Ajustes → Aplicación → Almacenamiento**
+se muestra el modo activo (`Local del dispositivo`, `Respaldo ampliado (IndexedDB)` o
+`Solo memoria`). La app funciona sin cuentas ni servidor. Opcionalmente puedes
 conectar **Supabase** para respaldar y colaborar; aun así el dispositivo conserva su
 copia local y sigue operando sin señal. Los datos existentes de la versión anterior se
 migran automáticamente y reciben la geometría de demostración cuando corresponde.

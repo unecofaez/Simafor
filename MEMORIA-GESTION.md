@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.13 · 18 de diciembre de 2026  
+**Versión del documento:** 1.14 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -213,11 +213,31 @@ La app ofrece además la **plantilla shapefile** `forestal-pwa/plantillas/planti
 (con `LEEME.txt`) para estandarizar la importación de rodales: 3 rodales de ejemplo en
 WGS84 con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`,
 `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el DBF).
+
+La importación también reconoce el **shapefile real de programas de manejo**
+(`pmf_rodal_utm` y similares) con los campos `RODAL`, `SUPERFICIE`, `ANUALIDAD`,
+`VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP`:
+
+- `VOL_PINO` se asigna a Pino, `VOL_ENC` (encino/hojosa) a Hojosas y el remanente
+  `VOL_TOTAL − VOL_PINO − VOL_ENC` a Otras coníferas.
+- Cada polígono con `ANUALIDAD` válida se agrupa en su clave; un archivo con varias
+  anualidades (por ejemplo 2017–2026) se importa en una sola operación.
+- Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
+- La vista previa es **paginada** (40 filas por página), editable y muestra número,
+  superficie, anualidad, validación, clasificación y volúmenes; la geometría se redondea a
+  6 decimales (~11 cm) para reducir el tamaño del estado local y de la nube.
+- `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conservan en el rodal como `clasSup`,
+  `tratamiento`, `subclas` y `nsup`.
+
 La vista previa permite corregir número, superficie, volúmenes e intensidad antes de
-importar. También permite crear un predio nuevo o agregar los rodales a uno existente y
-elegir la **clave de anualidad** destino (solo claves autorizadas del predio). Antes de
-confirmar, la hoja compara los volúmenes importados con el cupo autorizado de la clave,
-total y por grupo: avisa cuánto falta por asignar y bloquea la importación si excede.
+importar. También permite crear un predio nuevo o agregar los rodales a uno existente. Si
+el archivo trae `ANUALIDAD`, la casilla **Usar ANUALIDAD del archivo** viene activada y
+cada rodal hereda su clave; si se desactiva, se usa la **clave de anualidad** elegida en el
+selector (solo claves autorizadas del predio). Antes de confirmar, la hoja muestra un bloque
+de **control por cada clave detectada** y compara los volúmenes importados con el cupo
+autorizado del periodo, total y por grupo: avisa cuánto falta por asignar y bloquea la
+importación si excede. Al volver a la revisión se pueden excluir filas o ajustar volúmenes
+para corregir el exceso.
 
 ### 5.4 Validación espacial
 
@@ -265,6 +285,10 @@ resultado se muestra como una etiqueta en la lista de rodales y en el formulario
   "anualidad": 2026,
   "superficieHa": 17.98,
   "intensidad": 30,
+  "clasSup": "APROVECHAMIENTO",
+  "tratamiento": "selección",
+  "subclas": "a",
+  "nsup": 12.84,
   "autorizado": { "pino": 5000, "oconif": 300, "hojosa": 100 },
   "existencias": { "pino": 12000, "oconif": 800, "hojosa": 400 },
   "existTotal": 13200,
@@ -293,13 +317,28 @@ resultado se muestra como una etiqueta en la lista de rodales y en el formulario
 | `autorizado` | objeto | Volumen autorizado por grupo de especie (m³) |
 | `existencias` | objeto | Existencias reales del inventario por grupo (m³) |
 | `existTotal` | número | Suma de existencias reales (m³) |
+| `clasSup` | texto | Clasificación de sitio del shapefile (`CLAS_SUP`) |
+| `tratamiento` | texto | Tratamiento silvícola (`TRAT_SILV`) |
+| `subclas` | texto | Subclase (`SUBCLAS`) |
+| `nsup` | número | Dato de apoyo del shapefile (`NSUP`, p. ej. número de árboles) |
 | `validacion` | objeto | Resultado de la comparación con la poligonal |
 
 ### 6.3 Persistencia y sincronización
 
 - **Local:** `db.predios[].rodales[]` dentro de `rodal.marqueo.v1` (formato interno v5).
+- **Respaldo ampliado:** si `localStorage` supera su cuota (~5 MB por origen), el estado
+  completo se guarda en **IndexedDB** (`rodal-almacen` / `estado` / `actual`), se marca
+  `rodal.idbmeta.v1` y se hidrata antes del primer render. En **Ajustes** se muestra
+  `Local del dispositivo`, `Respaldo ampliado (IndexedDB)` o `Solo memoria` según el modo.
 - **Supabase:** tabla `rodal_rodales`, con columnas `nombre`, `existencias`,
-  `exist_total` y `validacion` además de las existentes.
+  `exist_total`, `validacion`, `clas_sup`, `tratamiento` y `subclas` además de las
+  existentes.
+- **Sincronización rápida:** la RPC ligera `rodal_estado_meta` devuelve revisión, rol y
+  autor sin bajar el estado; si la nube no cambió, la app evita la descarga completa y, si
+  hay cambios locales, publica directo con `rodal_sync`. Si la función no existe en la base,
+  degrada al flujo completo (bajar, mezclar y subir). Las peticiones usan tiempo de espera
+  con cancelación, reintentos con retroceso ante fallos transitorios y reenvío de cambios
+  pendientes hechos durante una sincronización en curso.
 - **Respaldo:** el JSON exportado conserva todos los campos anteriores.
 
 ### 6.4 Roles, equipo y sincronización colaborativa
@@ -343,7 +382,14 @@ compartido** con control de concurrencia.
   - La preferencia `activoMarqueo` (qué marqueo está abierto en el dispositivo) se excluye
     del manifiesto: es local, no un conflicto.
 - Tras un `CONFLICTO_REVISION` la app vuelve a bajar, mezcla y reintenta (máximo 6 vueltas).
-  Nunca sobrescribe “a ciegas”.
+  Nunca sobrescribe "a ciegas".
+- **Ruta rápida y tolerancia a fallos:** con base local válida se consulta primero
+  `rodal_estado_meta` (revisión, rol y autor). Si la revisión coincide y no hay cambios
+  locales, no se descarga el estado; si hay cambios locales, se publican directo con
+  `rodal_sync`. Si la nube avanzó, se baja y se mezcla. Si la RPC no existe (esquema
+  anterior), la app sigue con el flujo completo. Cada petición tiene tiempo de espera con
+  cancelación; `runCloudSync` reintenta con retroceso ante fallos transitorios y marca
+  `cloudPending` para reenviar cambios hechos mientras `cloudBusy` estaba activo.
 
 **Primera sincronización**
 
@@ -363,14 +409,16 @@ Las reglas principales son:
 | Número | `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID` |
 | Nombre | `NOMBRE`, `NAME`, `DESCRIPCION` |
 | Superficie | `SUPERFICIE`, `SUP_HA`, `AREA_HA`, `HECTAREAS` |
+| Anualidad del archivo | `ANUALIDAD`, `ANIO`, `ANO`, `EJERCICIO` |
+| Clasificación / tratamiento | `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS`, `NSUP` |
 | Intensidad | `INTENSIDAD`, `INT_PCT` |
-| Autorizado pino | `VOL_AUT_PINO`, `AUT_PINO`, `PINO_AUT`, `VOLUMEN_AUTORIZADO_PINO`, `PINO` |
-| Autorizado otras | `VOL_AUT_OCONIF`, `AUT_OCON`, `OTRAS`, `CONIFERAS` |
-| Autorizado hojosas | `VOL_AUT_HOJOSA`, `AUT_HOJ`, `HOJOSAS`, `LATIFOLIADAS` |
+| Autorizado pino | `VOL_AUT_PINO`, `AUT_PINO`, `PINO_AUT`, `VOLUMEN_AUTORIZADO_PINO`, `PINO`, `VOL_PINO` |
+| Autorizado otras | `VOL_AUT_OCONIF`, `AUT_OCON`, `OTRAS`, `CONIFERAS` (en SHP real: remanente de `VOL_TOTAL`) |
+| Autorizado hojosas | `VOL_AUT_HOJOSA`, `AUT_HOJ`, `HOJOSAS`, `LATIFOLIADAS`, `VOL_ENC` |
 | Existencias pino | `EXIST_PINO`, `VOL_REAL_PINO`, `PINO_EXIST`, `EXISTENCIAS_PINO` |
 | Existencias otras | `EXIST_OCONIF`, `EXIST_OCON`, `VOL_REAL_OCONIF` |
 | Existencias hojosas | `EXIST_HOJOSA`, `EXIST_HOJ`, `VOL_REAL_HOJOSA` |
-| Total autorizado | `VOL_AUT`, `AUTORIZADO`, `VOLUMEN_AUTORIZADO`, `VOLUMEN` |
+| Total autorizado | `VOL_AUT`, `AUTORIZADO`, `VOLUMEN_AUTORIZADO`, `VOLUMEN`, `VOL_TOTAL` |
 | Total existencias | `EXISTENCIAS`, `EXISTENCIA`, `VOL_REAL`, `VOLUMEN_REAL` |
 
 Reglas de decisión:
@@ -381,6 +429,12 @@ Reglas de decisión:
 4. Si no hay superficie, se calcula del polígono.
 5. Si la superficie declarada es más de 8 veces la del polígono, se usa la del polígono.
 6. Los campos de shapefile truncados a 10 caracteres se reconocen con alias cortos.
+7. Si vienen `VOL_PINO`, `VOL_ENC` o `VOL_TOTAL` (shapefile real), se mapean a
+   Pino/Hojosas y el remanente del total a Otras coníferas; `VOL_TOTAL` se completa con la
+   suma si es menor y nunca se generan remanentes negativos.
+8. Con `ANUALIDAD` válida cada fila se incluye en su clave y se excluyen por defecto las
+   filas sin volumen o con año 0; la importación admite varias claves en una sola pasada.
+9. La geometría se redondea a 6 decimales y la vista previa pagina de 40 en 40 filas.
 
 ---
 
@@ -427,7 +481,10 @@ coníferas, Hojosas):
 | Grupo sin cupo autorizado | Aviso **Sin cupo** sin bloquear |
 
 El control se muestra en la ficha del predio, en la vista de la autorización (tabla por
-clave), en la vista previa de importación y en el informe consolidado de la anualidad.
+clave), en la vista previa de importación —con un bloque por cada clave detectada en el
+archivo— y en el informe consolidado de la anualidad. Al importar con varias claves, la
+validación de exceso se hace para todas las claves seleccionadas y, si alguna excede, no
+se importa ningún rodal y se conserva la vista previa para corregir.
 
 El informe MRV incluye una columna de **existencias reales** en la tabla por grupo y en el
 resumen por rodal de la anualidad.
@@ -462,8 +519,11 @@ Trazabilidad:
 ## 10. Mapas sin conexión
 
 El mapa dibuja el **límite del predio** como capa propia (trazo continuo azul, leyenda
-“Límite del predio”, botón de edición en el popup) además de la poligonal del oficio y
-los rodales. Al activar el **GPS**, la tarjeta de ubicación muestra las coordenadas del
+"Límite del predio", botón de edición en el popup) además de la poligonal del oficio y
+los rodales. El listado y el mapa comparten filtros de anualidad, estado y búsqueda: el
+mapa muestra una barra de filtros con contador de rodales visibles y cada rodal del listado
+ofrece **Ver en mapa**, que ajusta los filtros, encuadra, resalta el polígono y abre su
+ficha emergente. Al activar el **GPS**, la tarjeta de ubicación muestra las coordenadas del
 lugar en **geográficas** (latitud/longitud con hemisferio) y **UTM** (zona, banda,
 hemisferio, este y norte), además de la precisión y el rodal.
 
@@ -487,6 +547,8 @@ Buenas prácticas:
   **Ajustes → Aplicación → Cerrar sesión**. Es una compuerta local al dispositivo; la
   seguridad de la nube la siguen dando Supabase Auth, el RLS y las RPC.
 - Los datos permanecen en el dispositivo salvo que se configure Supabase.
+- Si `localStorage` agota su cuota, el estado se respalda en IndexedDB y se hidrata antes de
+  abrir la app; el modo de almacenamiento activo se muestra en **Ajustes → Aplicación**.
 - El QR y el PDF se procesan localmente; no se envían a terceros.
 - El respaldo JSON permite reconstruir el estado completo.
 - En Supabase, RLS de **solo lectura** para miembros activos del espacio; el DML directo
@@ -548,6 +610,13 @@ Para el oficio de ejemplo:
 | Control de volumen por clave | Suma asignado y marcado contra el autorizado del periodo, total y por grupo; muestra faltante y bloquea exceso al guardar rodal e importar (el marcado excedido solo avisa) |
 | Importación por clave | Permite elegir la clave destino, avisa el cupo y el faltante por asignar, y bloquea la importación que excede |
 | Informe consolidado por clave | Incluye la tabla de control de la clave (autorizado, asignado, marcado y faltante) |
+| Shapefile real `pmf_rodal_utm` | Detecta 2 558 polígonos; selecciona 450 con volumen en 10 anualidades (2017–2026); mapea Pino 93 323.11 m³, Hojosas 6 654.44 m³ y total 99 977.55 m³; excluye 2 108 sin volumen/`ANUALIDAD = 0`; vista previa paginada de 40 filas; geometría a 6 decimales; importación completa en ~2–3 s |
+| Clasificación y metadatos del SHP | Conserva `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` en `clasSup`, `tratamiento`, `subclas` y `nsup`; guarda y recarga sin pérdida |
+| SHP real sobre predio con autorización | Con cupo 2026 de Pino 5 000 m³ y un rodal previo de 1 000 m³, detecta exceso del grupo (9 931 m³ importados), bloquea toda la importación y, al dejar solo un rodal de 2026, importa 412 rodales en 10 claves sin exceder (control 2026 = 1 187.14 m³; 2017 = 10 323.28 m³) |
+| Listado de rodales ↔ mapa | Filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** abre, encuadra y resalta el rodal; barra de filtros en el mapa con contador de visibles; filtros `Con/Sin marcas` y anualidad se aplican a las capas |
+| Respaldo IndexedDB | Al simular cuota agotada en `localStorage` (1 200 predios, ~225 KB), guarda en IndexedDB, muestra `Respaldo ampliado (IndexedDB)` y al recargar hidrata los 1 200 predios antes del render; al volver a caber regresa a `localStorage` y limpia la marca |
+| Sincronización en nube simulada | Ruta rápida con `rodal_estado_meta` sin descargar estado ni subir si no hay cambios; push directo con base correcta; nube avanzada baja, mezcla y publica; RPC meta ausente degrada al flujo completo; error transitorio reintenta y publica una sola vez; edición durante sincronización queda pendiente y se reenvía (2 pushes, sin bloqueo final) |
+| Esquema SQL ampliado | `rodal_estado_meta` devuelve revisión/rol/autor y rechaza sin membresía (`SIN_ACCESO`); `rodal_sync` persiste `clas_sup`, `tratamiento` y `subclas` en `rodal_rodales` |
 | Sin Edge Function desplegada | Aviso en español y se conservan **Abrir PDF oficial**, PDF manual y Texto |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
@@ -620,6 +689,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.14 | 20 dic 2026 | Importación mejorada del shapefile real (agrupación por `ANUALIDAD`, remanente a otras coníferas, exclusión de filas sin volumen, vista previa paginada, geometría a 6 decimales, `clasSup`/`tratamiento`/`subclas`/`nsup`); respaldo en IndexedDB con hidratación; sincronización con `rodal_estado_meta`, tiempos de espera, reintentos y cambios pendientes; listado y mapa vinculados con filtros compartidos y **Ver en mapa**; columnas nuevas y RPC en Supabase; versión 3.1, caché `rodal-v49` |
 | 1.13 | 18 dic 2026 | Clave de anualidad por año derivada del PERIODO (año de inicio), editable y heredada al rodal; control de volumen asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante y bloqueo de exceso en rodal e importación; columna `clave` en Supabase; informe consolidado con control; versión 3.0, caché `rodal-v48` |
 | 1.12 | 18 dic 2026 | Ficha unificada de alta de predios (QR/PDF/texto y captura manual), límite del predio importable en KML/KMZ/SHP/GeoJSON o vértices y visible en el mapa, plantilla shapefile de rodales descargable y coordenadas geográficas/UTM del GPS; versión 2.9, caché `rodal-v47` |
 | 1.11 | 17 dic 2026 | Pantalla de ingreso por usuario antes de entrar a la app; primer acceso `admin` / `marqueo1`, sesión local y cierre de sesión en Ajustes; versión 2.8 |

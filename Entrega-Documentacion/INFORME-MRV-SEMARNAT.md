@@ -4,8 +4,10 @@ Este documento describe el **formato institucional de informe de marqueo** que a
 app `Rodal · Marqueo forestal`, pensado para integrar documentación forestal ante la
 delegación de la SEMARNAT en Durango.
 
-**Actualización:** 14 de diciembre de 2026 · incluye importación KML/SHP con número de rodal,
-volumen autorizado y existencias reales por especie, y validación contra la poligonal.
+**Actualización:** 20 de diciembre de 2026 · incluye importación KML/SHP (también el
+shapefile real `pmf_rodal_utm`) con número de rodal, volumen autorizado y existencias reales
+por especie, clasificación silvícola, control por clave de anualidad y validación contra la
+poligonal.
 
 > **Aviso importante.** Es una herramienta **independiente de apoyo al trámite**. No es un
 > formato oficial de la SEMARNAT, no sustituye los formatos que la autoridad solicite y no
@@ -58,6 +60,17 @@ shapefile o GeoJSON**. La vista previa reconoce:
 Si el archivo sólo trae totales, se asignan a Pino y se pueden redistribuir antes de
 importar. Los campos se guardan en `rodal.autorizado` y `rodal.existencias`; el informe
 muestra ambas columnas y la diferencia contra el volumen marcado.
+
+El **shapefile real del programa de manejo** (`pmf_rodal_utm`) se reconoce sin renombrar
+columnas: `VOL_PINO` se asigna a Pino, `VOL_ENC` a Hojosas y el remanente
+`VOL_TOTAL − VOL_PINO − VOL_ENC` a Otras coníferas. Cada polígono se agrupa por
+`ANUALIDAD` (un archivo con 2017–2026 se importa en una sola operación), las filas sin
+volumen o con `ANUALIDAD = 0` se excluyen por defecto y la vista previa es paginada. La
+clasificación `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conserva en el rodal
+(`clasSup`, `tratamiento`, `subclas`, `nsup`). Antes de confirmar, el control compara los
+volúmenes importados con el cupo autorizado de **cada clave**, total y por grupo, y bloquea
+la importación si alguna excede; el formulario queda abierto para excluir filas o ajustar
+volúmenes.
 
 Si el predio tiene una **poligonal autorizada**, cada rodal se valida contra ella antes de
 importar. Los rodales **fuera** de la poligonal se desactivan por defecto; importarlos
