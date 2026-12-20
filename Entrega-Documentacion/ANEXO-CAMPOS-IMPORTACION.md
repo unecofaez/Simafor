@@ -233,9 +233,9 @@ apoyo; no sustituye una intersección catastral.
 Archivo: `plantilla_rodales.csv`
 
 ```csv
-NUMERO,SUP_HA,AUT_PINO,AUT_OCON,AUT_HOJ,EXIST_PINO,EXIST_OCON,EXIST_HOJ,INTENSIDAD
-101,17.98,5000,300,100,12000,800,400,30
-102,18.00,4000,0,250,9000,0,600,30
+NUMERO,ANUALIDAD,SUP_HA,AUT_PINO,AUT_OCON,AUT_HOJ,EXIST_PINO,EXIST_OCON,EXIST_HOJ,INTENSIDAD
+101,2026,17.98,5000,300,100,12000,800,400,30
+102,2026,18.00,4000,0,250,9000,0,600,30
 ```
 
 ### Plantilla shapefile descargable
@@ -249,6 +249,7 @@ la hoja de importación de rodales y en la sección de límite del predio), junt
 |---|---|---:|
 | `NUMERO` | Número o clave del rodal | `1` |
 | `NOMBRE` | Nombre o descripción | `Rodal 1` |
+| `ANUALIDAD` | Año de la clave de anualidad; vincula el rodal con marqueos, control de volumen y filtros | `2026` |
 | `SUP_HA` | Superficie en hectáreas | `18.00` |
 | `INTENSIDAD` | Intensidad de corta (%) | `28` |
 | `PINO_AUT` | Volumen autorizado de pino (m³) | `420.5` |

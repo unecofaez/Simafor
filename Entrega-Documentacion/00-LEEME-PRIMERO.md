@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.1 · formato de datos v5 · caché `rodal-v49`)  
+**Aplicación:** `forestal-pwa/` (versión 3.2 · formato de datos v5 · caché `rodal-v50`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -29,6 +29,11 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.2:** la plantilla shapefile `plantilla_rodales_shp.zip` incluye
+> el campo **`ANUALIDAD`** en cada uno de los 3 rodales de ejemplo (valor `2026`), con su
+> `LEEME.txt` interno actualizado; la hoja de importación describe el campo y valida que la
+> vista previa lo herede al importar.
+>
 > **Novedades de la versión 3.1:** importación del shapefile real `pmf_rodal_utm`
 > (agrupación por `ANUALIDAD`, remanente del total a otras coníferas, exclusión de filas sin
 > volumen, vista previa paginada, clasificación silvícola conservada), respaldo automático en
@@ -83,7 +88,7 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Volumen autorizado por especie:** `VOL_AUT_PINO`, `AUT_OCON`, `AUT_HOJ`, etc.
 - **Existencias reales por especie:** `EXIST_PINO`, `EXIST_OCON`, `EXIST_HOJ`, `VOL_REAL_PINO`, etc.
 - **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa.
-- **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`.
+- **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. `ANUALIDAD` es la clave que vincula cada rodal con los marqueos, el control de volumen y los filtros de rodales disponibles.
 - **Shapefile real:** `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se reconocen directamente.
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.
 - **Rodales fuera:** se desactivan por defecto; requieren confirmación explícita.

@@ -4709,7 +4709,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.1</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.2</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -6445,7 +6445,7 @@ function geoImportSheet(predioId) {
     '<p class="hint-text">Si el archivo trae campos como <em>volumen</em>, <em>pino</em>, <em>otras</em> u <em>hojosas</em>, se usan automáticamente. Puedes revisarlos antes de importar.</p>' +
     '<div class="template-box">' +
       '<div class="template-info"><b>Plantilla shapefile para rodales</b>' +
-        '<span>ZIP de ejemplo en WGS84 con los campos NUMERO, NOMBRE, SUP_HA, INTENSIDAD y volúmenes autorizados y reales.</span></div>' +
+        '<span>ZIP de ejemplo en WGS84 con los campos NUMERO, NOMBRE, ANUALIDAD, SUP_HA, INTENSIDAD y volúmenes autorizados y reales.</span></div>' +
       '<div class="row-actions">' +
         '<a class="btn small" href="plantillas/plantilla_rodales_shp.zip" download>' + ICON.upload + ' Descargar plantilla (.zip)</a>' +
         '<a class="btn small" href="plantillas/LEEME.txt" target="_blank" rel="noopener">' + ICON.doc + ' Léeme</a>' +

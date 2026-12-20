@@ -17,7 +17,8 @@ COMO USARLA
   1. Descarga el ZIP y descomprimelo.
   2. Abre plantilla_rodales.shp en QGIS, ArcGIS o similar.
   3. Reemplaza los 3 poligonos de ejemplo por los rodales reales de tu programa
-     de manejo, conservando los nombres de campos.
+     de manejo, conservando los nombres de campos y llenando ANUALIDAD en cada
+     rodal con el ano de su clave (ej. 2026).
   4. Guarda el shapefile en WGS84 (EPSG:4326). Si usas UTM, exporta a WGS84.
   5. Comprime los archivos .shp, .shx, .dbf y .prj en un ZIP (mismo nombre base)
      o selecciona .shp + .dbf + .prj directamente en la app.
@@ -27,6 +28,9 @@ COMO USARLA
 CAMPOS (maximo 10 caracteres, como exige el formato DBF)
   NUMERO      Texto     Numero o clave del rodal (ej. 1, 2, R-01). Si falta, se numera.
   NOMBRE      Texto     Nombre o descripcion del rodal (opcional).
+  ANUALIDAD   Numerico  Ano de la clave de anualidad del rodal (ej. 2026). Es el campo
+                        que vincula el rodal con los marqueos, el control de volumen y
+                        los filtros de rodales disponibles. Cada rodal debe llevarlo.
   SUP_HA      Numerico  Superficie del rodal en hectareas (si falta, se calcula).
   INTENSIDAD  Numerico  Intensidad de corta en % (ej. 30). Si falta, 30.
   PINO_AUT    Numerico  Volumen autorizado de Pinus (m3).
@@ -35,6 +39,10 @@ CAMPOS (maximo 10 caracteres, como exige el formato DBF)
   PINO_REAL   Numerico  Existencias reales de Pinus (m3).
   OCON_REAL   Numerico  Existencias reales de otras coniferas (m3).
   HOJ_REAL    Numerico  Existencias reales de hojosas (m3).
+
+Si el archivo trae ANUALIDAD, la casilla "Usar ANUALIDAD del archivo" se activa y
+cada rodal hereda su clave; si falta o vale 0, se usa la clave elegida en la app.
+Tambien se reconocen los alias ANIO, ANO y EJERCICIO.
 
 La app tambien reconoce variantes como VOLUMEN_AUTORIZADO, PINO,
 OTRAS_CONIFERAS, HOJOSAS, EXISTENCIAS_PINO, etc. (ver ANEXO-CAMPOS-IMPORTACION.md).

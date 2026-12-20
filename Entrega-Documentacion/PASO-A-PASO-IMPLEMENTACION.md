@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v49` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.1` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v50` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.2` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -299,7 +299,7 @@ Antes de importar, confirma en la tarjeta del predio:
 | Shapefile | `.zip` con `.shp`, `.shx`, `.dbf`, `.prj`; o archivos sueltos |
 | GeoJSON | `.geojson`, `.json` |
 
-> **Plantilla shapefile:** la hoja de importación incluye la descarga de `plantillas/plantilla_rodales_shp.zip` (con `LEEME.txt`). Trae 3 rodales de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el límite del DBF). Se puede importar tal cual o usar como base para estandarizar la captura.
+> **Plantilla shapefile:** la hoja de importación incluye la descarga de `plantillas/plantilla_rodales_shp.zip` (con `LEEME.txt`). Trae 3 rodales de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el límite del DBF). `ANUALIDAD` (año de la clave, ej. `2026`) es el campo que vincula cada rodal con los marqueos, el control de volumen y los filtros de rodales disponibles. Se puede importar tal cual o usar como base para estandarizar la captura.
 >
 > **Shapefile real del programa de manejo (`pmf_rodal_utm`):** se reconoce directamente con
 > los campos `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`,
@@ -549,7 +549,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales fuera revisados o excluidos.
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
-- [ ] **Ajustes → Aplicación** muestra la versión `3.1` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.2` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo

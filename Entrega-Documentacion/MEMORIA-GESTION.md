@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.14 · 20 de diciembre de 2026  
+**Versión del documento:** 1.15 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -211,8 +211,10 @@ Formatos admitidos:
 
 La app ofrece además la **plantilla shapefile** `forestal-pwa/plantillas/plantilla_rodales_shp.zip`
 (con `LEEME.txt`) para estandarizar la importación de rodales: 3 rodales de ejemplo en
-WGS84 con campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`,
-`HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por el DBF).
+WGS84 con campos `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`,
+`OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL` (abreviados a 10 caracteres por
+el DBF). `ANUALIDAD` (año de la clave, ej. `2026`) vincula cada rodal con los marqueos, el
+control de volumen y los filtros de rodales disponibles.
 
 La importación también reconoce el **shapefile real de programas de manejo**
 (`pmf_rodal_utm` y similares) con los campos `RODAL`, `SUPERFICIE`, `ANUALIDAD`,
@@ -604,7 +606,7 @@ Para el oficio de ejemplo:
 | Ficha unificada de predio | Alta manual sin oficio no crea autorización; con oficio crea/actualiza y vincula la autorización conservando texto, URL, resolutivo y origen |
 | Límite del predio | KML, SHP y vértices se guardan en `predio.geometria`; se muestra la fuente, se puede quitar y se dibuja en el mapa con su leyenda |
 | QR / PDF hacia la ficha unificada | El texto extraído prellena nombre, municipio, oficio, anualidades y límite del oficio sin usar una ficha separada |
-| Plantilla shapefile | `plantilla_rodales_shp.zip` descargable, legible y con 3 rodales: `NUMERO`, `SUP_HA`, volúmenes autorizados y reales por grupo e `INTENSIDAD` mapeados |
+| Plantilla shapefile | `plantilla_rodales_shp.zip` descargable, legible, con `LEEME.txt` interno actualizado y 3 rodales: `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, volúmenes autorizados y reales por grupo e `INTENSIDAD` mapeados |
 | GPS con coordenadas | Muestra latitud/longitud con hemisferio y UTM (zona, banda, este, norte) coherentes con el fix |
 | Clave de anualidad | Derivada del año de inicio del periodo (cruce 2026–2027 → 2026); editable manualmente y con autocompletado desde el inicio |
 | Control de volumen por clave | Suma asignado y marcado contra el autorizado del periodo, total y por grupo; muestra faltante y bloquea exceso al guardar rodal e importar (el marcado excedido solo avisa) |
@@ -689,6 +691,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.15 | 20 dic 2026 | Plantilla shapefile `plantilla_rodales_shp.zip` regenerada con el campo `ANUALIDAD` en cada rodal (enlaza marqueos, control de volumen y filtros de rodales disponibles), `LEEME.txt` interno actualizado y CSV de plantilla con `ANUALIDAD`; interfaz y documentación alineadas; versión 3.2, caché `rodal-v50` |
 | 1.14 | 20 dic 2026 | Importación mejorada del shapefile real (agrupación por `ANUALIDAD`, remanente a otras coníferas, exclusión de filas sin volumen, vista previa paginada, geometría a 6 decimales, `clasSup`/`tratamiento`/`subclas`/`nsup`); respaldo en IndexedDB con hidratación; sincronización con `rodal_estado_meta`, tiempos de espera, reintentos y cambios pendientes; listado y mapa vinculados con filtros compartidos y **Ver en mapa**; columnas nuevas y RPC en Supabase; versión 3.1, caché `rodal-v49` |
 | 1.13 | 18 dic 2026 | Clave de anualidad por año derivada del PERIODO (año de inicio), editable y heredada al rodal; control de volumen asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante y bloqueo de exceso en rodal e importación; columna `clave` en Supabase; informe consolidado con control; versión 3.0, caché `rodal-v48` |
 | 1.12 | 18 dic 2026 | Ficha unificada de alta de predios (QR/PDF/texto y captura manual), límite del predio importable en KML/KMZ/SHP/GeoJSON o vértices y visible en el mapa, plantilla shapefile de rodales descargable y coordenadas geográficas/UTM del GPS; versión 2.9, caché `rodal-v47` |

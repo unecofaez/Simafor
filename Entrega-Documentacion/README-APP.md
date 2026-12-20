@@ -96,8 +96,10 @@ el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
   archivos sueltos. Se usa la proyección del `.prj` cuando está disponible.
 - **Plantilla shapefile**: la hoja de importación de rodales y el bloque de límite del
   predio ofrecen `plantillas/plantilla_rodales_shp.zip` (y su `LEEME.txt`), con 3 rodales
-  de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `SUP_HA`, `INTENSIDAD`,
-  `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. Sirve para
+  de ejemplo en WGS84 y los campos `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, `INTENSIDAD`,
+  `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. `ANUALIDAD`
+  (año de la clave, ej. `2026`) vincula cada rodal con los marqueos, el control de volumen
+  y los filtros de rodales disponibles. Sirve para
   estandarizar la captura en campo y se puede importar tal cual o adaptar a los datos
   reales. Los nombres de campo de un `.dbf` están limitados a 10 caracteres.
 - **Shapefile real de programas de manejo:** además de los alias por especie, reconoce
