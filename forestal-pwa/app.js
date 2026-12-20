@@ -119,6 +119,16 @@ function esc(s) {
 function sum(arr, f = (x) => x) {
   return arr.reduce((a, b) => a + num(f(b)), 0);
 }
+/* Tolerancia de volumen: la app muestra m³ enteros, así que una diferencia
+   menor a 0.5 m³ se considera cupo completo (no exceso ni faltante). */
+const VOL_TOL = 0.5;
+function volOver(after, limit) {
+  return num(limit) > 0 && num(after) - num(limit) >= VOL_TOL;
+}
+function volMissing(limit, after) {
+  const d = num(limit) - num(after);
+  return d >= VOL_TOL ? d : 0;
+}
 function volOf(d, h, coef) {
   return (Math.PI / 4) * Math.pow(num(d) / 100, 2) * num(h) * num(coef);
 }
@@ -1182,11 +1192,11 @@ function authControlForYear(a, p, year, excludeRodalId) {
       auth: authG,
       assigned: assignedG,
       marked: markedG,
-      shortfall: Math.max(0, authG - assignedG),
+      shortfall: volMissing(authG, assignedG),
       /* Solo se considera exceso de grupo cuando el oficio autorizó volumen
          para ese grupo; si no hay cupo capturado no se bloquea. */
-      overAssigned: authG > 0 && assignedG > authG + 0.01,
-      overMarked: authG > 0 && markedG > authG + 0.01,
+      overAssigned: volOver(assignedG, authG),
+      overMarked: volOver(markedG, authG),
       noQuota: authG <= 0 && (assignedG > 0.01 || markedG > 0.01)
     };
   });
@@ -1199,9 +1209,9 @@ function authControlForYear(a, p, year, excludeRodalId) {
     assignedTotal,
     markedTotal,
     groups,
-    shortfall: Math.max(0, auth.total - assignedTotal),
-    overAssigned: auth.total > 0 && assignedTotal > auth.total + 0.01,
-    overMarked: auth.total > 0 && markedTotal > auth.total + 0.01,
+    shortfall: volMissing(auth.total, assignedTotal),
+    overAssigned: volOver(assignedTotal, auth.total),
+    overMarked: volOver(markedTotal, auth.total),
     pct: auth.total > 0 ? assignedTotal / auth.total : 0
   };
 }
@@ -1224,10 +1234,10 @@ function authControlBadge(control, gid) {
   if (!auth) return '<span class="tag warn">Sin cupo</span>';
   if (!gid && control.overAssigned) return '<span class="tag bad">Asignado excedido</span>';
   if (!gid && control.overMarked) return '<span class="tag bad">Marcado excedido</span>';
-  if (auth > 0 && assigned > auth + 0.01) return '<span class="tag bad">Asignado excedido</span>';
-  if (auth > 0 && marked > auth + 0.01) return '<span class="tag bad">Marcado excedido</span>';
+  if (volOver(assigned, auth)) return '<span class="tag bad">Asignado excedido</span>';
+  if (volOver(marked, auth)) return '<span class="tag bad">Marcado excedido</span>';
   if (assigned <= 0) return '<span class="tag warn">Sin asignar</span>';
-  if (auth - assigned > 0.01) return '<span class="tag warn">Faltan ' + fmt(auth - assigned, 0) + ' m³</span>';
+  if (volMissing(auth, assigned) > 0) return '<span class="tag warn">Faltan ' + fmt(auth - assigned, 0) + ' m³</span>';
   return '<span class="tag ok">Completo</span>';
 }
 
@@ -1269,7 +1279,7 @@ function authControlNoteHTML(control) {
       (control.overAssigned ? 'El total de los rodales supera el autorizado del periodo.' : '') +
       (detail ? ' Grupos por arriba del cupo: ' + esc(detail) + '.' : '') +
       ' Ajusta el volumen autorizado de los rodales antes de continuar.</div>';
-  } else if (control.shortfall > 0.01) {
+  } else if (control.shortfall > 0) {
     html += '<div class="auth-note"><b>Faltan ' + fmt(control.shortfall, 0) + ' m³ por asignar</b> en esta anualidad. ' +
       'Puedes seguir capturando rodales; el sistema no bloquea mientras no se exceda el volumen del periodo.</div>';
   } else if (control.auth.total > 0) {
@@ -4709,7 +4719,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.2</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.3</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5094,11 +5104,11 @@ function rodalExcessMessages(p, year, autorizado, excludeId) {
     totalAdd += add;
     const gAuth = num(ay.byGroup[g.id]);
     const assigned = num(ctl.assignedByGroup[g.id]);
-    if (gAuth > 0 && assigned + add > gAuth + 0.01) {
+    if (volOver(assigned + add, gAuth)) {
       msgs.push(g.nombre + ': asignas ' + fmt(add, 0) + ' m³ y solo quedan ' + fmt(Math.max(0, gAuth - assigned), 0) + ' m³ disponibles (exceso de ' + fmt(assigned + add - gAuth, 0) + ' m³)');
     }
   }
-  if (ctl.assignedTotal + totalAdd > ay.total + 0.01) {
+  if (volOver(ctl.assignedTotal + totalAdd, ay.total)) {
     msgs.push('Total: asignas ' + fmt(totalAdd, 0) + ' m³ y solo quedan ' + fmt(Math.max(0, ay.total - ctl.assignedTotal), 0) + ' m³ del periodo (exceso de ' + fmt(ctl.assignedTotal + totalAdd - ay.total, 0) + ' m³)');
   }
   return msgs;
@@ -6589,17 +6599,17 @@ function geoImportControl(p, year, sel) {
     const add = addBy[g.id];
     const after = assigned + add;
     const avail = gAuth > 0 ? Math.max(0, gAuth - assigned) : 0;
-    const over = gAuth > 0 && after > gAuth + 0.01;
+    const over = volOver(after, gAuth);
     if (over) msgs.push(g.nombre + ': se asignan ' + fmt(add, 0) + ' m³ y solo quedan ' + fmt(avail, 0) + ' m³ disponibles (exceso de ' + fmt(after - gAuth, 0) + ' m³)');
     return { id: g.id, nombre: g.nombre, auth: gAuth, assigned, add, after, avail, over, noQuota: gAuth <= 0 && after > 0.01 };
   });
   const totalAfter = ctl.assignedTotal + addTotal;
-  const totalOver = ay.total > 0 && totalAfter > ay.total + 0.01;
+  const totalOver = volOver(totalAfter, ay.total);
   const totalAvail = Math.max(0, ay.total - ctl.assignedTotal);
   if (totalOver) msgs.push('Total: se asignan ' + fmt(addTotal, 0) + ' m³ y solo quedan ' + fmt(totalAvail, 0) + ' m³ del periodo (exceso de ' + fmt(totalAfter - ay.total, 0) + ' m³)');
   return {
     year, ay, ctl, addBy, addTotal, groups, totalAfter, totalOver, totalAvail, msgs,
-    shortfallAfter: Math.max(0, ay.total - totalAfter)
+    shortfallAfter: volMissing(ay.total, totalAfter)
   };
 }
 
@@ -6611,7 +6621,7 @@ function geoControlBlockHTML(year, info) {
     const state = g.noQuota ? '<span class="tag warn">Sin cupo</span>'
       : g.over ? '<span class="tag bad">Excede</span>'
       : g.after <= 0 ? '<span class="tag muted">Sin asignar</span>'
-      : g.auth - g.after > 0.01 ? '<span class="tag warn">Faltan ' + fmt(g.auth - g.after, 0) + ' m³</span>'
+      : volMissing(g.auth, g.after) > 0 ? '<span class="tag warn">Faltan ' + fmt(g.auth - g.after, 0) + ' m³</span>'
       : '<span class="tag ok">Completo</span>';
     return '<tr><td>' + esc(g.nombre) + '</td>' +
       '<td class="num">' + fmt(g.auth, 0) + '</td>' +
@@ -6621,7 +6631,7 @@ function geoControlBlockHTML(year, info) {
       '<td>' + state + '</td></tr>';
   }).join('');
   const totalState = info.totalOver ? '<span class="tag bad">Excede el periodo</span>'
-    : info.shortfallAfter > 0.01 ? '<span class="tag warn">Faltan ' + fmt(info.shortfallAfter, 0) + ' m³</span>'
+    : info.shortfallAfter > 0 ? '<span class="tag warn">Faltan ' + fmt(info.shortfallAfter, 0) + ' m³</span>'
     : '<span class="tag ok">Completo</span>';
   return '<div class="geo-control-year">' +
     '<div class="section-head" style="margin-top:10px"><h2>Control de la clave ' + esc(year) + '</h2>' + totalState + '</div>' +
@@ -6632,7 +6642,7 @@ function geoControlBlockHTML(year, info) {
     (info.msgs.length
       ? '<div class="auth-note warn"><b>La importación excede el volumen autorizado.</b><br>' + info.msgs.map((m) => esc(m)).join('<br>') + '</div>'
       : '<div class="auth-note">La importación cabe en el volumen autorizado de la clave ' + esc(year) + '. ' +
-        (info.shortfallAfter > 0.01 ? 'Después de importar faltarán <b>' + fmt(info.shortfallAfter, 0) + ' m³</b> por asignar.' : 'El cupo queda completo.') + '</div>') +
+        (info.shortfallAfter > 0 ? 'Después de importar faltarán <b>' + fmt(info.shortfallAfter, 0) + ' m³</b> por asignar.' : 'El cupo queda completo.') + '</div>') +
     '</div>';
 }
 
@@ -6757,7 +6767,7 @@ function geoVolumeWarning(info) {
       markedTotal: info.ctl.markedTotal,
       groups: info.groups.map((g) => ({
         id: g.id, nombre: g.nombre, auth: g.auth, assigned: g.assigned + g.add,
-        marked: num(info.ctl.markedByGroup[g.id]), shortfall: Math.max(0, g.auth - (g.assigned + g.add)),
+        marked: num(info.ctl.markedByGroup[g.id]), shortfall: volMissing(g.auth, g.assigned + g.add),
         overAssigned: g.over, overMarked: false, noQuota: g.noQuota
       })),
       shortfall: info.shortfallAfter,

@@ -169,6 +169,10 @@ function $(s, r){ return (r||document).querySelector(s); }
 function num(v){ if(typeof v==='number') return isFinite(v)?v:0; var n=parseFloat(String(v==null?'':v).trim().replace(',','.')); return isFinite(n)?n:0; }
 function sum(a,f){ f=f||function(x){return x;}; return a.reduce(function(t,b){return t+num(f(b));},0); }
 function fmt(n,d){ n=num(n); try{ return n.toLocaleString('es-MX',{minimumFractionDigits:d||0,maximumFractionDigits:d||0}); }catch(e){ return n.toFixed(d||0); } }
+/* La app muestra m³ enteros: diferencias menores a 0.5 m³ son cupo completo. */
+var VOL_TOL=0.5;
+function volOver(after,limit){ return num(limit)>0 && num(after)-num(limit)>=VOL_TOL; }
+function volMissing(limit,after){ var d=num(limit)-num(after); return d>=VOL_TOL?d:0; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function slug(s){ return String(s||'x').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toUpperCase(); }
 function round(n,d){ var p=Math.pow(10,d||3); return Math.round(num(n)*p)/p; }
@@ -377,10 +381,10 @@ function claveControlHTML(authY, s, groups, year){
   function badge(aG, asG, mG){
     if(!aG && !asG && !mG) return pill('na','Sin volumen');
     if(!aG) return pill('warn','Sin cupo');
-    if(asG > aG + 0.01) return pill('bad','Asignado excedido');
-    if(mG > aG + 0.01) return pill('bad','Marcado excedido');
+    if(volOver(asG,aG)) return pill('bad','Asignado excedido');
+    if(volOver(mG,aG)) return pill('bad','Marcado excedido');
     if(asG <= 0) return pill('warn','Sin asignar');
-    if(aG - asG > 0.01) return pill('warn','Faltan '+fmt(aG-asG,0)+' m³');
+    if(volMissing(aG,asG) > 0) return pill('warn','Faltan '+fmt(aG-asG,0)+' m³');
     return pill('ok','Completo');
   }
   var rows='', tA=0, tAs=0, tM=0;
@@ -403,10 +407,10 @@ function claveControlHTML(authY, s, groups, year){
     '<td class="num">'+fmt(Math.max(0,tA-tAs),3)+'</td>'+
     '<td>'+badge(tA,tAs,tM)+'</td></tr>';
   var note='';
-  if(tAs > tA + 0.01) note='<div class="note">El volumen asignado a los rodales excede el autorizado de la clave '+esc(year)+' en '+fmt(tAs-tA,0)+' m³. Corrige los rodales antes de entregar.</div>';
-  else if(tA - tAs > 0.01) note='<div class="note">Faltan '+fmt(tA-tAs,0)+' m³ por asignar en la clave '+esc(year)+'. La captura puede continuar mientras no se exceda el volumen autorizado del periodo.</div>';
+  if(volOver(tAs,tA)) note='<div class="note">El volumen asignado a los rodales excede el autorizado de la clave '+esc(year)+' en '+fmt(tAs-tA,0)+' m³. Corrige los rodales antes de entregar.</div>';
+  else if(volMissing(tA,tAs) > 0) note='<div class="note">Faltan '+fmt(tA-tAs,0)+' m³ por asignar en la clave '+esc(year)+'. La captura puede continuar mientras no se exceda el volumen autorizado del periodo.</div>';
   else if(tA > 0) note='<div class="note">El volumen asignado a los rodales coincide con el autorizado para la clave '+esc(year)+'.</div>';
-  if(tM > tA + 0.01) note += '<div class="note">El volumen marcado supera el autorizado del periodo en '+fmt(tM-tA,0)+' m³.</div>';
+  if(volOver(tM,tA)) note += '<div class="note">El volumen marcado supera el autorizado del periodo en '+fmt(tM-tA,0)+' m³.</div>';
   return '<h3 class="sec">CONTROL DE LA CLAVE DE ANUALIDAD '+esc(year)+'</h3>'+
     '<div style="overflow-x:auto"><table><thead><tr><th>Grupo</th><th class="num">Autorizado (m³)</th><th class="num">Asignado en rodales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+note;
 }
