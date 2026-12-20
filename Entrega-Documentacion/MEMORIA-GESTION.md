@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.17 · 20 de diciembre de 2026  
+**Versión del documento:** 1.18 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -528,10 +528,12 @@ Trazabilidad:
 
 El mapa dibuja el **límite del predio** como capa propia (trazo continuo azul, leyenda
 "Límite del predio", botón de edición en el popup) además de la poligonal del oficio y
-los rodales. El listado y el mapa comparten filtros de anualidad, estado y búsqueda: el
-mapa muestra una barra de filtros con contador de rodales visibles y cada rodal del listado
-ofrece **Ver en mapa**, que ajusta los filtros, encuadra, resalta el polígono y abre su
-ficha emergente. Al activar el **GPS**, la tarjeta de ubicación muestra las coordenadas del
+los rodales. El listado y el mapa comparten filtros de anualidad, estado y búsqueda: en el
+mapa los filtros se abren desde un botón compacto **Filtros** con contador de rodales
+visibles, que despliega un panel flotante con búsqueda, anualidad y estado; al pulsar
+**Listo**, tocar el mapa o usar `Escape` el panel se compacta y deja libre la vista del mapa
+de trabajo. Cada rodal del listado ofrece **Ver en mapa**, que ajusta los filtros, encuadra,
+resalta el polígono y abre su ficha emergente. Al activar el **GPS**, la tarjeta de ubicación muestra las coordenadas del
 lugar en **geográficas** (latitud/longitud con hemisferio) y **UTM** (zona, banda,
 hemisferio, este y norte), además de la precisión y el rodal.
 
@@ -622,7 +624,8 @@ Para el oficio de ejemplo:
 | Clasificación y metadatos del SHP | Conserva `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` en `clasSup`, `tratamiento`, `subclas` y `nsup`; guarda y recarga sin pérdida |
 | SHP real sobre predio con autorización | Con cupo 2026 de Pino 5 000 m³ y un rodal previo de 1 000 m³, detecta exceso del grupo (~9 931 m³ importados), ajusta proporcionalmente al cupo disponible, importa los 450 rodales en 10 claves (451 con el previo), deja el control 2026 en Pino 5 000 m³ sin exceso, guarda observación en 39 rodales de 2026 y en la autorización, conserva 2017 = 10 323.28 m³ y persiste tras recargar |
 | Ajuste al límite en KML | Importación con 600 m³ contra 500 m³ autorizados en 2027 muestra observación, guarda el rodal con 500 m³, registra la observación en el rodal y la autorización, y el informe refleja el cupo completo |
-| Listado de rodales ↔ mapa | Filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** abre, encuadra y resalta el rodal; barra de filtros en el mapa con contador de visibles; filtros `Con/Sin marcas` y anualidad se aplican a las capas |
+| Listado de rodales ↔ mapa | Filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** abre, encuadra y resalta el rodal; filtros `Con/Sin marcas` y anualidad se aplican a las capas |
+| Filtros del mapa compactos | El botón **Filtros** inicia cerrado sobre el mapa (38 px de alto) con contador (`450 rodales` o `0 de 450 rodales`); el panel desplegable muestra búsqueda, anualidad, estado y detalle; **Limpiar** restablece filtros y **Listo** (o tocar el mapa / `Escape`) vuelve a compactarlo |
 | Respaldo IndexedDB | Al simular cuota agotada en `localStorage` (1 200 predios, ~225 KB), guarda en IndexedDB, muestra `Respaldo ampliado (IndexedDB)` y al recargar hidrata los 1 200 predios antes del render; al volver a caber regresa a `localStorage` y limpia la marca |
 | Sincronización en nube simulada | Ruta rápida con `rodal_estado_meta` sin descargar estado ni subir si no hay cambios; push directo con base correcta; nube avanzada baja, mezcla y publica; RPC meta ausente degrada al flujo completo; error transitorio reintenta y publica una sola vez; edición durante sincronización queda pendiente y se reenvía (2 pushes, sin bloqueo final) |
 | Esquema SQL ampliado | `rodal_estado_meta` devuelve revisión/rol/autor y rechaza sin membresía (`SIN_ACCESO`); `rodal_sync` persiste `clas_sup`, `tratamiento` y `subclas` en `rodal_rodales` |
@@ -698,6 +701,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.18 | 20 dic 2026 | Filtros del mapa convertidos en botón compacto con contador de rodales y panel flotante desplegable (búsqueda, anualidad, estado, Limpiar y Listo); inicia cerrado para liberar la vista del mapa de trabajo, se cierra al tocar el mapa o con Escape y resalta los filtros activos; versión 3.5, caché `rodal-v53` |
 | 1.17 | 20 dic 2026 | Al importar rodales que exceden el volumen autorizado ya no se bloquea: se genera una observación, se toma el límite autorizado escalando proporcionalmente los volúmenes por grupo y total, y la importación continúa; la observación se guarda en `rodal.observaciones` y en las notas de la autorización; captura manual conserva el bloqueo; versión 3.4, caché `rodal-v52` |
 | 1.16 | 20 dic 2026 | Tolerancia de volumen de 0.5 m³ en el control de la clave, captura de rodal, importación e informe: una diferencia que se muestra como 0 m³ (redondeo a m³ enteros) ya no bloquea como exceso ni se reporta como faltante; sólo se bloquea un exceso de 1 m³ o más; versión 3.3, caché `rodal-v51` |
 | 1.15 | 20 dic 2026 | Plantilla shapefile `plantilla_rodales_shp.zip` regenerada con el campo `ANUALIDAD` en cada rodal (enlaza marqueos, control de volumen y filtros de rodales disponibles), `LEEME.txt` interno actualizado y CSV de plantilla con `ANUALIDAD`; interfaz y documentación alineadas; versión 3.2, caché `rodal-v50` |

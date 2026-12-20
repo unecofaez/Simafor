@@ -92,7 +92,7 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 - Validación `dentro` / `parcial` / `fuera` contra la poligonal.
 - Rodales fuera desactivados por defecto y confirmación explícita.
 - Hasta cientos de rodales por anualidad y marqueos parciales.
-- **Listado y mapa vinculados**: filtros compartidos de anualidad, estado (con/sin marcas, cupo excedido) y búsqueda; el mapa muestra la barra de filtros, cuenta los rodales visibles y el botón **Ver en mapa** del listado encuadra y resalta el rodal seleccionado.
+- **Listado y mapa vinculados**: filtros compartidos de anualidad, estado (con/sin marcas, cupo excedido) y búsqueda; el mapa muestra un botón compacto **Filtros** con el contador de rodales visibles que despliega un panel flotante (búsqueda, anualidad y estado) para no restar espacio al mapa de trabajo; el botón **Ver en mapa** del listado encuadra y resalta el rodal seleccionado.
 - **Almacenamiento ampliado**: si `localStorage` agota su cuota (por ejemplo con cientos de rodales y geometrías), el estado se guarda en IndexedDB y se hidrata antes del primer render; en **Ajustes** se muestra el modo de almacenamiento.
 - **Clave de anualidad por año**: se deriva del campo PERIODO (año de inicio, editable) y hereda a cada rodal; el control compara la suma del volumen asignado a los rodales y del volumen marcado contra el autorizado del periodo, **total y por grupo de especie**, con aviso de faltante por asignar, bloqueo al exceder al capturar un rodal y **ajuste automático al límite autorizado con observación** al importar.
 - GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
@@ -119,7 +119,7 @@ periodo con control de volumen por grupo (total, faltante, bloqueo de exceso al 
 del SHP real sobre un predio con autorización y cupo por clave (los 450 rodales se importan
 en 10 claves y el exceso de 2026 se ajusta a 5 000 m³ con observación en cada rodal y en la
 autorización), listado vinculado al mapa
-(filtros compartidos, **Ver en mapa**), respaldo en IndexedDB con hidratación al recargar,
+(filtros compartidos, **Ver en mapa**, botón compacto **Filtros** con panel desplegable que inicia cerrado, limpia y se compacta con **Listo**), respaldo en IndexedDB con hidratación al recargar,
 sincronización simulada de la nube (ruta rápida, fallback, reintentos y cambios pendientes) y
 apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles,
 conflictos de revisión y mezcla de cambios concurrentes. El detalle está en

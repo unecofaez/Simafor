@@ -154,9 +154,11 @@ El listado del predio y el mapa comparten los mismos filtros (`ui.rodalYear`,
 
 - En el listado: búsqueda por número/nombre y filtros de anualidad y estado (todos, con
   marcas, sin marcas, cupo excedido).
-- En el mapa: barra de filtros con anualidad, estado y búsqueda, y contador de rodales
-  visibles (`#map-filter-count`). Al cambiar un filtro se redibujan las capas y se encuadra
-  el área visible.
+- En el mapa: botón compacto **Filtros** con el contador de rodales visibles
+  (`#map-filter-count`), que inicia cerrado para dejar libre la vista del mapa y despliega un
+  panel flotante con anualidad, estado, búsqueda y detalle de rodales visibles, además de
+  **Limpiar** y **Listo**. Al cambiar un filtro se redibujan las capas y se encuadra el área
+  visible; el panel también se compacta al tocar el mapa o con `Escape`.
 - Cada rodal con geometría del listado muestra **Ver en mapa**: ajusta los filtros a su
   anualidad, abre el mapa del predio, encuadra y resalta el polígono y abre su ficha
   emergente.

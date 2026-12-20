@@ -65,6 +65,7 @@ const ICON = {
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.2 8.8-1.8 4.6-4.6 1.8 1.8-4.6 4.6-1.8Z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.5 4.5"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M8 8h2v2H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2zM12 11h.01M11 12h.01"/></svg>',
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5M9 13h6M9 16.5h6"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.2 19.5a5.8 5.8 0 0 1 11.6 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6"/><path d="M17.2 14.4a5.8 5.8 0 0 1 3.6 5.1"/></svg>'
@@ -87,7 +88,7 @@ const DEMO_GEOM = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -3598,6 +3599,7 @@ function getRodal(predioId, rodalId) {
 }
 function go(next) {
   route = next;
+  if (next.name === 'mapa') ui.mapFiltersOpen = false;
   if (next.name === 'rodal') { ui.tab = 'marqueo'; ui.diam = null; ui.verTodos = false; }
   ui.editId = null;
   window.scrollTo(0, 0);
@@ -4713,7 +4715,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.4</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.5</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5347,22 +5349,36 @@ function viewMapa() {
     const yList = Array.from(years).filter(Boolean).sort((a, b) => b - a);
     if (ui.rodalYear) yList.push(num(ui.rodalYear));
     const uniqYears = Array.from(new Set(yList)).sort((a, b) => b - a);
-    filterBar = '<div class="map-filters" role="search" aria-label="Filtrar rodales en el mapa">' +
-      '<label class="search-field map-search"><span aria-hidden="true">' + ICON.search + '</span>' +
-        '<input id="map-rodal-search" type="search" inputmode="search" placeholder="Buscar rodal por número…" value="' + esc(ui.rodalQuery) + '" aria-label="Buscar rodal en el mapa"></label>' +
-      '<div class="map-filter-row">' +
-        '<label class="field compact"><span>Anualidad</span><select id="map-rodal-year">' +
-          '<option value="">Todas</option>' +
-          uniqYears.map((y) => '<option value="' + y + '"' + (String(ui.rodalYear) === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') +
-        '</select></label>' +
-        '<label class="field compact"><span>Estado</span><select id="map-rodal-status">' +
-          '<option value="all"' + (ui.rodalStatus === 'all' ? ' selected' : '') + '>Todos</option>' +
-          '<option value="con"' + (ui.rodalStatus === 'con' ? ' selected' : '') + '>Con marcas</option>' +
-          '<option value="sin"' + (ui.rodalStatus === 'sin' ? ' selected' : '') + '>Sin marcas</option>' +
-          '<option value="sobre"' + (ui.rodalStatus === 'sobre' ? ' selected' : '') + '>Cupo excedido</option>' +
-        '</select></label>' +
+    filterBar = '<div class="map-filters' + (ui.mapFiltersOpen ? ' open' : '') + '" id="map-filters" role="search" aria-label="Filtrar rodales en el mapa">' +
+      '<button type="button" class="map-filter-toggle" data-action="map-filters-toggle" aria-expanded="' + (ui.mapFiltersOpen ? 'true' : 'false') + '" aria-controls="map-filter-panel">' +
+        '<span class="map-filter-ico" aria-hidden="true">' + ICON.filter + '</span>' +
+        '<span class="map-filter-label">Filtros</span>' +
+        '<span class="map-filter-count" id="map-filter-count"></span>' +
+        '<span class="map-filter-chev" aria-hidden="true">' + ICON.chev + '</span>' +
+      '</button>' +
+      '<div class="map-filter-panel" id="map-filter-panel"' + (ui.mapFiltersOpen ? '' : ' hidden') + '>' +
+        '<label class="search-field map-search"><span aria-hidden="true">' + ICON.search + '</span>' +
+          '<input id="map-rodal-search" type="search" inputmode="search" placeholder="Buscar rodal por número…" value="' + esc(ui.rodalQuery) + '" aria-label="Buscar rodal en el mapa"></label>' +
+        '<div class="map-filter-row">' +
+          '<label class="field compact"><span>Anualidad</span><select id="map-rodal-year">' +
+            '<option value="">Todas</option>' +
+            uniqYears.map((y) => '<option value="' + y + '"' + (String(ui.rodalYear) === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') +
+          '</select></label>' +
+          '<label class="field compact"><span>Estado</span><select id="map-rodal-status">' +
+            '<option value="all"' + (ui.rodalStatus === 'all' ? ' selected' : '') + '>Todos</option>' +
+            '<option value="con"' + (ui.rodalStatus === 'con' ? ' selected' : '') + '>Con marcas</option>' +
+            '<option value="sin"' + (ui.rodalStatus === 'sin' ? ' selected' : '') + '>Sin marcas</option>' +
+            '<option value="sobre"' + (ui.rodalStatus === 'sobre' ? ' selected' : '') + '>Cupo excedido</option>' +
+          '</select></label>' +
+        '</div>' +
+        '<div class="map-filter-foot">' +
+          '<span class="map-filter-detail" id="map-filter-detail"></span>' +
+        '</div>' +
+        '<div class="map-filter-actions">' +
+          '<button type="button" class="btn small" id="map-filter-clear" data-action="map-filters-clear">Limpiar</button>' +
+          '<button type="button" class="btn small primary" data-action="map-filters-close">Listo</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="map-filter-count" id="map-filter-count"></div>' +
     '</div>';
   }
   return '<div class="map-shell">' +
@@ -5433,6 +5449,7 @@ function mountMap() {
   };
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 100 }).addTo(map);
+  map.on('click', () => { if (ui.mapFiltersOpen) setMapFiltersOpen(false); });
   setBaseLayer(localStorage.getItem(MAP_PREF_KEY) || 'sat', true);
   renderRodalLayers();
   fitMap();
@@ -5526,10 +5543,33 @@ function renderRodalLayers() {
     const total = all.length;
     const shown = visible.length;
     const active = !!(ui.rodalYear || ui.rodalStatus !== 'all' || normKey(ui.rodalQuery));
-    count.textContent = active
+    const brief = active ? shown + ' de ' + total + ' rodales' : total + ' rodales';
+    const full = active
       ? shown + ' de ' + total + ' rodales visibles' + (ui.rodalYear ? ' · anualidad ' + ui.rodalYear : '')
       : total + ' rodales en el mapa';
+    count.textContent = brief;
+    const detail = $('#map-filter-detail');
+    if (detail) detail.textContent = full;
+    const filters = $('#map-filters');
+    if (filters) {
+      filters.classList.toggle('active', active);
+      const toggle = $('.map-filter-toggle', filters);
+      if (toggle) toggle.setAttribute('aria-label', 'Filtros: ' + full);
+    }
+    const clearBtn = $('#map-filter-clear');
+    if (clearBtn) clearBtn.disabled = !active;
   }
+}
+
+function setMapFiltersOpen(open) {
+  ui.mapFiltersOpen = !!open;
+  const box = $('#map-filters');
+  if (!box) return;
+  box.classList.toggle('open', ui.mapFiltersOpen);
+  const panel = $('#map-filter-panel', box);
+  if (panel) panel.hidden = !ui.mapFiltersOpen;
+  const toggle = $('.map-filter-toggle', box);
+  if (toggle) toggle.setAttribute('aria-expanded', ui.mapFiltersOpen ? 'true' : 'false');
 }
 
 function refreshMapFilters() {
@@ -7614,6 +7654,19 @@ function onAction(action, el) {
     case 'validate-rodales': validateRodalesSheet(el.dataset.predio || route.id); break;
     case 'gps-toggle': toggleGps(); break;
     case 'gps-center': centerOnGps(); break;
+    case 'map-filters-toggle': setMapFiltersOpen(!ui.mapFiltersOpen); break;
+    case 'map-filters-close': setMapFiltersOpen(false); break;
+    case 'map-filters-clear': {
+      ui.rodalYear = '';
+      ui.rodalStatus = 'all';
+      ui.rodalQuery = '';
+      if (route.rodalId) delete route.rodalId;
+      const q = $('#map-rodal-search'); if (q) q.value = '';
+      const y = $('#map-rodal-year'); if (y) y.value = '';
+      const st = $('#map-rodal-status'); if (st) st.value = 'all';
+      refreshMapFilters();
+      break;
+    }
     case 'map-layers': mapLayersSheet(); break;
     case 'map-layer': setBaseLayer(el.dataset.layer); closeSheet(); break;
     case 'map-download': downloadTilesSheetForRoute(); break;
@@ -8493,7 +8546,10 @@ function onSubmit(e) {
 /* ---------------- eventos ---------------- */
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
-  if (!el) return;
+  if (!el) {
+    if (ui.mapFiltersOpen && !e.target.closest('#map-filters')) setMapFiltersOpen(false);
+    return;
+  }
   if (el.disabled) return;
   e.preventDefault();
   onAction(el.dataset.action, el);
@@ -8762,7 +8818,9 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && sheetOpen) closeSheet();
+  if (e.key !== 'Escape') return;
+  if (sheetOpen) closeSheet();
+  else if (ui.mapFiltersOpen) setMapFiltersOpen(false);
 });
 
 document.addEventListener('visibilitychange', () => {

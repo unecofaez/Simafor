@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v52` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.4` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v53` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.5` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -419,8 +419,11 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
 - El listado del predio filtra por **anualidad**, **estado** y **búsqueda**.
 - Cada fila tiene **Ver en mapa**: abre el mapa con los mismos filtros, encuadra el rodal,
   resalta su polígono y abre su ficha emergente.
-- El mapa muestra una barra de filtros con contador de rodales visibles; al cambiarla se
-  actualizan las capas y se limpia el rodal seleccionado.
+- En el mapa los filtros aparecen en un botón compacto **Filtros** con el contador de
+  rodales visibles; al pulsarlo se despliega un panel flotante con búsqueda, anualidad y
+  estado sin restar espacio permanente al mapa. Los cambios redibujan las capas y encuadran
+  el área visible; **Limpiar** restablece los filtros y **Listo** (o tocar el mapa / `Escape`)
+  vuelve a compactar el panel.
 - El regreso desde el mapa conserva el predio; al volver al listado se recuerdan los filtros.
 
 ---
@@ -553,7 +556,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales fuera revisados o excluidos.
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
-- [ ] **Ajustes → Aplicación** muestra la versión `3.4` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.5` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -592,7 +595,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | La importación excede el cupo | Alguna de las claves del archivo supera lo autorizado | La vista previa lo muestra como **Observación**; al importar se toma el límite autorizado, se ajustan proporcionalmente los volúmenes y se registra la observación en los rodales y en la autorización. Si prefieres, vuelve a la vista previa para excluir filas o corregir volúmenes |
 | No aparecen filas del shapefile | Filas sin volumen o con `ANUALIDAD = 0` (excluidas por defecto) | Revisa la casilla de excluir filas sin volumen o corrige el archivo de origen |
 | El estado no cabe en el dispositivo | `localStorage` supera su cuota (~5 MB) | La app usa **IndexedDB** automáticamente; confirma en **Ajustes → Aplicación** el modo `Respaldo ampliado (IndexedDB)` y exporta respaldo JSON |
-| No se ven todos los rodales en el mapa | Filtros de anualidad, estado o búsqueda del listado/mapa | Limpia los filtros en la barra superior del mapa o pulsa **Ver en mapa** desde el rodal del listado |
+| No se ven todos los rodales en el mapa | Filtros de anualidad, estado o búsqueda del listado/mapa | Abre **Filtros** en el mapa y pulsa **Limpiar**, o pulsa **Ver en mapa** desde el rodal del listado |
 | La sincronización tarda o se reintenta | Red lenta o error transitorio | La app tiene tiempo de espera, reintentos con retroceso y cambios pendientes; espera o pulsa **Sincronizar ahora** |
 | Faltan m³ por asignar | Los rodales de la clave aún no completan el autorizado del periodo | Es un aviso, no un error; asigna el resto o verifica la clave |
 | Campos vacíos | Nombres de columna distintos | Corrige en la vista previa o usa un alias |
