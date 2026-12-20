@@ -68,9 +68,10 @@ columnas: `VOL_PINO` se asigna a Pino, `VOL_ENC` a Hojosas y el remanente
 volumen o con `ANUALIDAD = 0` se excluyen por defecto y la vista previa es paginada. La
 clasificación `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conserva en el rodal
 (`clasSup`, `tratamiento`, `subclas`, `nsup`). Antes de confirmar, el control compara los
-volúmenes importados con el cupo autorizado de **cada clave**, total y por grupo, y bloquea
-la importación si alguna excede; el formulario queda abierto para excluir filas o ajustar
-volúmenes.
+volúmenes importados con el cupo autorizado de **cada clave**, total y por grupo: muestra
+el faltante por asignar y, si alguna excede, genera una **observación** y al importar toma
+el límite autorizado ajustando proporcionalmente los volúmenes de los rodales para
+continuar; la observación queda en el rodal y en la autorización.
 
 Si el predio tiene una **poligonal autorizada**, cada rodal se valida contra ella antes de
 importar. Los rodales **fuera** de la poligonal se desactivan por defecto; importarlos

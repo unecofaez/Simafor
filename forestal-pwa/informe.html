@@ -490,6 +490,7 @@ function authSheet(a, no, year){
     '</div>'+
     (extra.areas?'<table style="margin-top:8px"><thead><tr><th>Área segregada</th><th class="num">Superficie</th><th>Unidad</th></tr></thead><tbody>'+extra.areas+'</tbody></table>':'')+
     '<div class="note">Datos tomados del oficio de autorización cargado en la app (origen: '+esc(a.origen||'manual')+'). El texto completo del oficio se conserva en el dispositivo y debe cotejarse con el documento original antes de su entrega.</div>'+
+    (a.observaciones ? '<div class="note"><b>Observación:</b> '+esc(a.observaciones).replace(/\n/g,'<br>')+'</div>' : '')+
   '</section>';
 }
 
@@ -688,8 +689,9 @@ function render(p, r, mq){
       kv('Existencias reales del rodal', s.exist?fmt(s.exist,3)+' m³':'—')+
       kv('Autorización SEMARNAT', auth?(auth.oficio||auth.resolutivoId||'Vinculada'):'Sin vincular')+
       kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (clave '+authNum+')':'-')+
-      kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'—')+
+      kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'-')+
     '</div>'+
+    (r.observaciones ? '<div class="note"><b>Observación del rodal:</b> '+esc(r.observaciones).replace(/\n/g,'<br>')+'</div>' : '')+
     '<h3 class="sec">B. DATOS DEL CONJUNTO MARCADO</h3>'+
     '<div class="kvrow">'+
       kv('Árboles marcados', fmt(s.n))+

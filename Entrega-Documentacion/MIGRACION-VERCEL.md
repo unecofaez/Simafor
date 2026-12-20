@@ -1,0 +1,249 @@
+# Migración a Vercel de la herramienta HTML
+
+Guía paso a paso para pasar **Rodal · Marqueo forestal** de GitHub Pages a Vercel.
+
+**Actualizado:** 20 de diciembre de 2026 · ruta `1AppMarqueo`.
+
+---
+
+## 0. Qué es y qué se migra
+
+No es una aplicación con servidor propio ni requiere compilación: es una
+**herramienta web estática** hecha de HTML, CSS y JavaScript que GitHub Pages publica
+desde la carpeta `forestal-pwa/`.
+
+| Pieza | Antes | Después |
+|---|---|---|
+| Archivos HTML/CSS/JS (`forestal-pwa/`) | GitHub Pages | **Vercel** (sin build, se publican tal cual) |
+| Descarga directa del PDF oficial | Edge Function de Supabase | **Función de Vercel** `/api/descargar-resolutivo` |
+| Datos, login y sincronización (opcional) | Supabase | **Supabase** (se recomienda endurecer, sin migrar datos) |
+| Código fuente | GitHub público | **GitHub privado** conectado a Vercel |
+
+> Aunque la herramienta incluye `manifest.webmanifest` y `sw.js` (por eso puede
+> instalarse y funcionar sin conexión), para publicarla **Vercel solo necesita servir
+> archivos estáticos**: no hay que instalar dependencias ni ejecutar build.
+
+### Cambios ya hechos en el repositorio
+
+- `vercel.json`: indica que se publica la carpeta `forestal-pwa` tal cual, declara la
+  función `/api/descargar-resolutivo` y agrega cabeceras de seguridad.
+- `api/descargar-resolutivo.js`: descarga el PDF oficial de SEMARNAT validando primero
+  la sesión de Supabase. Solo se usa si descargas el oficio desde el QR/liga.
+- `forestal-pwa/app.js`: la descarga del PDF ahora llama a `/api/descargar-resolutivo`.
+- `forestal-pwa/sw.js`: caché actualizada a `rodal-v52`.
+- `MIGRACION-VERCEL.md`: esta guía.
+- `README.md`: enlace a esta guía.
+
+---
+
+## 1. Respaldo rápido (solo si aplica)
+
+- **Si usas Supabase:** entra a Supabase → **Database → Backups** (según tu plan) o
+  guarda un respaldo.
+- **Si guardaste datos solo en el navegador:** abre la herramienta actual →
+  **Ajustes → Respaldo JSON** y guarda el archivo. Al cambiar de dominio
+  (`github.io` → `vercel.app`) el navegador no comparte los datos guardados localmente.
+- **Si no hay datos que conservar**, salta este paso.
+
+---
+
+## 2. Subir los cambios a GitHub
+
+En PowerShell, desde la carpeta `1AppMarqueo`:
+
+```powershell
+git status
+git diff --stat
+
+git add api/descargar-resolutivo.js vercel.json forestal-pwa/app.js forestal-pwa/sw.js MIGRACION-VERCEL.md README.md
+git commit -m "Migracion a Vercel: publicacion estatica y funcion de PDF"
+git push origin main
+```
+
+No agregues `Actualizacion.docx`, `AppMarqueo1/`, `Samples/` ni archivos `.env`.
+
+---
+
+## 3. Pasar el repositorio de GitHub a privado
+
+Recomendado para que el código y la configuración no sigan siendo públicos.
+
+1. GitHub → tu repositorio → **Settings → General → Danger Zone → Change repository
+   visibility → Make private**.
+2. Activa **2FA** en tu cuenta y revisa colaboradores, llaves SSH y tokens.
+3. Si el repositorio era público, revisa que no se haya subido ninguna clave secreta
+   (`service_role`). La clave de `forestal-pwa/cloud-config.json` es pública por
+   diseño; aun así, si alguna vez expusiste una clave secreta, rótala en Supabase.
+
+> En planes gratuitos, GitHub Pages puede dejar de publicarse al pasar el repositorio
+> a privado. Por eso conviene haber hecho el paso 1.
+
+---
+
+## 4. Publicar la carpeta HTML en Vercel
+
+1. Entra a <https://vercel.com> e inicia sesión con GitHub.
+2. **Add New… → Project → Import Git Repository** y elige el repositorio.
+   - Si es privado, autoriza a Vercel solo para ese repositorio.
+3. Configuración del proyecto:
+   - **Project Name:** por ejemplo `rodal-marqueo`.
+   - **Framework Preset:** `Other`.
+   - **Root Directory:** `./` (la raíz del repositorio; **no** `forestal-pwa`).
+   - **Build Command / Output Directory / Install Command:** déjalos vacíos o
+     automáticos. `vercel.json` ya indica que la salida es `forestal-pwa` y que no hay
+     build.
+4. Si vas a usar la descarga automática del PDF desde el QR, agrega en
+   **Environment Variables** (Production y Preview):
+   - `SUPABASE_URL`: el campo `url` de `forestal-pwa/cloud-config.json`.
+   - `SUPABASE_ANON_KEY`: el campo `key` de `forestal-pwa/cloud-config.json`
+     (publishable/anon).
+   - **No agregues** `service_role` ni claves secretas.
+   - Si no usas esa descarga, puedes omitir este punto: la herramienta sigue
+     funcionando y permite abrir/cargar el PDF manualmente.
+5. Pulsa **Deploy**.
+6. Abre la URL que te da Vercel, por ejemplo:
+   `https://rodal-marqueo.vercel.app`
+   Debe cargar la misma herramienta HTML. Los documentos y carpetas que no están en
+   `forestal-pwa/` no se publican.
+
+### Seguridad básica en Vercel
+
+- **Settings → Deployment Protection:** protege los **Preview deployments** con
+  *Vercel Authentication* (o *Standard Protection*, según tu plan). Deja Production
+  público: la herramienta se abre sin login de Vercel y, si usas Supabase, el acceso a
+  los datos lo controla Supabase.
+- **Firewall → Rate Limiting** (si tu plan lo permite): limita
+  `/api/descargar-resolutivo`, por ejemplo 30 solicitudes por minuto por IP.
+
+### Comprobar cabeceras
+
+```powershell
+curl.exe -sI https://<proyecto>.vercel.app/
+```
+
+Debe mostrar `strict-transport-security`, `x-content-type-options: nosniff`,
+`x-frame-options: DENY`, `referrer-policy`, `permissions-policy` y
+`content-security-policy`.
+
+### Probar la función sin sesión
+
+```powershell
+curl.exe -i "https://<proyecto>.vercel.app/api/descargar-resolutivo?url=https://www.semarnat.gob.mx/"
+```
+
+Debe responder `401` con `{"error":"SIN_SESION",...}`.
+
+---
+
+## 5. Endurecer Supabase (solo si usas la nube)
+
+1. En **SQL Editor**, vuelve a ejecutar `supabase/schema.sql` completo (es idempotente
+   y no borra datos).
+2. **Authentication → URL Configuration:** pon la URL de Vercel (o tu dominio propio)
+   como **Site URL** y en **Redirect URLs**.
+3. **Authentication → Sign In / Providers (o User Signups):** desactiva **Allow new
+   users to sign up**; los usuarios se siguen creando a mano en **Authentication →
+   Users → Add user** con *Auto Confirm User*.
+4. Activa MFA para administradores si tu plan lo permite.
+5. La clave publishable/anon de `cloud-config.json` es pública por diseño; la
+   seguridad real está en el **RLS** y las funciones RPC. Nunca pongas `service_role`
+   en el repositorio, en `cloud-config.json`, en Vercel ni en el navegador.
+6. Comprueba RLS y permisos en SQL Editor:
+
+```sql
+-- Todas deben salir con relrowsecurity = true
+select c.relname, c.relrowsecurity
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname like 'rodal_%' and c.relkind = 'r'
+order by 1;
+
+-- No debe haber DML directo para anon/authenticated (0 filas)
+select table_name, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public'
+  and table_name like 'rodal_%'
+  and grantee in ('anon', 'authenticated')
+  and privilege_type <> 'SELECT';
+```
+
+7. Cuando la descarga del PDF ya funcione desde Vercel, entra a **Edge Functions** en
+   Supabase y elimina `descargar-resolutivo` e `index` si las tenías desplegadas.
+
+---
+
+## 6. Compartir la URL nueva y retirar GitHub Pages
+
+1. Prueba la URL de Vercel:
+   - Abre la herramienta y verifica que se ve igual.
+   - Si usas Supabase: inicia sesión, elige el espacio y **Sincroniza ahora**.
+   - Si guardaste un **Respaldo JSON**: cárgalo desde **Ajustes** en la URL nueva.
+   - Prueba el mapa, GPS y, si usas el QR, **Descargar e importar PDF**.
+2. Comparte la nueva URL con los usuarios. Si alguien había instalado la herramienta
+   como acceso directo/PWA o descargado mapas sin conexión:
+   - esos datos locales y mapas pertenecen al dominio anterior;
+   - deben abrir la URL nueva, iniciar sesión/importar su respaldo y, si usan mapas
+     sin conexión, descargarlos otra vez;
+   - opcional: desinstalar el acceso viejo e instalar el nuevo.
+3. Desactiva GitHub Pages:
+   - GitHub → **Settings → Pages → Source: None**.
+   - GitHub → **Actions**: desactiva o elimina el flujo *Publicar PWA en GitHub Pages*.
+   - Cuando ya no lo necesites, borra el archivo de flujo:
+     ```powershell
+     git rm .github/workflows/pages.yml
+     git commit -m "Retirar publicacion en GitHub Pages"
+     git push
+     ```
+
+---
+
+## 7. Verificación final
+
+- [ ] La URL de Vercel abre la herramienta por HTTPS.
+- [ ] Se ve igual que en GitHub Pages.
+- [ ] Sincronización con Supabase funciona (si la usas).
+- [ ] Respaldo JSON importado o datos verificados (si aplica).
+- [ ] Mapas sin conexión descargados de nuevo (si se usan).
+- [ ] Descarga del PDF desde QR funciona con sesión iniciada y se rechaza sin sesión.
+- [ ] GitHub Pages quedó desactivado y el repositorio es privado.
+- [ ] `SUPABASE_URL` y `SUPABASE_ANON_KEY` están en Vercel; ninguna `service_role`
+      está expuesta.
+- [ ] Edge Functions viejas eliminadas en Supabase (si existían).
+- [ ] Cabeceras de seguridad presentes (`curl.exe -sI`).
+
+---
+
+## 8. Si algo falla
+
+- **Vercel:** en **Deployments → ⋯ → Instant Rollback** puedes volver a un despliegue
+  anterior. Los datos de Supabase no se tocan.
+- **La función de PDF falla:** la herramienta permite abrir el PDF oficial o cargarlo
+  manualmente en la pestaña **PDF**; la sincronización con Supabase no depende de ella.
+- **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
+  anterior; inicia sesión y sincroniza o importa el respaldo JSON.
+- **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
+  sitio; la versión actual del service worker es `rodal-v52`.
+
+| Síntoma | Causa probable | Solución |
+|---|---|---|
+| `Falta la función /api/descargar-resolutivo en Vercel` | Root Directory incorrecto o falta `api/descargar-resolutivo.js` en la raíz | Deja **Root Directory** en `./` y vuelve a desplegar. |
+| `Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY` | Variables ausentes en el entorno | Agrégalas en **Settings → Environment Variables** y haz **Redeploy**. |
+| `No se pudo validar la sesión con Supabase` | URL o clave incorrectas, o Auth no responde | Compara con `cloud-config.json` / **Project Settings → API** y revisa los logs de la función. |
+| La app nueva se ve vacía | Datos locales del dominio anterior | Inicia sesión y sincroniza o importa el respaldo JSON. |
+| No aparecen los mapas sin conexión | Caché de teselas del dominio anterior | Descarga los mapas otra vez desde la URL de Vercel. |
+| `No se pudo descargar el PDF` desde `python -m http.server` | La función `/api/...` solo existe en Vercel o con `vercel dev` | Prueba desde la URL de Vercel; en local usa `vercel dev`. |
+
+---
+
+## 9. Notas
+
+- **Sin build:** Vercel solo copia los archivos de `forestal-pwa/` a su CDN. No hay
+  `package.json`, dependencias ni paso de compilación.
+- **Plan de Vercel:** revisa que el plan corresponda al uso previsto (Hobby tiene
+  condiciones de uso no comerciales). La función usa 1024 MB y hasta 60 s.
+- **Acceso local `admin` / `marqueo1`:** es solo una barrera de interfaz en el
+  dispositivo, no protección de datos. La seguridad real, si usas Supabase, es el
+  login de Supabase + RLS. Como mejora posterior conviene cambiar ese acceso local.
+- **Dominio propio (opcional):** en Vercel → **Settings → Domains** agregas tu dominio
+  y luego actualizas la **Site URL** de Supabase. Si cambias de dominio después, los
+  datos guardados en el navegador quedan otra vez en el origen anterior.

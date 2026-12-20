@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.16 · 20 de diciembre de 2026  
+**Versión del documento:** 1.17 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -237,9 +237,13 @@ el archivo trae `ANUALIDAD`, la casilla **Usar ANUALIDAD del archivo** viene act
 cada rodal hereda su clave; si se desactiva, se usa la **clave de anualidad** elegida en el
 selector (solo claves autorizadas del predio). Antes de confirmar, la hoja muestra un bloque
 de **control por cada clave detectada** y compara los volúmenes importados con el cupo
-autorizado del periodo, total y por grupo: avisa cuánto falta por asignar y bloquea la
-importación si excede. Al volver a la revisión se pueden excluir filas o ajustar volúmenes
-para corregir el exceso.
+autorizado del periodo, total y por grupo: avisa cuánto falta por asignar y, si la
+selección excede, muestra una **observación** y al confirmar **toma el límite autorizado**:
+reparte proporcionalmente el cupo disponible entre los rodales seleccionados de la clave
+(por grupo y luego por total), guarda el volumen ajustado, registra la observación en
+`rodal.observaciones` de cada rodal ajustado y en las notas de la autorización, y continúa
+con la importación para poder seguir trabajando. El usuario también puede volver a la
+vista previa para excluir filas o corregir volúmenes antes de importar.
 
 ### 5.4 Validación espacial
 
@@ -479,14 +483,16 @@ coníferas, Hojosas):
 | Volumen asignado en rodales | Suma de `rodal.autorizado` por grupo y total; no debe exceder el autorizado del periodo |
 | Volumen marcado | Suma del volumen de las marcas; si supera el autorizado solo avisa, no bloquea la captura |
 | Faltante por asignar | Se muestra cuánto falta para completar el autorizado; no bloquea si queda por debajo |
-| Exceso al guardar rodal o importar | Se **bloquea** con detalle del grupo, lo asignado, lo disponible y el exceso |
-| Grupo sin cupo autorizado | Aviso **Sin cupo** sin bloquear |
+| Exceso al guardar rodal | Se **bloquea** con detalle del grupo, lo asignado, lo disponible y el exceso; el formulario queda abierto para corregir |
+| Exceso al importar | Se genera una **observación** y se **toma el límite autorizado**: el volumen de los rodales seleccionados se escala proporcionalmente al cupo disponible del grupo y del total; el ajuste se guarda en `rodal.observaciones` y en la autorización, y la importación continúa |
+| Grupo sin cupo autorizado | Aviso **Sin cupo** sin bloquear; no se aplica tope en ese grupo |
 
 El control se muestra en la ficha del predio, en la vista de la autorización (tabla por
-clave), en la vista previa de importación —con un bloque por cada clave detectada en el
-archivo— y en el informe consolidado de la anualidad. Al importar con varias claves, la
-validación de exceso se hace para todas las claves seleccionadas y, si alguna excede, no
-se importa ningún rodal y se conserva la vista previa para corregir.
+clave), en la vista previa de importación -con un bloque por cada clave detectada en el
+archivo- y en el informe consolidado de la anualidad. Al importar con varias claves, la validación de exceso se hace para todas las claves
+seleccionadas y, si alguna excede, se ajustan los volúmenes al límite autorizado, se
+registra la observación y se importan todos los rodales seleccionados. La observación se
+muestra en la vista del rodal y en las notas de la autorización.
 
 El informe MRV incluye una columna de **existencias reales** en la tabla por grupo y en el
 resumen por rodal de la anualidad.
@@ -609,12 +615,13 @@ Para el oficio de ejemplo:
 | Plantilla shapefile | `plantilla_rodales_shp.zip` descargable, legible, con `LEEME.txt` interno actualizado y 3 rodales: `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, volúmenes autorizados y reales por grupo e `INTENSIDAD` mapeados |
 | GPS con coordenadas | Muestra latitud/longitud con hemisferio y UTM (zona, banda, este, norte) coherentes con el fix |
 | Clave de anualidad | Derivada del año de inicio del periodo (cruce 2026–2027 → 2026); editable manualmente y con autocompletado desde el inicio |
-| Control de volumen por clave | Suma asignado y marcado contra el autorizado del periodo, total y por grupo; muestra faltante y bloquea exceso al guardar rodal e importar (el marcado excedido solo avisa) |
-| Importación por clave | Permite elegir la clave destino, avisa el cupo y el faltante por asignar, y bloquea la importación que excede |
+| Control de volumen por clave | Suma asignado y marcado contra el autorizado del periodo, total y por grupo; muestra faltante, bloquea el exceso al guardar un rodal y al importar ajusta al límite autorizado con observación (el marcado excedido solo avisa) |
+| Importación por clave | Permite elegir la clave destino, avisa el cupo, el faltante y el exceso; si excede genera observación y toma el límite autorizado para continuar |
 | Informe consolidado por clave | Incluye la tabla de control de la clave (autorizado, asignado, marcado y faltante) |
 | Shapefile real `pmf_rodal_utm` | Detecta 2 558 polígonos; selecciona 450 con volumen en 10 anualidades (2017–2026); mapea Pino 93 323.11 m³, Hojosas 6 654.44 m³ y total 99 977.55 m³; excluye 2 108 sin volumen/`ANUALIDAD = 0`; vista previa paginada de 40 filas; geometría a 6 decimales; importación completa en ~2–3 s |
 | Clasificación y metadatos del SHP | Conserva `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` en `clasSup`, `tratamiento`, `subclas` y `nsup`; guarda y recarga sin pérdida |
-| SHP real sobre predio con autorización | Con cupo 2026 de Pino 5 000 m³ y un rodal previo de 1 000 m³, detecta exceso del grupo (9 931 m³ importados), bloquea toda la importación y, al dejar solo un rodal de 2026, importa 412 rodales en 10 claves sin exceder (control 2026 = 1 187.14 m³; 2017 = 10 323.28 m³) |
+| SHP real sobre predio con autorización | Con cupo 2026 de Pino 5 000 m³ y un rodal previo de 1 000 m³, detecta exceso del grupo (~9 931 m³ importados), ajusta proporcionalmente al cupo disponible, importa los 450 rodales en 10 claves (451 con el previo), deja el control 2026 en Pino 5 000 m³ sin exceso, guarda observación en 39 rodales de 2026 y en la autorización, conserva 2017 = 10 323.28 m³ y persiste tras recargar |
+| Ajuste al límite en KML | Importación con 600 m³ contra 500 m³ autorizados en 2027 muestra observación, guarda el rodal con 500 m³, registra la observación en el rodal y la autorización, y el informe refleja el cupo completo |
 | Listado de rodales ↔ mapa | Filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** abre, encuadra y resalta el rodal; barra de filtros en el mapa con contador de visibles; filtros `Con/Sin marcas` y anualidad se aplican a las capas |
 | Respaldo IndexedDB | Al simular cuota agotada en `localStorage` (1 200 predios, ~225 KB), guarda en IndexedDB, muestra `Respaldo ampliado (IndexedDB)` y al recargar hidrata los 1 200 predios antes del render; al volver a caber regresa a `localStorage` y limpia la marca |
 | Sincronización en nube simulada | Ruta rápida con `rodal_estado_meta` sin descargar estado ni subir si no hay cambios; push directo con base correcta; nube avanzada baja, mezcla y publica; RPC meta ausente degrada al flujo completo; error transitorio reintenta y publica una sola vez; edición durante sincronización queda pendiente y se reenvía (2 pushes, sin bloqueo final) |
@@ -691,6 +698,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.17 | 20 dic 2026 | Al importar rodales que exceden el volumen autorizado ya no se bloquea: se genera una observación, se toma el límite autorizado escalando proporcionalmente los volúmenes por grupo y total, y la importación continúa; la observación se guarda en `rodal.observaciones` y en las notas de la autorización; captura manual conserva el bloqueo; versión 3.4, caché `rodal-v52` |
 | 1.16 | 20 dic 2026 | Tolerancia de volumen de 0.5 m³ en el control de la clave, captura de rodal, importación e informe: una diferencia que se muestra como 0 m³ (redondeo a m³ enteros) ya no bloquea como exceso ni se reporta como faltante; sólo se bloquea un exceso de 1 m³ o más; versión 3.3, caché `rodal-v51` |
 | 1.15 | 20 dic 2026 | Plantilla shapefile `plantilla_rodales_shp.zip` regenerada con el campo `ANUALIDAD` en cada rodal (enlaza marqueos, control de volumen y filtros de rodales disponibles), `LEEME.txt` interno actualizado y CSV de plantilla con `ANUALIDAD`; interfaz y documentación alineadas; versión 3.2, caché `rodal-v50` |
 | 1.14 | 20 dic 2026 | Importación mejorada del shapefile real (agrupación por `ANUALIDAD`, remanente a otras coníferas, exclusión de filas sin volumen, vista previa paginada, geometría a 6 decimales, `clasSup`/`tratamiento`/`subclas`/`nsup`); respaldo en IndexedDB con hidratación; sincronización con `rodal_estado_meta`, tiempos de espera, reintentos y cambios pendientes; listado y mapa vinculados con filtros compartidos y **Ver en mapa**; columnas nuevas y RPC en Supabase; versión 3.1, caché `rodal-v49` |

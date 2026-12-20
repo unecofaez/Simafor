@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.3 · formato de datos v5 · caché `rodal-v51`)  
+**Aplicación:** `forestal-pwa/` (versión 3.4 · formato de datos v5 · caché `rodal-v52`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -17,6 +17,7 @@
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
+| `MIGRACION-VERCEL.md` | Publicación en Vercel, función `/api/descargar-resolutivo` y endurecimiento con Supabase |
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
@@ -29,6 +30,14 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.4:** al importar rodales que exceden el volumen autorizado
+> ya no se bloquea la carga: la vista previa muestra una **observación**, al confirmar se
+> **toma el límite autorizado** escalando proporcionalmente los volúmenes por grupo y
+> total, y la importación continúa. El ajuste queda como observación en cada rodal
+> (`rodal.observaciones`) y en las notas de la autorización; el informe del rodal y el
+> respaldo de la autorización muestran la **Observación** del ajuste. La captura manual de
+> rodales conserva el bloqueo de exceso.
+>
 > **Novedades de la versión 3.3:** el control de la clave, la captura de rodales, la
 > importación y el informe usan una tolerancia de 0.5 m³: una diferencia que se muestra
 > como 0 m³ ya no bloquea como exceso ni se reporta como faltante.
@@ -53,8 +62,9 @@
 2. **GUIA-DE-USO-Rodal.pdf** — recorrido visual de la app.
 3. **MEMORIA-GESTION.md** — por qué se diseñó así y cómo se verificó.
 4. **ANEXO-CAMPOS-IMPORTACION.md** — preparación de los archivos de rodales.
-5. **DESPLIEGUE-GITHUB-SUPABASE.md** — publicación y nube.
-6. **INFORME-MRV-SEMARNAT.md** — informes y trazabilidad.
+5. **DESPLIEGUE-GITHUB-SUPABASE.md** - publicación y nube.
+6. **MIGRACION-VERCEL.md** - publicación en Vercel y función de descarga del PDF.
+7. **INFORME-MRV-SEMARNAT.md** - informes y trazabilidad.
 
 ---
 

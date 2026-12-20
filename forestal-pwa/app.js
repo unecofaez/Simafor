@@ -520,6 +520,7 @@ function normalize(d) {
         autorizado,
         existencias,
         existTotal,
+        observaciones: String(r.observaciones || ''),
         validacion: v ? {
           estado: ['dentro', 'parcial', 'fuera', 'sin_autorizacion'].includes(v.estado) ? v.estado : 'sin_autorizacion',
           pct: num(v.pct),
@@ -1491,7 +1492,7 @@ async function qrFromPdf(file) {
   }
 }
 
-/* ---------------- descarga directa del PDF vía Edge Function ---------------- */
+/* ---------------- descarga directa del PDF vía función de Vercel ---------------- */
 let resolutivoBusy = false;
 
 function resolutivoErrorText(e) {
@@ -1499,7 +1500,9 @@ function resolutivoErrorText(e) {
   const raw = String((e && e.message) || '');
   if (code === 'SIN_NUBE') return 'Configura Supabase en Ajustes → Nube para descargar el PDF directo.';
   if (code === 'SIN_SESION' || /^SIN_SESION$/.test(raw)) return 'Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo.';
-  if (code === 'FUNCION_NO_DESPLIEGUE') return 'Falta desplegar la función descargar-resolutivo en Supabase.';
+  if (code === 'FUNCION_NO_DESPLIEGUE') return 'Falta la función /api/descargar-resolutivo en Vercel.';
+  if (code === 'CONFIG_FALTANTE') return 'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY en Vercel.';
+  if (code === 'AUTH_NO_DISPONIBLE') return 'No se pudo validar la sesión con Supabase. Intenta de nuevo.';
   if (code === 'URL_NO_PERMITIDA') return 'La liga no es de un dominio oficial de SEMARNAT (semarnat.gob.mx) o usa un puerto no permitido.';
   if (code === 'URL_INVALIDA' || code === 'URL_REQUERIDA') return 'Pega una liga válida del PDF del oficio.';
   if (code === 'PDF_GRANDE') return 'El PDF supera el tamaño máximo permitido (20 MB).';
@@ -1514,54 +1517,43 @@ function resolutivoErrorText(e) {
   return 'No se pudo descargar el PDF. Abre la liga y descárgalo manualmente.';
 }
 
-/* La función puede desplegarse como "descargar-resolutivo" o con el nombre
- * por omisión del editor ("index"). Se prueba la que respondió la última vez. */
-const RESOLUTIVO_FUNCTIONS = ['descargar-resolutivo', 'index'];
-let resolutivoFunctionName = '';
+/* La descarga pasa por la función Serverless de Vercel (/api/descargar-resolutivo),
+ * que valida la sesión de Supabase y luego descarga el PDF oficial. */
+const RESOLUTIVO_ENDPOINT = 'api/descargar-resolutivo';
 
 async function cloudFetchResolutivo(url, retried) {
   if (!cloudReady()) throw Object.assign(new Error('SIN_NUBE'), { code: 'SIN_NUBE' });
   if (!cloudSignedIn()) throw Object.assign(new Error('SIN_SESION'), { code: 'SIN_SESION' });
-  const names = resolutivoFunctionName ? [resolutivoFunctionName] : RESOLUTIVO_FUNCTIONS;
-  let lastError = null;
-  for (let i = 0; i < names.length; i++) {
-    const endpoint = cloudCfg.url + '/functions/v1/' + names[i] + '?url=' + encodeURIComponent(url);
-    const res = await fetch(endpoint, {
-      method: 'GET',
-      headers: { apikey: cloudCfg.key, Authorization: 'Bearer ' + cloudCfg.token }
-    });
-    if (res.status === 401 && !retried && cloudCfg.refresh) {
-      if (await cloudRefresh()) return cloudFetchResolutivo(url, true);
-    }
-    if (!res.ok) {
-      let code = '';
-      let message = '';
-      try {
-        const j = await res.json();
-        if (j && typeof j === 'object') { code = String(j.error || ''); message = String(j.message || ''); }
-      } catch (e) {}
-      /* 404 sin error propio = la función no existe con ese nombre. */
-      const missingFunction = !code && res.status === 404;
-      if (missingFunction && i < names.length - 1) {
-        lastError = Object.assign(new Error('FUNCION_NO_DESPLIEGUE'), { code: 'FUNCION_NO_DESPLIEGUE', status: 404 });
-        continue;
-      }
-      if (missingFunction) code = 'FUNCION_NO_DESPLIEGUE';
-      if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
-      const err = new Error(code || message || ('HTTP ' + res.status));
-      err.code = code;
-      err.status = res.status;
-      throw err;
-    }
-    const blob = await res.blob();
-    if (blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
-    const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
-    const magic = String.fromCharCode.apply(null, head);
-    if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
-    resolutivoFunctionName = names[i];
-    return blob;
+  const endpoint = RESOLUTIVO_ENDPOINT + '?url=' + encodeURIComponent(url);
+  const res = await fetch(endpoint, {
+    method: 'GET',
+    headers: { Authorization: 'Bearer ' + cloudCfg.token }
+  });
+  if (res.status === 401 && !retried && cloudCfg.refresh) {
+    if (await cloudRefresh()) return cloudFetchResolutivo(url, true);
   }
-  throw lastError || Object.assign(new Error('FUNCION_NO_DESPLIEGUE'), { code: 'FUNCION_NO_DESPLIEGUE', status: 404 });
+  if (!res.ok) {
+    let code = '';
+    let message = '';
+    try {
+      const j = await res.json();
+      if (j && typeof j === 'object') { code = String(j.error || ''); message = String(j.message || ''); }
+    } catch (e) {}
+    /* 404 sin error propio = la función no está desplegada en Vercel. */
+    const missingFunction = !code && res.status === 404;
+    if (missingFunction) code = 'FUNCION_NO_DESPLIEGUE';
+    if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
+    const err = new Error(code || message || ('HTTP ' + res.status));
+    err.code = code;
+    err.status = res.status;
+    throw err;
+  }
+  const blob = await res.blob();
+  if (blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
+  const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+  const magic = String.fromCharCode.apply(null, head);
+  if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
+  return blob;
 }
 
 async function qrFromUrl(url) {
@@ -4260,7 +4252,9 @@ function viewRodal(p, r) {
   else if (ui.tab === 'marqueos') body = tabMarqueos(p, r);
   else body = tabFauna(p, r, s);
 
-  return '<div class="segmented four" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) + body;
+  return '<div class="segmented four" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) +
+    (r.observaciones ? '<div class="auth-note" style="margin-bottom:10px"><b>Observación:</b> ' + esc(r.observaciones).replace(/\n/g, '<br>') + '</div>' : '') +
+    body;
 }
 
 /* Barra de contexto del marqueo parcial activo. */
@@ -4719,7 +4713,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.3</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.4</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -6574,6 +6568,126 @@ function geoFeatureAut(f, gid) {
   return num(f && f[gid]);
 }
 
+/* Escala proporcionalmente una lista de entradas {v} para que su suma no
+   exceda el límite autorizado. Redondea a 0.01 m³ y reparte el residuo. */
+function geoScaleEntries(entries, limit) {
+  const total = sum(entries, (e) => e.v);
+  const target = Math.max(0, Math.round(num(limit) * 100) / 100);
+  if (total <= 0 || total <= target + 1e-9) return false;
+  const factor = target / total;
+  let used = 0;
+  let largest = null;
+  for (const e of entries) {
+    e.finalV = Math.floor(e.v * factor * 100 + 1e-6) / 100;
+    used += e.finalV;
+    if (!largest || e.v > largest.v) largest = e;
+  }
+  const rest = Math.round((target - used) * 100) / 100;
+  if (rest > 0 && largest) {
+    largest.finalV = round(largest.finalV + rest, 2);
+    used = round(used + rest, 2);
+  }
+  if (used > target + 1e-9 && largest) {
+    largest.finalV = Math.max(0, round(largest.finalV - (used - target), 2));
+  }
+  return true;
+}
+
+/* Calcula los volúmenes ajustados al límite autorizado de la clave para la
+   importación y las observaciones que se guardan en autorización y rodales. */
+function geoAuthorizedLimits(p, sel) {
+  if (!p) return null;
+  const auth = authForPredio(p);
+  if (!auth) return null;
+  const values = new Map();
+  const original = new Map();
+  for (const f of sel) {
+    const o = {};
+    for (const g of db.config.grupos) o[g.id] = geoFeatureAut(f, g.id);
+    values.set(f, { ...o });
+    original.set(f, { ...o });
+  }
+  const yearObs = [];
+  let changed = false;
+  for (const grp of geoControlGroups(sel)) {
+    const year = grp.year;
+    const ay = authYear(auth, year);
+    if (!(ay.total > 0)) continue;
+    const ctl = authControlForYear(auth, p, year);
+    const lines = [];
+    for (const g of db.config.grupos) {
+      const gAuth = Math.max(0, num(ay.byGroup[g.id]));
+      const add = sum(grp.features, (f) => num(values.get(f)[g.id]));
+      const assigned = num(ctl.assignedByGroup[g.id]);
+      if (!volOver(assigned + add, gAuth)) continue;
+      const allowed = Math.max(0, gAuth - assigned);
+      const entries = grp.features
+        .map((f) => ({ f, gid: g.id, v: num(values.get(f)[g.id]) }))
+        .filter((e) => e.v > 0);
+      if (!entries.length) continue;
+      geoScaleEntries(entries, allowed);
+      for (const e of entries) values.get(e.f)[g.id] = round(e.finalV, 2);
+      const finalAdd = sum(entries, (e) => e.finalV);
+      changed = true;
+      lines.push({
+        gid: g.id, nombre: g.nombre,
+        original: add, assigned, cupo: gAuth, final: finalAdd, excess: Math.max(0, add - finalAdd), entries
+      });
+    }
+    const totalAdd = sum(grp.features, (f) => sum(db.config.grupos.map((g) => num(values.get(f)[g.id]))));
+    const assignedTotal = num(ctl.assignedTotal);
+    if (volOver(assignedTotal + totalAdd, ay.total)) {
+      const allowed = Math.max(0, ay.total - assignedTotal);
+      const entries = [];
+      for (const f of grp.features) {
+        for (const g of db.config.grupos) {
+          const v = num(values.get(f)[g.id]);
+          if (v > 0) entries.push({ f, gid: g.id, v });
+        }
+      }
+      if (entries.length) {
+        geoScaleEntries(entries, allowed);
+        for (const e of entries) values.get(e.f)[e.gid] = round(e.finalV, 2);
+        const finalAdd = sum(entries, (e) => e.finalV);
+        changed = true;
+        lines.push({
+          gid: '', nombre: 'Total',
+          original: totalAdd, assigned: assignedTotal, cupo: ay.total, final: finalAdd, excess: Math.max(0, totalAdd - finalAdd)
+        });
+      }
+    }
+    for (const l of lines) {
+      if (l.entries) {
+        l.final = sum(grp.features, (f) => num(values.get(f)[l.gid]));
+        l.excess = Math.max(0, l.original - l.final);
+      }
+    }
+    if (lines.length) yearObs.push({ year, lines });
+  }
+  if (!changed) return { changed: false, values, featureNotes: new Map(), authNote: '' };
+  const stamp = nowISO().slice(0, 10);
+  const featureNotes = new Map();
+  for (const f of sel) {
+    const a = original.get(f);
+    const b = values.get(f);
+    const parts = [];
+    for (const g of db.config.grupos) {
+      if (Math.abs(num(b[g.id]) - num(a[g.id])) >= 0.005) {
+        parts.push(g.nombre + ': ' + fmt(a[g.id], 2) + ' → ' + fmt(b[g.id], 2) + ' m³');
+      }
+    }
+    if (parts.length) featureNotes.set(f, '[' + stamp + '] Ajuste automático al límite autorizado del oficio: ' + parts.join(' · ') + '.');
+  }
+  const authLines = yearObs.map((y) =>
+    'Clave ' + y.year + ': ' + y.lines.map((l) =>
+      l.nombre + ' — archivo ' + fmt(l.original, 2) + ' m³, ya asignado ' + fmt(l.assigned, 2) + ' m³, autorizado ' + fmt(l.cupo, 2) + ' m³; se asignan ' + fmt(l.final, 2) + ' m³ (exceso ' + fmt(l.excess, 2) + ' m³)'
+    ).join('; ') + '.'
+  ).join(' ');
+  const authNote = '[' + stamp + '] Importación de rodales con ajuste al límite autorizado. ' + authLines +
+    ' Rodales ajustados: ' + featureNotes.size + '.';
+  return { changed: true, values, featureNotes, authNote };
+}
+
 /* Compara la importación seleccionada con el cupo autorizado de la clave. */
 function geoImportControl(p, year, sel) {
   if (!p) return null;
@@ -6619,7 +6733,7 @@ function geoControlBlockHTML(year, info) {
   }
   const rows = info.groups.map((g) => {
     const state = g.noQuota ? '<span class="tag warn">Sin cupo</span>'
-      : g.over ? '<span class="tag bad">Excede</span>'
+      : g.over ? '<span class="tag warn">Excede · se ajusta</span>'
       : g.after <= 0 ? '<span class="tag muted">Sin asignar</span>'
       : volMissing(g.auth, g.after) > 0 ? '<span class="tag warn">Faltan ' + fmt(g.auth - g.after, 0) + ' m³</span>'
       : '<span class="tag ok">Completo</span>';
@@ -6630,7 +6744,7 @@ function geoControlBlockHTML(year, info) {
       '<td class="num">' + fmt(g.avail, 0) + '</td>' +
       '<td>' + state + '</td></tr>';
   }).join('');
-  const totalState = info.totalOver ? '<span class="tag bad">Excede el periodo</span>'
+  const totalState = info.totalOver ? '<span class="tag warn">Excede · se ajusta</span>'
     : info.shortfallAfter > 0 ? '<span class="tag warn">Faltan ' + fmt(info.shortfallAfter, 0) + ' m³</span>'
     : '<span class="tag ok">Completo</span>';
   return '<div class="geo-control-year">' +
@@ -6640,7 +6754,7 @@ function geoControlBlockHTML(year, info) {
       '<tr class="auth-total-row"><td><b>Total</b></td><td class="num"><b>' + fmt(info.ay.total, 0) + '</b></td><td class="num"><b>' + fmt(info.ctl.assignedTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.addTotal, 0) + '</b></td><td class="num"><b>' + fmt(info.totalAvail, 0) + '</b></td><td>' + totalState + '</td></tr>' +
     '</tbody></table></div>' +
     (info.msgs.length
-      ? '<div class="auth-note warn"><b>La importación excede el volumen autorizado.</b><br>' + info.msgs.map((m) => esc(m)).join('<br>') + '</div>'
+      ? '<div class="auth-note warn"><b>Observación:</b> la selección excede el volumen autorizado. Al importar se tomará el límite autorizado del oficio y se ajustarán proporcionalmente los volúmenes de los rodales seleccionados para poder continuar.<br>' + info.msgs.map((m) => esc(m)).join('<br>') + '</div>'
       : '<div class="auth-note">La importación cabe en el volumen autorizado de la clave ' + esc(year) + '. ' +
         (info.shortfallAfter > 0 ? 'Después de importar faltarán <b>' + fmt(info.shortfallAfter, 0) + ' m³</b> por asignar.' : 'El cupo queda completo.') + '</div>') +
     '</div>';
@@ -6743,49 +6857,9 @@ function confirmGeoImport() {
   if (!geoDraft) return;
   const sel = geoDraft.features.filter((f) => f.include);
   if (!sel.length) { toast('Selecciona al menos un rodal'); return; }
-  const p = geoDraft.target !== '__new' ? getPredio(geoDraft.target) : null;
-  if (p) {
-    const infos = geoControlGroups(sel)
-      .map((g) => geoImportControl(p, g.year, g.features))
-      .filter((info) => info && info.msgs.length);
-    if (infos.length) { geoVolumeWarning(infos); return; }
-  }
   const risk = sel.filter((f) => f.validacion && (f.validacion.estado === 'fuera' || f.validacion.estado === 'parcial'));
   if (risk.length) { geoImportWarning(risk, sel); return; }
   commitGeoImport();
-}
-
-function geoVolumeWarning(info) {
-  const list = Array.isArray(info) ? info : [info];
-  const years = list.map((i) => i.year).join(', ');
-  const blocks = list.map((info) => {
-    const control = {
-      auth: { total: info.ay.total, byGroup: info.ay.byGroup },
-      assignedByGroup: (() => { const o = {}; for (const g of info.groups) o[g.id] = g.assigned + g.add; return o; })(),
-      markedByGroup: info.ctl.markedByGroup,
-      assignedTotal: info.totalAfter,
-      markedTotal: info.ctl.markedTotal,
-      groups: info.groups.map((g) => ({
-        id: g.id, nombre: g.nombre, auth: g.auth, assigned: g.assigned + g.add,
-        marked: num(info.ctl.markedByGroup[g.id]), shortfall: volMissing(g.auth, g.assigned + g.add),
-        overAssigned: g.over, overMarked: false, noQuota: g.noQuota
-      })),
-      shortfall: info.shortfallAfter,
-      overAssigned: info.totalOver || info.groups.some((g) => g.over),
-      overMarked: false
-    };
-    return (list.length > 1 ? '<div class="section-head" style="margin-top:12px"><h2>Clave ' + esc(info.year) + '</h2>' + authControlBadge(control) + '</div>' : '') +
-      authControlTableHTML(control) +
-      '<div class="auth-note warn"><b>Detalle:</b><br>' + info.msgs.map((m) => esc(m)).join('<br>') + '</div>';
-  }).join('');
-  openSheet(
-    sheetHead('Volumen excedido', 'La clave ' + years + ' no permite asignar más volumen que el autorizado en el oficio.') +
-    '<div class="auth-note warn"><b>No se puede importar.</b> Ajusta los volúmenes de los rodales seleccionados, desmarca los que exceden o cambia la clave de anualidad.</div>' +
-    blocks +
-    '<div class="sheet-actions">' +
-      '<button class="btn primary" data-action="back-geo-preview">Volver a revisar</button>' +
-    '</div>'
-  );
 }
 
 function geoImportWarning(risk, sel) {
@@ -6815,13 +6889,11 @@ function commitGeoImport() {
   const firstYear = (sel.find((f) => num(f.anualidad) > 0) || {}).anualidad;
   const baseYear = (geoDraft.useFileYear && firstYear) || num(geoDraft.year) || new Date().getFullYear();
   if (target === '__new' && !canManageData()) { toast('Solo un administrador o responsable técnico puede crear predios nuevos'); return; }
+  let limits = null;
   if (target !== '__new') {
     p = getPredio(target);
     if (!p) { toast('Predio no encontrado'); return; }
-    const infos = geoControlGroups(sel)
-      .map((g) => geoImportControl(p, g.year, g.features))
-      .filter((info) => info && info.msgs.length);
-    if (infos.length) { geoVolumeWarning(infos); return; }
+    limits = geoAuthorizedLimits(p, sel);
   } else {
     p = {
       id: uid(), nombre: geoDraft.newName || fileBase(geoDraft.fileName),
@@ -6836,13 +6908,17 @@ function commitGeoImport() {
     usedYears.add(year);
     const autorizado = {};
     const existencias = {};
+    const limVals = limits && limits.changed ? limits.values.get(f) : null;
     for (const g of db.config.grupos) {
-      autorizado[g.id] = num((f.autorizado || {})[g.id] != null ? f.autorizado[g.id] : f[g.id]);
+      autorizado[g.id] = limVals
+        ? num(limVals[g.id])
+        : num((f.autorizado || {})[g.id] != null ? f.autorizado[g.id] : f[g.id]);
       existencias[g.id] = num((f.existencias || {})[g.id] != null
         ? f.existencias[g.id]
         : f['ex' + g.id.charAt(0).toUpperCase() + g.id.slice(1)]);
     }
     const existTotal = sum(Object.values(existencias), (x) => x);
+    const obs = limits && limits.changed ? (limits.featureNotes.get(f) || '') : '';
     const sameYear = p.rodales.filter((x) => String(x.anualidad) === String(year));
     p.rodales.push({
       id: uid(),
@@ -6858,6 +6934,7 @@ function commitGeoImport() {
       autorizado,
       existencias,
       existTotal,
+      observaciones: obs,
       validacion: f.validacion || null,
       geometria: f.geometria,
       marqueos: [],
@@ -6866,8 +6943,15 @@ function commitGeoImport() {
       fauna: []
     });
   }
+  if (limits && limits.changed && limits.authNote) {
+    const auth = authForPredio(p);
+    if (auth) {
+      auth.observaciones = (auth.observaciones ? String(auth.observaciones).replace(/\s+$/, '') + '\n' : '') + limits.authNote;
+    }
+  }
   if (!p.superficieHa) p.superficieHa = round(sum(p.rodales, (r) => r.superficieHa), 2);
   save();
+  const adjCount = limits && limits.changed ? limits.featureNotes.size : 0;
   const bounds = boundsOfRodales(sel.map((f) => ({ r: { geometria: f.geometria } })));
   const label = p.nombre;
   const ha = sum(sel, (f) => num(f.superficieHa) || round(areaHa(f.geometria), 2));
@@ -6878,6 +6962,7 @@ function commitGeoImport() {
   go({ name: 'mapa', predioId: p.id });
   toast(sel.length + ' rodales importados' +
     (usedYears.size > 1 ? ' en ' + usedYears.size + ' anualidades' : usedYears.size ? ' · clave ' + Array.from(usedYears)[0] : '') +
+    (adjCount ? ' · ' + adjCount + ' ajustado' + (adjCount === 1 ? '' : 's') + ' al límite autorizado (ver observación)' : '') +
     (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''));
   if (download && bounds && navigator.onLine) {
     setTimeout(() => downloadTilesSheet({ areas: [{ bounds, ha, label }], label }), 650);
@@ -8267,7 +8352,7 @@ function onSubmit(e) {
       toast('Rodal actualizado');
     } else {
       p.rodales.push({
-        id: uid(), ...payload, geometria: null, validacion: null,
+        id: uid(), ...payload, observaciones: '', geometria: null, validacion: null,
         marqueos: [], activoMarqueo: null, marcas: [], fauna: []
       });
       toast('Rodal creado');

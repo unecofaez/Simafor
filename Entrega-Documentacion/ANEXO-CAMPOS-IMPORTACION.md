@@ -25,8 +25,8 @@ Si no hay superficie, la app la calcula del polígono.
 > selector (claves autorizadas del predio; para un predio nuevo, el año actual). Con un
 > predio vinculado, la vista previa muestra un bloque de **Control de la clave** por cada
 > año detectado: compara la suma del volumen autorizado de los rodales y del marcado contra
-> el autorizado del periodo, total y por grupo, avisa cuánto falta por asignar y bloquea la
-> importación si excede. Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
+> el autorizado del periodo, total y por grupo, avisa cuánto falta por asignar y, si la
+> importación excede, genera una observación y toma el límite autorizado para continuar. Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
 
 ---
 
@@ -219,7 +219,7 @@ apoyo; no sustituye una intersección catastral.
 | Campos no detectados | Nombres distintos o truncados | Usar un alias de este anexo |
 | Rodal “fuera” | Polígono fuera del oficio | Revisar el mapa; corregir o excluir |
 | Número duplicado | Dos polígonos con la misma clave | La app agrega sufijo; revisar en la vista previa |
-| La importación se bloquea por volumen | La suma de los rodales supera el autorizado de una clave (total o grupo) | Revisar la clave de anualidad y reducir, excluir o redistribuir los volúmenes; el bloqueo indica el disponible y el exceso por clave y grupo |
+| La importación excede el cupo | La suma de los rodales supera el autorizado de una clave (total o grupo) | Revisar la clave de anualidad; la app muestra una observación y al importar ajusta proporcionalmente al límite autorizado (por grupo y total) y guarda la observación en los rodales y la autorización. También se pueden excluir filas o corregir volúmenes en la vista previa |
 | Se importan menos filas de las esperadas | Filas sin volumen o con `ANUALIDAD = 0` excluidas por defecto | Revisar la vista previa o el archivo; si corresponde, marcar la casilla de la fila |
 | Rodales repartidos en muchas claves | El campo `ANUALIDAD` del archivo es distinto al esperado | Desactivar **Usar ANUALIDAD del archivo** y elegir la clave de respaldo en el selector |
 | El estado pesa demasiado en `localStorage` | Muchos rodales con geometrías | La app usa automáticamente IndexedDB (`Respaldo ampliado`) y lo indica en Ajustes |

@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v51` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.3` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v52` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.4` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -354,9 +354,13 @@ truncados a 10 caracteres se reconocen con alias cortos.
 8. Desmarca los rodales que no quieras importar (las filas sin volumen o con `ANUALIDAD = 0`
    ya vienen excluidas por defecto).
 9. Pulsa **Importar seleccionados**. Si la suma excede el volumen autorizado del periodo o
-   de un grupo con cupo en **cualquiera** de las claves, la app bloquea toda la importación
-   con el detalle del exceso, conserva la vista previa y ofrece **Volver a revisar** para
-   excluir filas o ajustar volúmenes.
+   de un grupo con cupo en **cualquiera** de las claves, la app muestra una **observación**
+   en la vista previa y, al confirmar, **toma el límite autorizado**: reparte
+   proporcionalmente el cupo disponible entre los rodales seleccionados de esa clave (por
+   grupo y luego por total), guarda los volúmenes ajustados, registra la observación en
+   cada rodal ajustado y en las notas de la autorización, y continúa con la importación.
+   También puedes volver a la vista previa para excluir filas o corregir volúmenes antes
+   de importar.
 
 > **Rendimiento:** la geometría se redondea a 6 decimales (~11 cm) para reducir el tamaño
 > del estado local y de la nube. El shapefile real de ejemplo (2 558 polígonos, 450 con
@@ -549,7 +553,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales fuera revisados o excluidos.
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
-- [ ] **Ajustes → Aplicación** muestra la versión `3.3` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.4` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -584,8 +588,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | La descarga directa del PDF falla | Sin sesión, sin internet o Edge Function no desplegada | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); o abre la liga y carga el PDF manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |
-| Excede el volumen autorizado al guardar/importar | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso. El formulario o la vista previa quedan abiertos para corregir |
-| La importación se bloquea y no deja guardar | Alguna de las claves del archivo excede su cupo | Pulsa **Volver a revisar**, excluye filas o ajusta volúmenes hasta que todas las claves queden dentro del cupo |
+| Excede el volumen autorizado al guardar un rodal | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso. El formulario queda abierto para corregir |
+| La importación excede el cupo | Alguna de las claves del archivo supera lo autorizado | La vista previa lo muestra como **Observación**; al importar se toma el límite autorizado, se ajustan proporcionalmente los volúmenes y se registra la observación en los rodales y en la autorización. Si prefieres, vuelve a la vista previa para excluir filas o corregir volúmenes |
 | No aparecen filas del shapefile | Filas sin volumen o con `ANUALIDAD = 0` (excluidas por defecto) | Revisa la casilla de excluir filas sin volumen o corrige el archivo de origen |
 | El estado no cabe en el dispositivo | `localStorage` supera su cuota (~5 MB) | La app usa **IndexedDB** automáticamente; confirma en **Ajustes → Aplicación** el modo `Respaldo ampliado (IndexedDB)` y exporta respaldo JSON |
 | No se ven todos los rodales en el mapa | Filtros de anualidad, estado o búsqueda del listado/mapa | Limpia los filtros en la barra superior del mapa o pulsa **Ver en mapa** desde el rodal del listado |

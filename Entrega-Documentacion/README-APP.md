@@ -203,18 +203,23 @@ del rodal y la importación KML/KMZ/SHP/GeoJSON muestran solo las claves del aut
   ese año, del **volumen marcado** y del **volumen autorizado del periodo**, **total y por
   grupo de especie** (Pino, Otras coníferas, Hojosas).
 - La regla es **máximo con aviso de faltante**: el control muestra cuánto falta por asignar
-  o marcar, y **bloquea** al guardar un rodal o importar si la suma excede el autorizado
-  del periodo (total o de un grupo con cupo). El volumen marcado por encima del autorizado
+  o marcar, y **bloquea** al guardar un rodal si la suma excede el autorizado
+  del periodo (total o de un grupo con cupo). Al **importar**, si la suma excede se genera
+  una **observación** y se **toma el límite autorizado**: los volúmenes de los rodales
+  seleccionados se ajustan proporcionalmente al cupo disponible (por grupo y luego por
+  total), se guarda la observación en `rodal.observaciones` y en las notas de la
+  autorización, y la importación continúa. El volumen marcado por encima del autorizado
   solo genera aviso, no bloquea la captura de marcas.
-- Si el oficio no trae volumen autorizado para un grupo, se avisa **Sin cupo** sin bloquear.
+- Si el oficio no trae volumen autorizado para un grupo, se avisa **Sin cupo** sin bloquear
+  ni aplicar tope en ese grupo.
 - El control se ve en la ficha del predio, en la vista de la autorización, en la vista
-  previa de importación —con un bloque por cada clave detectada en el archivo— y en el
+  previa de importación -con un bloque por cada clave detectada en el archivo- y en el
   informe de la anualidad.
 - Al importar un archivo con `ANUALIDAD`, la casilla **Usar ANUALIDAD del archivo** está
   activa por defecto; si se desactiva, todos los rodales se asignan a la clave de respaldo
-  elegida en el selector. Antes de confirmar se recalcula el cupo por clave y se bloquea
-  cualquier exceso, indicando grupo, disponible y exceso; al volver a la vista previa se
-  pueden excluir filas o corregir volúmenes.
+  elegida en el selector. Antes de confirmar se recalcula el cupo por clave: si hay exceso,
+  la vista previa lo muestra como **Observación** y al importar se toma el límite
+  autorizado; también se pueden excluir filas o corregir volúmenes en la vista previa.
 
 El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
 anualidades para probar la búsqueda, los filtros y el reporte consolidado.

@@ -18,8 +18,9 @@ python -m http.server 8123 --bind 127.0.0.1
 
 Abre <http://127.0.0.1:8123>. Primer acceso: usuario **`admin`** y contraseña **`marqueo1`**.
 
-Para publicar con HTTPS y configurar Supabase sigue
-[`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
+Para publicar con HTTPS y configurar el despliegue sigue
+[`MIGRACION-VERCEL.md`](MIGRACION-VERCEL.md) (Vercel + Supabase endurecido) o la guía
+anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 
 ---
 
@@ -71,7 +72,8 @@ Para publicar con HTTPS y configurar Supabase sigue
 | [`MEMORIA-GESTION.md`](MEMORIA-GESTION.md) | Memoria técnica y de gestión |
 | [`GUIA-DE-USO-Rodal.pptx`](GUIA-DE-USO-Rodal.pptx) | Guía de uso en PowerPoint |
 | [`INFORME-MRV-SEMARNAT.md`](INFORME-MRV-SEMARNAT.md) | Informe MRV |
-| [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md) | GitHub Pages y Supabase |
+| [`MIGRACION-VERCEL.md`](MIGRACION-VERCEL.md) | Publicación en Vercel y endurecimiento con Supabase |
+| [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md) | GitHub Pages y Supabase (guía anterior) |
 | [`ANEXO-CAMPOS-IMPORTACION.md`](ANEXO-CAMPOS-IMPORTACION.md) | Campos y alias KML/SHP |
 | [`Entrega-Documentacion/`](Entrega-Documentacion/) | Paquete fechado para entregar |
 
@@ -92,7 +94,7 @@ Para publicar con HTTPS y configurar Supabase sigue
 - Hasta cientos de rodales por anualidad y marqueos parciales.
 - **Listado y mapa vinculados**: filtros compartidos de anualidad, estado (con/sin marcas, cupo excedido) y búsqueda; el mapa muestra la barra de filtros, cuenta los rodales visibles y el botón **Ver en mapa** del listado encuadra y resalta el rodal seleccionado.
 - **Almacenamiento ampliado**: si `localStorage` agota su cuota (por ejemplo con cientos de rodales y geometrías), el estado se guarda en IndexedDB y se hidrata antes del primer render; en **Ajustes** se muestra el modo de almacenamiento.
-- **Clave de anualidad por año**: se deriva del campo PERIODO (año de inicio, editable) y hereda a cada rodal; el control compara la suma del volumen asignado a los rodales y del volumen marcado contra el autorizado del periodo, **total y por grupo de especie**, con aviso de faltante por asignar y bloqueo al exceder.
+- **Clave de anualidad por año**: se deriva del campo PERIODO (año de inicio, editable) y hereda a cada rodal; el control compara la suma del volumen asignado a los rodales y del volumen marcado contra el autorizado del periodo, **total y por grupo de especie**, con aviso de faltante por asignar, bloqueo al exceder al capturar un rodal y **ajuste automático al límite autorizado con observación** al importar.
 - GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
 - Informe MRV por rodal, por marqueo y por anualidad, con el control de la clave de anualidad.
 - Respaldo local y espacio de trabajo opcional en Supabase.
@@ -113,8 +115,10 @@ La versión documentada fue probada con KML y SHP, el shapefile real `pmf_rodal_
 importación forzada, edición de existencias, reportes por rodal y anualidad, ficha
 unificada de predio, importación de límite KML/SHP, límite visible en el mapa, lectura de
 la plantilla shapefile, coordenadas GPS geográficas/UTM, clave de anualidad derivada del
-periodo con control de volumen por grupo (total, faltante y bloqueo de exceso), importación
-del SHP real sobre un predio con autorización y cupo por clave, listado vinculado al mapa
+periodo con control de volumen por grupo (total, faltante, bloqueo de exceso al capturar y ajuste al límite con observación al importar), importación
+del SHP real sobre un predio con autorización y cupo por clave (los 450 rodales se importan
+en 10 claves y el exceso de 2026 se ajusta a 5 000 m³ con observación en cada rodal y en la
+autorización), listado vinculado al mapa
 (filtros compartidos, **Ver en mapa**), respaldo en IndexedDB con hidratación al recargar,
 sincronización simulada de la nube (ruta rápida, fallback, reintentos y cambios pendientes) y
 apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles,
