@@ -85,7 +85,7 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 - Acceso local por usuario antes de iniciar la app (primer acceso `admin` / `marqueo1`), con cierre de sesión en Ajustes.
 - Portada con listado de predios y alta mediante **Desde oficio SEMARNAT** o **Captura manual**.
 - **Ficha unificada de predio**: los datos leídos del QR, PDF o texto se prellenan en la misma ficha de la captura manual (datos generales, límite y oficio/autorización). Si se captura sin oficio, solo se guarda el predio.
-- **Límite del predio** propio (KML, KMZ, SHP, GeoJSON o vértices pegados), independiente del polígono del oficio; se edita después y se dibuja en el mapa con el botón **Ver límite en mapa**.
+- **Límite del predio** propio (KML, KMZ, SHP, GeoJSON o vértices pegados), independiente del polígono del oficio; se edita después y se dibuja en el mapa con el botón **Ver límite en mapa** (su popup es solo informativo, sin edición).
 - Carga de autorización por QR (con descarga directa del PDF oficial vía Edge Function), imagen, PDF o texto.
 - Poligonal autorizada: superficie, vértices, mapa y KML.
 - Importación KML/KMZ/SHP/GeoJSON con campos por especie, **shapefile real por `ANUALIDAD`** (varias claves, filas sin volumen/`ANUALIDAD = 0` excluidas, vista previa paginada, geometría redondeada a 6 decimales y conservación de `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP`) y **plantilla shapefile** descargable desde la hoja de importación (`forestal-pwa/plantillas/plantilla_rodales_shp.zip`).

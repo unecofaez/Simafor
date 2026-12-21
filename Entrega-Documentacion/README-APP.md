@@ -85,9 +85,10 @@ abren el mismo formulario `Nuevo predio / Editar predio`:
 El predio guarda su propio límite en `geometria` y `limiteFuente`. Si el predio no tiene
 límite importado ni pegado, y el oficio trae poligonal, el límite se toma del oficio
 (`limiteFuente = 'oficio'`). En la ficha del predio se muestra **Límite del predio** con
-su fuente y acciones **Ver límite en mapa**, **Editar límite** o **Agregar límite**, y en
-el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
-**Límite del predio** y acceso directo a editar.
+su fuente y acciones **Ver límite en mapa**, **Editar límite** o **Agregar límite**. En el
+mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda **Límite del
+predio**; su popup muestra solo nombre, superficie y fuente, sin botón de edición (la
+edición queda únicamente en la ficha/edición del predio).
 
 ### Importar rodales (KML, KMZ, SHP, GeoJSON)
 

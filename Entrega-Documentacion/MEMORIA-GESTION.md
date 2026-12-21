@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.19 · 20 de diciembre de 2026  
+**Versión del documento:** 1.20 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -548,7 +548,8 @@ Trazabilidad:
 ## 10. Mapas sin conexión
 
 El mapa dibuja el **límite del predio** como capa propia (trazo continuo azul, leyenda
-"Límite del predio", botón de edición en el popup) además de la poligonal del oficio y
+"Límite del predio"; su popup es solo informativo, sin botón de edición, para evitar
+ediciones accidentales al revisar rodales o el mapa) además de la poligonal del oficio y
 los rodales. El listado y el mapa comparten filtros de anualidad, estado y búsqueda: en el
 mapa los filtros se abren desde un botón compacto **Filtros** con contador de rodales
 visibles, que despliega un panel flotante con búsqueda, anualidad y estado; al pulsar
@@ -722,6 +723,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.20 | 20 dic 2026 | Popup del Límite del predio en el mapa convertido en solo informativo (nombre, superficie y fuente), sin botón Editar límite ni acción de edición en ningún modo del mapa; la edición del límite queda únicamente en la ficha/edición del predio; versión 3.7, caché `rodal-v55` |
 | 1.19 | 20 dic 2026 | Rodales sin volumen autorizado y/o sin anualidad asignada se muestran como **No programado para aprovechamiento**: solo referencia en listado, mapa (polígono gris discontinuo), popup, ficha e informe; se ocultan los controles de captura y creación/activación de marqueos y se bloquean altas forzadas, conservando visualización, mapa, resumen, fauna, exportaciones e informe; la importación conserva `anualidad = 0` en filas sin año y las identifica en la vista previa; versión 3.6, caché `rodal-v54` |
 | 1.18 | 20 dic 2026 | Filtros del mapa convertidos en botón compacto con contador de rodales y panel flotante desplegable (búsqueda, anualidad, estado, Limpiar y Listo); inicia cerrado para liberar la vista del mapa de trabajo, se cierra al tocar el mapa o con Escape y resalta los filtros activos; versión 3.5, caché `rodal-v53` |
 | 1.17 | 20 dic 2026 | Al importar rodales que exceden el volumen autorizado ya no se bloquea: se genera una observación, se toma el límite autorizado escalando proporcionalmente los volúmenes por grupo y total, y la importación continúa; la observación se guarda en `rodal.observaciones` y en las notas de la autorización; captura manual conserva el bloqueo; versión 3.4, caché `rodal-v52` |

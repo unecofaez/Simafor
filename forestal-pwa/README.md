@@ -85,9 +85,10 @@ abren el mismo formulario `Nuevo predio / Editar predio`:
 El predio guarda su propio límite en `geometria` y `limiteFuente`. Si el predio no tiene
 límite importado ni pegado, y el oficio trae poligonal, el límite se toma del oficio
 (`limiteFuente = 'oficio'`). En la ficha del predio se muestra **Límite del predio** con
-su fuente y acciones **Ver límite en mapa**, **Editar límite** o **Agregar límite**, y en
-el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
-**Límite del predio** y acceso directo a editar.
+su fuente y acciones **Ver límite en mapa**, **Editar límite** o **Agregar límite**. En el
+mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda **Límite del
+predio**; su popup muestra solo nombre, superficie y fuente, sin botón de edición (la
+edición queda únicamente en la ficha/edición del predio).
 
 ### Importar rodales (KML, KMZ, SHP, GeoJSON)
 
@@ -108,7 +109,9 @@ el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
   Hojosas y el remanente `VOL_TOTAL − VOL_PINO − VOL_ENC` → Otras coníferas. Con
   `ANUALIDAD` agrupa los polígonos por clave (varias anualidades en una sola importación),
   excluye por defecto las filas sin volumen o con `ANUALIDAD = 0` y permite revisar todas las
-  filas en una **vista previa paginada** (40 por página). La geometría se redondea a 6
+  filas en una **vista previa paginada** (40 por página). Las filas sin volumen o con
+  `ANUALIDAD` vacía/0 que se marquen manualmente se importan con `anualidad = 0` y quedan
+  como **No programado para aprovechamiento**. La geometría se redondea a 6
   decimales (~11 cm) para reducir el tamaño del estado sin perder precisión de rodal.
 - **GeoJSON**: `FeatureCollection`, `Feature`, `Polygon` o `MultiPolygon`.
 
@@ -154,13 +157,22 @@ El listado del predio y el mapa comparten los mismos filtros (`ui.rodalYear`,
 
 - En el listado: búsqueda por número/nombre y filtros de anualidad y estado (todos, con
   marcas, sin marcas, cupo excedido).
-- En el mapa: barra de filtros con anualidad, estado y búsqueda, y contador de rodales
-  visibles (`#map-filter-count`). Al cambiar un filtro se redibujan las capas y se encuadra
-  el área visible.
+- En el mapa: botón compacto **Filtros** con el contador de rodales visibles
+  (`#map-filter-count`), que inicia cerrado para dejar libre la vista del mapa y despliega un
+  panel flotante con anualidad, estado, búsqueda y detalle de rodales visibles, además de
+  **Limpiar** y **Listo**. Al cambiar un filtro se redibujan las capas y se encuadra el área
+  visible; el panel también se compacta al tocar el mapa o con `Escape`.
 - Cada rodal con geometría del listado muestra **Ver en mapa**: ajusta los filtros a su
   anualidad, abre el mapa del predio, encuadra y resalta el polígono y abre su ficha
   emergente.
 - Al elegir un rodal en el mapa se resalta su contorno con mayor grosor.
+- Los rodales **sin volumen autorizado y/o sin anualidad asignada** se muestran como
+  **No programado para aprovechamiento** en el listado (badge y grupo **Sin anualidad**, sin
+  barra de avance), el mapa (polígono gris discontinuo, tooltip y popup con la leyenda), la
+  ficha (aviso y resumen sin controles de captura) y el informe. Conservan visualización,
+  mapa, resumen, fauna, exportaciones e informe; no permiten capturar marqueo ni crear,
+  activar, editar o eliminar marqueos. Al editar el rodal para asignarle volumen autorizado
+  y anualidad, vuelve a estar programado y habilita el marqueo normal.
 
 ### GPS dentro del rodal
 
@@ -184,7 +196,7 @@ autorización). Cada marqueo guarda nombre, folio, fecha, estado (en captura / c
 propio conjunto de marcas; el volumen autorizado del rodal se comparte entre todos.
 
 - En **Rodal → Marqueo**, la barra superior permite elegir el marqueo activo o ver todo el rodal.
-- En **Rodal → Marqueos** se crean, editan, cierran, reactivan y eliminan marqueos parciales.
+- En **Rodal → Marqueos** se crean, editan, cierran, reactivan y eliminan marqueos parciales. En un rodal **No programado para aprovechamiento** estos controles no aparecen y los manejadores bloquean altas forzadas con el aviso correspondiente.
 - En **Rodal → Resumen** el informe y las exportaciones usan el marqueo activo; el botón
   “Informe de todo el rodal” genera el consolidado.
 - Cada **rodal tiene su propia clave de anualidad** (por defecto la del predio). El predio agrupa los
@@ -203,18 +215,23 @@ del rodal y la importación KML/KMZ/SHP/GeoJSON muestran solo las claves del aut
   ese año, del **volumen marcado** y del **volumen autorizado del periodo**, **total y por
   grupo de especie** (Pino, Otras coníferas, Hojosas).
 - La regla es **máximo con aviso de faltante**: el control muestra cuánto falta por asignar
-  o marcar, y **bloquea** al guardar un rodal o importar si la suma excede el autorizado
-  del periodo (total o de un grupo con cupo). El volumen marcado por encima del autorizado
+  o marcar, y **bloquea** al guardar un rodal si la suma excede el autorizado
+  del periodo (total o de un grupo con cupo). Al **importar**, si la suma excede se genera
+  una **observación** y se **toma el límite autorizado**: los volúmenes de los rodales
+  seleccionados se ajustan proporcionalmente al cupo disponible (por grupo y luego por
+  total), se guarda la observación en `rodal.observaciones` y en las notas de la
+  autorización, y la importación continúa. El volumen marcado por encima del autorizado
   solo genera aviso, no bloquea la captura de marcas.
-- Si el oficio no trae volumen autorizado para un grupo, se avisa **Sin cupo** sin bloquear.
+- Si el oficio no trae volumen autorizado para un grupo, se avisa **Sin cupo** sin bloquear
+  ni aplicar tope en ese grupo.
 - El control se ve en la ficha del predio, en la vista de la autorización, en la vista
-  previa de importación —con un bloque por cada clave detectada en el archivo— y en el
+  previa de importación -con un bloque por cada clave detectada en el archivo- y en el
   informe de la anualidad.
 - Al importar un archivo con `ANUALIDAD`, la casilla **Usar ANUALIDAD del archivo** está
   activa por defecto; si se desactiva, todos los rodales se asignan a la clave de respaldo
-  elegida en el selector. Antes de confirmar se recalcula el cupo por clave y se bloquea
-  cualquier exceso, indicando grupo, disponible y exceso; al volver a la vista previa se
-  pueden excluir filas o corregir volúmenes.
+  elegida en el selector. Antes de confirmar se recalcula el cupo por clave: si hay exceso,
+  la vista previa lo muestra como **Observación** y al importar se toma el límite
+  autorizado; también se pueden excluir filas o corregir volúmenes en la vista previa.
 
 El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
 anualidades para probar la búsqueda, los filtros y el reporte consolidado.

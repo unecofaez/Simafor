@@ -4767,7 +4767,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.6</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.7</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5739,7 +5739,6 @@ function renderPredioLimitLayer() {
     '<h3>' + esc(p.nombre) + '</h3>' +
     '<div class="pop-row"><span>Superficie</span><b>' + fmt(ha, 2) + ' ha</b></div>' +
     '<div class="pop-row"><span>Fuente</span><b>' + esc(src) + '</b></div>' +
-    (canManageData() ? '<button class="btn primary small block" style="margin-top:10px" data-action="edit-predio" data-id="' + p.id + '">' + ICON.edit + ' Editar límite</button>' : '') +
     '</div>',
     { maxWidth: 300, minWidth: 230 }
   );

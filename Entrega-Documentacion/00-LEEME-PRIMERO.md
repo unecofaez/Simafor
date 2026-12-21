@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.6 · formato de datos v5 · caché `rodal-v54`)  
+**Aplicación:** `forestal-pwa/` (versión 3.7 · formato de datos v5 · caché `rodal-v55`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,11 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.7:** el popup del **Límite del predio** en el mapa queda
+> solo informativo (nombre, superficie y fuente), sin el botón **Editar límite**, para evitar
+> ediciones accidentales al revisar rodales o el mapa. La edición del límite sigue disponible
+> únicamente desde la ficha/edición del predio.
+>
 > **Novedades de la versión 3.6:** los rodales **sin volumen autorizado y/o sin anualidad
 > asignada** se muestran como **No programado para aprovechamiento**: solo referencia en
 > listado, mapa (polígono gris discontinuo), popup, ficha e informe, sin controles de
@@ -115,7 +120,7 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Número de rodal:** `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID`.
 - **Volumen autorizado por especie:** `VOL_AUT_PINO`, `AUT_OCON`, `AUT_HOJ`, etc.
 - **Existencias reales por especie:** `EXIST_PINO`, `EXIST_OCON`, `EXIST_HOJ`, `VOL_REAL_PINO`, etc.
-- **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa.
+- **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa (su popup es solo informativo).
 - **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. `ANUALIDAD` es la clave que vincula cada rodal con los marqueos, el control de volumen y los filtros de rodales disponibles.
 - **Shapefile real:** `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se reconocen directamente.
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.
