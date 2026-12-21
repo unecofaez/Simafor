@@ -256,7 +256,7 @@ function migrateMarqueos(){
   db.predios.forEach(function(p){
     (p.rodales||[]).forEach(function(r){
       if(!Array.isArray(r.marqueos)) r.marqueos=[];
-      if(!r.anualidad) r.anualidad=p.anualidad;
+      if(r.anualidad == null || r.anualidad === '') r.anualidad=p.anualidad;
       var marks=r.marcas||[];
       if(!r.marqueos.length && marks.length){
         var first=marks[0];
@@ -584,6 +584,7 @@ function render(p, r, mq){
   var scopeName = mq ? mq.nombre : 'Todo el rodal';
   var authNum = auth ? authAnualidadNum(auth, r.anualidad || p.anualidad) : null;
   var authY = auth && authNum != null ? authAnualidadData(auth, authNum) : null;
+  var nonProg = !(s.aut > 0 && num(r.anualidad) > 0);
   var sinAuth = !auth;
 
   var fechas = dias.map(function(m){return new Date(m.ts).getTime();}).filter(function(t){return isFinite(t);});
@@ -641,7 +642,7 @@ function render(p, r, mq){
       '</dl>'+
       '<dl>'+
         dt('Superficie del rodal')+dd(fmt(s.sup,2)+' ha')+
-        dt('Anualidad del rodal')+dd(r.anualidad||p.anualidad||'—')+
+        dt('Anualidad del rodal')+dd(r.anualidad?r.anualidad:'Sin asignar')+
       '</dl>'+
       '<dl>'+
         dt('Periodo de marqueo')+dd(fdateRange(tMin,tMax))+
@@ -677,7 +678,7 @@ function render(p, r, mq){
       kv('Predio', p.nombre)+
       kv('Municipio', p.municipio||'—')+
       kv('Estado', p.estado||'—')+
-      kv('Anualidad', r.anualidad||p.anualidad||'—')+
+      kv('Anualidad', r.anualidad?r.anualidad:'Sin asignar')+
       kv('Rodal', r.numero)+
       kv('Marqueo parcial', scopeName)+
       kv('Folio del marqueo', mq&&mq.folio?mq.folio:'—')+
@@ -691,6 +692,7 @@ function render(p, r, mq){
       kv('Volumen autorizado SEMARNAT', authY?fmt(authY.total,3)+' m³ (clave '+authNum+')':'-')+
       kv('Vigencia de la autorización', auth&&auth.vigencia?auth.vigencia:'-')+
     '</div>'+
+    (nonProg ? '<div class="note"><b>No programado para aprovechamiento:</b> el rodal no tiene volumen autorizado' + (num(r.anualidad) > 0 ? '' : ' ni anualidad asignada') + '. Solo se visualiza como referencia y no permite capturar marqueo.</div>' : '')+
     (r.observaciones ? '<div class="note"><b>Observación del rodal:</b> '+esc(r.observaciones).replace(/\n/g,'<br>')+'</div>' : '')+
     '<h3 class="sec">B. DATOS DEL CONJUNTO MARCADO</h3>'+
     '<div class="kvrow">'+

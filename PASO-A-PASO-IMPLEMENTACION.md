@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v53` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.5` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v54` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.6` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -307,7 +307,9 @@ Antes de importar, confirma en la tarjeta del predio:
 > a Pino, `VOL_ENC` (encino/hojosa) a Hojosas y el remanente
 > `VOL_TOTAL − VOL_PINO − VOL_ENC` a Otras coníferas. Se agrupan los rodales por
 > `ANUALIDAD` (un archivo con varias anualidades se importa en una sola operación) y se
-> excluyen por defecto las filas sin volumen o con `ANUALIDAD = 0`.
+> excluyen por defecto las filas sin volumen o con `ANUALIDAD = 0`. Si esas filas se marcan
+> manualmente, se importan con `anualidad = 0` y quedan como **No programado para
+> aprovechamiento** (solo visualización, sin captura de marqueo).
 
 ### 7.2 Campos que reconoce
 
@@ -352,7 +354,8 @@ truncados a 10 caracteres se reconocen con alias cortos.
 7. Corrige cualquier valor. El control se recalcula y avisa cuánto falta por asignar en ese
    periodo.
 8. Desmarca los rodales que no quieras importar (las filas sin volumen o con `ANUALIDAD = 0`
-   ya vienen excluidas por defecto).
+   ya vienen excluidas por defecto; si marcas una, queda como **No programado para
+   aprovechamiento** y no permite capturar marqueo).
 9. Pulsa **Importar seleccionados**. Si la suma excede el volumen autorizado del periodo o
    de un grupo con cupo en **cualquiera** de las claves, la app muestra una **observación**
    en la vista previa y, al confirmar, **toma el límite autorizado**: reparte
@@ -379,7 +382,9 @@ truncados a 10 caracteres se reconocen con alias cortos.
    Pino/Hojosas y el remanente del total a Otras coníferas; `VOL_TOTAL` se completa con la
    suma si es menor y nunca se generan remanentes negativos.
 8. Con `ANUALIDAD` válida cada fila se incluye en su clave; se excluyen por defecto las
-   filas sin volumen o con año 0 y se admiten varias claves en una sola pasada.
+   filas sin volumen o con año 0 y se admiten varias claves en una sola pasada. Si se
+   incluyen filas sin volumen o sin año, conservan `anualidad = 0` y quedan como **No
+   programado para aprovechamiento** (solo visualización).
 9. `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conservan en el rodal (`clasSup`,
    `tratamiento`, `subclas`, `nsup`) y se guardan en Supabase cuando el esquema está
    actualizado.
@@ -425,6 +430,11 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
   el área visible; **Limpiar** restablece los filtros y **Listo** (o tocar el mapa / `Escape`)
   vuelve a compactar el panel.
 - El regreso desde el mapa conserva el predio; al volver al listado se recuerdan los filtros.
+- Los rodales **sin volumen autorizado y/o sin anualidad asignada** se muestran con la
+  leyenda **No programado para aprovechamiento** (listado, mapa, popup y ficha), sin barra de
+  avance ni controles de marqueo; siguen visibles para consulta y se pueden editar para
+  asignarles volumen y anualidad y habilitar el marqueo. En el mapa su polígono es gris
+  discontinuo.
 
 ---
 
@@ -554,9 +564,10 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales importados con número, superficie, autorizado, existencias y **clave de anualidad**.
 - [ ] La suma de volúmenes de los rodales de cada clave no excede el autorizado del periodo.
 - [ ] Rodales fuera revisados o excluidos.
+- [ ] Rodales sin volumen y/o sin anualidad verificados como **No programado para aprovechamiento** (solo visualización, sin marqueo).
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
-- [ ] **Ajustes → Aplicación** muestra la versión `3.5` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.6` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -593,7 +604,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |
 | Excede el volumen autorizado al guardar un rodal | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso. El formulario queda abierto para corregir |
 | La importación excede el cupo | Alguna de las claves del archivo supera lo autorizado | La vista previa lo muestra como **Observación**; al importar se toma el límite autorizado, se ajustan proporcionalmente los volúmenes y se registra la observación en los rodales y en la autorización. Si prefieres, vuelve a la vista previa para excluir filas o corregir volúmenes |
-| No aparecen filas del shapefile | Filas sin volumen o con `ANUALIDAD = 0` (excluidas por defecto) | Revisa la casilla de excluir filas sin volumen o corrige el archivo de origen |
+| No aparecen filas del shapefile | Filas sin volumen o con `ANUALIDAD = 0` (excluidas por defecto) | Revisa la casilla de excluir filas sin volumen, marca la fila en la vista previa (queda como **No programado para aprovechamiento**, solo visualización) o corrige el archivo de origen |
 | El estado no cabe en el dispositivo | `localStorage` supera su cuota (~5 MB) | La app usa **IndexedDB** automáticamente; confirma en **Ajustes → Aplicación** el modo `Respaldo ampliado (IndexedDB)` y exporta respaldo JSON |
 | No se ven todos los rodales en el mapa | Filtros de anualidad, estado o búsqueda del listado/mapa | Abre **Filtros** en el mapa y pulsa **Limpiar**, o pulsa **Ver en mapa** desde el rodal del listado |
 | La sincronización tarda o se reintenta | Red lenta o error transitorio | La app tiene tiempo de espera, reintentos con retroceso y cambios pendientes; espera o pulsa **Sincronizar ahora** |

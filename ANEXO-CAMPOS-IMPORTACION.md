@@ -26,7 +26,7 @@ Si no hay superficie, la app la calcula del polígono.
 > predio vinculado, la vista previa muestra un bloque de **Control de la clave** por cada
 > año detectado: compara la suma del volumen autorizado de los rodales y del marcado contra
 > el autorizado del periodo, total y por grupo, avisa cuánto falta por asignar y, si la
-> importación excede, genera una observación y toma el límite autorizado para continuar. Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
+> importación excede, genera una observación y toma el límite autorizado para continuar. Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto; si se incluyen manualmente, conservan `anualidad = 0` y quedan como **No programado para aprovechamiento** (solo visualización, sin captura de marqueo).
 
 ---
 
@@ -60,7 +60,9 @@ Reglas del shapefile real:
    varias anualidades (por ejemplo 2017–2026) se importa en una sola operación y la vista
    previa muestra un bloque de control por clave.
 3. Por defecto se seleccionan las filas con volumen autorizado y `ANUALIDAD` válida; las
-   filas sin volumen o con `ANUALIDAD = 0` quedan excluidas (pueden marcarse manualmente).
+   filas sin volumen o con `ANUALIDAD = 0` quedan excluidas (pueden marcarse manualmente;
+   al hacerlo se importan con `anualidad = 0` y quedan como **No programado para
+   aprovechamiento**, solo visualización y sin marqueo).
 4. La vista previa es paginada (40 filas por página) con número, superficie, anualidad,
    validación, metadatos de clasificación y volúmenes editables.
 5. La geometría se redondea a 6 decimales (~11 cm) para reducir el tamaño del estado local
@@ -220,7 +222,7 @@ apoyo; no sustituye una intersección catastral.
 | Rodal “fuera” | Polígono fuera del oficio | Revisar el mapa; corregir o excluir |
 | Número duplicado | Dos polígonos con la misma clave | La app agrega sufijo; revisar en la vista previa |
 | La importación excede el cupo | La suma de los rodales supera el autorizado de una clave (total o grupo) | Revisar la clave de anualidad; la app muestra una observación y al importar ajusta proporcionalmente al límite autorizado (por grupo y total) y guarda la observación en los rodales y la autorización. También se pueden excluir filas o corregir volúmenes en la vista previa |
-| Se importan menos filas de las esperadas | Filas sin volumen o con `ANUALIDAD = 0` excluidas por defecto | Revisar la vista previa o el archivo; si corresponde, marcar la casilla de la fila |
+| Se importan menos filas de las esperadas | Filas sin volumen o con `ANUALIDAD = 0` excluidas por defecto | Revisar la vista previa o el archivo; si corresponde, marcar la casilla de la fila (se importa con anualidad 0 como **No programado para aprovechamiento**, solo visualización) |
 | Rodales repartidos en muchas claves | El campo `ANUALIDAD` del archivo es distinto al esperado | Desactivar **Usar ANUALIDAD del archivo** y elegir la clave de respaldo en el selector |
 | El estado pesa demasiado en `localStorage` | Muchos rodales con geometrías | La app usa automáticamente IndexedDB (`Respaldo ampliado`) y lo indica en Ajustes |
 | SHP sin atributos | Falta el `.dbf` | Incluir `.shp`, `.shx` y `.dbf` |

@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.5 · formato de datos v5 · caché `rodal-v53`)  
+**Aplicación:** `forestal-pwa/` (versión 3.6 · formato de datos v5 · caché `rodal-v54`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,14 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.6:** los rodales **sin volumen autorizado y/o sin anualidad
+> asignada** se muestran como **No programado para aprovechamiento**: solo referencia en
+> listado, mapa (polígono gris discontinuo), popup, ficha e informe, sin controles de
+> captura ni de creación/activación de marqueos. Conservan visualización, mapa, resumen,
+> fauna, exportaciones e informe, y se pueden editar para asignarles volumen y anualidad y
+> habilitar el marqueo. La importación conserva `anualidad = 0` en filas sin año y las
+> identifica en la vista previa.
+>
 > **Novedades de la versión 3.5:** los filtros del mapa ahora son un botón compacto
 > **Filtros** con el contador de rodales visibles; al pulsarlo se despliega un panel
 > flotante con búsqueda, anualidad, estado y **Limpiar**. El panel inicia cerrado para
@@ -113,6 +121,7 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.
 - **Rodales fuera:** se desactivan por defecto; requieren confirmación explícita.
 - **Clave de anualidad:** año de inicio del PERIODO del oficio (ej. `01/07/2026–30/06/2027` → `2026`), editable; agrupa los rodales y controla que la suma de volúmenes no exceda el autorizado del periodo, total y por grupo, con aviso de faltante y bloqueo de exceso.
+- **Rodal no programado:** sin volumen autorizado y/o sin anualidad asignada se marca **No programado para aprovechamiento** (solo referencia, sin captura de marqueo).
 - **Listado ↔ mapa:** filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** encuadra y resalta el rodal; en el mapa los filtros se abren desde un botón compacto **Filtros** con panel desplegable.
 - **Almacenamiento:** si `localStorage` se llena, el estado se respalda en **IndexedDB** y se hidrata antes del primer render; el modo se muestra en **Ajustes → Aplicación**.
 - **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).

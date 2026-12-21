@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.18 · 20 de diciembre de 2026  
+**Versión del documento:** 1.19 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -224,7 +224,9 @@ La importación también reconoce el **shapefile real de programas de manejo**
   `VOL_TOTAL − VOL_PINO − VOL_ENC` a Otras coníferas.
 - Cada polígono con `ANUALIDAD` válida se agrupa en su clave; un archivo con varias
   anualidades (por ejemplo 2017–2026) se importa en una sola operación.
-- Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
+- Las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto; si se incluyen
+  manualmente se importan con `anualidad = 0` y quedan como **No programado para
+  aprovechamiento** (solo visualización, sin marqueo).
 - La vista previa es **paginada** (40 filas por página), editable y muestra número,
   superficie, anualidad, validación, clasificación y volúmenes; la geometría se redondea a
   6 decimales (~11 cm) para reducir el tamaño del estado local y de la nube.
@@ -276,6 +278,23 @@ resultado se muestra como una etiqueta en la lista de rodales y en el formulario
 > **Nota técnica:** es una prueba de punto en polígono sobre vértices y centroide, adecuada
 > para detectar rodales claramente fuera del oficio. No sustituye una intersección
 > topológica ni un levantamiento catastral. Los casos limítrofes deben revisarse en el mapa.
+
+### 5.5 Rodal no programado para aprovechamiento
+
+Un rodal se considera **No programado para aprovechamiento** cuando no tiene volumen
+autorizado (`suma de autorizado = 0`) **y/o** no tiene anualidad asignada (`anualidad = 0`).
+
+- Se conserva visible en el listado, el mapa, el popup y la ficha con la leyenda exacta
+  **No programado para aprovechamiento**; en el mapa se dibuja con polígono gris discontinuo.
+- El listado lo agrupa bajo **Sin anualidad**, sin barra de avance; conserva ficha, mapa,
+  resumen, fauna, exportaciones e informe (el informe muestra la leyenda).
+- No permite capturar marqueo ni crear, activar, editar, cerrar o eliminar marqueos; los
+  manejadores de eventos también bloquean altas forzadas con el aviso correspondiente.
+- El rodal se puede editar después para asignarle volumen autorizado y anualidad; al cumplir
+  ambas condiciones vuelve a estar programado y habilita el marqueo normal.
+- En la importación, las filas sin volumen o con `ANUALIDAD = 0` siguen excluidas por
+  defecto; si se marcan manualmente se importan con `anualidad = 0` y la vista previa las
+  identifica como **No programado para aprovechamiento**.
 
 ---
 
@@ -439,7 +458,9 @@ Reglas de decisión:
    Pino/Hojosas y el remanente del total a Otras coníferas; `VOL_TOTAL` se completa con la
    suma si es menor y nunca se generan remanentes negativos.
 8. Con `ANUALIDAD` válida cada fila se incluye en su clave y se excluyen por defecto las
-   filas sin volumen o con año 0; la importación admite varias claves en una sola pasada.
+   filas sin volumen o con año 0; si se incluyen manualmente conservan `anualidad = 0` y
+   quedan como **No programado para aprovechamiento** (solo visualización). La importación
+   admite varias claves en una sola pasada.
 9. La geometría se redondea a 6 decimales y la vista previa pagina de 40 en 40 filas.
 
 ---
@@ -701,6 +722,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.19 | 20 dic 2026 | Rodales sin volumen autorizado y/o sin anualidad asignada se muestran como **No programado para aprovechamiento**: solo referencia en listado, mapa (polígono gris discontinuo), popup, ficha e informe; se ocultan los controles de captura y creación/activación de marqueos y se bloquean altas forzadas, conservando visualización, mapa, resumen, fauna, exportaciones e informe; la importación conserva `anualidad = 0` en filas sin año y las identifica en la vista previa; versión 3.6, caché `rodal-v54` |
 | 1.18 | 20 dic 2026 | Filtros del mapa convertidos en botón compacto con contador de rodales y panel flotante desplegable (búsqueda, anualidad, estado, Limpiar y Listo); inicia cerrado para liberar la vista del mapa de trabajo, se cierra al tocar el mapa o con Escape y resalta los filtros activos; versión 3.5, caché `rodal-v53` |
 | 1.17 | 20 dic 2026 | Al importar rodales que exceden el volumen autorizado ya no se bloquea: se genera una observación, se toma el límite autorizado escalando proporcionalmente los volúmenes por grupo y total, y la importación continúa; la observación se guarda en `rodal.observaciones` y en las notas de la autorización; captura manual conserva el bloqueo; versión 3.4, caché `rodal-v52` |
 | 1.16 | 20 dic 2026 | Tolerancia de volumen de 0.5 m³ en el control de la clave, captura de rodal, importación e informe: una diferencia que se muestra como 0 m³ (redondeo a m³ enteros) ya no bloquea como exceso ni se reporta como faltante; sólo se bloquea un exceso de 1 m³ o más; versión 3.3, caché `rodal-v51` |

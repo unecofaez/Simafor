@@ -54,7 +54,7 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
    - volumen autorizado por especie;
    - existencias reales por especie;
    - **clave de anualidad** (año de inicio del periodo del oficio, por ejemplo 2026 para 01/07/2026–30/06/2027), que agrupa los rodales de ese año y controla que su suma no exceda el volumen autorizado del periodo.
-   El shapefile real de programas de manejo (`RODAL`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS`, `NSUP`) se agrupa por `ANUALIDAD` —varias claves en una sola importación— y se revisa en una vista previa paginada; las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto.
+   El shapefile real de programas de manejo (`RODAL`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS`, `NSUP`) se agrupa por `ANUALIDAD` —varias claves en una sola importación— y se revisa en una vista previa paginada; las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto y, si se incluyen manualmente, quedan como **No programado para aprovechamiento** (anualidad 0, solo visualización).
 5. Validar cada rodal contra la poligonal del oficio.
 6. Ver el listado de rodales vinculado al mapa: los filtros de anualidad, estado y búsqueda son compartidos y el botón **Ver en mapa** abre, encuadra y resalta el rodal elegido.
 7. Descargar mapas sin conexión.
@@ -89,6 +89,7 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 - Carga de autorización por QR (con descarga directa del PDF oficial vía Edge Function), imagen, PDF o texto.
 - Poligonal autorizada: superficie, vértices, mapa y KML.
 - Importación KML/KMZ/SHP/GeoJSON con campos por especie, **shapefile real por `ANUALIDAD`** (varias claves, filas sin volumen/`ANUALIDAD = 0` excluidas, vista previa paginada, geometría redondeada a 6 decimales y conservación de `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP`) y **plantilla shapefile** descargable desde la hoja de importación (`forestal-pwa/plantillas/plantilla_rodales_shp.zip`).
+- **Rodal no programado para aprovechamiento**: cuando un rodal no tiene volumen autorizado y/o no tiene anualidad asignada, se muestra en listado, mapa, ficha y popup con la leyenda **No programado para aprovechamiento**, polígono gris discontinuo y sin controles de captura ni de creación/activación de marqueos; conserva visualización, mapa, resumen, fauna, exportaciones e informe, y se puede editar después para asignarle volumen y anualidad y habilitar el marqueo.
 - Validación `dentro` / `parcial` / `fuera` contra la poligonal.
 - Rodales fuera desactivados por defecto y confirmación explícita.
 - Hasta cientos de rodales por anualidad y marqueos parciales.

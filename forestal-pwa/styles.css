@@ -1708,6 +1708,51 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .tag.warn { color: #8a651d; background: #fbf1da; border: 1px solid #ecd49b; }
 .tag.bad { color: #a03528; background: #fbe7e3; border: 1px solid #edbdb4; }
 .tag.muted { color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); }
+.tag.noprog {
+  text-transform: none;
+  letter-spacing: .01em;
+  font-size: .7rem;
+  white-space: normal;
+  line-height: 1.25;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  margin-top: 5px;
+}
+
+/* Rodal no programado para aprovechamiento */
+.plot-wrap.no-prog { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.plot-item.no-prog .plot-badge { background: var(--surface-2); color: var(--muted); }
+.plot-item.no-prog .plot-name { color: var(--muted); }
+.noprog-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 12px;
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.noprog-note .noprog-ico { flex: none; display: flex; color: var(--muted); }
+.noprog-note .noprog-ico svg { width: 22px; height: 22px; }
+.noprog-note b { display: block; font-size: .86rem; }
+.noprog-note p { margin: 2px 0 0; font-size: .76rem; color: var(--muted); line-height: 1.35; }
+.noprog-summary { margin-bottom: 12px; }
+.pop-noprog {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 9px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.pop-noprog span { flex: none; display: flex; }
+.pop-noprog svg { width: 16px; height: 16px; }
+.pop-noprog b { font-size: .74rem; line-height: 1.3; }
+.pop-noprog-help { margin: 6px 0 0; font-size: .7rem; color: var(--muted); line-height: 1.3; }
 
 /* Tarjetas de marqueo parcial */
 .mq-list { display: flex; flex-direction: column; gap: 10px; }

@@ -66,6 +66,7 @@ const ICON = {
   compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.2 8.8-1.8 4.6-4.6 1.8 1.8-4.6 4.6-1.8Z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.5 4.5"/></svg>',
   filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.6v.1"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M8 8h2v2H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2zM12 11h.01M11 12h.01"/></svg>',
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5M9 13h6M9 16.5h6"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.2 19.5a5.8 5.8 0 0 1 11.6 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6"/><path d="M17.2 14.4a5.8 5.8 0 0 1 3.6 5.1"/></svg>'
@@ -511,7 +512,7 @@ function normalize(d) {
         id: r.id || uid(),
         numero: String(r.numero || '1'),
         nombre: String(r.nombre || ''),
-        anualidad: num(r.anualidad) || predio.anualidad,
+        anualidad: (r.anualidad != null && String(r.anualidad).trim() !== '') ? num(r.anualidad) : predio.anualidad,
         superficieHa: sup,
         intensidad: num(r.intensidad),
         clasSup: String(r.clasSup || ''),
@@ -3480,6 +3481,21 @@ function seed() {
 function marqueoById(r, id) {
   return (r && r.marqueos || []).find((m) => m.id === id) || null;
 }
+/* Un rodal solo es programable para aprovechamiento si tiene volumen
+   autorizado y una anualidad asignada. Si falta cualquiera de los dos se
+   visualiza como referencia, pero no permite capturar marqueo. */
+function rodalProgramado(r) {
+  if (!r) return false;
+  const aut = sum(db.config.grupos.map((g) => num((r.autorizado || {})[g.id])), (x) => x);
+  return aut > 0 && num(r.anualidad) > 0;
+}
+function noProgramadoMSG(r) {
+  const sinVol = !(sum(db.config.grupos.map((g) => num((r && r.autorizado || {})[g.id])), (x) => x) > 0);
+  const sinAnio = !(num(r && r.anualidad) > 0);
+  return 'No programado para aprovechamiento: el rodal no tiene ' +
+    (sinVol && sinAnio ? 'volumen autorizado ni anualidad asignada' : sinVol ? 'volumen autorizado' : 'anualidad asignada') +
+    '; solo se visualiza y no permite capturar marqueo.';
+}
 function marksFor(r, marqueoId) {
   const marks = (r && r.marcas) || [];
   return marqueoId ? marks.filter((m) => m.marqueoId === marqueoId) : marks;
@@ -3974,19 +3990,25 @@ function rodalRowsHTML(p) {
     if (String(r.anualidad) !== String(lastYear)) {
       lastYear = r.anualidad;
       if (out) out += '</div>';
-      out += '<div class="rodal-year-head"><h3>' + esc(lastYear) + '</h3><span>' +
+      out += '<div class="rodal-year-head"><h3>' + (num(lastYear) > 0 ? esc(lastYear) : 'Sin anualidad') + '</h3><span>' +
         fmt(list.filter((x) => String(x.anualidad) === String(lastYear)).length) + ' rodales</span></div><div class="card flush">';
     }
     const s = stats(r);
+    const prog = rodalProgramado(r);
     const mqCount = (r.marqueos || []).length;
-    out += '<div class="plot-wrap">' +
-      '<button class="plot-item compact" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+    const yearTag = num(r.anualidad) && String(r.anualidad) !== String(p.anualidad)
+      ? ' <small class="year-tag">' + esc(r.anualidad) + '</small>' : '';
+    out += '<div class="plot-wrap' + (prog ? '' : ' no-prog') + '">' +
+      '<button class="plot-item compact' + (prog ? '' : ' no-prog') + '" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
         '<span class="plot-badge">' + esc(r.numero) + '</span>' +
         '<span class="plot-body">' +
-          '<span class="plot-name">Rodal ' + esc(r.numero) + (String(r.anualidad) !== String(p.anualidad) ? ' <small class="year-tag">' + esc(r.anualidad) + '</small>' : '') + '</span>' +
-          '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ aut. · ' + fmt(s.exist, 0) + ' m³ exist. · ' + fmt(r.intensidad, 0) + '% · ' + (mqCount ? mqCount + ' marqueo' + (mqCount === 1 ? '' : 's') : 'sin marqueos') + '</span>' +
-          progressBar(s.pct, s.sobrepasado ? 'over' : '') +
-          '<span class="plot-meta" style="margin-top:5px">' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%) · ' + fmt(s.n) + ' árboles</span>' +
+          '<span class="plot-name">Rodal ' + esc(r.numero) + yearTag + '</span>' +
+          (prog
+            ? '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ aut. · ' + fmt(s.exist, 0) + ' m³ exist. · ' + fmt(r.intensidad, 0) + '% · ' + (mqCount ? mqCount + ' marqueo' + (mqCount === 1 ? '' : 's') : 'sin marqueos') + '</span>' +
+              progressBar(s.pct, s.sobrepasado ? 'over' : '') +
+              '<span class="plot-meta" style="margin-top:5px">' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%) · ' + fmt(s.n) + ' árboles</span>'
+            : '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + (num(r.anualidad) > 0 ? 'Clave ' + esc(r.anualidad) : 'Sin anualidad') + ' · ' + fmt(s.exist, 0) + ' m³ exist.</span>' +
+              '<span class="tag muted noprog">No programado para aprovechamiento</span>') +
           (r.validacion && r.validacion.estado !== 'dentro' ? '<span class="plot-meta">' + validacionBadge(r.validacion, true) + '</span>' : '') +
         '</span>' +
         '<span class="chev">' + ICON.chev + '</span>' +
@@ -4239,6 +4261,7 @@ function viewAutorizacion(a) {
 function viewRodal(p, r) {
   const scope = ui.verTodos ? null : (r.activoMarqueo || null);
   const s = stats(r, scope);
+  const noprog = !rodalProgramado(r);
   const tabs = [
     ['marqueo', 'Marqueo'],
     ['resumen', 'Resumen'],
@@ -4255,12 +4278,23 @@ function viewRodal(p, r) {
   else body = tabFauna(p, r, s);
 
   return '<div class="segmented four" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) +
+    (noprog ? noprogBanner(r) : '') +
     (r.observaciones ? '<div class="auth-note" style="margin-bottom:10px"><b>Observación:</b> ' + esc(r.observaciones).replace(/\n/g, '<br>') + '</div>' : '') +
     body;
 }
 
+/* Aviso visible en la ficha y en la lista para rodales que no se pueden marcar. */
+function noprogBanner(r) {
+  return '<div class="auth-note noprog-note" id="rodal-no-programado" role="status">' +
+    '<span class="noprog-ico" aria-hidden="true">' + ICON.info + '</span>' +
+    '<div><b>No programado para aprovechamiento</b>' +
+      '<p>' + esc(noProgramadoMSG(r).replace('No programado para aprovechamiento: ', '')) + '</p></div>' +
+    '</div>';
+}
+
 /* Barra de contexto del marqueo parcial activo. */
 function marqueoBar(p, r) {
+  if (!rodalProgramado(r)) return '';
   const mqs = r.marqueos || [];
   const active = marqueoById(r, r.activoMarqueo);
   const all = stats(r);
@@ -4293,6 +4327,24 @@ function marqueoBar(p, r) {
 function tabMarqueo(p, r, s) {
   const cfg = db.config;
   const grupo = cfg.grupos.find((g) => g.id === ui.grupo) || cfg.grupos[0];
+  const gha = r.geometria ? round(areaHa(r.geometria), 2) : 0;
+  const geoHTML =
+    '<div class="geo-strip">' +
+      '<span class="geo-ico">' + ICON.map + '</span>' +
+      '<span class="geo-info"><b>' + (r.geometria ? 'Rodal georreferenciado' : 'Sin geometría') + '</b>' +
+        '<span>' + (r.geometria ? fmt(gha, 1) + ' ha · GPS y satélite disponibles' : 'Ubica el polígono para usar GPS y mapa satelital') + '</span>' +
+      '</span>' +
+      '<button class="btn small" data-action="map-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.map + (r.geometria ? ' Mapa' : ' Ubicar') + '</button>' +
+    '</div>';
+
+  if (!rodalProgramado(r)) {
+    return '<section class="card noprog-summary">' +
+        '<div class="kv"><span>Volumen autorizado</span><strong>0 m³</strong></div>' +
+        '<div class="kv"><span>Anualidad</span><strong>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</strong></div>' +
+        '<div class="kv"><span>Existencias reales</span><strong>' + fmt(s.exist, 0) + ' m³</strong></div>' +
+        '<p class="micro-help" style="text-align:left;margin:8px 0 0">Solo visualización. Para habilitar el marqueo, edita el rodal y asigna volumen autorizado y anualidad.</p>' +
+      '</section>' + geoHTML;
+  }
 
   const chips = cfg.grupos.map((g) => {
     const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0 };
@@ -4314,15 +4366,6 @@ function tabMarqueo(p, r, s) {
   }).join('');
 
   const pctTxt = s.aut > 0 ? fmt(s.pct * 100, 1) + '%' : '—';
-  const gha = r.geometria ? round(areaHa(r.geometria), 2) : 0;
-  const geoHTML =
-    '<div class="geo-strip">' +
-      '<span class="geo-ico">' + ICON.map + '</span>' +
-      '<span class="geo-info"><b>' + (r.geometria ? 'Rodal georreferenciado' : 'Sin geometría') + '</b>' +
-        '<span>' + (r.geometria ? fmt(gha, 1) + ' ha · GPS y satélite disponibles' : 'Ubica el polígono para usar GPS y mapa satelital') + '</span>' +
-      '</span>' +
-      '<button class="btn small" data-action="map-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.map + (r.geometria ? ' Mapa' : ' Ubicar') + '</button>' +
-    '</div>';
 
   return '' +
     '<section class="mark-panel' + (s.sobrepasado ? ' over' : '') + '">' +
@@ -4469,6 +4512,7 @@ function tabMarqueos(p, r) {
   const mqs = (r.marqueos || []).slice().sort((a, b) => new Date(b.fecha || b.creado) - new Date(a.fecha || a.creado));
   const total = stats(r);
   const activo = marqueoById(r, r.activoMarqueo);
+  const prog = rodalProgramado(r);
 
   const resumen =
     '<div class="metric-grid three">' +
@@ -4496,13 +4540,17 @@ function tabMarqueos(p, r) {
       progressBar(st.pct, st.sobrepasado ? 'over' : '') +
       (mq.nota ? '<p class="mq-note">' + esc(mq.nota) + '</p>' : '') +
       '<div class="mq-card-actions">' +
-        (isActive
-          ? '<span class="tag tag-active">Activo</span>'
-          : '<button class="btn small" data-action="activate-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">Usar para captura</button>') +
+        (prog
+          ? (isActive
+            ? '<span class="tag tag-active">Activo</span>'
+            : '<button class="btn small" data-action="activate-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">Usar para captura</button>')
+          : '<span class="tag muted">No programado</span>') +
         '<button class="btn small primary" data-action="open-informe" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">' + ICON.book + ' Informe</button>' +
-        '<button class="btn small" data-action="edit-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">Editar</button>' +
-        '<button class="btn small" data-action="toggle-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">' + (mq.estado === 'cerrado' ? 'Reabrir' : 'Cerrar') + '</button>' +
-        '<button class="icon-btn ghost sm" data-action="del-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '" aria-label="Eliminar marqueo">' + ICON.trash + '</button>' +
+        (prog
+          ? '<button class="btn small" data-action="edit-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">Editar</button>' +
+            '<button class="btn small" data-action="toggle-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '">' + (mq.estado === 'cerrado' ? 'Reabrir' : 'Cerrar') + '</button>' +
+            '<button class="icon-btn ghost sm" data-action="del-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + mq.id + '" aria-label="Eliminar marqueo">' + ICON.trash + '</button>'
+          : '') +
       '</div>' +
     '</div>';
   }).join('');
@@ -4511,12 +4559,16 @@ function tabMarqueos(p, r) {
     '<div class="section-head" style="margin-top:20px"><h2>Marqueos parciales</h2><span class="hint">' + (activo ? 'activo: ' + esc(activo.nombre) : 'sin marqueo activo') + '</span></div>' +
     (mqs.length
       ? '<div class="mq-list">' + cards + '</div>'
-      : '<div class="empty"><h3>Sin marqueos parciales</h3><p>Crea un marqueo para separar campañas, brigadas o fechas dentro del mismo rodal.</p><button class="btn primary" data-action="add-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.plus + ' Crear marqueo</button></div>') +
+      : '<div class="empty"><h3>' + (prog ? 'Sin marqueos parciales' : 'No programado para aprovechamiento') + '</h3><p>' +
+        (prog ? 'Crea un marqueo para separar campañas, brigadas o fechas dentro del mismo rodal.' : 'Este rodal solo se visualiza; no permite crear marqueos.') + '</p>' +
+        (prog ? '<button class="btn primary" data-action="add-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.plus + ' Crear marqueo</button>' : '') + '</div>') +
     '<div class="row-actions" style="margin-top:12px">' +
-      '<button class="btn" data-action="add-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo marqueo parcial</button>' +
+      (prog ? '<button class="btn" data-action="add-marqueo" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo marqueo parcial</button>' : '') +
       '<button class="btn" data-action="open-informe" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="">' + ICON.book + ' Informe de todo el rodal</button>' +
     '</div>' +
-    '<p class="micro-help">Cada marqueo parcial tiene su propio nombre, folio, fechas y reporte. El volumen autorizado del rodal se comparte entre todos los marqueos.</p>';
+    '<p class="micro-help">' + (prog
+      ? 'Cada marqueo parcial tiene su propio nombre, folio, fechas y reporte. El volumen autorizado del rodal se comparte entre todos los marqueos.'
+      : 'No programado para aprovechamiento: solo visualización, sin captura de marqueo.') + '</p>';
 }
 
 /* ---------------- fauna ---------------- */
@@ -4715,7 +4767,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.5</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.6</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5483,6 +5535,16 @@ function setBaseLayer(id, initial) {
 }
 
 function styleFor(r, active) {
+  if (!rodalProgramado(r)) {
+    return {
+      color: '#8b9490',
+      weight: active ? 4 : 2,
+      opacity: 0.95,
+      dashArray: '6 5',
+      fillColor: '#8b9490',
+      fillOpacity: active ? 0.18 : 0.08
+    };
+  }
   const s = stats(r);
   const color = s.aut > 0 && s.vol > s.aut ? '#b3261e' : s.pct >= 0.8 ? '#c98a2e' : s.vol > 0 ? '#2f7d4f' : '#4f7d66';
   return {
@@ -5496,6 +5558,19 @@ function styleFor(r, active) {
 
 function popupHTML(p, r) {
   const s = stats(r);
+  if (!rodalProgramado(r)) {
+    return '<div class="map-pop">' +
+      '<div class="pop-kicker">' + esc(p.nombre) + '</div>' +
+      '<h3>Rodal ' + esc(r.numero) + '</h3>' +
+      '<div class="pop-noprog"><span aria-hidden="true">' + ICON.info + '</span><b>No programado para aprovechamiento</b></div>' +
+      '<div class="pop-row"><span>Superficie</span><b>' + fmt(r.superficieHa, 2) + ' ha</b></div>' +
+      '<div class="pop-row"><span>Anualidad</span><b>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</b></div>' +
+      '<div class="pop-row"><span>Volumen autorizado</span><b>0 m³</b></div>' +
+      (s.exist ? '<div class="pop-row"><span>Existencias reales</span><b>' + fmt(s.exist, 0) + ' m³</b></div>' : '') +
+      '<p class="pop-noprog-help">Solo visualización: no permite capturar marqueo.</p>' +
+      '<button class="btn small block" style="margin-top:10px" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">Ver rodal</button>' +
+      '</div>';
+  }
   const grupos = db.config.grupos.map((g) => {
     const st = s.byGrupo[g.id] || { vol: 0, aut: 0, n: 0 };
     if (!st.aut && !st.n) return '';
@@ -5532,7 +5607,7 @@ function renderRodalLayers() {
       style: () => styleFor(r, r.id === route.rodalId),
       bubblingMouseEvents: false
     });
-    layer.bindTooltip('Rodal ' + esc(r.numero), { sticky: true, direction: 'top', className: 'rodal-tip' });
+    layer.bindTooltip('Rodal ' + esc(r.numero) + (rodalProgramado(r) ? '' : ' · No programado para aprovechamiento'), { sticky: true, direction: 'top', className: 'rodal-tip' });
     layer.bindPopup(popupHTML(p, r), { maxWidth: 310, minWidth: 230, className: 'rodal-pop', autoPan: true });
     layer.on('click', () => highlightRodal(r.id));
     layer.addTo(mapState.map);
@@ -6505,7 +6580,12 @@ function geoImportSheet(predioId) {
 const GEO_PAGE_SIZE = 40;
 
 function geoFeatureYear(f) {
-  if (geoDraft && geoDraft.useFileYear && f && num(f.anualidad) > 0) return num(f.anualidad);
+  if (geoDraft && geoDraft.useFileYear && f) {
+    if (num(f.anualidad) > 0) return num(f.anualidad);
+    /* ANUALIDAD vacía o 0: el rodal se importa sin clave y queda como
+       “No programado para aprovechamiento” (solo visualización). */
+    if (f.hasYearField) return 0;
+  }
   return num(geoDraft && geoDraft.year) || new Date().getFullYear();
 }
 
@@ -6542,6 +6622,7 @@ function renderGeoPreview() {
   const rows = pageRows.map((f, j) => {
     const i = start + j;
     const fy = geoFeatureYear(f);
+    const fNoProg = !(num(f.autTotal) > 0) || !(num(fy) > 0);
     const extra = [f.clasSup, f.tratamiento, f.subclas ? 'Subclase ' + f.subclas : ''].filter(Boolean).join(' · ');
     return '<div class="import-row" data-idx="' + i + '">' +
       '<div class="import-head">' +
@@ -6549,7 +6630,8 @@ function renderGeoPreview() {
         '<label class="import-num"><span>N.º rodal</span>' +
           '<input class="import-name" data-field="numero" value="' + esc(f.numero || '') + '" aria-label="Número de rodal"></label>' +
         '<span class="import-area">' + fmt(f.superficieHa, 2) + ' ha</span>' +
-        (f.anualidad || f.hasYearField ? '<span class="tag ' + (f.include ? 'ok' : 'muted') + '">' + esc(fy) + '</span>' : '') +
+        (f.anualidad || f.hasYearField ? '<span class="tag ' + (f.include && !fNoProg ? 'ok' : 'muted') + '">' + (num(fy) > 0 ? esc(fy) : 'Sin anualidad') + '</span>' : '') +
+        (fNoProg ? '<span class="tag muted noprog">No programado para aprovechamiento</span>' : '') +
         '<span class="import-valid">' + validacionBadge(f.validacion) + '</span>' +
       '</div>' +
       (extra ? '<div class="import-meta">' + esc(extra) + '</div>' : '') +
@@ -6585,7 +6667,7 @@ function renderGeoPreview() {
     '<div id="geo-control"></div>' +
     '<p class="hint-text" id="geo-validation-note"></p>' +
     '<div class="geo-list-tools">' +
-      '<span>Filas sin volumen o con ANUALIDAD 0 se excluyen automáticamente.</span>' +
+      '<span>Las filas sin volumen o sin ANUALIDAD se excluyen por defecto; si las incluyes quedan como No programado para aprovechamiento (solo visualización, sin marqueo).</span>' +
       '<div class="row-actions">' +
         '<button class="btn small" data-action="geo-select-vol">Seleccionar con volumen</button>' +
         '<button class="btn small" data-action="geo-select-none">Quitar selección</button>' +
@@ -6996,12 +7078,13 @@ function commitGeoImport() {
   const label = p.nombre;
   const ha = sum(sel, (f) => num(f.superficieHa) || round(areaHa(f.geometria), 2));
   const fuera = sel.filter((f) => f.validacion && f.validacion.estado === 'fuera').length;
+  const yearKeys = Array.from(usedYears).filter((y) => y > 0);
   geoDraft = null;
   geoFiles = [];
   closeSheet();
   go({ name: 'mapa', predioId: p.id });
   toast(sel.length + ' rodales importados' +
-    (usedYears.size > 1 ? ' en ' + usedYears.size + ' anualidades' : usedYears.size ? ' · clave ' + Array.from(usedYears)[0] : '') +
+    (yearKeys.length > 1 ? ' en ' + yearKeys.length + ' anualidades' : yearKeys.length ? ' · clave ' + yearKeys[0] : '') +
     (adjCount ? ' · ' + adjCount + ' ajustado' + (adjCount === 1 ? '' : 's') + ' al límite autorizado (ver observación)' : '') +
     (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''));
   if (download && bounds && navigator.onLine) {
@@ -7562,6 +7645,12 @@ function onAction(action, el) {
     case 'altura': {
       const r = getRodal(predioId, id);
       if (!r || !ui.diam) return;
+      if (!rodalProgramado(r)) {
+        ui.diam = null;
+        toast(noProgramadoMSG(r));
+        render();
+        return;
+      }
       const p = getPredio(predioId);
       const g = grupoById(ui.grupo);
       const h = num(el.dataset.v);
@@ -7838,6 +7927,7 @@ function onAction(action, el) {
     case 'add-marqueo': {
       const r = getRodal(predioId, id);
       const p = getPredio(predioId);
+      if (r && !rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
       if (p && r) marqueoForm(p, r, null);
       break;
     }
@@ -7852,6 +7942,7 @@ function onAction(action, el) {
       const r = getRodal(predioId, id);
       const mq = r && marqueoById(r, marqueoId);
       if (!r || !mq) return;
+      if (!rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
       r.activoMarqueo = mq.id;
       ui.verTodos = false;
       ui.diam = null;
@@ -8419,6 +8510,7 @@ function onSubmit(e) {
     const p = getPredio(predioId);
     const r = p && (p.rodales || []).find((x) => x.id === form.dataset.rodal);
     if (!p || !r) return;
+    if (!id && !rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
     const nombre = String(data.get('nombre') || '').trim();
     if (!nombre) { toast('Escribe el nombre del marqueo'); return; }
     const fecha = String(data.get('fecha') || '').trim();

@@ -65,7 +65,9 @@ El **shapefile real del programa de manejo** (`pmf_rodal_utm`) se reconoce sin r
 columnas: `VOL_PINO` se asigna a Pino, `VOL_ENC` a Hojosas y el remanente
 `VOL_TOTAL − VOL_PINO − VOL_ENC` a Otras coníferas. Cada polígono se agrupa por
 `ANUALIDAD` (un archivo con 2017–2026 se importa en una sola operación), las filas sin
-volumen o con `ANUALIDAD = 0` se excluyen por defecto y la vista previa es paginada. La
+volumen o con `ANUALIDAD = 0` se excluyen por defecto y, si se incluyen manualmente, quedan
+como **No programado para aprovechamiento** (anualidad 0, solo visualización sin captura de
+marqueo; el informe del rodal muestra la leyenda). La vista previa es paginada. La
 clasificación `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conserva en el rodal
 (`clasSup`, `tratamiento`, `subclas`, `nsup`). Antes de confirmar, el control compara los
 volúmenes importados con el cupo autorizado de **cada clave**, total y por grupo: muestra

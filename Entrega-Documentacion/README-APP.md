@@ -108,7 +108,9 @@ el mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda
   Hojosas y el remanente `VOL_TOTAL − VOL_PINO − VOL_ENC` → Otras coníferas. Con
   `ANUALIDAD` agrupa los polígonos por clave (varias anualidades en una sola importación),
   excluye por defecto las filas sin volumen o con `ANUALIDAD = 0` y permite revisar todas las
-  filas en una **vista previa paginada** (40 por página). La geometría se redondea a 6
+  filas en una **vista previa paginada** (40 por página). Las filas sin volumen o con
+  `ANUALIDAD` vacía/0 que se marquen manualmente se importan con `anualidad = 0` y quedan
+  como **No programado para aprovechamiento**. La geometría se redondea a 6
   decimales (~11 cm) para reducir el tamaño del estado sin perder precisión de rodal.
 - **GeoJSON**: `FeatureCollection`, `Feature`, `Polygon` o `MultiPolygon`.
 
@@ -163,6 +165,13 @@ El listado del predio y el mapa comparten los mismos filtros (`ui.rodalYear`,
   anualidad, abre el mapa del predio, encuadra y resalta el polígono y abre su ficha
   emergente.
 - Al elegir un rodal en el mapa se resalta su contorno con mayor grosor.
+- Los rodales **sin volumen autorizado y/o sin anualidad asignada** se muestran como
+  **No programado para aprovechamiento** en el listado (badge y grupo **Sin anualidad**, sin
+  barra de avance), el mapa (polígono gris discontinuo, tooltip y popup con la leyenda), la
+  ficha (aviso y resumen sin controles de captura) y el informe. Conservan visualización,
+  mapa, resumen, fauna, exportaciones e informe; no permiten capturar marqueo ni crear,
+  activar, editar o eliminar marqueos. Al editar el rodal para asignarle volumen autorizado
+  y anualidad, vuelve a estar programado y habilita el marqueo normal.
 
 ### GPS dentro del rodal
 
@@ -186,7 +195,7 @@ autorización). Cada marqueo guarda nombre, folio, fecha, estado (en captura / c
 propio conjunto de marcas; el volumen autorizado del rodal se comparte entre todos.
 
 - En **Rodal → Marqueo**, la barra superior permite elegir el marqueo activo o ver todo el rodal.
-- En **Rodal → Marqueos** se crean, editan, cierran, reactivan y eliminan marqueos parciales.
+- En **Rodal → Marqueos** se crean, editan, cierran, reactivan y eliminan marqueos parciales. En un rodal **No programado para aprovechamiento** estos controles no aparecen y los manejadores bloquean altas forzadas con el aviso correspondiente.
 - En **Rodal → Resumen** el informe y las exportaciones usan el marqueo activo; el botón
   “Informe de todo el rodal” genera el consolidado.
 - Cada **rodal tiene su propia clave de anualidad** (por defecto la del predio). El predio agrupa los
