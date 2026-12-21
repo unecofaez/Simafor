@@ -4767,7 +4767,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.7</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.8</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5556,6 +5556,40 @@ function styleFor(r, active) {
   };
 }
 
+/* El GPS está activo y la posición cae dentro del polígono de este rodal. */
+function gpsInsideRodal(r) {
+  if (!r || !r.geometria || !gps.active || !gps.pos) return false;
+  return pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria);
+}
+
+/* Botón Abrir marqueo del popup: solo se habilita con el GPS dentro del rodal. */
+function popupGpsGateInner(p, r) {
+  const inside = gpsInsideRodal(r);
+  return '<button class="btn primary small block" style="margin-top:10px" data-action="open-rodal" data-require-gps="1" data-id="' + r.id + '" data-predio="' + p.id + '"' +
+    (inside ? '' : ' disabled aria-disabled="true"') + '>Abrir marqueo</button>' +
+    (inside
+      ? '<p class="pop-gps-help ok">GPS dentro del rodal: marqueo habilitado.</p>'
+      : '<p class="pop-gps-help">Activa el GPS y ubícate dentro del rodal para habilitar el marqueo.</p>');
+}
+
+function popupGpsGateHTML(p, r) {
+  return '<div class="pop-gps-gate" data-rodal-gps="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" data-gps-state="' + (gpsInsideRodal(r) ? 'on' : 'off') + '">' +
+    popupGpsGateInner(p, r) + '</div>';
+}
+
+/* Actualiza en vivo los botones de los popups abiertos cuando cambia el GPS. */
+function refreshRodalGpsGates() {
+  document.querySelectorAll('.pop-gps-gate[data-rodal-gps]').forEach((gate) => {
+    const p = getPredio(gate.dataset.predio);
+    const r = p && (p.rodales || []).find((x) => x.id === gate.dataset.rodalGps);
+    if (!p || !r) return;
+    const state = gpsInsideRodal(r) ? 'on' : 'off';
+    if (gate.dataset.gpsState === state) return;
+    gate.dataset.gpsState = state;
+    gate.innerHTML = popupGpsGateInner(p, r);
+  });
+}
+
 function popupHTML(p, r) {
   const s = stats(r);
   if (!rodalProgramado(r)) {
@@ -5589,7 +5623,7 @@ function popupHTML(p, r) {
     '<div class="pop-row"><span>Intensidad</span><b>' + fmt(r.intensidad, 0) + ' %</b></div>' +
     '<div class="pop-row"><span>Árboles</span><b>' + fmt(s.n) + '</b></div>' +
     grupos +
-    '<button class="btn primary small block" style="margin-top:10px" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">Abrir marqueo</button>' +
+    popupGpsGateHTML(p, r) +
     '</div>';
 }
 
@@ -5609,6 +5643,10 @@ function renderRodalLayers() {
     });
     layer.bindTooltip('Rodal ' + esc(r.numero) + (rodalProgramado(r) ? '' : ' · No programado para aprovechamiento'), { sticky: true, direction: 'top', className: 'rodal-tip' });
     layer.bindPopup(popupHTML(p, r), { maxWidth: 310, minWidth: 230, className: 'rodal-pop', autoPan: true });
+    layer.on('popupopen', (e) => {
+      try { e.popup.setContent(popupHTML(p, r)); } catch (err) {}
+      refreshRodalGpsGates();
+    });
     layer.on('click', () => highlightRodal(r.id));
     layer.addTo(mapState.map);
     mapState.rodalLayers.set(r.id, { layer, p, r });
@@ -5727,21 +5765,28 @@ function renderPredioLimitLayer() {
   if (!p) return;
   const geom = validGeometry(p.geometria);
   if (!geom) return;
+  /* Si ya hay rodales cargados en el mapa, el límite del predio queda como
+     referencia visual y no captura clics ni popup: al tocar se muestra el
+     rodal. Solo muestra su propio popup cuando el predio aún no tiene rodales. */
+  const soloReferencia = mapState.rodalLayers.size > 0;
   const layer = L.geoJSON(geom, {
+    interactive: !soloReferencia,
     style: () => ({ color: PREDIO_LIMIT_COLOR, weight: 3.5, opacity: 0.95, fillColor: PREDIO_LIMIT_COLOR, fillOpacity: 0.06 }),
     bubblingMouseEvents: false
   });
   const ha = areaHa(geom);
   const src = limiteFuenteLabel(p.limiteFuente || (authForPredio(p) ? 'oficio' : ''));
-  layer.bindTooltip('Límite del predio · ' + fmt(ha, 2) + ' ha', { sticky: true, direction: 'top' });
-  layer.bindPopup(
-    '<div class="map-pop"><div class="pop-kicker">Límite del predio</div>' +
-    '<h3>' + esc(p.nombre) + '</h3>' +
-    '<div class="pop-row"><span>Superficie</span><b>' + fmt(ha, 2) + ' ha</b></div>' +
-    '<div class="pop-row"><span>Fuente</span><b>' + esc(src) + '</b></div>' +
-    '</div>',
-    { maxWidth: 300, minWidth: 230 }
-  );
+  if (!soloReferencia) {
+    layer.bindTooltip('Límite del predio · ' + fmt(ha, 2) + ' ha', { sticky: true, direction: 'top' });
+    layer.bindPopup(
+      '<div class="map-pop"><div class="pop-kicker">Límite del predio</div>' +
+      '<h3>' + esc(p.nombre) + '</h3>' +
+      '<div class="pop-row"><span>Superficie</span><b>' + fmt(ha, 2) + ' ha</b></div>' +
+      '<div class="pop-row"><span>Fuente</span><b>' + esc(src) + '</b></div>' +
+      '</div>',
+      { maxWidth: 300, minWidth: 230 }
+    );
+  }
   layer.addTo(mapState.map);
   mapState.predioLimitLayer = layer;
 }
@@ -5859,6 +5904,7 @@ function toggleGps() {
     removeGpsMarker();
     updateGpsUi();
     updateGpsCard();
+    refreshRodalGpsGates();
     toast('GPS desactivado');
     return;
   }
@@ -5896,6 +5942,7 @@ function onGps(pos) {
   updateGpsMarker();
   updateGpsCard();
   updateGpsUi();
+  refreshRodalGpsGates();
   if (!gps.centered && mapState) {
     try {
       mapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(mapState.map.getZoom(), 16));
@@ -5918,6 +5965,7 @@ function onGpsError(err) {
       : 'No se pudo obtener la ubicación.';
   updateGpsUi();
   updateGpsCard();
+  refreshRodalGpsGates();
   toast(gps.error);
 }
 
@@ -7614,7 +7662,18 @@ function onAction(action, el) {
     case 'logout-local': logoutLocal(); break;
     case 'refresh-team': refreshCloudTeam(true); toast('Actualizando equipo…'); break;
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
-    case 'open-rodal': go({ name: 'rodal', predioId: el.dataset.predio, id }); break;
+    case 'open-rodal': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (el.dataset.requireGps) {
+        if (!r || !gpsInsideRodal(r)) {
+          toast('Activa el GPS y ubícate dentro del rodal para abrir el marqueo');
+          return;
+        }
+      }
+      go({ name: 'rodal', predioId: el.dataset.predio, id });
+      break;
+    }
     case 'locate-rodal': {
       const p = predioId ? getPredio(predioId) : null;
       const r = p ? (p.rodales || []).find((x) => x.id === id) : null;

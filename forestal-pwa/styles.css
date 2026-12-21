@@ -1753,6 +1753,8 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .pop-noprog svg { width: 16px; height: 16px; }
 .pop-noprog b { font-size: .74rem; line-height: 1.3; }
 .pop-noprog-help { margin: 6px 0 0; font-size: .7rem; color: var(--muted); line-height: 1.3; }
+.pop-gps-help { margin: 7px 2px 0; font-size: .68rem; color: var(--muted); line-height: 1.3; text-align: center; }
+.pop-gps-help.ok { color: #2f7d4f; font-weight: 650; }
 
 /* Tarjetas de marqueo parcial */
 .mq-list { display: flex; flex-direction: column; gap: 10px; }

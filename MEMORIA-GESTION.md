@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.20 · 20 de diciembre de 2026  
+**Versión del documento:** 1.21 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -550,7 +550,14 @@ Trazabilidad:
 El mapa dibuja el **límite del predio** como capa propia (trazo continuo azul, leyenda
 "Límite del predio"; su popup es solo informativo, sin botón de edición, para evitar
 ediciones accidentales al revisar rodales o el mapa) además de la poligonal del oficio y
-los rodales. El listado y el mapa comparten filtros de anualidad, estado y búsqueda: en el
+los rodales. Cuando ya hay rodales cargados en el mapa, el límite del predio queda como
+referencia visual (no captura clics ni muestra su popup): al tocar se abre el **popup del
+rodal** con su información (superficie, intensidad, árboles, grupos y avance) y el botón
+**Abrir marqueo**. Ese botón solo se habilita cuando el GPS está activo y la ubicación cae
+**dentro del polígono del rodal**; la tarjeta GPS indica *Dentro del rodal N* o *Fuera de
+rodal* y el popup se actualiza en vivo al entrar o salir, además de bloquear la apertura
+forzada. Los rodales **no programados para aprovechamiento** solo muestran información y
+**Ver rodal**, sin opción de marqueo. El listado y el mapa comparten filtros de anualidad, estado y búsqueda: en el
 mapa los filtros se abren desde un botón compacto **Filtros** con contador de rodales
 visibles, que despliega un panel flotante con búsqueda, anualidad y estado; al pulsar
 **Listo**, tocar el mapa o usar `Escape` el panel se compacta y deja libre la vista del mapa
@@ -634,7 +641,8 @@ Para el oficio de ejemplo:
 | Edge Function `descargar-resolutivo` | Lista blanca de dominios oficiales, bloqueo de IPs/redirecciones ajenas, límite de 20 MB, rechazo de no-PDF y JWT obligatorio |
 | Descarga directa del PDF desde el QR | PDF oficial descargado, pdf.js extrae el texto y se abre la ficha unificada de predio prellenada |
 | Ficha unificada de predio | Alta manual sin oficio no crea autorización; con oficio crea/actualiza y vincula la autorización conservando texto, URL, resolutivo y origen |
-| Límite del predio | KML, SHP y vértices se guardan en `predio.geometria`; se muestra la fuente, se puede quitar y se dibuja en el mapa con su leyenda |
+| Límite del predio | KML, SHP y vértices se guardan en `predio.geometria`; se muestra la fuente, se puede quitar y se dibuja en el mapa con su leyenda; su popup es solo informativo (sin edición) y con rodales cargados no captura clics |
+| Popup de rodal y GPS | Con rodales cargados, al tocar el mapa se abre el popup del rodal (no el del límite); **Abrir marqueo** se habilita solo con el GPS activo dentro del polígono del rodal, se actualiza en vivo al entrar/salir y el manejador bloquea intentos forzados |
 | QR / PDF hacia la ficha unificada | El texto extraído prellena nombre, municipio, oficio, anualidades y límite del oficio sin usar una ficha separada |
 | Plantilla shapefile | `plantilla_rodales_shp.zip` descargable, legible, con `LEEME.txt` interno actualizado y 3 rodales: `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, volúmenes autorizados y reales por grupo e `INTENSIDAD` mapeados |
 | GPS con coordenadas | Muestra latitud/longitud con hemisferio y UTM (zona, banda, este, norte) coherentes con el fix |
@@ -723,6 +731,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.21 | 20 dic 2026 | Con rodales cargados en el mapa, el límite del predio queda como referencia visual y el popup al tocar es el del rodal; **Abrir marqueo** se habilita solo cuando el GPS está activo dentro del polígono del rodal (actualización en vivo y bloqueo de apertura forzada); versión 3.8, caché `rodal-v56` |
 | 1.20 | 20 dic 2026 | Popup del Límite del predio en el mapa convertido en solo informativo (nombre, superficie y fuente), sin botón Editar límite ni acción de edición en ningún modo del mapa; la edición del límite queda únicamente en la ficha/edición del predio; versión 3.7, caché `rodal-v55` |
 | 1.19 | 20 dic 2026 | Rodales sin volumen autorizado y/o sin anualidad asignada se muestran como **No programado para aprovechamiento**: solo referencia en listado, mapa (polígono gris discontinuo), popup, ficha e informe; se ocultan los controles de captura y creación/activación de marqueos y se bloquean altas forzadas, conservando visualización, mapa, resumen, fauna, exportaciones e informe; la importación conserva `anualidad = 0` en filas sin año y las identifica en la vista previa; versión 3.6, caché `rodal-v54` |
 | 1.18 | 20 dic 2026 | Filtros del mapa convertidos en botón compacto con contador de rodales y panel flotante desplegable (búsqueda, anualidad, estado, Limpiar y Listo); inicia cerrado para liberar la vista del mapa de trabajo, se cierra al tocar el mapa o con Escape y resalta los filtros activos; versión 3.5, caché `rodal-v53` |

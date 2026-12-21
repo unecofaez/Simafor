@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.7 · formato de datos v5 · caché `rodal-v55`)  
+**Aplicación:** `forestal-pwa/` (versión 3.8 · formato de datos v5 · caché `rodal-v56`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,14 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.8:** con rodales cargados en el mapa, el límite del predio
+> queda como referencia visual (no captura clics ni muestra su popup) y al tocar se abre el
+> **popup del rodal** con su información. El botón **Abrir marqueo** del popup solo se
+> habilita cuando el **GPS está activo y dentro del polígono del rodal**; se actualiza en
+> vivo al entrar o salir del rodal y bloquea la apertura forzada. La tarjeta GPS indica
+> *Dentro del rodal* o *Fuera de rodal*. Si el predio aún no tiene rodales cargados, el
+> popup del límite sigue mostrando solo nombre, superficie y fuente.
+>
 > **Novedades de la versión 3.7:** el popup del **Límite del predio** en el mapa queda
 > solo informativo (nombre, superficie y fuente), sin el botón **Editar límite**, para evitar
 > ediciones accidentales al revisar rodales o el mapa. La edición del límite sigue disponible
@@ -120,7 +128,8 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Número de rodal:** `NUMERO`, `NUM_RODAL`, `No. Rodal`, `RODAL`, `CLAVE`, `ID`.
 - **Volumen autorizado por especie:** `VOL_AUT_PINO`, `AUT_OCON`, `AUT_HOJ`, etc.
 - **Existencias reales por especie:** `EXIST_PINO`, `EXIST_OCON`, `EXIST_HOJ`, `VOL_REAL_PINO`, etc.
-- **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa (su popup es solo informativo).
+- **Límite del predio:** KML, KMZ, SHP, GeoJSON o vértices; se guarda en el predio, se edita y se muestra en el mapa (su popup es solo informativo; con rodales cargados el límite es referencia visual y al tocar se muestra el popup del rodal).
+- **Popup de rodal y GPS:** al tocar un rodal se muestra su información; **Abrir marqueo** solo se habilita cuando el GPS está activo dentro del polígono del rodal (se actualiza en vivo y bloquea aperturas forzadas).
 - **Plantilla shapefile:** `plantilla_rodales_shp.zip` con campos `NUMERO`, `NOMBRE`, `ANUALIDAD`, `SUP_HA`, `INTENSIDAD`, `PINO_AUT`, `OCON_AUT`, `HOJ_AUT`, `PINO_REAL`, `OCON_REAL`, `HOJ_REAL`. `ANUALIDAD` es la clave que vincula cada rodal con los marqueos, el control de volumen y los filtros de rodales disponibles.
 - **Shapefile real:** `RODAL`, `SUPERFICIE`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se reconocen directamente.
 - **Validación:** `dentro`, `parcial`, `fuera`, `sin_autorizacion`.

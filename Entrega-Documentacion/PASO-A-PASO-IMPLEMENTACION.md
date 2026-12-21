@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v55` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.7` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v56` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.8` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -264,7 +264,8 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 
 - [ ] La ficha muestra la superficie calculada (ej. 14,046.79 ha).
 - [ ] **Ver en el mapa** dibuja la poligonal con vértices numerados.
-- [ ] El mapa muestra también el **Límite del predio** con su leyenda; su popup solo muestra nombre, superficie y fuente (sin botón **Editar límite**).
+- [ ] El mapa muestra también el **Límite del predio** con su leyenda; si ya hay rodales cargados, el límite es solo referencia visual y al tocar se abre el popup del rodal con su información y el botón **Abrir marqueo**, que se habilita únicamente cuando el GPS está dentro de ese rodal. Sin rodales cargados, el popup del límite solo muestra nombre, superficie y fuente (sin botón **Editar límite**).
+- [ ] Al tocar un rodal en el mapa se abre su popup informativo; **Abrir marqueo** permanece deshabilitado hasta que el GPS marque **Dentro del rodal** y se actualiza en vivo al entrar o salir del polígono.
 - [ ] **Descargar KML** genera el archivo.
 - [ ] La vigencia y el volumen coinciden con el oficio.
 
@@ -567,7 +568,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales sin volumen y/o sin anualidad verificados como **No programado para aprovechamiento** (solo visualización, sin marqueo).
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
-- [ ] **Ajustes → Aplicación** muestra la versión `3.7` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.8` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo

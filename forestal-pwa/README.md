@@ -88,7 +88,14 @@ límite importado ni pegado, y el oficio trae poligonal, el límite se toma del 
 su fuente y acciones **Ver límite en mapa**, **Editar límite** o **Agregar límite**. En el
 mapa se dibuja como capa propia (`#1d4ed8`, trazo continuo) con la leyenda **Límite del
 predio**; su popup muestra solo nombre, superficie y fuente, sin botón de edición (la
-edición queda únicamente en la ficha/edición del predio).
+edición queda únicamente en la ficha/edición del predio). Cuando el predio ya tiene rodales
+cargados en el mapa, el límite es solo referencia visual (no captura clics ni popup) y al
+tocar se abre el **popup del rodal** con su información (superficie, intensidad, árboles,
+grupos y avance). El botón **Abrir marqueo** del popup se habilita únicamente cuando el
+**GPS está activo dentro del polígono de ese rodal**; sin GPS o fuera del rodal queda
+deshabilitado con el aviso correspondiente, se actualiza en vivo al entrar o salir, y el
+manejador bloquea cualquier intento forzado. Los rodales no programados para
+aprovechamiento solo muestran información y **Ver rodal**, sin opción de marqueo.
 
 ### Importar rodales (KML, KMZ, SHP, GeoJSON)
 
