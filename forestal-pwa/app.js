@@ -89,7 +89,7 @@ const DEMO_GEOM = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -386,16 +386,35 @@ function uniqueNumero(rodales, base) {
   return n + '-' + i;
 }
 
-function toast(msg) {
+function toast(msg, action) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.textContent = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  t.appendChild(span);
+  let ms = 2400;
+  if (action && action.label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    if (action.action) btn.dataset.action = action.action;
+    if (action.predio) btn.dataset.predio = action.predio;
+    btn.addEventListener('click', () => {
+      clearTimeout(toast._t);
+      t.classList.remove('show');
+      setTimeout(() => { if (!t.classList.contains('show')) t.hidden = true; }, 260);
+    });
+    t.appendChild(btn);
+    ms = 7000;
+  }
   t.hidden = false;
   requestAnimationFrame(() => t.classList.add('show'));
   clearTimeout(toast._t);
   toast._t = setTimeout(() => {
     t.classList.remove('show');
     setTimeout(() => { t.hidden = true; }, 260);
-  }, 2400);
+  }, ms);
 }
 
 function download(name, text, mime = 'text/csv;charset=utf-8') {
@@ -1226,6 +1245,108 @@ function predioYearKeys(p) {
   const auth = p ? authForPredio(p) : null;
   if (auth) for (const y of authYears(auth)) set.add(y);
   return Array.from(set).filter(Boolean).sort((x, y) => y - x);
+}
+
+/* Anualidades para el resumen comparativo: incluye las del oficio, las de los
+   rodales y la clave 0 (Sin anualidad) si hay rodales no programados. */
+function predioSummaryYears(p) {
+  const years = predioYearKeys(p);
+  if (((p && p.rodales) || []).some((r) => !(num(r.anualidad) > 0))) years.push(0);
+  return Array.from(new Set(years)).sort((a, b) => {
+    if (a === 0) return 1;
+    if (b === 0) return -1;
+    return b - a;
+  });
+}
+
+/* Resumen de una anualidad comparando el oficio de autorización con los
+   rodales importados/capturados en esa clave. */
+function predioAnualidadSummary(p, year) {
+  const y = num(year);
+  const auth = p ? authForPredio(p) : null;
+  const ay = auth && y > 0 ? authYear(auth, y) : null;
+  const authY = ay && ay.rows && ay.rows.length ? ay : null;
+  const control = authControlForYear(auth, p, y);
+  const rodales = ((p && p.rodales) || []).filter((r) => num(r.anualidad) === y)
+    .slice()
+    .sort((a, b) => String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true }));
+  const groups = db.config.grupos.map((g) => {
+    const cg = (control.groups || []).find((x) => x.id === g.id) || {};
+    const authVol = authY ? num(authY.byGroup[g.id]) : 0;
+    const assigned = num(cg.assigned);
+    const marked = num(cg.marked);
+    return {
+      id: g.id,
+      nombre: g.nombre,
+      color: g.color,
+      auth: authVol,
+      assigned,
+      marked,
+      shortfall: volMissing(authVol, assigned),
+      overAssigned: volOver(assigned, authVol),
+      overMarked: volOver(marked, authVol)
+    };
+  });
+  const authTotal = authY ? num(authY.total) : 0;
+  const authSup = authY ? num(authY.superficieHa) : 0;
+  const rodalSup = sum(rodales, (r) => num(r.superficieHa) || areaHa(r.geometria));
+  const assigned = num(control.assignedTotal);
+  const marked = num(control.markedTotal);
+  const exist = sum(rodales, (r) => stats(r).exist);
+  const trees = sum(rodales, (r) => stats(r).n);
+  const shortfall = authY ? volMissing(authTotal, assigned) : 0;
+  const over = authY ? volOver(assigned, authTotal) : false;
+  const overMarked = authY ? volOver(marked, authTotal) : false;
+  let statusLabel = '';
+  let statusClass = 'muted';
+  if (y === 0) {
+    statusLabel = 'Sin anualidad';
+    statusClass = 'muted';
+  } else if (!auth) {
+    statusLabel = 'Sin oficio';
+    statusClass = 'muted';
+  } else if (!authY) {
+    statusLabel = 'Sin clave en oficio';
+    statusClass = 'warn';
+  } else if (!rodales.length) {
+    statusLabel = 'Sin rodales';
+    statusClass = 'warn';
+  } else if (over) {
+    statusLabel = 'Asignado excedido';
+    statusClass = 'bad';
+  } else if (overMarked) {
+    statusLabel = 'Marcado excedido';
+    statusClass = 'bad';
+  } else if (shortfall > 0) {
+    statusLabel = 'Faltan ' + fmt(shortfall, 0) + ' m³';
+    statusClass = 'warn';
+  } else {
+    statusLabel = 'Completo';
+    statusClass = 'ok';
+  }
+  return {
+    year: y,
+    auth,
+    authY,
+    authTotal,
+    authSup,
+    authInicio: authY ? (authY.inicio || '') : '',
+    authFin: authY ? (authY.fin || '') : '',
+    rodales,
+    rodalSup,
+    assigned,
+    marked,
+    exist,
+    trees,
+    shortfall,
+    over,
+    overMarked,
+    diff: authY ? assigned - authTotal : 0,
+    groups,
+    control,
+    statusLabel,
+    statusClass
+  };
 }
 
 function authControlBadge(control, gid) {
@@ -3899,6 +4020,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Árboles marcados</span><strong>' + fmt(ps.n) + '</strong></div>' +
     '</section>' +
     predioAuthCard(p, auth, reportYear, authY) +
+    predioAnualidadesHTML(p) +
     predioControlCard(p, auth, reportYear, control) +
     '<div class="row-actions" style="margin-top:10px">' +
       '<button class="btn primary" data-action="add-rodal" data-predio="' + p.id + '">' + ICON.plus + ' Nuevo rodal</button>' +
@@ -4073,6 +4195,150 @@ function predioControlCard(p, auth, reportYear, control) {
     authControlTableHTML(control) +
     authControlNoteHTML(control) +
   '</section>';
+}
+
+/* Tabla resumen por anualidad (oficio vs. rodales importados). Cada fila se
+   expande al tocarla para mostrar el resumen de cada rodal de esa clave. */
+function anualidadGroupStatus(g) {
+  if (!g.auth && !g.assigned && !g.marked) return '';
+  if (!g.auth) return { label: 'Sin cupo', cls: 'warn' };
+  if (g.overAssigned) return { label: 'Asignado excedido', cls: 'bad' };
+  if (g.overMarked) return { label: 'Marcado excedido', cls: 'bad' };
+  if (g.assigned <= 0) return { label: 'Sin asignar', cls: 'warn' };
+  if (g.shortfall > 0) return { label: 'Faltan ' + fmt(g.shortfall, 0) + ' m³', cls: 'warn' };
+  return { label: 'Completo', cls: 'ok' };
+}
+
+function predioAnualidadesBodyHTML(p) {
+  const years = predioSummaryYears(p);
+  if (!years.length) return '';
+  const rows = years.map((y) => {
+    const sm = predioAnualidadSummary(p, y);
+    const open = String(ui.anualidadOpen) === String(y);
+    const label = y > 0 ? esc(y) : 'Sin anualidad';
+    const period = sm.authY && (sm.authInicio || sm.authFin)
+      ? esc(sm.authInicio || '—') + ' – ' + esc(sm.authFin || '—')
+      : '—';
+    const diffCls = !sm.authY ? 'muted' : (sm.over ? 'bad' : (sm.shortfall > 0 ? 'warn' : 'ok'));
+    const diffTxt = !sm.authY ? '—'
+      : (sm.over ? '+' + fmt(sm.assigned - sm.authTotal, 0) + ' excede'
+        : (sm.shortfall > 0 ? '−' + fmt(sm.shortfall, 0) + ' falta' : '0'));
+    let html = '<tr class="anualidad-row' + (open ? ' open' : '') + '" data-action="toggle-anualidad" data-year="' + sm.year + '" aria-expanded="' + (open ? 'true' : 'false') + '" tabindex="0">' +
+      '<td><span class="anualidad-toggle"><span class="anualidad-chev" aria-hidden="true">' + ICON.chev + '</span><b>' + label + '</b></span></td>' +
+      '<td>' + period + '</td>' +
+      '<td class="num">' + (sm.authY ? '<b>' + fmt(sm.authTotal, 0) + '</b>' : '—') + '</td>' +
+      '<td class="num">' + (sm.authY && sm.authSup ? fmt(sm.authSup, 2) : '—') + '</td>' +
+      '<td class="num">' + fmt(sm.rodales.length) + '</td>' +
+      '<td class="num">' + fmt(sm.rodalSup, 2) + '</td>' +
+      '<td class="num">' + fmt(sm.assigned, 0) + '</td>' +
+      '<td class="num"><span class="anualidad-diff ' + diffCls + '">' + diffTxt + '</span></td>' +
+      '<td class="num">' + fmt(sm.marked, 1) + '</td>' +
+      '<td><span class="tag ' + sm.statusClass + '">' + esc(sm.statusLabel) + '</span></td>' +
+    '</tr>';
+    if (open) {
+      const groupChips = sm.groups.map((g) => {
+        const st = anualidadGroupStatus(g);
+        if (!st) return '';
+        return '<span class="anualidad-group-chip">' +
+          '<i class="dot" style="background:' + esc(g.color) + '"></i>' +
+          '<b>' + esc(g.nombre) + '</b> Oficio ' + fmt(g.auth, 0) +
+          ' · Asignado ' + fmt(g.assigned, 0) +
+          ' · Marcado ' + fmt(g.marked, 0) +
+          ' <em class="' + st.cls + '">' + esc(st.label) + '</em></span>';
+      }).filter(Boolean).join('');
+      const rodalRows = sm.rodales.map((r) => {
+        const s = stats(r);
+        const prog = rodalProgramado(r);
+        const state = prog
+          ? (s.sobrepasado ? '<span class="tag bad">Cupo excedido</span>'
+            : (s.n ? '<span class="tag ok">Con marcas</span>' : '<span class="tag muted">Sin marcas</span>'))
+          : '<span class="tag muted">No programado</span>';
+        return '<tr>' +
+          '<td><b>' + esc(r.numero) + '</b>' + (r.nombre ? ' <span class="muted">' + esc(r.nombre) + '</span>' : '') + '</td>' +
+          '<td class="num">' + fmt(r.superficieHa, 2) + '</td>' +
+          '<td class="num">' + fmt(s.aut, 0) + '</td>' +
+          '<td class="num">' + fmt(s.exist, 0) + '</td>' +
+          '<td class="num">' + fmt(s.vol, 1) + '</td>' +
+          '<td class="num">' + fmt(s.n) + '</td>' +
+          '<td class="num">' + fmt(s.pct * 100, 1) + ' %</td>' +
+          '<td>' + state + '</td>' +
+          '<td><button class="btn small" data-action="open-rodal" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">Abrir</button></td>' +
+        '</tr>';
+      }).join('');
+      const totalPct = sm.assigned > 0 ? sm.marked / sm.assigned : 0;
+      html += '<tr class="anualidad-detail"><td colspan="10">' +
+        '<div class="anualidad-detail-head">' +
+          '<strong>Resumen de rodales · ' + label + '</strong>' +
+          '<span>' + sm.rodales.length + ' rodal' + (sm.rodales.length === 1 ? '' : 'es') +
+            (sm.authY ? ' · Oficio ' + fmt(sm.authTotal, 0) + ' m³ · Rodales ' + fmt(sm.assigned, 0) + ' m³ · Diferencia ' + diffTxt : '') + '</span>' +
+        '</div>' +
+        (groupChips ? '<div class="anualidad-groups">' + groupChips + '</div>' : '') +
+        (sm.authY ? authControlNoteHTML(sm.control) : '') +
+        '<div class="auth-table-wrap"><table class="auth-table anualidad-detail-table">' +
+          '<thead><tr><th>Rodal</th><th class="num">Superficie (ha)</th><th class="num">Autorizado (m³)</th><th class="num">Existencias (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">% cupo</th><th>Estado</th><th></th></tr></thead>' +
+          '<tbody>' +
+            (rodalRows || '<tr><td colspan="9" class="muted">Sin rodales importados para esta anualidad.</td></tr>') +
+            (sm.rodales.length
+              ? '<tr class="auth-total-row"><td><b>Total anualidad</b></td>' +
+                  '<td class="num"><b>' + fmt(sm.rodalSup, 2) + '</b></td>' +
+                  '<td class="num"><b>' + fmt(sm.assigned, 0) + '</b></td>' +
+                  '<td class="num"><b>' + fmt(sm.exist, 0) + '</b></td>' +
+                  '<td class="num"><b>' + fmt(sm.marked, 1) + '</b></td>' +
+                  '<td class="num"><b>' + fmt(sm.trees) + '</b></td>' +
+                  '<td class="num"><b>' + fmt(totalPct * 100, 1) + ' %</b></td>' +
+                  '<td colspan="2"></td></tr>'
+              : '') +
+          '</tbody></table></div>' +
+      '</td></tr>';
+    }
+    return html;
+  }).join('');
+  return '<p class="micro-help" style="text-align:left;margin:0 0 8px">Compara el volumen y la superficie del oficio SEMARNAT con los rodales importados en cada clave. Toca una anualidad para ver el resumen de cada rodal.</p>' +
+    '<div class="auth-table-wrap"><table class="auth-table anualidad-table">' +
+      '<thead><tr><th>Anualidad</th><th>Periodo</th><th class="num">Oficio (m³)</th><th class="num">Oficio (ha)</th><th class="num">Rodales</th><th class="num">Sup. rodales (ha)</th><th class="num">Asignado (m³)</th><th class="num">Diferencia</th><th class="num">Marcado (m³)</th><th>Estado</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+    '<div class="row-actions" style="margin-top:10px">' +
+      '<button class="btn small" data-action="open-informe-anualidades" data-predio="' + esc(p.id) + '">' + ICON.book + ' Reporte comparativo por anualidad</button>' +
+    '</div>';
+}
+
+function predioAnualidadesHTML(p) {
+  const auth = p ? authForPredio(p) : null;
+  if (!p || (!auth && !(p.rodales || []).length)) return '';
+  const years = predioSummaryYears(p);
+  if (!years.length) return '';
+  return '<div class="section-head" style="margin-top:18px"><h2>Resumen por anualidad</h2><span class="hint">Oficio vs. rodales importados</span></div>' +
+    '<section class="card anualidad-card" id="anualidad-summary">' +
+      '<div id="anualidad-summary-body">' + predioAnualidadesBodyHTML(p) + '</div>' +
+    '</section>';
+}
+
+function openAnualidadesSheet(predioId) {
+  const p = getPredio(predioId);
+  if (!p) return;
+  openSheet(
+    sheetHead('Resumen por anualidad', 'Oficio SEMARNAT vs. rodales importados · toca una anualidad para ver cada rodal') +
+    '<div id="anualidad-sheet-body">' + predioAnualidadesBodyHTML(p) + '</div>' +
+    '<div class="sheet-actions" style="margin-top:10px"><button type="button" class="btn" data-action="close-sheet">Cerrar</button></div>'
+  );
+}
+
+function refreshAnualidadSummary() {
+  const body = document.getElementById('anualidad-summary-body');
+  const sheetBody = document.getElementById('anualidad-sheet-body');
+  if (!body && !sheetBody) return;
+  let p = null;
+  if (sheetBody) {
+    const btn = sheetBody.querySelector('[data-predio]');
+    p = btn ? getPredio(btn.dataset.predio) : null;
+    if (!p && route.name === 'predio') p = getPredio(route.id);
+  } else if (route.name === 'predio') {
+    p = getPredio(route.id);
+  }
+  if (!p) return;
+  const html = predioAnualidadesBodyHTML(p);
+  if (body) body.innerHTML = html;
+  if (sheetBody) sheetBody.innerHTML = html;
 }
 
 function updateRodalList() {
@@ -4767,7 +5033,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.8</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.9</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5380,6 +5646,9 @@ function topbarMapa() {
   return back +
     '<div class="titles"><h1>' + (p ? esc(p.nombre) : 'Mapa') + '</h1>' +
     '<p>' + n + ' rodales georreferenciados' + (p && p.municipio ? ' · ' + esc(p.municipio) : '') + '</p></div>' +
+    (p && (p.rodales || []).length
+      ? '<button class="icon-btn" data-action="open-anualidades-sheet" data-predio="' + esc(p.id) + '" aria-label="Resumen por anualidad" title="Resumen por anualidad">' + ICON.book + '</button>'
+      : '') +
     '<button class="icon-btn" data-action="map-layers" aria-label="Capas">' + ICON.layers + '</button>';
 }
 
@@ -7126,6 +7395,7 @@ function commitGeoImport() {
   const ha = sum(sel, (f) => num(f.superficieHa) || round(areaHa(f.geometria), 2));
   const fuera = sel.filter((f) => f.validacion && f.validacion.estado === 'fuera').length;
   const yearKeys = Array.from(usedYears).filter((y) => y > 0);
+  ui.anualidadOpen = String(yearKeys.length ? Math.max(...yearKeys) : (baseYear || ''));
   geoDraft = null;
   geoFiles = [];
   closeSheet();
@@ -7133,7 +7403,8 @@ function commitGeoImport() {
   toast(sel.length + ' rodales importados' +
     (yearKeys.length > 1 ? ' en ' + yearKeys.length + ' anualidades' : yearKeys.length ? ' · clave ' + yearKeys[0] : '') +
     (adjCount ? ' · ' + adjCount + ' ajustado' + (adjCount === 1 ? '' : 's') + ' al límite autorizado (ver observación)' : '') +
-    (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''));
+    (fuera ? ' · ' + fuera + ' fuera de la poligonal' : ''),
+    { label: 'Ver resumen', action: 'open-anualidades-sheet', predio: p.id });
   if (download && bounds && navigator.onLine) {
     setTimeout(() => downloadTilesSheet({ areas: [{ bounds, ha, label }], label }), 650);
   }
@@ -7671,6 +7942,7 @@ function onAction(action, el) {
           return;
         }
       }
+      if (sheetOpen) closeSheet();
       go({ name: 'rodal', predioId: el.dataset.predio, id });
       break;
     }
@@ -8116,6 +8388,22 @@ function onAction(action, el) {
       const y = el.dataset.year || ui.rodalYear || p.anualidad;
       const qs = '?predio=' + encodeURIComponent(p.id) + '&anualidad=' + encodeURIComponent(y);
       window.open('informe.html' + qs, '_blank');
+      break;
+    }
+    case 'open-anualidades-sheet': {
+      openAnualidadesSheet(predioId);
+      break;
+    }
+    case 'open-informe-anualidades': {
+      const p = getPredio(predioId);
+      if (!p) return;
+      window.open('informe.html?predio=' + encodeURIComponent(p.id) + '&anualidades=1', '_blank');
+      break;
+    }
+    case 'toggle-anualidad': {
+      const y = String(el.dataset.year || '');
+      ui.anualidadOpen = String(ui.anualidadOpen) === y ? '' : y;
+      refreshAnualidadSummary();
       break;
     }
     case 'export-csv': {
@@ -8968,6 +9256,10 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    const row = e.target.closest && e.target.closest('tr.anualidad-row[data-action]');
+    if (row && e.target === row) { e.preventDefault(); onAction(row.dataset.action, row); return; }
+  }
   if (e.key !== 'Escape') return;
   if (sheetOpen) closeSheet();
   else if (ui.mapFiltersOpen) setMapFiltersOpen(false);

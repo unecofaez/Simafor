@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.21 · 20 de diciembre de 2026  
+**Versión del documento:** 1.22 · 20 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -518,6 +518,37 @@ muestra en la vista del rodal y en las notas de la autorización.
 El informe MRV incluye una columna de **existencias reales** en la tabla por grupo y en el
 resumen por rodal de la anualidad.
 
+### 8.2 Reporte y tabla resumen por anualidad
+
+Una vez importados los rodales, la ficha del predio muestra la sección **Resumen por
+anualidad** (también accesible con el botón de resumen del mapa del predio y con **Ver
+resumen** en el aviso que aparece al terminar la importación). La tabla compara el oficio
+de autorización contra los rodales importados en cada clave:
+
+| Columna | Contenido |
+| --- | --- |
+| Anualidad | Clave del oficio, de los rodales o **Sin anualidad** para rodales no programados |
+| Periodo | Inicio y fin del periodo del oficio para esa clave |
+| Oficio (m³) y Oficio (ha) | Volumen y superficie autorizados del oficio; guion si la clave no está en el oficio |
+| Rodales y Sup. rodales (ha) | Número y suma de superficies de los rodales importados en la clave |
+| Asignado (m³) | Suma del volumen autorizado de los rodales de la clave |
+| Diferencia | Faltante (negativo) o exceso (positivo) del asignado contra el oficio |
+| Marcado (m³) | Volumen realmente marcado en los rodales de la clave |
+| Estado | **Completo**, **Faltan X m³**, **Asignado excedido**, **Marcado excedido**, **Sin rodales**, **Sin clave en oficio**, **Sin oficio** o **Sin anualidad** |
+
+Al **tocar una anualidad** la fila se expande y muestra el resumen de cada rodal de esa
+clave: número, superficie, autorizado, existencias reales, volumen marcado, árboles, % de
+cupo, estado (**Con marcas**, **Sin marcas**, **Cupo excedido** o **No programado**) y botón
+**Abrir** para ir a la ficha del rodal. La expansión incluye también los avances por grupo
+de especie contra el oficio (oficio, asignado, marcado y faltante o completo por grupo) y
+las notas de faltante o exceso; la fila responde a clic, toque y teclado (`Enter` /
+espacio). En el mapa se abre la misma tabla en una hoja desplegable desde el botón de
+resumen de la barra superior, y el aviso posterior a la importación ofrece **Ver resumen**.
+El botón **Reporte comparativo por anualidad** abre
+`informe.html?predio=…&anualidades=1`, que agrega portada, tabla resumen del oficio vs.
+rodales importados, una sección por anualidad con comparativo por grupo y resumen de cada
+rodal, y el respaldo de la autorización SEMARNAT.
+
 ---
 
 ## 9. Informes y trazabilidad MRV
@@ -650,6 +681,7 @@ Para el oficio de ejemplo:
 | Control de volumen por clave | Suma asignado y marcado contra el autorizado del periodo, total y por grupo; muestra faltante, bloquea el exceso al guardar un rodal y al importar ajusta al límite autorizado con observación (el marcado excedido solo avisa) |
 | Importación por clave | Permite elegir la clave destino, avisa el cupo, el faltante y el exceso; si excede genera observación y toma el límite autorizado para continuar |
 | Informe consolidado por clave | Incluye la tabla de control de la clave (autorizado, asignado, marcado y faltante) |
+| Reporte y tabla resumen por anualidad | Tabla comparativa oficio vs. rodales importados por clave (2026: oficio 1 200 m³, asignado 900, marcado 40, faltan 300; grupos Pino 300 y Hojoso completo; 2027 completo; 2028 sin rodales; Sin anualidad para no programados); clic en la anualidad despliega el resumen por rodal (R1: 10 ha, 700 aut, 40 marcado, 1 árbol, 5.7 %, Con marcas; R2: 5 ha, 200 aut, Sin marcas; total 900 aut, 40 marcado, 4.4 %), hoja del mapa y aviso **Ver resumen** tras importar; reporte `informe.html?predio=…&anualidades=1` con resumen, secciones por anualidad, rodales no programados y respaldo de la autorización |
 | Shapefile real `pmf_rodal_utm` | Detecta 2 558 polígonos; selecciona 450 con volumen en 10 anualidades (2017–2026); mapea Pino 93 323.11 m³, Hojosas 6 654.44 m³ y total 99 977.55 m³; excluye 2 108 sin volumen/`ANUALIDAD = 0`; vista previa paginada de 40 filas; geometría a 6 decimales; importación completa en ~2–3 s |
 | Clasificación y metadatos del SHP | Conserva `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` en `clasSup`, `tratamiento`, `subclas` y `nsup`; guarda y recarga sin pérdida |
 | SHP real sobre predio con autorización | Con cupo 2026 de Pino 5 000 m³ y un rodal previo de 1 000 m³, detecta exceso del grupo (~9 931 m³ importados), ajusta proporcionalmente al cupo disponible, importa los 450 rodales en 10 claves (451 con el previo), deja el control 2026 en Pino 5 000 m³ sin exceso, guarda observación en 39 rodales de 2026 y en la autorización, conserva 2017 = 10 323.28 m³ y persiste tras recargar |
@@ -731,6 +763,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.22 | 20 dic 2026 | Tabla resumen por anualidad tras importar: compara el oficio SEMARNAT contra los rodales importados (oficio m³/ha, rodales, superficie, asignado, diferencia, marcado y estado), con detalle desplegable de cada rodal al tocar la anualidad (superficie, autorizado, existencias, marcado, árboles, % de cupo, estado y acceso al rodal); hoja de resumen en el mapa, aviso **Ver resumen** tras importar y reporte comparativo `informe.html?predio=…&anualidades=1`; versión 3.9, caché `rodal-v57` |
 | 1.21 | 20 dic 2026 | Con rodales cargados en el mapa, el límite del predio queda como referencia visual y el popup al tocar es el del rodal; **Abrir marqueo** se habilita solo cuando el GPS está activo dentro del polígono del rodal (actualización en vivo y bloqueo de apertura forzada); versión 3.8, caché `rodal-v56` |
 | 1.20 | 20 dic 2026 | Popup del Límite del predio en el mapa convertido en solo informativo (nombre, superficie y fuente), sin botón Editar límite ni acción de edición en ningún modo del mapa; la edición del límite queda únicamente en la ficha/edición del predio; versión 3.7, caché `rodal-v55` |
 | 1.19 | 20 dic 2026 | Rodales sin volumen autorizado y/o sin anualidad asignada se muestran como **No programado para aprovechamiento**: solo referencia en listado, mapa (polígono gris discontinuo), popup, ficha e informe; se ocultan los controles de captura y creación/activación de marqueos y se bloquean altas forzadas, conservando visualización, mapa, resumen, fauna, exportaciones e informe; la importación conserva `anualidad = 0` en filas sin año y las identifica en la vista previa; versión 3.6, caché `rodal-v54` |

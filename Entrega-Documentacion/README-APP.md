@@ -57,6 +57,7 @@ la autenticación de Supabase).
 | Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
 | GPS | Mapa → botón de ubicación | Muestra el punto, la precisión, el rodal en el que estás y las **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** del lugar; si estás fuera, indica el más cercano |
 | Control | Panel superior y ficha del predio | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles. Por **clave de anualidad** compara asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante por asignar y bloqueo al exceder |
+| Resumen por anualidad | Ficha del predio · Mapa → botón de resumen · Aviso tras importar | Tabla comparativa del **oficio SEMARNAT vs. rodales importados** por cada anualidad: oficio (m³ y ha), rodales y su superficie, volumen asignado, diferencia, marcado y estado. Al tocar una anualidad se despliega el resumen de cada rodal (superficie, autorizado, existencias, marcado, árboles, % de cupo y estado) con acceso directo al rodal |
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
 | Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
@@ -243,6 +244,30 @@ del rodal y la importación KML/KMZ/SHP/GeoJSON muestran solo las claves del aut
 El predio de demostración “Ejido El Refugio (demo)” incluye **300 rodales** en dos
 anualidades para probar la búsqueda, los filtros y el reporte consolidado.
 
+### Reporte y tabla resumen por anualidad
+
+Una vez importados los rodales, la ficha del predio muestra la sección **Resumen por
+anualidad** (también accesible desde el botón de resumen en la barra del mapa del predio y
+desde el aviso **Ver resumen** que aparece al terminar la importación). La tabla compara los
+datos del oficio de autorización con los rodales importados en cada clave:
+
+- **Anualidad**, periodo del oficio y claves presentes en el oficio, en los rodales y
+  **Sin anualidad** para los rodales no programados.
+- Oficio: volumen autorizado (m³) y superficie (ha); rodales importados y su superficie.
+- Volumen asignado en los rodales, diferencia contra el oficio (faltante o exceso),
+  volumen marcado y estado (**Completo**, **Faltan X m³**, **Asignado excedido**,
+  **Marcado excedido**, **Sin rodales**, **Sin clave en oficio**, **Sin oficio** o
+  **Sin anualidad**).
+- Al **tocar una anualidad** se despliega el resumen de cada rodal de esa clave: número,
+  superficie, autorizado, existencias reales, volumen marcado, árboles, % de cupo, estado
+  (**Con marcas**, **Sin marcas**, **Cupo excedido** o **No programado**) y botón
+  **Abrir** para ir a su ficha. También se muestran los avances por grupo de especie contra
+  el oficio y las notas de faltante o exceso. La fila se puede abrir con clic, toque o
+  teclado (`Enter` / espacio).
+- El botón **Reporte comparativo por anualidad** abre `informe.html?predio=…&anualidades=1`
+  con portada, tabla resumen del oficio vs. rodales importados, una sección por anualidad
+  (comparativo por grupo y resumen de cada rodal) y el respaldo de la autorización SEMARNAT.
+
 - **Indicador de conexión:** el encabezado de inicio muestra **En línea** (punto verde) o **Sin conexión** (punto ámbar) según el estado real de red; se actualiza al perder o recuperar internet y al volver a la app.
 
 ### Autorización SEMARNAT por QR
@@ -364,7 +389,9 @@ El esquema y las instrucciones están en `supabase/schema.sql` y
 
 En **Rodal → Resumen → “Informe SEMARNAT / MRV”** se abre `informe.html`, un documento
 imprimible (A4) que se arma con los datos reales del rodal o del marqueo parcial activo.
-También se puede generar el **consolidado de una anualidad** desde el predio.
+También se puede generar el **consolidado de una anualidad** desde el predio y el
+**reporte comparativo por anualidad** (`informe.html?predio=…&anualidades=1`), con la
+tabla resumen del oficio vs. rodales importados y el detalle de cada rodal por clave.
 
 - Portada, datos generales, volumen autorizado, **existencias reales** y marcado por grupo y por producto.
 - Matriz Ø × altura con árboles y volumen por celda.
@@ -376,8 +403,12 @@ También se puede generar el **consolidado de una anualidad** desde el predio.
   especies, normas, áreas segregadas y tabla de volúmenes por anualidad con columna **Clave**.
 - En el **consolidado de anualidad** incluye el **control de la clave**: autorizado del
   periodo, asignado en rodales, marcado y faltante por asignar, total y por grupo.
-- Variantes: **rodal completo**, **marqueo parcial** (con su folio) y **anualidad**
-  (tabla por rodal, totales, MRV y croquis con todos los polígonos).
+- El **reporte comparativo por anualidad** agrega la tabla resumen del oficio vs. rodales
+  importados (superficie, volumen asignado, diferencia y estado), el comparativo por grupo,
+  el resumen de cada rodal por clave y el respaldo de la autorización.
+- Variantes: **rodal completo**, **marqueo parcial** (con su folio), **anualidad**
+  (tabla por rodal, totales, MRV y croquis con todos los polígonos) y **comparativo por
+  anualidad** (todas las claves del predio).
 
 Es un **documento de apoyo**, no un formato oficial de la SEMARNAT. El detalle del formato,
 la correspondencia con las plantillas de La Soledad y la lógica MRV están en

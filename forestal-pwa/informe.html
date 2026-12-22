@@ -511,6 +511,7 @@ function boot(){
   var rid = params.get('rodal');
   var mqid = params.get('marqueo') || '';
   var year = params.get('anualidad') || '';
+  var todas = params.get('anualidades') === '1' || params.get('vista') === 'anualidades';
 
   function findPredio(){
     var p = db.predios.filter(function(x){return x.id===pid;})[0];
@@ -520,6 +521,9 @@ function boot(){
   var predio = findPredio();
 
   function findSelection(){
+    if(todas && predio){
+      return {kind:'anualidades', p:predio};
+    }
     if(year && predio){
       return {kind:'anualidad', p:predio, y:num(year)||predio.anualidad};
     }
@@ -534,10 +538,14 @@ function boot(){
   }
   var sel = findSelection();
 
-  /* selector: anualidad, rodal y marqueos parciales */
+  /* selector: comparativo por anualidad, anualidad, rodal y marqueos parciales */
   var pick = document.getElementById('pick');
   var opts='';
   db.predios.forEach(function(p){
+    if((p.rodales||[]).length){
+      var selT = (sel.kind==='anualidades' && sel.p.id===p.id);
+      opts += '<option value="T|'+esc(p.id)+'|"'+ (selT?' selected':'') +'>'+esc(p.nombre)+' · Todas las anualidades (oficio vs. rodales)</option>';
+    }
     var years = {};
     (p.rodales||[]).forEach(function(r){ years[r.anualidad||p.anualidad]=1; });
     Object.keys(years).sort(function(a,b){return b-a;}).forEach(function(y){
@@ -558,7 +566,8 @@ function boot(){
   pick.innerHTML=opts;
   pick.onchange=function(){
     var v=pick.value.split('|');
-    if(v[0]==='A') location.search='?predio='+encodeURIComponent(v[1])+'&anualidad='+encodeURIComponent(v[2]);
+    if(v[0]==='T') location.search='?predio='+encodeURIComponent(v[1])+'&anualidades=1';
+    else if(v[0]==='A') location.search='?predio='+encodeURIComponent(v[1])+'&anualidad='+encodeURIComponent(v[2]);
     else if(v[0]==='M') location.search='?predio='+encodeURIComponent(v[1])+'&rodal='+encodeURIComponent(v[2])+'&marqueo='+encodeURIComponent(v[3]);
     else location.search='?predio='+encodeURIComponent(v[1])+'&rodal='+encodeURIComponent(v[2]);
   };
@@ -566,6 +575,7 @@ function boot(){
   document.getElementById('backbtn').onclick=function(){ location.href='./index.html'; };
 
   if(sel.kind==='none'){ document.getElementById('report').innerHTML='<div class="sheet"><p>Este predio no tiene rodales.</p></div>'; return; }
+  if(sel.kind==='anualidades'){ renderAnualidades(sel.p); return; }
   if(sel.kind==='anualidad'){ renderAnualidad(sel.p, sel.y); return; }
   render(sel.p, sel.r, sel.mq || null);
 }
@@ -935,6 +945,247 @@ function render(p, r, mq){
 
   /* hash async */
   calcHash(marks, 'hash-val');
+}
+
+/* ---------- reporte comparativo por anualidad (oficio vs. rodales) ---------- */
+function resumenAnualidadesPredio(p){
+  var auth = autorizacionDe(p);
+  var groups = (db.config && db.config.grupos) || [];
+  var set = {};
+  (p.rodales||[]).forEach(function(r){
+    var y = num(r.anualidad);
+    set[y] = 1;
+  });
+  if(auth) (auth.anualidades||[]).forEach(function(x){ var k=authClaveDe(x); if(k) set[k]=1; });
+  var keys = Object.keys(set).map(Number).filter(function(v){ return !isNaN(v); });
+  if(!keys.length && p.anualidad) keys.push(num(p.anualidad));
+  keys.sort(function(a,b){ if(a===0) return 1; if(b===0) return -1; return b-a; });
+  return keys.map(function(y){
+    var authY = auth && y>0 ? authAnualidadData(auth, y) : null;
+    var rodales = (p.rodales||[]).filter(function(r){
+      return num(r.anualidad) === y;
+    }).sort(function(a,b){ return String(a.numero).localeCompare(String(b.numero),'es',{numeric:true}); });
+    var byGroup = {};
+    groups.forEach(function(g){
+      byGroup[g.id] = { auth: authY ? num(authY.byGroup && authY.byGroup[g.id]) : 0, assigned: 0, marked: 0 };
+    });
+    var sup=0, aut=0, exi=0, vol=0, n=0;
+    rodales.forEach(function(r){
+      var s=stats(r);
+      sup += num(r.superficieHa);
+      aut += s.aut; exi += s.exist; vol += s.vol; n += s.n;
+      groups.forEach(function(g){
+        if(!byGroup[g.id]) return;
+        byGroup[g.id].assigned += num((r.autorizado||{})[g.id]);
+        byGroup[g.id].marked += num(s.byGrupo[g.id] && s.byGrupo[g.id].vol);
+      });
+    });
+    return {
+      year:y, auth:auth, authY:authY,
+      authTotal: authY ? authY.total : 0,
+      authSup: authY ? num(authY.superficieHa) : 0,
+      authInicio: authY ? (authY.inicio||'') : '',
+      authFin: authY ? (authY.fin||'') : '',
+      rodales:rodales, sup:sup, aut:aut, exi:exi, vol:vol, n:n, byGroup:byGroup
+    };
+  });
+}
+
+function estadoResumenAnualidad(d){
+  if(d.year === 0) return {cls:'na', label:'Sin anualidad'};
+  if(!d.auth) return {cls:'na', label:'Sin oficio'};
+  if(!d.authY) return {cls:'warn', label:'Sin clave en oficio'};
+  if(!d.rodales.length) return {cls:'warn', label:'Sin rodales'};
+  if(volOver(d.aut, d.authTotal)) return {cls:'bad', label:'Asignado excedido'};
+  if(volOver(d.vol, d.authTotal)) return {cls:'bad', label:'Marcado excedido'};
+  var falta = volMissing(d.authTotal, d.aut);
+  if(falta > 0) return {cls:'warn', label:'Faltan '+fmt(falta,0)+' m³'};
+  return {cls:'ok', label:'Completo'};
+}
+
+function estadoGrupoResumen(g){
+  if(!g.auth && !g.assigned && !g.marked) return null;
+  if(!g.auth) return {cls:'warn', label:'Sin cupo'};
+  if(volOver(g.assigned, g.auth)) return {cls:'bad', label:'Asignado excedido'};
+  if(volOver(g.marked, g.auth)) return {cls:'bad', label:'Marcado excedido'};
+  if(g.assigned <= 0) return {cls:'warn', label:'Sin asignar'};
+  var falta = volMissing(g.auth, g.assigned);
+  if(falta > 0) return {cls:'warn', label:'Faltan '+fmt(falta,0)+' m³'};
+  return {cls:'ok', label:'Completo'};
+}
+
+function renderAnualidades(p){
+  var cfg = db.config || {};
+  var groups = cfg.grupos || [];
+  var auth = autorizacionDe(p);
+  var data = resumenAnualidadesPredio(p);
+  var now = new Date();
+  var totalRodales = sum(data, function(d){ return d.rodales.length; });
+  var totalSup = sum(data, function(d){ return d.sup; });
+  var totalAuth = sum(data, function(d){ return d.authTotal; });
+  var totalAut = sum(data, function(d){ return d.aut; });
+  var totalExi = sum(data, function(d){ return d.exi; });
+  var totalVol = sum(data, function(d){ return d.vol; });
+  var totalN = sum(data, function(d){ return d.n; });
+
+  function fdate(t){ if(t==null) return '—'; try{ return new Date(t).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return '—'; } }
+  function diffText(d){
+    if(!d.authY) return '—';
+    if(volOver(d.aut, d.authTotal)) return '+'+fmt(d.aut-d.authTotal,0)+' m³ (excede)';
+    var falta = volMissing(d.authTotal, d.aut);
+    if(falta > 0) return '-'+fmt(falta,0)+' m³ (falta)';
+    return '0';
+  }
+
+  var cards =
+    card('Rodales', fmt(totalRodales), 'rodales', data.length+' anualidades consideradas') +
+    card('Superficie de rodales', fmt(totalSup,2), 'ha', 'Suma de los rodales importados') +
+    card('Oficio SEMARNAT', fmt(totalAuth,0), 'm³', auth ? (auth.oficio||auth.resolutivoId||'Autorización vinculada') : 'Sin autorización vinculada') +
+    card('Asignado en rodales', fmt(totalAut,0), 'm³', fmt(totalVol,1)+' m³ marcados');
+
+  var cover =
+  '<section class="sheet cover">'+
+    '<div class="band">'+
+      '<div class="pais">ESTADOS UNIDOS MEXICANOS</div>'+
+      '<div class="dependencia">SECRETARÍA DE MEDIO AMBIENTE Y RECURSOS NATURALES</div>'+
+      '<div class="sub">DOCUMENTO DE APOYO · NO ES UN FORMATO OFICIAL DE LA SEMARNAT</div>'+
+      '<div class="gold"></div>'+
+    '</div>'+
+    '<div class="inner">'+
+      '<h1>REPORTE DE RODALES POR ANUALIDAD</h1>'+
+      '<div class="tagline">Comparativo de los rodales importados contra el oficio de autorización SEMARNAT</div>'+
+      '<div class="subline">Documento de apoyo para la integración de documentación forestal</div>'+
+      '<div class="rule"></div>'+
+      '<h2>DATOS DEL APROVECHAMIENTO</h2>'+
+      '<dl>'+dt('Predio')+dd(p.nombre)+dt('Municipio')+dd(p.municipio||'—')+'</dl>'+
+      '<dl>'+dt('Estado')+dd(p.estado||'—')+dt('Anualidad base')+dd(p.anualidad||'—')+'</dl>'+
+      '<dl>'+dt('Rodales importados')+dd(totalRodales)+dt('Superficie acumulada')+dd(fmt(totalSup,2)+' ha')+'</dl>'+
+      (auth
+        ? '<dl>'+dt('Autorización SEMARNAT')+dd(auth.oficio||auth.resolutivoId||'—')+dt('Vigencia')+dd(auth.vigencia||'—')+'</dl>'
+        : '<dl>'+dt('Autorización SEMARNAT')+dd('Sin vincular')+dt('Comparativo con oficio')+dd('No disponible')+'</dl>')+
+      '<div class="cards">'+cards+'</div>' +
+      '<div class="toc">'+
+        '<h2>CONTENIDO DEL REPORTE</h2>'+
+        '<ol>'+
+          toc('1','Resumen por anualidad','Oficio SEMARNAT contra rodales importados')+
+          toc('2','Resumen de cada rodal por anualidad','Detalle de rodales, superficies y volúmenes')+
+          (auth ? toc('3','Respaldo de la autorización SEMARNAT','Oficio, vigencia y volúmenes por anualidad') : '')+
+        '</ol>'+
+      '</div>'+
+      '<div class="disclaimer">Este formato es una herramienta independiente de apoyo al trámite. <b>No sustituye los formatos oficiales de la SEMARNAT</b> ni acredita por sí mismo la verificación de la autoridad. La información debe cotejarse con el programa de manejo y la autorización vigente.</div>'+
+      '<div class="foot"><span>Generado '+now.toLocaleDateString('es-MX')+'</span><span>Versión 1.0</span><span>Oficio vs. rodales</span></div>'+
+    '</div>'+
+  '</section>';
+
+  var summaryRows = data.map(function(d){
+    var st = estadoResumenAnualidad(d);
+    var label = d.year > 0 ? esc(d.year) : 'Sin anualidad';
+    var period = (d.authInicio || d.authFin) ? esc(d.authInicio||'—')+' – '+esc(d.authFin||'—') : '—';
+    return '<tr><td class="c"><b>'+label+'</b></td>'+
+      '<td class="c">'+period+'</td>'+
+      '<td class="num">'+((d.authY && d.authSup) ? fmt(d.authSup,2) : '—')+'</td>'+
+      '<td class="num">'+(d.authY ? fmt(d.authTotal,0) : '—')+'</td>'+
+      '<td class="num">'+fmt(d.rodales.length)+'</td>'+
+      '<td class="num">'+fmt(d.sup,2)+'</td>'+
+      '<td class="num">'+fmt(d.aut,0)+'</td>'+
+      '<td class="num">'+diffText(d)+'</td>'+
+      '<td class="num">'+fmt(d.vol,1)+'</td>'+
+      '<td class="c">'+pill(st.cls, st.label)+'</td></tr>';
+  }).join('');
+
+  var totalRow = '<tr class="total"><td class="c" colspan="2">TOTAL</td>'+
+    '<td class="num">—</td><td class="num">'+fmt(totalAuth,0)+'</td>'+
+    '<td class="num">'+fmt(totalRodales)+'</td><td class="num">'+fmt(totalSup,2)+'</td>'+
+    '<td class="num">'+fmt(totalAut,0)+'</td>'+
+    '<td class="num">'+(totalAuth ? ((volOver(totalAut,totalAuth) ? '+'+fmt(totalAut-totalAuth,0)+' m³ (excede)' : (volMissing(totalAuth,totalAut) > 0 ? '-'+fmt(totalAuth-totalAut,0)+' m³ (falta)' : '0'))) : '—')+'</td>'+
+    '<td class="num">'+fmt(totalVol,1)+'</td><td class="c">—</td></tr>';
+
+  var resumen =
+  '<section class="sheet">'+
+    shead('1. RESUMEN POR ANUALIDAD VS OFICIO', (p.nombre||'')+' · '+data.length+' anualidades')+
+    '<div class="bar"></div>'+
+    (auth
+      ? '<div class="kvrow">'+
+          kv('Oficio SEMARNAT', auth.oficio||auth.resolutivoId||'—')+
+          kv('Resolutivo / folio', auth.resolutivoId||'—')+
+          kv('Vigencia', auth.vigencia||'—')+
+          kv('Volumen total del oficio', fmt(auth.volumenTotalM3!=null?auth.volumenTotalM3:totalAuth,0)+' m³')+
+        '</div>'
+      : '<div class="callout">El predio no tiene una autorización SEMARNAT vinculada. Solo se muestran los rodales importados; vincula el oficio para comparar volúmenes y superficies.</div>')+
+    '<table><thead><tr><th class="c">Clave</th><th class="c">Periodo del oficio</th><th class="num">Oficio sup. (ha)</th><th class="num">Oficio vol. (m³)</th><th class="num">Rodales</th><th class="num">Sup. rodales (ha)</th><th class="num">Asignado en rodales (m³)</th><th class="num">Diferencia</th><th class="num">Marcado (m³)</th><th class="c">Estado</th></tr></thead><tbody>'+
+      (summaryRows || '<tr><td colspan="10" class="muted">Sin anualidades capturadas</td></tr>')+
+      totalRow+
+    '</tbody></table>'+
+    '<div class="note">La clave de anualidad corresponde al año de inicio del periodo del oficio. <b>Oficio</b> es el volumen y la superficie autorizados; <b>Asignado en rodales</b> es la suma de los volúmenes autorizados de los rodales importados en esa clave. La diferencia negativa indica volumen faltante por asignar y la positiva, exceso sobre el oficio.</div>'+
+    '<div class="note">Rodales importados: '+fmt(totalRodales)+' en '+data.length+' anualidad'+(data.length===1?'':'es')+'; existencias reales acumuladas: '+fmt(totalExi,0)+' m³; árboles marcados: '+fmt(totalN)+'.</div>'+
+  '</section>';
+
+  var detalle = data.map(function(d, idx){
+    var st = estadoResumenAnualidad(d);
+    var label = d.year > 0 ? esc(d.year) : 'Sin anualidad';
+    var groupRows = groups.map(function(g){
+      var gs = d.byGroup[g.id] || {auth:0,assigned:0,marked:0};
+      var est = estadoGrupoResumen(gs);
+      if(!est) return '';
+      var falta = Math.max(0, num(gs.auth)-num(gs.assigned));
+      return '<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+g.color+';margin-right:5px;vertical-align:0"></i>'+esc(g.nombre)+'</td>'+
+        '<td class="num">'+fmt(gs.auth,0)+'</td>'+
+        '<td class="num">'+fmt(gs.assigned,0)+'</td>'+
+        '<td class="num">'+fmt(gs.marked,1)+'</td>'+
+        '<td class="num">'+fmt(falta,0)+'</td>'+
+        '<td class="c">'+pill(est.cls, est.label)+'</td></tr>';
+    }).join('');
+    var groupTable = groupRows
+      ? '<h3 class="sec">A. COMPARATIVO DEL OFICIO VS. RODALES POR GRUPO</h3>'+
+        '<div class="avoid" style="overflow-x:auto"><table><thead><tr><th>Grupo de especie</th><th class="num">Autorizado oficio (m³)</th><th class="num">Asignado rodales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th class="c">Estado</th></tr></thead><tbody>'+groupRows+
+        '<tr class="total"><td>TOTAL</td><td class="num">'+fmt(d.authTotal,0)+'</td><td class="num">'+fmt(d.aut,0)+'</td><td class="num">'+fmt(d.vol,1)+'</td><td class="num">'+fmt(Math.max(0,d.authTotal-d.aut),0)+'</td><td class="c">'+pill(st.cls,st.label)+'</td></tr>'+
+        '</tbody></table></div>'
+      : '';
+    var rodalRows = d.rodales.map(function(r){
+      var rs = stats(r);
+      var prog = rs.aut > 0 && num(r.anualidad) > 0;
+      var rEstado = prog
+        ? (rs.sobrepasado ? pill('bad','Cupo excedido') : (rs.n ? pill('ok','Con marcas') : pill('na','Sin marcas')))
+        : pill('na','No programado');
+      return '<tr><td class="c"><b>'+esc(r.numero)+'</b></td>'+
+        '<td class="num">'+fmt(r.superficieHa,2)+'</td>'+
+        '<td class="num">'+fmt(rs.aut,0)+'</td>'+
+        '<td class="num">'+fmt(rs.exist,0)+'</td>'+
+        '<td class="num">'+fmt(rs.vol,1)+'</td>'+
+        '<td class="num">'+fmt(rs.n)+'</td>'+
+        '<td class="num">'+fmt(rs.pct*100,1)+' %</td>'+
+        '<td class="c">'+rEstado+'</td></tr>';
+    }).join('');
+    var pctTotal = d.aut > 0 ? d.vol/d.aut : 0;
+    var rodalTable = '<h3 class="sec">B. RESUMEN DE CADA RODAL</h3>'+
+      '<div class="avoid" style="overflow-x:auto"><table><thead><tr><th class="c">Rodal</th><th class="num">Superficie (ha)</th><th class="num">Autorizado (m³)</th><th class="num">Existencias reales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">% cupo</th><th class="c">Estado</th></tr></thead><tbody>'+
+      (rodalRows || '<tr><td colspan="8" class="muted">Sin rodales importados para esta anualidad.</td></tr>')+
+      (d.rodales.length
+        ? '<tr class="total"><td class="c">TOTAL</td><td class="num">'+fmt(d.sup,2)+'</td><td class="num">'+fmt(d.aut,0)+'</td><td class="num">'+fmt(d.exi,0)+'</td><td class="num">'+fmt(d.vol,1)+'</td><td class="num">'+fmt(d.n)+'</td><td class="num">'+fmt(pctTotal*100,1)+' %</td><td class="c">—</td></tr>'
+        : '')+
+      '</tbody></table></div>';
+    return '<section class="sheet">'+
+      shead('2.'+(idx+1)+' '+(d.year>0 ? 'ANUALIDAD '+label : 'SIN ANUALIDAD'), 'Oficio SEMARNAT vs. rodales importados')+
+      '<div class="bar"></div>'+
+      '<div class="kvrow">'+
+        kv('Anualidad / clave', label)+
+        kv('Periodo del oficio', (d.authInicio||d.authFin) ? ((d.authInicio||'—')+' – '+(d.authFin||'—')) : '—')+
+        kv('Superficie del oficio', d.authY && d.authSup ? fmt(d.authSup,2)+' ha' : '—')+
+        kv('Superficie de rodales', fmt(d.sup,2)+' ha')+
+        kv('Volumen autorizado del oficio', d.authY ? fmt(d.authTotal,0)+' m³' : '—')+
+        kv('Volumen asignado en rodales', fmt(d.aut,0)+' m³')+
+        kv('Volumen marcado', fmt(d.vol,1)+' m³')+
+        kv('Rodales en la anualidad', fmt(d.rodales.length))+
+      '</div>'+
+      groupTable + rodalTable +
+      '<div class="note">'+(d.authY
+        ? 'Comparativo de la clave '+label+' contra el oficio '+(auth.oficio||auth.resolutivoId||'SEMARNAT')+'. Estado: '+esc(st.label)+'.'
+        : 'La anualidad '+label+' no tiene clave correspondiente en el oficio vinculado.')+'</div>'+
+    '</section>';
+  }).join('');
+
+  var authNo = String(2 + data.length);
+  document.getElementById('report').innerHTML = cover + resumen + detalle + (auth ? authSheet(auth, authNo, null) : '');
 }
 
 /* ---------- informe consolidado por anualidad ---------- */

@@ -56,11 +56,12 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
    - **clave de anualidad** (año de inicio del periodo del oficio, por ejemplo 2026 para 01/07/2026–30/06/2027), que agrupa los rodales de ese año y controla que su suma no exceda el volumen autorizado del periodo.
    El shapefile real de programas de manejo (`RODAL`, `ANUALIDAD`, `VOL_PINO`, `VOL_ENC`, `VOL_TOTAL`, `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS`, `NSUP`) se agrupa por `ANUALIDAD` —varias claves en una sola importación— y se revisa en una vista previa paginada; las filas sin volumen o con `ANUALIDAD = 0` se excluyen por defecto y, si se incluyen manualmente, quedan como **No programado para aprovechamiento** (anualidad 0, solo visualización).
 5. Validar cada rodal contra la poligonal del oficio.
-6. Ver el listado de rodales vinculado al mapa: los filtros de anualidad, estado y búsqueda son compartidos y el botón **Ver en mapa** abre, encuadra y resalta el rodal elegido.
-7. Descargar mapas sin conexión.
-8. Marcar árboles por grupo, diámetro y altura.
-9. Generar informes por rodal, marqueo parcial o anualidad.
-10. Respaldar en JSON o Supabase.
+6. Revisar la **tabla resumen por anualidad** en la ficha del predio (o desde **Ver resumen** en el aviso de importación y el botón de resumen del mapa): compara el oficio contra los rodales importados y, al tocar una anualidad, muestra el resumen de cada rodal. El botón **Reporte comparativo por anualidad** genera el informe completo.
+7. Ver el listado de rodales vinculado al mapa: los filtros de anualidad, estado y búsqueda son compartidos y el botón **Ver en mapa** abre, encuadra y resalta el rodal elegido.
+8. Descargar mapas sin conexión.
+9. Marcar árboles por grupo, diámetro y altura.
+10. Generar informes por rodal, marqueo parcial o anualidad.
+11. Respaldar en JSON o Supabase.
 
 ---
 
@@ -96,8 +97,9 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 - **Listado y mapa vinculados**: filtros compartidos de anualidad, estado (con/sin marcas, cupo excedido) y búsqueda; el mapa muestra un botón compacto **Filtros** con el contador de rodales visibles que despliega un panel flotante (búsqueda, anualidad y estado) para no restar espacio al mapa de trabajo; el botón **Ver en mapa** del listado encuadra y resalta el rodal seleccionado.
 - **Almacenamiento ampliado**: si `localStorage` agota su cuota (por ejemplo con cientos de rodales y geometrías), el estado se guarda en IndexedDB y se hidrata antes del primer render; en **Ajustes** se muestra el modo de almacenamiento.
 - **Clave de anualidad por año**: se deriva del campo PERIODO (año de inicio, editable) y hereda a cada rodal; el control compara la suma del volumen asignado a los rodales y del volumen marcado contra el autorizado del periodo, **total y por grupo de especie**, con aviso de faltante por asignar, bloqueo al exceder al capturar un rodal y **ajuste automático al límite autorizado con observación** al importar.
+- **Tabla y reporte resumen por anualidad**: una vez importados los rodales, la ficha del predio (y la hoja de resumen del mapa) compara el oficio SEMARNAT contra los rodales importados en cada clave —oficio en m³ y ha, rodales y su superficie, volumen asignado, diferencia, marcado y estado—; al tocar una anualidad se despliega el resumen de cada rodal (superficie, autorizado, existencias, marcado, árboles, % de cupo, estado y acceso a la ficha), con comparativo por grupo. El aviso de importación ofrece **Ver resumen** y el reporte imprimible comparativo por anualidad (`informe.html?predio=…&anualidades=1`) incluye la tabla comparativa, una sección por clave y el respaldo de la autorización.
 - GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
-- Informe MRV por rodal, por marqueo y por anualidad, con el control de la clave de anualidad.
+- Informe MRV por rodal, por marqueo y por anualidad, con el control de la clave de anualidad y el reporte comparativo por anualidad.
 - Respaldo local y espacio de trabajo opcional en Supabase.
 - Roles por espacio **Admin**, **Responsable Técnico** y **Auxiliar de campo**, con panel de control de usuarios y permisos por rol.
 - Sincronización colaborativa con control de revisión: dos técnicos pueden marcar rodales
@@ -120,7 +122,7 @@ periodo con control de volumen por grupo (total, faltante, bloqueo de exceso al 
 del SHP real sobre un predio con autorización y cupo por clave (los 450 rodales se importan
 en 10 claves y el exceso de 2026 se ajusta a 5 000 m³ con observación en cada rodal y en la
 autorización), listado vinculado al mapa
-(filtros compartidos, **Ver en mapa**, botón compacto **Filtros** con panel desplegable que inicia cerrado, limpia y se compacta con **Listo**), respaldo en IndexedDB con hidratación al recargar,
+(filtros compartidos, **Ver en mapa**, botón compacto **Filtros** con panel desplegable que inicia cerrado, limpia y se compacta con **Listo**), tabla resumen por anualidad con detalle desplegable de cada rodal (clic en la anualidad, hoja del mapa y aviso **Ver resumen**) y reporte comparativo por anualidad, respaldo en IndexedDB con hidratación al recargar,
 sincronización simulada de la nube (ruta rápida, fallback, reintentos y cambios pendientes) y
 apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles,
 conflictos de revisión y mezcla de cambios concurrentes. El detalle está en

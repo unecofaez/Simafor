@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v56` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.8` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v57` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.9` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -365,6 +365,11 @@ truncados a 10 caracteres se reconocen con alias cortos.
    cada rodal ajustado y en las notas de la autorización, y continúa con la importación.
    También puedes volver a la vista previa para excluir filas o corregir volúmenes antes
    de importar.
+10. Al terminar se abre el mapa del predio y el aviso ofrece **Ver resumen**. Toca **Ver
+    resumen** (o el botón de resumen en la barra superior del mapa) para abrir la hoja con
+    la **tabla resumen por anualidad**, que compara el oficio SEMARNAT contra los rodales
+    importados. Toca una anualidad para desplegar el resumen de cada rodal. La misma tabla
+    queda en la ficha del predio, sección **Resumen por anualidad**.
 
 > **Rendimiento:** la geometría se redondea a 6 decimales (~11 cm) para reducir el tamaño
 > del estado local y de la nube. El shapefile real de ejemplo (2 558 polígonos, 450 con
@@ -500,7 +505,21 @@ Controles disponibles:
 
 **Predio → Reporte de anualidad 2026**.
 
-El informe incluye:
+### Tabla resumen y reporte comparativo por anualidad
+
+Una vez importados los rodales, en **Predio → Resumen por anualidad** (o en la hoja de
+resumen del mapa y en **Ver resumen** del aviso de importación) se muestra la tabla
+comparativa del oficio contra los rodales importados en cada clave: oficio (m³ y ha),
+rodales y su superficie, volumen asignado, diferencia, marcado y estado. Al tocar una
+anualidad se despliega el resumen de cada rodal de esa clave (superficie, autorizado,
+existencias, marcado, árboles, % de cupo y estado) y el botón **Abrir** lleva a su ficha.
+
+El botón **Reporte comparativo por anualidad** abre
+`informe.html?predio=…&anualidades=1`, con portada, tabla resumen del oficio vs. rodales
+importados, una sección por anualidad (comparativo por grupo y resumen de cada rodal) y el
+respaldo de la autorización SEMARNAT. Se imprime o guarda como PDF A4.
+
+El informe de anualidad incluye:
 
 1. Portada e identificación.
 2. Datos generales.
@@ -568,7 +587,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Rodales sin volumen y/o sin anualidad verificados como **No programado para aprovechamiento** (solo visualización, sin marqueo).
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
-- [ ] **Ajustes → Aplicación** muestra la versión `3.8` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.9` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo

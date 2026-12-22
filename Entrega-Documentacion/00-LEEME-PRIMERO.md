@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 20 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.8 · formato de datos v5 · caché `rodal-v56`)  
+**Aplicación:** `forestal-pwa/` (versión 3.9 · formato de datos v5 · caché `rodal-v57`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,17 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.9:** una vez importados los rodales, la ficha del predio
+> muestra la **tabla resumen por anualidad** (también disponible en una hoja desde el botón
+> de resumen del mapa y desde **Ver resumen** en el aviso de importación) que compara el
+> **oficio SEMARNAT** contra los rodales importados en cada clave: oficio (m³ y ha), rodales
+> y su superficie, volumen asignado, diferencia, marcado y estado. Al **tocar una anualidad**
+> se despliega el resumen de **cada rodal** de esa clave (superficie, autorizado,
+> existencias, marcado, árboles, % de cupo, estado y botón **Abrir**), con el avance por
+> grupo de especie. El botón **Reporte comparativo por anualidad** genera
+> `informe.html?predio=…&anualidades=1` con la tabla comparativa, una sección por anualidad
+> y el respaldo de la autorización.
+>
 > **Novedades de la versión 3.8:** con rodales cargados en el mapa, el límite del predio
 > queda como referencia visual (no captura clics ni muestra su popup) y al tocar se abre el
 > **popup del rodal** con su información. El botón **Abrir marqueo** del popup solo se

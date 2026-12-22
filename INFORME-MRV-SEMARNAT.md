@@ -6,8 +6,8 @@ delegación de la SEMARNAT en Durango.
 
 **Actualización:** 20 de diciembre de 2026 · incluye importación KML/SHP (también el
 shapefile real `pmf_rodal_utm`) con número de rodal, volumen autorizado y existencias reales
-por especie, clasificación silvícola, control por clave de anualidad y validación contra la
-poligonal.
+por especie, clasificación silvícola, control por clave de anualidad, tabla y reporte
+comparativo por anualidad contra el oficio y validación contra la poligonal.
 
 > **Aviso importante.** Es una herramienta **independiente de apoyo al trámite**. No es un
 > formato oficial de la SEMARNAT, no sustituye los formatos que la autoridad solicite y no
@@ -41,6 +41,13 @@ rodal capturado en la aplicación.
 
 Para el consolidado de una anualidad, entra al predio y pulsa **“Reporte de anualidad”**:
 se abre `informe.html?predio=…&anualidad=…` con todos los rodales de ese año.
+
+Para el **reporte comparativo por anualidad** (todas las claves del predio), entra al
+predio y pulsa **“Reporte comparativo por anualidad”** en la sección **Resumen por
+anualidad** o el botón de resumen de la barra del mapa: se abre
+`informe.html?predio=…&anualidades=1` con la tabla resumen del oficio vs. rodales
+importados, una sección por anualidad (comparativo por grupo y resumen de cada rodal) y el
+respaldo de la autorización.
 
 El informe funciona **sin conexión**: `informe.html` se guarda en la caché del service
 worker y toma los datos de `localStorage` (`rodal.marqueo.v1`).
@@ -139,6 +146,11 @@ Ambos entregables comparten el mismo orden institucional:
   distribución por grupo/producto, gráficas, MRV y croquis con todos los polígonos.
   Está pensado para predios con cientos de rodales (hasta ~300 por anualidad) y se genera
   desde el botón **“Reporte de anualidad”** del predio.
+- **Comparativo por anualidad**: todas las claves del predio con la tabla resumen del
+  oficio vs. rodales importados (oficio, rodales, superficie, asignado, diferencia, marcado
+  y estado), sección por anualidad con comparativo por grupo y resumen de cada rodal, y
+  respaldo de la autorización SEMARNAT. Se genera desde **“Reporte comparativo por
+  anualidad”**.
 
 ## Correspondencia con las plantillas de origen
 

@@ -707,8 +707,27 @@ textarea { resize: vertical; min-height: 76px; }
   transition: opacity .2s ease, transform .2s ease;
   max-width: calc(100vw - 40px);
   text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
+.toast[hidden] { display: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast-action {
+  pointer-events: auto;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toast-action:active { background: rgba(255, 255, 255, .28); }
 
 /* ---------- Guide ---------- */
 .guide p { margin: 0 0 10px; color: var(--ink); font-size: .9rem; }
@@ -1961,6 +1980,41 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .auth-tags-label { font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
 .auth-fulltext summary { cursor: pointer; font-weight: 700; font-size: .86rem; color: var(--accent); }
 .auth-fulltext pre { margin: 10px 0 0; white-space: pre-wrap; word-break: break-word; font-size: .72rem; line-height: 1.5; color: var(--muted); max-height: 340px; overflow: auto; }
+
+/* Resumen comparativo por anualidad y detalle por rodal */
+.anualidad-card { display: flex; flex-direction: column; gap: 6px; }
+.anualidad-table { min-width: 760px; }
+.anualidad-row { cursor: pointer; }
+.anualidad-row:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.anualidad-row.open td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.anualidad-row td { vertical-align: middle; }
+.anualidad-toggle { display: inline-flex; align-items: center; gap: 5px; }
+.anualidad-chev { display: inline-flex; color: var(--muted); transition: transform .15s ease; }
+.anualidad-chev svg { width: 15px; height: 15px; }
+.anualidad-row.open .anualidad-chev { transform: rotate(90deg); color: var(--accent); }
+.anualidad-diff { font-weight: 750; white-space: nowrap; }
+.anualidad-diff.ok { color: var(--accent-strong); }
+.anualidad-diff.warn { color: #8a6513; }
+.anualidad-diff.bad { color: var(--danger); }
+.anualidad-diff.muted { color: var(--muted); font-weight: 600; }
+:root[data-theme="dark"] .anualidad-diff.warn { color: var(--gold); }
+.anualidad-detail > td { background: var(--surface-2); padding: 12px 12px 14px; }
+.anualidad-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.anualidad-detail-head strong { font-size: .84rem; }
+.anualidad-detail-head span { font-size: .72rem; color: var(--muted); }
+.anualidad-groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.anualidad-group-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: .68rem; }
+.anualidad-group-chip .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.anualidad-group-chip b { font-weight: 750; }
+.anualidad-group-chip em { font-style: normal; font-weight: 750; }
+.anualidad-group-chip em.ok { color: var(--accent-strong); }
+.anualidad-group-chip em.warn { color: #8a6513; }
+.anualidad-group-chip em.bad { color: var(--danger); }
+:root[data-theme="dark"] .anualidad-group-chip em.warn { color: var(--gold); }
+.anualidad-detail-table { min-width: 620px; background: var(--surface); border-radius: 10px; overflow: hidden; }
+.anualidad-detail-table td { vertical-align: middle; }
+.anualidad-detail-table .btn.small { min-height: 32px; padding: 5px 9px; font-size: .72rem; }
+.anualidad-detail .auth-note { margin: 0 0 8px; }
 
 .qr-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
 .qr-tab { border: 0; background: transparent; color: var(--muted); padding: 9px 3px; border-radius: 9px; font: inherit; font-weight: 750; font-size: .8rem; cursor: pointer; }
