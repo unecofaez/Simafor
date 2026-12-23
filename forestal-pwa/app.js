@@ -1486,7 +1486,7 @@ function qrSheet(mode, predioId, opts) {
       '<p class="micro-help" style="text-align:left">El PDF se lee localmente con pdf.js. Si el oficio está escaneado sin texto, usa “Texto” y pega el contenido.</p>' +
       '<label class="field" style="margin-top:10px"><span>Liga del PDF (descarga directa opcional)</span><input id="qr-pdf-url" type="url" inputmode="url" autocomplete="off" placeholder="https://…/Resolutivo….pdf"></label>' +
       '<div class="row-actions"><button type="button" class="btn" data-action="qr-fetch-pdf">' + ICON.down + ' Descargar e importar</button></div>' +
-      '<p class="micro-help" style="text-align:left">Pega aquí la liga del QR o del oficio para descargarlo desde Supabase y llenar la ficha sin buscar el archivo. Requiere internet y sesión iniciada en Supabase.</p>' +
+      '<p class="micro-help" style="text-align:left">Pega aquí la liga del QR o del oficio para descargarlo y llenar la ficha sin buscar el archivo. Requiere internet y sesión iniciada en Supabase; si la función de descarga del sitio no está disponible, usa <b>Abrir PDF oficial</b> y carga el archivo arriba.</p>' +
     '</div>' +
     '<div id="qr-panel-text" class="qr-panel" hidden>' +
       '<label class="field"><span>Texto del resolutivo</span><textarea id="qr-paste" rows="9" placeholder="Pega aquí el texto completo del oficio: predio, superficies, anualidades, marqueo…"></textarea></label>' +
@@ -1615,17 +1615,21 @@ async function qrFromPdf(file) {
   }
 }
 
-/* ---------------- descarga directa del PDF vía función de Vercel ---------------- */
+/* ---------------- descarga directa del PDF oficial ----------------
+ * En Vercel usa la función Serverless /api/descargar-resolutivo. En GitHub
+ * Pages (sitio estático) usa la Edge Function de Supabase
+ * (descargar-resolutivo o index). Si ninguna está disponible, la app guía a
+ * Abrir PDF oficial y cargarlo en la pestaña PDF. */
 let resolutivoBusy = false;
 
 function resolutivoErrorText(e) {
   const code = String((e && e.code) || '');
   const raw = String((e && e.message) || '');
-  if (code === 'SIN_NUBE') return 'Configura Supabase en Ajustes → Nube para descargar el PDF directo.';
-  if (code === 'SIN_SESION' || /^SIN_SESION$/.test(raw)) return 'Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo.';
-  if (code === 'FUNCION_NO_DESPLIEGUE') return 'Falta la función /api/descargar-resolutivo en Vercel.';
-  if (code === 'CONFIG_FALTANTE') return 'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY en Vercel.';
-  if (code === 'AUTH_NO_DISPONIBLE') return 'No se pudo validar la sesión con Supabase. Intenta de nuevo.';
+  if (code === 'SIN_NUBE') return 'Configura Supabase en Ajustes → Nube para descargar el PDF directo, o abre el PDF oficial y cárgalo en la pestaña PDF.';
+  if (code === 'SIN_SESION' || /^SIN_SESION$/.test(raw)) return 'Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo, o abre el PDF oficial y cárgalo en la pestaña PDF.';
+  if (code === 'FUNCION_NO_DESPLIEGUE' || code === 'SIN_DESCARGA') return 'La descarga automática del PDF no está disponible en este sitio. Abre el PDF oficial, descárgalo y cárgalo en la pestaña PDF.';
+  if (code === 'CONFIG_FALTANTE') return 'El servidor de descarga no tiene configurada la conexión con Supabase. Abre el PDF oficial y cárgalo en la pestaña PDF.';
+  if (code === 'AUTH_NO_DISPONIBLE') return 'No se pudo validar la sesión con Supabase. Intenta de nuevo o descarga el PDF manualmente.';
   if (code === 'URL_NO_PERMITIDA') return 'La liga no es de un dominio oficial de SEMARNAT (semarnat.gob.mx) o usa un puerto no permitido.';
   if (code === 'URL_INVALIDA' || code === 'URL_REQUERIDA') return 'Pega una liga válida del PDF del oficio.';
   if (code === 'PDF_GRANDE') return 'El PDF supera el tamaño máximo permitido (20 MB).';
@@ -1634,49 +1638,136 @@ function resolutivoErrorText(e) {
   if (code === 'DESCARGA_RECHAZADA') return 'El servidor oficial rechazó la descarga. Abre la liga en el navegador.';
   if (code === 'TIEMPO_AGOTADO') return 'El servidor oficial tardó demasiado. Intenta de nuevo o descarga el PDF manualmente.';
   if (code === 'PDF_VACIO') return 'El PDF descargado está vacío.';
+  if (code === 'DESCARGA_RED') return 'Sin conexión con la función de descarga. Revisa tu internet o abre el PDF oficial y cárgalo en la pestaña PDF.';
   if (/failed to fetch|networkerror|load failed/i.test(raw)) {
     return 'Sin conexión o la función no está disponible. Revisa tu internet o descarga el PDF manualmente.';
   }
   return 'No se pudo descargar el PDF. Abre la liga y descárgalo manualmente.';
 }
 
-/* La descarga pasa por la función Serverless de Vercel (/api/descargar-resolutivo),
- * que valida la sesión de Supabase y luego descarga el PDF oficial. */
 const RESOLUTIVO_ENDPOINT = 'api/descargar-resolutivo';
+const RESOLUTIVO_EDGE_FUNCTIONS = ['descargar-resolutivo', 'index'];
 
-async function cloudFetchResolutivo(url, retried) {
-  if (!cloudReady()) throw Object.assign(new Error('SIN_NUBE'), { code: 'SIN_NUBE' });
-  if (!cloudSignedIn()) throw Object.assign(new Error('SIN_SESION'), { code: 'SIN_SESION' });
+function usesVercelResolutivo() {
+  const host = String((typeof location !== 'undefined' && location.hostname) || '').toLowerCase();
+  /* GitHub Pages no ejecuta funciones serverless: va directo a Supabase. */
+  return !(host === 'github.io' || host.endsWith('.github.io'));
+}
+
+async function readPdfBlob(res) {
+  const blob = await res.blob();
+  if (!blob || blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
+  const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+  const magic = String.fromCharCode.apply(null, head);
+  if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
+  return blob;
+}
+
+async function resolutivoResponseError(res, missingCode) {
+  let payload = null;
+  try { payload = await res.json(); } catch (e) {}
+  let code = '';
+  let message = '';
+  let gateway = '';
+  if (payload && typeof payload === 'object') {
+    code = String(payload.error || '');
+    message = String(payload.message || '');
+    gateway = String(payload.code || '');
+  }
+  const missing = (res.status === 404 && !code) || gateway === 'NOT_FOUND';
+  if (missing && missingCode) code = missingCode;
+  if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
+  const err = new Error(code || message || ('HTTP ' + res.status));
+  err.code = code;
+  err.status = res.status;
+  err.missing = missing;
+  return err;
+}
+
+async function readResolutivoOk(res, missingCode) {
+  if (!res.ok) throw await resolutivoResponseError(res, missingCode);
+  const ctype = String(res.headers.get('content-type') || '').toLowerCase();
+  if (ctype.includes('text/html')) {
+    throw Object.assign(new Error(missingCode), { code: missingCode, status: res.status, missing: true });
+  }
+  return readPdfBlob(res);
+}
+
+function canFallbackResolutivo(e) {
+  const code = String((e && e.code) || '');
+  return !!(e && (e.missing || code === 'CONFIG_FALTANTE' || code === 'AUTH_NO_DISPONIBLE'));
+}
+
+async function fetchResolutivoVercel(url, retried) {
   const endpoint = RESOLUTIVO_ENDPOINT + '?url=' + encodeURIComponent(url);
   const res = await fetch(endpoint, {
     method: 'GET',
     headers: { Authorization: 'Bearer ' + cloudCfg.token }
   });
   if (res.status === 401 && !retried && cloudCfg.refresh) {
-    if (await cloudRefresh()) return cloudFetchResolutivo(url, true);
+    if (await cloudRefresh()) return fetchResolutivoVercel(url, true);
   }
-  if (!res.ok) {
-    let code = '';
-    let message = '';
+  return readResolutivoOk(res, 'FUNCION_NO_DESPLIEGUE');
+}
+
+async function fetchResolutivoEdge(url, name, retried) {
+  const base = String(cloudCfg.url || '').replace(/\/+$/, '');
+  const endpoint = base + '/functions/v1/' + encodeURIComponent(name) + '?url=' + encodeURIComponent(url);
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: 'GET',
+      headers: {
+        apikey: cloudCfg.key,
+        Authorization: 'Bearer ' + cloudCfg.token,
+        Accept: 'application/pdf, application/json'
+      }
+    });
+  } catch (e) {
+    throw Object.assign(new Error('DESCARGA_RED'), { code: 'DESCARGA_RED' });
+  }
+  if (res.status === 401 && !retried && cloudCfg.refresh) {
+    if (await cloudRefresh()) return fetchResolutivoEdge(url, name, true);
+  }
+  return readResolutivoOk(res, 'FUNCION_NO_DESPLIEGUE');
+}
+
+async function cloudFetchResolutivo(url) {
+  if (!cloudReady()) throw Object.assign(new Error('SIN_NUBE'), { code: 'SIN_NUBE' });
+  if (!cloudSignedIn()) throw Object.assign(new Error('SIN_SESION'), { code: 'SIN_SESION' });
+  if (usesVercelResolutivo()) {
     try {
-      const j = await res.json();
-      if (j && typeof j === 'object') { code = String(j.error || ''); message = String(j.message || ''); }
-    } catch (e) {}
-    /* 404 sin error propio = la función no está desplegada en Vercel. */
-    const missingFunction = !code && res.status === 404;
-    if (missingFunction) code = 'FUNCION_NO_DESPLIEGUE';
-    if (!code && (res.status === 401 || res.status === 403)) code = 'SIN_SESION';
-    const err = new Error(code || message || ('HTTP ' + res.status));
-    err.code = code;
-    err.status = res.status;
-    throw err;
+      return await fetchResolutivoVercel(url, false);
+    } catch (e) {
+      if (!canFallbackResolutivo(e)) throw e;
+    }
   }
-  const blob = await res.blob();
-  if (blob.size < 5) throw Object.assign(new Error('PDF_VACIO'), { code: 'PDF_VACIO' });
-  const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
-  const magic = String.fromCharCode.apply(null, head);
-  if (magic !== '%PDF-') throw Object.assign(new Error('NO_ES_PDF'), { code: 'NO_ES_PDF' });
-  return blob;
+  for (const name of RESOLUTIVO_EDGE_FUNCTIONS) {
+    try {
+      return await fetchResolutivoEdge(url, name, false);
+    } catch (e) {
+      if (!canFallbackResolutivo(e)) throw e;
+    }
+  }
+  throw Object.assign(new Error('SIN_DESCARGA'), { code: 'SIN_DESCARGA' });
+}
+
+function qrDownloadFallback(liga, mensaje) {
+  qrResult(
+    '<div class="auth-note warn" data-qr-fallback>' + esc(mensaje) + '</div>' +
+    '<div class="row-actions" style="margin-top:10px">' +
+      '<a class="btn primary" href="' + esc(liga) + '" target="_blank" rel="noopener">' + ICON.doc + ' Abrir PDF oficial</a>' +
+      '<button type="button" class="btn" data-action="qr-tab" data-tab="pdf">' + ICON.up + ' Ir a la pestaña PDF</button>' +
+    '</div>' +
+    '<div class="auth-note">Descarga el oficio desde la liga oficial y cárgalo con el campo <b>PDF del oficio</b>; también puedes copiar su texto y usar la pestaña <b>Texto</b>.</div>'
+  );
+}
+
+function qrFailDownload(liga, mensaje) {
+  const status = $('#qr-status');
+  if (status) status.textContent = '';
+  toast(mensaje);
+  qrDownloadFallback(liga, mensaje);
 }
 
 async function qrFromUrl(url) {
@@ -1684,13 +1775,13 @@ async function qrFromUrl(url) {
   const status = $('#qr-status');
   if (!/^https?:\/\//i.test(liga)) { toast('Pega una liga válida del PDF del oficio'); return; }
   if (resolutivoBusy) return;
-  if (!cloudReady()) { toast('Configura Supabase en Ajustes → Nube para descargar el PDF directo'); return; }
-  if (!cloudSignedIn()) { toast('Inicia sesión en Supabase (Ajustes → Nube) para descargar el PDF directo'); return; }
-  if (!navigator.onLine) { toast('Sin conexión: abre la liga y descarga el PDF manualmente'); return; }
+  if (!cloudReady()) { qrFailDownload(liga, resolutivoErrorText({ code: 'SIN_NUBE' })); return; }
+  if (!cloudSignedIn()) { qrFailDownload(liga, resolutivoErrorText({ code: 'SIN_SESION' })); return; }
+  if (!navigator.onLine) { qrFailDownload(liga, 'Sin conexión: abre el PDF oficial, descárgalo y cárgalo en la pestaña PDF.'); return; }
   resolutivoBusy = true;
   if (status) status.textContent = 'Descargando el PDF oficial…';
   try {
-    const blob = await cloudFetchResolutivo(liga, false);
+    const blob = await cloudFetchResolutivo(liga);
     if (status) status.textContent = 'Leyendo el PDF…';
     const text = await extractPdfText(blob);
     if (!text || !text.trim()) {
@@ -1707,8 +1798,7 @@ async function qrFromUrl(url) {
     handleAuthText(text, 'pdf');
   } catch (e) {
     console.warn('No se pudo descargar el resolutivo', e);
-    if (status) status.textContent = '';
-    toast(resolutivoErrorText(e));
+    qrFailDownload(liga, resolutivoErrorText(e));
   } finally {
     resolutivoBusy = false;
   }
@@ -1769,7 +1859,7 @@ function handleQrPayload(raw, source) {
       '<a class="btn" href="' + esc(text) + '" target="_blank" rel="noopener">' + ICON.doc + ' Abrir PDF oficial</a>' +
       '<button type="button" class="btn" data-action="qr-create" data-url="' + esc(text) + '" data-resolutivo="' + esc(info.resolutivoId) + '" data-fecha="' + esc(info.fechaCarga) + '">' + ICON.edit + ' Crear ficha con el QR</button>' +
     '</div>' +
-    '<div class="auth-note">La descarga directa requiere internet y sesión iniciada en Supabase (Ajustes → Nube). Si falla, pulsa <b>Abrir PDF oficial</b>, descarga el oficio y cárgalo en la pestaña <b>PDF</b>; también puedes copiar su texto y usar <b>Texto</b>.</div>'
+    '<div class="auth-note">La descarga directa requiere internet, sesión iniciada en Supabase (Ajustes → Nube) y que la función de descarga esté disponible en el sitio. Si falla, pulsa <b>Abrir PDF oficial</b>, descarga el oficio y cárgalo en la pestaña <b>PDF</b>; también puedes copiar su texto y usar <b>Texto</b>.</div>'
   );
 }
 
@@ -5033,7 +5123,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.10</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.11</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +

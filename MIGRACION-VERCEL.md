@@ -29,8 +29,10 @@ desde la carpeta `forestal-pwa/`.
   función `/api/descargar-resolutivo` y agrega cabeceras de seguridad.
 - `api/descargar-resolutivo.js`: descarga el PDF oficial de SEMARNAT validando primero
   la sesión de Supabase. Solo se usa si descargas el oficio desde el QR/liga.
-- `forestal-pwa/app.js`: la descarga del PDF ahora llama a `/api/descargar-resolutivo`.
-- `forestal-pwa/sw.js`: caché actualizada a `rodal-v58`.
+- `forestal-pwa/app.js`: la descarga del PDF intenta primero `/api/descargar-resolutivo`
+  en Vercel; en GitHub Pages u otro sitio estático usa la Edge Function de Supabase y,
+  si ninguna función está disponible, guía a **Abrir PDF oficial** y la pestaña **PDF**.
+- `forestal-pwa/sw.js`: caché actualizada a `rodal-v59`.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
 
@@ -222,16 +224,16 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `rodal-v58`.
+  sitio; la versión actual del service worker es `rodal-v59`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
-| `Falta la función /api/descargar-resolutivo en Vercel` | Root Directory incorrecto o falta `api/descargar-resolutivo.js` en la raíz | Deja **Root Directory** en `./` y vuelve a desplegar. |
-| `Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY` | Variables ausentes en el entorno | Agrégalas en **Settings → Environment Variables** y haz **Redeploy**. |
+| `La descarga automática del PDF no está disponible en este sitio` | Root Directory incorrecto en Vercel, falta desplegar la Edge Function en GitHub Pages o el sitio es estático sin funciones | En Vercel deja **Root Directory** en `./` y vuelve a desplegar; en GitHub Pages despliega `descargar-resolutivo` en Supabase (sección B.6.1 de `DESPLIEGUE-GITHUB-SUPABASE.md`). Mientras tanto, pulsa **Abrir PDF oficial** y carga el PDF en la pestaña **PDF**. |
+| `El servidor de descarga no tiene configurada la conexión con Supabase` | Faltan `SUPABASE_URL` y `SUPABASE_ANON_KEY` en Vercel | Agrégalas en **Settings → Environment Variables** y haz **Redeploy**; en GitHub Pages configura Supabase en **Ajustes → Nube**. |
 | `No se pudo validar la sesión con Supabase` | URL o clave incorrectas, o Auth no responde | Compara con `cloud-config.json` / **Project Settings → API** y revisa los logs de la función. |
 | La app nueva se ve vacía | Datos locales del dominio anterior | Inicia sesión y sincroniza o importa el respaldo JSON. |
 | No aparecen los mapas sin conexión | Caché de teselas del dominio anterior | Descarga los mapas otra vez desde la URL de Vercel. |
-| `No se pudo descargar el PDF` desde `python -m http.server` | La función `/api/...` solo existe en Vercel o con `vercel dev` | Prueba desde la URL de Vercel; en local usa `vercel dev`. |
+| `La descarga automática del PDF no está disponible` desde `python -m http.server` | Sin función `/api/...` (solo existe en Vercel o con `vercel dev`) y sin Edge Function desplegada | La app muestra **Abrir PDF oficial** e **Ir a la pestaña PDF**; para descarga directa en local usa `vercel dev` o despliega la Edge Function en Supabase. |
 
 ---
 

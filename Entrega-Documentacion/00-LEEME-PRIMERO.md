@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 22 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.10 · formato de datos v5 · caché `rodal-v58`)  
+**Aplicación:** `forestal-pwa/` (versión 3.11 · formato de datos v5 · caché `rodal-v59`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,14 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.11:** la descarga directa del PDF del oficio ya no depende de
+> Vercel cuando la app está publicada en GitHub Pages: en sitios estáticos usa la Edge
+> Function de Supabase `descargar-resolutivo` (o `index`) y, si ninguna función está
+> disponible, muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña PDF**
+> para cargar el archivo o pegar el texto. En Vercel conserva `/api/descargar-resolutivo`
+> como primera opción con respaldo en la Edge Function. La app ya no muestra el error
+> “Falta la función /api/descargar-resolutivo en Vercel” desde GitHub Pages.
+>
 > **Novedades de la versión 3.10:** en el mapa, los rodales **no programados** se dibujan
 > debajo de los programados para que un traslape de polígonos no tape el rodal programado:
 > al tocar una zona compartida se abre el popup del rodal **programado** (con volumen

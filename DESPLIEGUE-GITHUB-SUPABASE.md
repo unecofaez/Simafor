@@ -112,7 +112,7 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 1. Haz cambios en `forestal-pwa/`.
 2. Si cambiaste `app.js`, `styles.css` o `index.html`, sube el número de caché en
-   `sw.js` (por ejemplo `rodal-v58` → `rodal-v59`) para forzar la actualización.
+   `sw.js` (por ejemplo `rodal-v59` → `rodal-v60`) para forzar la actualización.
 3. `git add forestal-pwa supabase .github *.md`
 4. `git commit -m "cambios"` y `git push`.
 5. En el teléfono, cierra y abre la app dos veces: la primera instala el nuevo service
@@ -344,6 +344,11 @@ permite leerlo desde el navegador (sin CORS). Para que la app pueda descargarlo 
 importarlo sin salir, el repositorio incluye la Edge Function
 `supabase/functions/descargar-resolutivo/index.ts`.
 
+En **GitHub Pages** la app usa directamente esta Edge Function (no llama a
+`/api/descargar-resolutivo`, que solo existe en Vercel). Si la app está publicada en
+**Vercel**, primero intenta la función `/api/descargar-resolutivo` y, si falta o no está
+configurada, recurre a la Edge Function de Supabase.
+
 **Qué hace**
 
 - La app envía la liga del QR a
@@ -359,7 +364,8 @@ importarlo sin salir, el repositorio incluye la Edge Function
   cargar el archivo a mano.
 - Requiere **internet** y **sesión iniciada en Supabase**. Si no hay sesión, no hay red o
   la función falla, siguen disponibles **Abrir PDF oficial**, la pestaña **PDF** y
-  **Texto**.
+  **Texto**. La app muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña
+  PDF** para descargar el oficio y cargarlo manualmente.
 - La función exige JWT de usuario (Verify JWT) y no acepta claves públicas ni dominios
   ajenos; no necesita secretos adicionales.
 
@@ -390,9 +396,10 @@ Requiere `supabase login` y el proyecto vinculado. No es obligatorio para usar l
 4. También puedes pegar la liga en **PDF → Liga del PDF** y pulsar **Descargar e
    importar**.
 5. Si el oficio es un escaneo sin texto, usa la pestaña **Texto**.
-6. Si aparece *Falta desplegar la función descargar-resolutivo*, revisa el nombre
-   (`descargar-resolutivo` o `index`) y que esté en el mismo proyecto de Supabase
-   configurado en **Ajustes → Nube**.
+6. Si aparece *La descarga automática del PDF no está disponible en este sitio*, revisa
+   el nombre (`descargar-resolutivo` o `index`) y que esté en el mismo proyecto de
+   Supabase configurado en **Ajustes → Nube**. Mientras tanto, pulsa **Abrir PDF oficial**
+   y carga el oficio en la pestaña **PDF** (o pega su texto en **Texto**).
 
 ### B.7 Configuración opcional para todos los dispositivos
 
@@ -505,7 +512,7 @@ Revisa en este orden:
 | `SIN_ACCESO` | Tu usuario no es miembro activo de ese espacio | Pide al administrador que te agregue en **Equipo** (o revisa `rodal_miembros`). |
 | `SIN_PERMISO` | Tu rol es **Auxiliar de campo** y la operación es de administrador o responsable técnico | Cambia de rol desde una cuenta administradora en el Panel de control de usuarios, o pide que lo hagan. |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | Pulsa **Sincronizar ahora**: la app baja, mezcla y reintenta sola. Si aparece la hoja de conflictos, elige versión. |
-| `Falta desplegar la función descargar-resolutivo` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre `descargar-resolutivo` o `index` (sección B.6.1) en el mismo proyecto de la URL de Ajustes. |
+| `La descarga automática del PDF no está disponible en este sitio` | La Edge Function no está desplegada o está en otro proyecto | Despliega `supabase/functions/descargar-resolutivo/index.ts` con el nombre `descargar-resolutivo` o `index` (sección B.6.1) en el mismo proyecto de la URL de Ajustes. También puedes usar **Abrir PDF oficial** y cargar el archivo en la pestaña **PDF**. |
 | La descarga directa del PDF pide iniciar sesión | No hay sesión de Supabase o expiró | Inicia sesión en **Ajustes → Nube**; también puedes abrir la liga y cargar el PDF manualmente en la pestaña **PDF**. |
 | `La liga no es de un dominio oficial` | La URL del QR no pertenece a `semarnat.gob.mx` o usa otro puerto | Usa el enlace oficial; `sngf.semarnat.gob.mx:8080` ya está permitido. Si la liga es de otro dominio, descarga el PDF y cárgalo manualmente. |
 | El PDF descargado no llena la ficha | El oficio es un escaneo sin capa de texto | Usa la pestaña **Texto** y pega el contenido del oficio. |

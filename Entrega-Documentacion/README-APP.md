@@ -280,22 +280,26 @@ En **Inicio → botón + → “Desde oficio SEMARNAT”** (también disponible 
 
 1. **Cámara** o **Imagen**: decodifica el QR con jsQR, sin enviar nada a internet.
    Si el QR apunta al PDF oficial, aparece **Descargar e importar PDF**: con internet y
-   sesión iniciada en Supabase, la app pide el archivo a la Edge Function
-   `descargar-resolutivo` (lista blanca de dominios oficiales, JWT obligatorio), lo lee con
-   pdf.js en el dispositivo y abre la ficha. Si no hay sesión, red o la función no está
-   desplegada, quedan **Abrir PDF oficial**, la pestaña **PDF** y **Texto**.
+   sesión iniciada en Supabase, la app pide el archivo a la función de descarga del sitio
+   (en GitHub Pages, la Edge Function `descargar-resolutivo` o `index`; en Vercel,
+   `/api/descargar-resolutivo` con respaldo en la Edge Function), lo lee con pdf.js en el
+   dispositivo y abre la ficha. Si no hay sesión, red o ninguna función está disponible,
+   la app muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña PDF**, y
+   quedan disponibles la pestaña **PDF** y **Texto**.
 2. **PDF**: pega la liga del oficio para descargarlo directo o carga un PDF ya descargado;
    pdf.js extrae el texto localmente.
 3. **Texto**: pega el contenido del oficio si el PDF es escaneado.
 
 El servidor de resolutivos de SEMARNAT no envía CORS, por eso la descarga directa desde el
-navegador no es posible y pasa por la Edge Function de Supabase
-(`supabase/functions/descargar-resolutivo/index.ts`, ver
-`../DESPLIEGUE-GITHUB-SUPABASE.md`, sección B.6.1). La app reconoce la función tanto con
-el nombre `descargar-resolutivo` como con el nombre por omisión del editor (`index`).
-Sin internet el flujo manual sigue
-igual: leer el QR → abrir/descargar el oficio → cargarlo en la pestaña **PDF**. Luego la
-app reconoce:
+navegador no es posible y pasa por una función del servidor. En GitHub Pages la app usa la
+Edge Function de Supabase (`supabase/functions/descargar-resolutivo/index.ts`, ver
+`../DESPLIEGUE-GITHUB-SUPABASE.md`, sección B.6.1) y reconoce la función tanto con el
+nombre `descargar-resolutivo` como con el nombre por omisión del editor (`index`). En
+Vercel intenta primero `/api/descargar-resolutivo` y, si falta o no está configurada,
+recurre a la Edge Function. Si ninguna está disponible, no muestra errores de Vercel: guía
+a abrir el PDF oficial, descargarlo y cargarlo en la pestaña **PDF**. Sin internet el flujo
+manual sigue igual: leer el QR → abrir/descargar el oficio → cargarlo en la pestaña
+**PDF**. Luego la app reconoce:
 
 - nombre del predio, municipio, estado y titular;
 - oficio, bitácora, fecha y vigencia;
@@ -524,10 +528,14 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
 - Las teselas satelitales de ejemplo son un mosaico de demostración; para producción
   usa una fuente de imágenes con licencia y cobertura para Durango.
 - El servidor de resolutivos de SEMARNAT no envía CORS; la descarga directa desde la app
-  usa la Edge Function de Supabase `descargar-resolutivo` y requiere internet y sesión
-  iniciada. Sin eso, el QR sirve de referencia y el oficio se carga desde el dispositivo.
-- Si la Edge Function no está desplegada o la liga no pertenece a `semarnat.gob.mx`,
-  la descarga directa se rechaza con un aviso y se usan las vías manuales.
+  usa la Edge Function de Supabase `descargar-resolutivo` (o `index`) en GitHub Pages y
+  `/api/descargar-resolutivo` en Vercel, con la Edge Function como respaldo; requiere
+  internet y sesión iniciada. Sin eso, el QR sirve de referencia y el oficio se carga
+  desde el dispositivo.
+- Si ninguna función de descarga está desplegada o la liga no pertenece a
+  `semarnat.gob.mx`, la descarga directa se rechaza con un aviso claro (sin mencionar
+  Vercel ni `api/descargar-resolutivo`), se ofrecen **Abrir PDF oficial** e **Ir a la
+  pestaña PDF** y se usan las vías manuales.
 - La extracción de texto depende de que el PDF tenga capa de texto; si es un escaneo,
   hay que capturar los datos manualmente o pegar el texto.
 - La descarga offline de rodales usa el rectángulo que los contiene; en polígonos muy

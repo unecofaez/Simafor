@@ -116,7 +116,7 @@ anexos adicionales que deberán integrarse al expediente.
 | QR | jsQR | Lectura local del QR del oficio |
 | PDF | pdf.js | Extracción local del texto del oficio |
 | Nube opcional | Supabase REST/Auth | Espacio de trabajo compartido con roles y sincronización colaborativa |
-| Descarga del oficio | Edge Function `descargar-resolutivo` | Descarga el PDF oficial del QR sorteando CORS, con lista blanca y JWT |
+| Descarga del oficio | `/api/descargar-resolutivo` en Vercel o Edge Function `descargar-resolutivo` en Supabase | Descarga el PDF oficial del QR sorteando CORS, con lista blanca y JWT; en GitHub Pages usa la Edge Function y, si no está, guía a la carga manual |
 | Concurrencia | Revisión optimista + mezcla de tres vías | Evita que un usuario reemplace el trabajo de otro |
 | Informes | `informe.html` imprimible | Informe MRV por rodal, marqueo o anualidad |
 
@@ -156,11 +156,14 @@ anexos adicionales que deberán integrarse al expediente.
 
 La autorización se puede cargar por cámara (QR), imagen, PDF o texto pegado. El QR del
 resolutivo contiene la liga al PDF oficial; con sesión en Supabase e internet la app
-puede **descargarlo e importarlo directo** mediante la Edge Function
-`descargar-resolutivo` (el servidor de SEMARNAT no envía CORS, por eso la descarga pasa
-por Supabase). Sin sesión o sin red se abre la liga, se descarga el oficio y se carga en
-la pestaña **PDF**; si es un escaneo sin texto, se pega en **Texto**. La app extrae y
-prellena la **ficha unificada del predio** con:
+puede **descargarlo e importarlo directo** (el servidor de SEMARNAT no envía CORS, por eso
+la descarga pasa por una función del servidor). En **GitHub Pages** usa la Edge Function
+`descargar-resolutivo` (o `index`); en **Vercel** intenta primero
+`/api/descargar-resolutivo` y, si falta o no está configurada, recurre a la Edge Function.
+Si ninguna función está disponible, sin sesión o sin red, la app muestra un aviso claro
+con **Abrir PDF oficial** e **Ir a la pestaña PDF**: se abre la liga, se descarga el
+oficio y se carga en la pestaña **PDF**; si es un escaneo sin texto, se pega en **Texto**.
+La app extrae y prellena la **ficha unificada del predio** con:
 
 - predio, municipio, estado y titular;
 - oficio, bitácora, fecha, vigencia, turno y ciclo de corta;
@@ -647,7 +650,7 @@ Buenas prácticas:
 | Local | `python -m http.server 8123` en `forestal-pwa/` |
 | GitHub Pages | Workflow `.github/workflows/pages.yml` sobre `forestal-pwa/` |
 | Supabase | Ejecutar `supabase/schema.sql` y configurar URL/clave en Ajustes |
-| Edge Function | Desplegar `descargar-resolutivo` desde `supabase/functions/descargar-resolutivo/index.ts` (Dashboard → Edge Functions → Via Editor, Verify JWT activado) |
+| Edge Function | Desplegar `descargar-resolutivo` desde `supabase/functions/descargar-resolutivo/index.ts` (Dashboard → Edge Functions → Via Editor, Verify JWT activado); la app la usa en GitHub Pages y como respaldo en Vercel |
 
 Para el oficio de ejemplo:
 
@@ -680,7 +683,7 @@ Para el oficio de ejemplo:
 | Conflictos del mismo dato | Se detectan y se resuelven con la elección del usuario |
 | RLS | Un usuario de campo no ve espacios ajenos |
 | Edge Function `descargar-resolutivo` | Lista blanca de dominios oficiales, bloqueo de IPs/redirecciones ajenas, límite de 20 MB, rechazo de no-PDF y JWT obligatorio |
-| Descarga directa del PDF desde el QR | PDF oficial descargado, pdf.js extrae el texto y se abre la ficha unificada de predio prellenada |
+| Descarga directa del PDF desde el QR | En Vercel usa `/api/descargar-resolutivo`; sin esa función (GitHub Pages) usa la Edge Function `descargar-resolutivo` o `index`; PDF oficial descargado, pdf.js extrae el texto y se abre la ficha unificada de predio prellenada |
 | Ficha unificada de predio | Alta manual sin oficio no crea autorización; con oficio crea/actualiza y vincula la autorización conservando texto, URL, resolutivo y origen |
 | Límite del predio | KML, SHP y vértices se guardan en `predio.geometria`; se muestra la fuente, se puede quitar y se dibuja en el mapa con su leyenda; su popup es solo informativo (sin edición) y con rodales cargados no captura clics |
 | Popup de rodal y GPS | Con rodales cargados, al tocar el mapa se abre el popup del rodal (no el del límite); **Abrir marqueo** se habilita solo con el GPS activo dentro del polígono del rodal, se actualiza en vivo al entrar/salir y el manejador bloquea intentos forzados |
@@ -701,7 +704,7 @@ Para el oficio de ejemplo:
 | Respaldo IndexedDB | Al simular cuota agotada en `localStorage` (1 200 predios, ~225 KB), guarda en IndexedDB, muestra `Respaldo ampliado (IndexedDB)` y al recargar hidrata los 1 200 predios antes del render; al volver a caber regresa a `localStorage` y limpia la marca |
 | Sincronización en nube simulada | Ruta rápida con `rodal_estado_meta` sin descargar estado ni subir si no hay cambios; push directo con base correcta; nube avanzada baja, mezcla y publica; RPC meta ausente degrada al flujo completo; error transitorio reintenta y publica una sola vez; edición durante sincronización queda pendiente y se reenvía (2 pushes, sin bloqueo final) |
 | Esquema SQL ampliado | `rodal_estado_meta` devuelve revisión/rol/autor y rechaza sin membresía (`SIN_ACCESO`); `rodal_sync` persiste `clas_sup`, `tratamiento` y `subclas` en `rodal_rodales` |
-| Sin Edge Function desplegada | Aviso en español y se conservan **Abrir PDF oficial**, PDF manual y Texto |
+| Sin Vercel ni Edge Function desplegada | Aviso claro en español sin mencionar Vercel ni `/api/descargar-resolutivo`; se ofrecen **Abrir PDF oficial** e **Ir a la pestaña PDF** y se conservan PDF manual y Texto; un error real del servidor oficial (PDF no encontrado) no se oculta |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -714,8 +717,8 @@ Para el oficio de ejemplo:
    nombres de campos).
 3. Los campos de DBF se truncan a 10 caracteres; usar los alias documentados.
 4. El servidor de resolutivos de SEMARNAT no envía CORS; la descarga directa desde la app
-   pasa por la Edge Function de Supabase y requiere internet y sesión iniciada. Sin eso,
-   el oficio debe descargarse y cargarse manualmente.
+   pasa por la función del servidor (Vercel o Edge Function de Supabase) y requiere
+   internet y sesión iniciada. Sin eso, el oficio debe descargarse y cargarse manualmente.
 5. La app no sustituye los formatos oficiales ni la verificación de la autoridad.
 6. Mantener respaldos JSON y actualizar la app con conexión para renovar la caché.
 7. La mezcla evita pérdidas, pero si dos técnicos editan exactamente el mismo árbol o
@@ -773,6 +776,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.24 | 22 dic 2026 | Descarga directa del PDF del oficio sin depender de Vercel en GitHub Pages: en sitios estáticos usa la Edge Function de Supabase (`descargar-resolutivo` o `index`) y, si ninguna está disponible, muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo o pegar el texto; en Vercel conserva `/api/descargar-resolutivo` como primera opción; versión 3.11, caché `rodal-v59` |
 | 1.23 | 22 dic 2026 | En el mapa los rodales no programados se dibujan debajo de los programados: si dos polígonos del SHP se solapan, el toque abre el popup del rodal programado y no muestra la leyenda **No programado para aprovechamiento** sobre un rodal con volumen y anualidad; el popup no programado muestra su volumen autorizado real y la edición de un rodal sin anualidad conserva **Sin asignar** (no asigna la anualidad del predio en silencio); versión 3.10, caché `rodal-v58` |
 | 1.22 | 20 dic 2026 | Tabla resumen por anualidad tras importar: compara el oficio SEMARNAT contra los rodales importados (oficio m³/ha, rodales, superficie, asignado, diferencia, marcado y estado), con detalle desplegable de cada rodal al tocar la anualidad (superficie, autorizado, existencias, marcado, árboles, % de cupo, estado y acceso al rodal); hoja de resumen en el mapa, aviso **Ver resumen** tras importar y reporte comparativo `informe.html?predio=…&anualidades=1`; versión 3.9, caché `rodal-v57` |
 | 1.21 | 20 dic 2026 | Con rodales cargados en el mapa, el límite del predio queda como referencia visual y el popup al tocar es el del rodal; **Abrir marqueo** se habilita solo cuando el GPS está activo dentro del polígono del rodal (actualización en vivo y bloqueo de apertura forzada); versión 3.8, caché `rodal-v56` |

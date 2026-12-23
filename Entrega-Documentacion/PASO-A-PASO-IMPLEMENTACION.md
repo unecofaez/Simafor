@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v58` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.10` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v59` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.11` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -247,7 +247,7 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 1. Abre la app. La portada muestra solo el **listado de predios**.
 2. Pulsa **+** → elige **Desde oficio SEMARNAT** (recomendado) o **Captura manual**.
 3. Si elegiste el oficio, elige una vía:
-   - **Cámara:** escanea el QR del oficio (jsQR, local). Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` y prellenar la ficha sin salir de la app (sección B.6.1 de la guía de despliegue).
+   - **Cámara:** escanea el QR del oficio (jsQR, local). Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` en GitHub Pages o con `/api/descargar-resolutivo` en Vercel (con respaldo en la Edge Function) y prellenar la ficha sin salir de la app (sección B.6.1 de la guía de despliegue). Si no hay función disponible, la app ofrece **Abrir PDF oficial** e **Ir a la pestaña PDF**.
    - **Imagen:** carga una foto del QR.
    - **PDF:** pega la liga del oficio para descargarlo directo, o carga un PDF ya descargado (pdf.js extrae el texto de ambos).
    - **Texto:** pega el contenido si el PDF es un escaneo sin texto.
@@ -589,7 +589,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.10` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.11` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -621,7 +621,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 |---|---|---|
 | No abre el GPS | HTTP o archivo local | Usa `localhost` o HTTPS |
 | No se lee el QR | Foto borrosa o QR pequeño | Usa Imagen o carga el PDF |
-| La descarga directa del PDF falla | Sin sesión, sin internet o Edge Function no desplegada | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); o abre la liga y carga el PDF manualmente |
+| La descarga directa del PDF falla | Sin sesión, sin internet o sin función de descarga desplegada (Edge Function en GitHub Pages; `/api/descargar-resolutivo` en Vercel) | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); la app ofrece **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |
 | Excede el volumen autorizado al guardar un rodal | La suma de los rodales de la clave supera el autorizado del periodo o del grupo | Revisa la clave elegida y reduce o redistribuye los volúmenes; el aviso indica el disponible y el exceso. El formulario queda abierto para corregir |
