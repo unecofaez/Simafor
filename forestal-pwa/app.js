@@ -5033,7 +5033,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.9</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.10</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5389,6 +5389,7 @@ function predioDefaultYear(p) {
 
 /* Cupo disponible de una clave para capturar o editar un rodal. */
 function rodalCupoHTML(p, year, excludeId) {
+  if (!(num(year) > 0)) return '<span class="muted">Sin anualidad asignada: el rodal se mostrará como no programado hasta asignar una clave.</span>';
   const auth = authForPredio(p);
   if (!auth) return '<span class="muted">Sin autorización SEMARNAT vinculada.</span>';
   const ay = authYear(auth, year);
@@ -5443,9 +5444,11 @@ function rodalForm(p, r) {
   ).join('');
   const geoHa = r.geometria ? round(areaHa(r.geometria), 2) : 0;
   const years = rodalYearList(p);
-  const current = num(r.anualidad) || predioDefaultYear(p);
-  if (!years.includes(current)) years.push(current);
-  const yearOpts = years.map((y) => '<option value="' + y + '"' + (String(y) === String(current) ? ' selected' : '') + '>' + y + '</option>').join('');
+  const sinAnualidad = edit && !(num(r.anualidad) > 0);
+  const current = sinAnualidad ? 0 : (num(r.anualidad) || predioDefaultYear(p));
+  if (current > 0 && !years.includes(current)) years.push(current);
+  const yearOpts = (sinAnualidad ? '<option value="" selected>Sin asignar</option>' : '') +
+    years.map((y) => '<option value="' + y + '"' + (String(y) === String(current) ? ' selected' : '') + '>' + y + '</option>').join('');
 
   openSheet(
     sheetHead(edit ? 'Editar rodal ' + r.numero : 'Nuevo rodal', 'Clave de anualidad, volumen autorizado por grupo, existencias reales e intensidad de corta.') +
@@ -5868,7 +5871,7 @@ function popupHTML(p, r) {
       '<div class="pop-noprog"><span aria-hidden="true">' + ICON.info + '</span><b>No programado para aprovechamiento</b></div>' +
       '<div class="pop-row"><span>Superficie</span><b>' + fmt(r.superficieHa, 2) + ' ha</b></div>' +
       '<div class="pop-row"><span>Anualidad</span><b>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</b></div>' +
-      '<div class="pop-row"><span>Volumen autorizado</span><b>0 m³</b></div>' +
+      '<div class="pop-row"><span>Volumen autorizado</span><b>' + fmt(s.aut, 2) + ' m³</b></div>' +
       (s.exist ? '<div class="pop-row"><span>Existencias reales</span><b>' + fmt(s.exist, 0) + ' m³</b></div>' : '') +
       '<p class="pop-noprog-help">Solo visualización: no permite capturar marqueo.</p>' +
       '<button class="btn small block" style="margin-top:10px" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">Ver rodal</button>' +
@@ -5904,7 +5907,13 @@ function renderRodalLayers() {
   mapState.rodalLayers.clear();
   const all = collectRodales(route.predioId);
   const visible = all.filter(({ r }) => rodalMatchesFilters(r));
-  for (const { p, r } of visible) {
+  /* Los rodales no programados se dibujan primero para que los programados
+     queden encima cuando dos polígonos se solapan en el mapa. Así un clic
+     sobre el traslape abre el rodal programado y no el no programado. */
+  const ordered = visible.slice().sort((a, b) =>
+    Number(rodalProgramado(a.r)) - Number(rodalProgramado(b.r))
+  );
+  for (const { p, r } of ordered) {
     if (!r.geometria) continue;
     const layer = L.geoJSON(r.geometria, {
       style: () => styleFor(r, r.id === route.rodalId),
@@ -8819,7 +8828,10 @@ function onSubmit(e) {
       autorizado[g.id] = num(data.get('auto_' + g.id));
       existencias[g.id] = num(data.get('exi_' + g.id));
     }
-    const year = num(data.get('anualidad')) || p.anualidad;
+    const rawYear = data.get('anualidad');
+    const year = rawYear === '' || rawYear == null
+      ? (id ? 0 : num(p.anualidad))
+      : (num(rawYear) || (id ? 0 : num(p.anualidad)));
     const excess = rodalExcessMessages(p, year, autorizado, id || '');
     if (excess.length) {
       toast('Excede el volumen autorizado de la clave ' + year + ' · ' + excess[0]);

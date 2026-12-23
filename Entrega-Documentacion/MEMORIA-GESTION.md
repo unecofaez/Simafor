@@ -292,6 +292,16 @@ autorizado (`suma de autorizado = 0`) **y/o** no tiene anualidad asignada (`anua
   manejadores de eventos también bloquean altas forzadas con el aviso correspondiente.
 - El rodal se puede editar después para asignarle volumen autorizado y anualidad; al cumplir
   ambas condiciones vuelve a estar programado y habilita el marqueo normal.
+- En el mapa, las capas de los rodales no programados se agregan antes que las de los
+  programados: si dos polígonos se solapan, el toque sobre el traslape abre el popup del
+  rodal programado (con volumen y anualidad) y no muestra la leyenda *No programado para
+  aprovechamiento* sobre un rodal programado. El rodal no programado conserva su propio
+  popup en las zonas donde no lo cubre un rodal programado.
+- El popup del rodal no programado muestra su volumen autorizado real (suma de
+  `autorizado`), que puede ser mayor que 0 cuando solo falta la anualidad.
+- Al editar un rodal sin anualidad, el formulario muestra **Sin asignar** y lo conserva en
+  `anualidad = 0` hasta que se elija una clave; no asigna automáticamente la anualidad del
+  predio. Al asignar volumen y clave, el rodal pasa a programado y habilita el marqueo.
 - En la importación, las filas sin volumen o con `ANUALIDAD = 0` siguen excluidas por
   defecto; si se marcan manualmente se importan con `anualidad = 0` y la vista previa las
   identifica como **No programado para aprovechamiento**.
@@ -763,6 +773,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.23 | 22 dic 2026 | En el mapa los rodales no programados se dibujan debajo de los programados: si dos polígonos del SHP se solapan, el toque abre el popup del rodal programado y no muestra la leyenda **No programado para aprovechamiento** sobre un rodal con volumen y anualidad; el popup no programado muestra su volumen autorizado real y la edición de un rodal sin anualidad conserva **Sin asignar** (no asigna la anualidad del predio en silencio); versión 3.10, caché `rodal-v58` |
 | 1.22 | 20 dic 2026 | Tabla resumen por anualidad tras importar: compara el oficio SEMARNAT contra los rodales importados (oficio m³/ha, rodales, superficie, asignado, diferencia, marcado y estado), con detalle desplegable de cada rodal al tocar la anualidad (superficie, autorizado, existencias, marcado, árboles, % de cupo, estado y acceso al rodal); hoja de resumen en el mapa, aviso **Ver resumen** tras importar y reporte comparativo `informe.html?predio=…&anualidades=1`; versión 3.9, caché `rodal-v57` |
 | 1.21 | 20 dic 2026 | Con rodales cargados en el mapa, el límite del predio queda como referencia visual y el popup al tocar es el del rodal; **Abrir marqueo** se habilita solo cuando el GPS está activo dentro del polígono del rodal (actualización en vivo y bloqueo de apertura forzada); versión 3.8, caché `rodal-v56` |
 | 1.20 | 20 dic 2026 | Popup del Límite del predio en el mapa convertido en solo informativo (nombre, superficie y fuente), sin botón Editar límite ni acción de edición en ningún modo del mapa; la edición del límite queda únicamente en la ficha/edición del predio; versión 3.7, caché `rodal-v55` |

@@ -180,7 +180,11 @@ El listado del predio y el mapa comparten los mismos filtros (`ui.rodalYear`,
   ficha (aviso y resumen sin controles de captura) y el informe. Conservan visualización,
   mapa, resumen, fauna, exportaciones e informe; no permiten capturar marqueo ni crear,
   activar, editar o eliminar marqueos. Al editar el rodal para asignarle volumen autorizado
-  y anualidad, vuelve a estar programado y habilita el marqueo normal.
+  y anualidad, vuelve a estar programado y habilita el marqueo normal. En el mapa los
+  rodales no programados se dibujan debajo de los programados: si dos polígonos se solapan,
+  el popup del traslape corresponde al rodal programado y no muestra la leyenda. El popup
+  no programado muestra su volumen autorizado real y, al editar un rodal sin anualidad, el
+  formulario conserva **Sin asignar** hasta que se elija una clave.
 
 ### GPS dentro del rodal
 

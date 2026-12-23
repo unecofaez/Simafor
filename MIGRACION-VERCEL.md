@@ -2,7 +2,7 @@
 
 Guía paso a paso para pasar **Rodal · Marqueo forestal** de GitHub Pages a Vercel.
 
-**Actualizado:** 20 de diciembre de 2026 · ruta `1AppMarqueo`.
+**Actualizado:** 22 de diciembre de 2026 · ruta `1AppMarqueo`.
 
 ---
 
@@ -30,7 +30,7 @@ desde la carpeta `forestal-pwa/`.
 - `api/descargar-resolutivo.js`: descarga el PDF oficial de SEMARNAT validando primero
   la sesión de Supabase. Solo se usa si descargas el oficio desde el QR/liga.
 - `forestal-pwa/app.js`: la descarga del PDF ahora llama a `/api/descargar-resolutivo`.
-- `forestal-pwa/sw.js`: caché actualizada a `rodal-v57`.
+- `forestal-pwa/sw.js`: caché actualizada a `rodal-v58`.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
 
@@ -222,7 +222,7 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `rodal-v57`.
+  sitio; la versión actual del service worker es `rodal-v58`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|

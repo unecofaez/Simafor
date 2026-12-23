@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 20 de diciembre de 2026  
+**Fecha de la entrega:** 22 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.9 · formato de datos v5 · caché `rodal-v57`)  
+**Aplicación:** `forestal-pwa/` (versión 3.10 · formato de datos v5 · caché `rodal-v58`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,14 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.10:** en el mapa, los rodales **no programados** se dibujan
+> debajo de los programados para que un traslape de polígonos no tape el rodal programado:
+> al tocar una zona compartida se abre el popup del rodal **programado** (con volumen
+> autorizado y anualidad) y no aparece allí la leyenda *No programado para aprovechamiento*.
+> El popup de un rodal no programado muestra su volumen autorizado real (antes se mostraba
+> fijo en 0 m³) y, al editar un rodal sin anualidad, el formulario conserva **Sin asignar**
+> hasta que se elija una clave, sin asignar en silencio la anualidad del predio.
+>
 > **Novedades de la versión 3.9:** una vez importados los rodales, la ficha del predio
 > muestra la **tabla resumen por anualidad** (también disponible en una hoja desde el botón
 > de resumen del mapa y desde **Ver resumen** en el aviso de importación) que compara el
