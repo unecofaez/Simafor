@@ -19,6 +19,7 @@
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
 | `MIGRACION-VERCEL.md` | Publicación en Vercel, función `/api/descargar-resolutivo` y endurecimiento con Supabase |
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
+| `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
 | `LEEME-plantilla.txt` | Instrucciones y campos DBF de la plantilla shapefile |
@@ -129,6 +130,7 @@
 5. **DESPLIEGUE-GITHUB-SUPABASE.md** - publicación y nube.
 6. **MIGRACION-VERCEL.md** - publicación en Vercel y función de descarga del PDF.
 7. **INFORME-MRV-SEMARNAT.md** - informes y trazabilidad.
+8. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.12).
 
 ---
 

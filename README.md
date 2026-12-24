@@ -38,6 +38,7 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md
 ├─ PASO-A-PASO-IMPLEMENTACION.md
 ├─ ANEXO-CAMPOS-IMPORTACION.md
+├─ PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md
 └─ GUIA-DE-USO-Rodal.pptx
 ```
 
@@ -76,6 +77,7 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 | [`MIGRACION-VERCEL.md`](MIGRACION-VERCEL.md) | Publicación en Vercel y endurecimiento con Supabase |
 | [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md) | GitHub Pages y Supabase (guía anterior) |
 | [`ANEXO-CAMPOS-IMPORTACION.md`](ANEXO-CAMPOS-IMPORTACION.md) | Campos y alias KML/SHP |
+| [`PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md`](PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md) | Procedimiento propuesto para incorporar los Cuadros 3 y 6 de la NOM (análisis, modelo, conciliación y visualización en campo) |
 | [`Entrega-Documentacion/`](Entrega-Documentacion/) | Paquete fechado para entregar |
 
 ---

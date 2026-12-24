@@ -27,6 +27,7 @@ Estructura principal:
 ├─ .github/workflows/pages.yml    # publicación en GitHub Pages
 ├─ README.md                      # presentación y inicio rápido
 ├─ ANEXO-CAMPOS-IMPORTACION.md    # alias de campos KML/SHP/GeoJSON
+├─ PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md # propuesta de incorporación de Cuadros 3 y 6
 ├─ MEMORIA-GESTION.md             # este documento
 ├─ INFORME-MRV-SEMARNAT.md        # descripción del informe MRV
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md  # publicación y base de datos
@@ -813,6 +814,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.26 | 24 dic 2026 | Análisis de `Cuadros 3 y 6 de la NOM.xlsx` y del shapefile `pmf_rodal_utm`, y redacción del `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md`: vinculación 1 a 1 de las 450 UMM con los 450 rodales de aprovechamiento del SHP; Cuadro 6 (2) como fuente de volumen autorizado, IC y tratamiento y Cuadro 3 para existencias y posibilidad por especie; modelo `rodal.nom` compatible con los campos actuales; conciliación de anomalías (20 UMM con encino desalineado en Cuadro 3, 6 rodales con encino desalineado en el SHP, tratamiento distinto entre géneros en 77/78, superficie de corta vs polígono, claves decimales y `2017-2018` → 2017); visualización en popup, pestaña NOM, captura, resumen, informe y exportaciones; plan por fases. Sin cambios en la app (versión 3.12, caché `rodal-v60`). |
 | 1.25 | 24 dic 2026 | Modos de captura del marqueo: al abrir un rodal programado se elige **Árbol por árbol** (captura actual) o **Resumen de libreta de campo** (filas por grupo, diámetro, altura y número de árboles, con volumen calculado en vivo y nota); el resumen se guarda en el marqueo (`modo` y `resumen`), se integra a estadísticas, panel, matriz Ø × altura, exportaciones e informe, conserva las marcas individuales sin duplicarlas y se puede editar desde la pestaña Resumen y desde `informe.html` (modal que valida, guarda en `localStorage` y re-renderiza); versión 3.12, caché `rodal-v60` |
 | 1.24 | 22 dic 2026 | Descarga directa del PDF del oficio sin depender de Vercel en GitHub Pages: en sitios estáticos usa la Edge Function de Supabase (`descargar-resolutivo` o `index`) y, si ninguna está disponible, muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo o pegar el texto; en Vercel conserva `/api/descargar-resolutivo` como primera opción; versión 3.11, caché `rodal-v59` |
 | 1.23 | 22 dic 2026 | En el mapa los rodales no programados se dibujan debajo de los programados: si dos polígonos del SHP se solapan, el toque abre el popup del rodal programado y no muestra la leyenda **No programado para aprovechamiento** sobre un rodal con volumen y anualidad; el popup no programado muestra su volumen autorizado real y la edición de un rodal sin anualidad conserva **Sin asignar** (no asigna la anualidad del predio en silencio); versión 3.10, caché `rodal-v58` |
