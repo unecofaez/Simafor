@@ -430,6 +430,24 @@ function download(name, text, mime = 'text/csv;charset=utf-8') {
 }
 
 /* ---------------- almacenamiento ---------------- */
+/* Resumen de libreta de campo: filas agregadas por grupo, categoría
+   diamétrica y altura. Se guarda dentro del marqueo para que se sincronice,
+   se exporte y se pueda editar desde el informe. */
+function normalizeResumen(res) {
+  if (!res || typeof res !== 'object') return { filas: [], nota: '', actualizado: '' };
+  const filas = (Array.isArray(res.filas) ? res.filas : []).map((f) => ({
+    id: String((f && f.id) || uid()),
+    grupo: String((f && f.grupo) || 'pino'),
+    diametro: num(f && f.diametro),
+    altura: num(f && f.altura),
+    arboles: Math.max(0, Math.round(num(f && f.arboles)))
+  })).filter((f) => f.grupo && f.diametro > 0 && f.altura > 0 && f.arboles > 0);
+  return {
+    filas,
+    nota: String((res && res.nota) || ''),
+    actualizado: res && res.actualizado ? String(res.actualizado) : ''
+  };
+}
 function normalize(d) {
   d = d || {};
   d.version = 5;
@@ -474,7 +492,9 @@ function normalize(d) {
         fecha: m.fecha || m.creado || nowISO(),
         estado: m.estado === 'cerrado' ? 'cerrado' : 'abierto',
         nota: String(m.nota || ''),
-        creado: m.creado || m.fecha || nowISO()
+        creado: m.creado || m.fecha || nowISO(),
+        modo: m.modo === 'resumen' ? 'resumen' : 'arbol',
+        resumen: normalizeResumen(m.resumen)
       }));
 
       let marcas = (r.marcas || []).map((m) => ({
@@ -502,7 +522,9 @@ function normalize(d) {
           fecha: first.ts,
           estado: 'abierto',
           nota: 'Marqueo migrado de la versión anterior',
-          creado: first.ts
+          creado: first.ts,
+          modo: 'arbol',
+          resumen: { filas: [], nota: '', actualizado: '' }
         });
       }
       if (marqueos.length) {
@@ -3692,6 +3714,129 @@ function seed() {
 function marqueoById(r, id) {
   return (r && r.marqueos || []).find((m) => m.id === id) || null;
 }
+/* Modo de captura del marqueo: árbol por árbol (histórico) o resumen de
+   libreta de campo. Los datos sin modo se consideran árbol por árbol. */
+function marqueoModo(mq) {
+  return mq && mq.modo === 'resumen' ? 'resumen' : 'arbol';
+}
+function resumenRows(mq) {
+  const res = mq && mq.resumen;
+  return res && Array.isArray(res.filas) ? res.filas : [];
+}
+function resumenRowVol(f, coef) {
+  const c = coef != null ? num(coef) : grupoById(f && f.grupo).coef;
+  return Math.max(0, Math.round(num(f && f.arboles))) * volOf(num(f && f.diametro), num(f && f.altura), c);
+}
+function rodalConDatos(r) {
+  if (!r) return false;
+  if ((r.marcas || []).length) return true;
+  return (r.marqueos || []).some((m) => marqueoModo(m) === 'resumen' && resumenRows(m).length > 0);
+}
+function resumenRowsTotals(filas) {
+  let n = 0, vol = 0;
+  for (const f of filas || []) {
+    const cnt = Math.max(0, Math.round(num(f && f.arboles)));
+    if (!cnt) continue;
+    n += cnt;
+    vol += resumenRowVol(f);
+  }
+  return { n, vol };
+}
+function resumenRowHTML(f, cfg) {
+  cfg = cfg || db.config;
+  const row = f || {};
+  const grupos = cfg.grupos || [];
+  const g = grupos.find((x) => x.id === row.grupo) || grupos[0] || { id: 'pino', nombre: 'Pino' };
+  const diam = num(row.diametro) || 0;
+  const alt = num(row.altura) || 0;
+  const arboles = Math.max(0, Math.round(num(row.arboles)));
+  const diamOpts = ((cfg.diametros || []).slice());
+  if (diam > 0 && !diamOpts.includes(diam)) diamOpts.push(diam);
+  diamOpts.sort((a, b) => a - b);
+  const altOpts = ((cfg.alturas || []).slice());
+  if (alt > 0 && !altOpts.includes(alt)) altOpts.push(alt);
+  altOpts.sort((a, b) => a - b);
+  const volTxt = diam > 0 && alt > 0 && arboles > 0
+    ? fmt(resumenRowVol({ grupo: g.id, diametro: diam, altura: alt, arboles }), 3) + ' m³'
+    : '—';
+  return '<div class="res-row" data-res-row data-row-id="' + esc(row.id || uid()) + '">' +
+    '<label class="res-field res-g"><span>Grupo</span><select name="grupo" data-res-field="grupo">' +
+      grupos.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('') +
+    '</select></label>' +
+    '<label class="res-field"><span>Diámetro</span><select name="diametro" data-res-field="diametro"><option value="">Ø cm</option>' +
+      diamOpts.map((d) => '<option value="' + d + '"' + (d === diam ? ' selected' : '') + '>' + d + ' cm</option>').join('') +
+    '</select></label>' +
+    '<label class="res-field"><span>Altura</span><select name="altura" data-res-field="altura"><option value="">Altura m</option>' +
+      altOpts.map((h) => '<option value="' + h + '"' + (h === alt ? ' selected' : '') + '>' + h + ' m</option>').join('') +
+    '</select></label>' +
+    '<label class="res-field res-n"><span>Árboles</span><input name="arboles" data-res-field="arboles" type="number" inputmode="numeric" min="0" step="1" value="' + (arboles || '') + '" placeholder="0"></label>' +
+    '<div class="res-vol" data-res-vol>' + volTxt + '</div>' +
+    '<button type="button" class="icon-btn ghost sm res-del" data-action="del-resumen-row" aria-label="Quitar fila">' + ICON.trash + '</button>' +
+  '</div>';
+}
+function resumenEditorHTML(mq) {
+  const cfg = db.config;
+  const rows = resumenRows(mq).slice();
+  const initial = rows.length ? rows.map((f) => resumenRowHTML(f, cfg)).join('') : resumenRowHTML(null, cfg);
+  const totals = resumenRowsTotals(rows);
+  const nota = mq && mq.resumen ? mq.resumen.nota || '' : '';
+  return '<div class="res-editor">' +
+    '<div class="res-rows" data-res-rows>' + initial + '</div>' +
+    '<button type="button" class="btn small res-add" data-action="add-resumen-row">' + ICON.plus + ' Agregar fila</button>' +
+    '<div class="res-totals">' +
+      '<span>Total <b data-res-total-n>' + fmt(totals.n) + '</b> árboles</span>' +
+      '<span><b data-res-total-vol>' + fmt(totals.vol, 3) + '</b> m³</span>' +
+    '</div>' +
+    '<label class="field"><span>Nota de la libreta (opcional)</span>' +
+      '<input name="nota" data-res-nota value="' + esc(nota) + '" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label>' +
+  '</div>';
+}
+function resumenEditorTotals(form) {
+  if (!form) return { n: 0, vol: 0 };
+  let n = 0, vol = 0;
+  for (const row of $$('[data-res-row]', form)) {
+    const get = (name) => {
+      const el = row.querySelector('[name="' + name + '"]');
+      return el ? el.value : '';
+    };
+    const d = num(get('diametro'));
+    const h = num(get('altura'));
+    const a = Math.max(0, Math.round(num(get('arboles'))));
+    let rv = 0;
+    if (d > 0 && h > 0 && a > 0) {
+      rv = resumenRowVol({ grupo: get('grupo') || 'pino', diametro: d, altura: h, arboles: a });
+      n += a; vol += rv;
+    }
+    const lab = row.querySelector('[data-res-vol]');
+    if (lab) lab.textContent = rv > 0 ? fmt(rv, 3) + ' m³' : '—';
+  }
+  const nEl = form.querySelector('[data-res-total-n]');
+  const vEl = form.querySelector('[data-res-total-vol]');
+  if (nEl) nEl.textContent = fmt(n);
+  if (vEl) vEl.textContent = fmt(vol, 3);
+  return { n, vol };
+}
+function readResumenForm(form) {
+  const filas = [];
+  let incomplete = false;
+  for (const row of $$('[data-res-row]', form)) {
+    const get = (name) => {
+      const el = row.querySelector('[name="' + name + '"]');
+      return el ? el.value : '';
+    };
+    const grupo = get('grupo');
+    const d = num(get('diametro'));
+    const h = num(get('altura'));
+    const a = Math.max(0, Math.round(num(get('arboles'))));
+    if (!(d > 0 || h > 0 || a > 0)) continue;
+    if (!grupo || !(d > 0) || !(h > 0) || !(a > 0)) { incomplete = true; continue; }
+    filas.push({ id: row.dataset.rowId || uid(), grupo, diametro: d, altura: h, arboles: a });
+  }
+  if (incomplete) { toast('Completa grupo, diámetro, altura y número de árboles en cada fila'); return null; }
+  if (!filas.length) { toast('Agrega al menos una fila con número de árboles'); return null; }
+  const notaEl = form.querySelector('[data-res-nota]');
+  return { filas, nota: notaEl ? String(notaEl.value || '').trim() : '' };
+}
 /* Un rodal solo es programable para aprovechamiento si tiene volumen
    autorizado y una anualidad asignada. Si falta cualquiera de los dos se
    visualiza como referencia, pero no permite capturar marqueo. */
@@ -3733,7 +3878,9 @@ function ensureMarqueo(r, nombre) {
     fecha: nowISO(),
     estado: 'abierto',
     nota: '',
-    creado: nowISO()
+    creado: nowISO(),
+    modo: 'arbol',
+    resumen: { filas: [], nota: '', actualizado: '' }
   };
   r.marqueos.push(mq);
   r.activoMarqueo = mq.id;
@@ -3742,7 +3889,14 @@ function ensureMarqueo(r, nombre) {
 function stats(r, marqueoId) {
   const cfg = db.config;
   const allMarks = r.marcas || [];
-  const marks = marqueoId ? allMarks.filter((m) => m.marqueoId === marqueoId) : allMarks;
+  const marqueos = r.marqueos || [];
+  const mqById = new Map(marqueos.map((m) => [m.id, m]));
+  const marks = allMarks.filter((m) => {
+    if (marqueoId && m.marqueoId !== marqueoId) return false;
+    const mq = mqById.get(m.marqueoId);
+    return !mq || marqueoModo(mq) !== 'resumen';
+  });
+  const sumMqs = marqueos.filter((mq) => marqueoModo(mq) === 'resumen' && (!marqueoId || mq.id === marqueoId));
   const coefs = Object.fromEntries(cfg.grupos.map((g) => [g.id, g.coef]));
   const autPorGrupo = {};
   const exiPorGrupo = {};
@@ -3751,7 +3905,7 @@ function stats(r, marqueoId) {
     exiPorGrupo[g.id] = num((r.existencias || {})[g.id]);
   }
 
-  let vol = 0, ab = 0;
+  let vol = 0, ab = 0, nResumen = 0, resumenActualizado = '';
   const byGrupo = {}, byDiam = {}, byAlt = {}, byCell = {}, byProd = {};
   for (const g of cfg.grupos) byGrupo[g.id] = { n: 0, vol: 0, aut: autPorGrupo[g.id] || 0, exi: exiPorGrupo[g.id] || 0 };
   for (const p of cfg.productos) byProd[p.nombre] = { n: 0, vol: 0 };
@@ -3771,23 +3925,71 @@ function stats(r, marqueoId) {
     if (prod) { byProd[prod.nombre].n++; byProd[prod.nombre].vol += v; }
   }
 
+  /* Filas del resumen de libreta: cada fila representa N árboles de un
+     grupo, categoría diamétrica y altura, con el mismo volumen por árbol
+     que la captura individual. Se integran a todas las distribuciones. */
+  for (const mq of sumMqs) {
+    if (mq.resumen && mq.resumen.actualizado) {
+      if (!resumenActualizado || new Date(mq.resumen.actualizado) > new Date(resumenActualizado)) resumenActualizado = mq.resumen.actualizado;
+    }
+    for (const f of resumenRows(mq)) {
+      const cnt = Math.max(0, Math.round(num(f.arboles)));
+      if (!cnt) continue;
+      const g = cfg.grupos.find((x) => x.id === f.grupo) || cfg.grupos[0];
+      const d = num(f.diametro), h = num(f.altura);
+      const v = volOf(d, h, g.coef) * cnt;
+      nResumen += cnt;
+      vol += v;
+      ab += (Math.PI / 4) * Math.pow(d / 100, 2) * cnt;
+      if (byGrupo[g.id]) { byGrupo[g.id].n += cnt; byGrupo[g.id].vol += v; }
+      if (byDiam[d]) { byDiam[d].n += cnt; byDiam[d].vol += v; }
+      if (byAlt[h]) { byAlt[h].n += cnt; byAlt[h].vol += v; }
+      const key = d + '|' + h;
+      byCell[key] = (byCell[key] || 0) + cnt;
+      const prod = cfg.productos.find((p) => d >= p.min && d <= p.max);
+      if (prod) { byProd[prod.nombre].n += cnt; byProd[prod.nombre].vol += v; }
+    }
+  }
+
+  const n = marks.length + nResumen;
+  let totalN = 0, totalVol = 0;
+  for (const m of allMarks) {
+    const mq = mqById.get(m.marqueoId);
+    if (mq && marqueoModo(mq) === 'resumen') continue;
+    totalN++;
+    totalVol += num(m.vol);
+  }
+  for (const mq of marqueos) {
+    if (marqueoModo(mq) !== 'resumen') continue;
+    for (const f of resumenRows(mq)) {
+      const cnt = Math.max(0, Math.round(num(f.arboles)));
+      if (!cnt) continue;
+      totalN += cnt;
+      totalVol += resumenRowVol(f);
+    }
+  }
+
   const aut = sum(Object.values(autPorGrupo));
   const exist = sum(Object.values(exiPorGrupo));
   const sup = num(r.superficieHa);
   const pct = aut > 0 ? vol / aut : 0;
   return {
-    n: marks.length,
+    n,
     vol,
     aut,
     exist,
     sup,
     pct,
-    totalN: allMarks.length,
-    totalVol: allMarks.reduce((a, m) => a + num(m.vol), 0),
+    totalN,
+    totalVol,
+    nMarcas: marks.length,
+    nResumen,
+    modoResumen: nResumen > 0 && marks.length === 0,
+    resumenActualizado,
     marqueoId: marqueoId || null,
     intAplicada: num(r.intensidad) * Math.min(pct, 1),
     abHa: sup > 0 ? ab / sup : 0,
-    nHa: sup > 0 ? marks.length / sup : 0,
+    nHa: sup > 0 ? n / sup : 0,
     byGrupo, byDiam, byAlt, byCell, byProd,
     autPorGrupo,
     exiPorGrupo,
@@ -4090,7 +4292,7 @@ function viewPredio(p) {
   const years = predioYearKeys(p);
   if (ui.rodalYear && !years.some((y) => String(y) === String(ui.rodalYear))) ui.rodalYear = '';
   const conGeo = rodales.filter((r) => r.geometria).length;
-  const conMarcas = rodales.filter((r) => (r.marcas || []).length).length;
+  const conMarcas = rodales.filter(rodalConDatos).length;
   const auth = authForPredio(p);
   const reportYear = ui.rodalYear || (auth ? authCurrentYear(auth) : p.anualidad);
   const authY = auth ? authYear(auth, reportYear) : null;
@@ -4163,8 +4365,8 @@ function rodalMatchesFilters(r) {
   if (!r) return false;
   if (ui.rodalYear && String(r.anualidad) !== String(ui.rodalYear)) return false;
   const st = ui.rodalStatus || 'all';
-  if (st === 'con' && !((r.marcas || []).length)) return false;
-  if (st === 'sin' && (r.marcas || []).length) return false;
+  if (st === 'con' && !rodalConDatos(r)) return false;
+  if (st === 'sin' && rodalConDatos(r)) return false;
   if (st === 'sobre' && !stats(r).sobrepasado) return false;
   const q = normKey(ui.rodalQuery);
   if (q) {
@@ -4658,7 +4860,7 @@ function marqueoBar(p, r) {
     .concat(mqs.map((m) => {
       const st = stats(r, m.id);
       const sel = (!ui.verTodos && m.id === r.activoMarqueo) ? ' selected' : '';
-      return '<option value="' + esc(m.id) + '"' + sel + '>' + esc(m.nombre) + ' · ' + fmt(st.n) + ' marcas · ' + fmt(st.vol, 2) + ' m³' + (m.estado === 'cerrado' ? ' · cerrado' : '') + '</option>';
+      return '<option value="' + esc(m.id) + '"' + sel + '>' + esc(m.nombre) + ' · ' + fmt(st.n) + ' marcas · ' + fmt(st.vol, 2) + ' m³' + (marqueoModo(m) === 'resumen' ? ' · Resumen de libreta' : '') + (m.estado === 'cerrado' ? ' · cerrado' : '') + '</option>';
     })).join('');
 
   const label = ui.verTodos ? 'Viendo todo el rodal' : (active ? 'Marqueo activo' : 'Sin marqueo parcial');
@@ -4673,6 +4875,7 @@ function marqueoBar(p, r) {
     '<select id="mq-select" class="mq-select" aria-label="Elegir marqueo parcial">' + opts + '</select>' +
     (active && !ui.verTodos
       ? '<div class="mq-meta"><span class="tag ' + (active.estado === 'cerrado' ? 'tag-closed' : 'tag-open') + '">' + (active.estado === 'cerrado' ? 'Cerrado' : 'En captura') + '</span>' +
+        (marqueoModo(active) === 'resumen' ? '<span class="tag muted">Resumen de libreta</span>' : '') +
         (active.folio ? '<span class="micro-help">Folio ' + esc(active.folio) + '</span>' : '') +
         '<span class="micro-help">' + fmt(stats(r, active.id).n) + ' de ' + fmt(all.totalN) + ' marcas del rodal</span></div>'
       : '') +
@@ -4682,6 +4885,8 @@ function marqueoBar(p, r) {
 /* ---------------- marqueo ---------------- */
 function tabMarqueo(p, r, s) {
   const cfg = db.config;
+  const activeMq = marqueoById(r, r.activoMarqueo);
+  const modo = activeMq ? marqueoModo(activeMq) : 'arbol';
   const grupo = cfg.grupos.find((g) => g.id === ui.grupo) || cfg.grupos[0];
   const gha = r.geometria ? round(areaHa(r.geometria), 2) : 0;
   const geoHTML =
@@ -4701,6 +4906,17 @@ function tabMarqueo(p, r, s) {
         '<p class="micro-help" style="text-align:left;margin:8px 0 0">Solo visualización. Para habilitar el marqueo, edita el rodal y asigna volumen autorizado y anualidad.</p>' +
       '</section>' + geoHTML;
   }
+
+  const modeHTML =
+    '<div class="section-head" style="margin-top:14px"><h2>Modo de captura</h2><span class="hint">' +
+      (activeMq ? esc(activeMq.nombre) : 'Se crea un marqueo al capturar') + '</span></div>' +
+    '<div class="segmented two mode-seg" role="tablist" aria-label="Modo de captura">' +
+      '<button type="button" role="tab" aria-selected="' + (modo === 'arbol') + '" data-action="set-modo" data-modo="arbol" data-id="' + r.id + '" data-predio="' + p.id + '">Árbol por árbol</button>' +
+      '<button type="button" role="tab" aria-selected="' + (modo === 'resumen') + '" data-action="set-modo" data-modo="resumen" data-id="' + r.id + '" data-predio="' + p.id + '">Resumen de libreta</button>' +
+    '</div>' +
+    '<p class="micro-help mode-help">' + (modo === 'resumen'
+      ? 'Captura los conteos de tu libreta de campo por grupo, diámetro y altura. El volumen se calcula automáticamente con el coeficiente de cada grupo.'
+      : 'Captura árbol por árbol con diámetro, altura y GPS. Es el registro individual del marqueo.') + '</p>';
 
   const chips = cfg.grupos.map((g) => {
     const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0 };
@@ -4723,7 +4939,7 @@ function tabMarqueo(p, r, s) {
 
   const pctTxt = s.aut > 0 ? fmt(s.pct * 100, 1) + '%' : '—';
 
-  return '' +
+  const panel =
     '<section class="mark-panel' + (s.sobrepasado ? ' over' : '') + '">' +
       '<div class="mark-top">' +
         '<div><span class="label">Marcado</span><strong class="big">' + fmt(s.vol, 2) + '<small> m³</small></strong></div>' +
@@ -4735,9 +4951,35 @@ function tabMarqueo(p, r, s) {
         '<span><b>' + fmt(s.n) + '</b> árboles</span>' +
         '<span><b>' + fmt(s.intAplicada, 1) + '%</b> intensidad aplicada</span>' +
       '</div>' +
-    '</section>' +
-    geoHTML +
+    '</section>';
 
+  if (modo === 'resumen') {
+    const upd = activeMq && activeMq.resumen && activeMq.resumen.actualizado ? new Date(activeMq.resumen.actualizado) : null;
+    const updTxt = upd && isFinite(upd.getTime())
+      ? upd.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+      : '';
+    const hasArbolMarks = activeMq && marksFor(r, activeMq.id).length > 0;
+    const resumenBody =
+      (ui.verTodos
+        ? '<div class="auth-note" style="margin-bottom:10px">Estás viendo todo el rodal. El resumen que edites se guardará en el marqueo activo' + (activeMq ? ' “' + esc(activeMq.nombre) + '”' : '') + '.</div>'
+        : '') +
+      (hasArbolMarks
+        ? '<div class="auth-note" style="margin-bottom:10px">Este marqueo conserva ' + fmt(marksFor(r, activeMq.id).length) + ' marcas árbol por árbol; en modo resumen solo se considera el conteo de la libreta.</div>'
+        : '') +
+      '<div class="section-head" style="margin-top:20px"><h2>Resumen de libreta de campo</h2><span class="hint">conteos por categoría</span></div>' +
+      '<form class="card res-form" data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (activeMq ? activeMq.id : '') + '">' +
+        resumenEditorHTML(activeMq) +
+        '<div class="row-actions" style="margin-top:12px">' +
+          '<button type="submit" class="btn primary">' + ICON.check + ' Guardar resumen</button>' +
+          '<button type="button" class="btn" data-action="tab" data-tab="resumen">' + ICON.layers + ' Ver informe</button>' +
+        '</div>' +
+      '</form>' +
+      '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
+        'Cada fila suma el número de árboles del grupo, diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo. Luego podrás corregirlo desde el informe.</p>';
+    return modeHTML + panel + geoHTML + resumenBody;
+  }
+
+  const treeBody =
     '<div class="section-head"><h2>Grupo de especie</h2><span class="hint">Cupo por grupo</span></div>' +
     '<div class="chips">' + chips + '</div>' +
 
@@ -4764,9 +5006,59 @@ function tabMarqueo(p, r, s) {
     '<p class="micro-help">' + (ui.diam
       ? 'Diámetro ' + (ui.diam) + ' cm · elige la altura para registrar el árbol.'
       : 'Elige el grupo, luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
+
+  return modeHTML + panel + geoHTML + treeBody;
 }
 
 /* ---------------- resumen ---------------- */
+function resumenLibretaHTML(p, r, s, active) {
+  const all = r.marqueos || [];
+  const scopeMqs = active
+    ? (marqueoModo(active) === 'resumen' ? [active] : [])
+    : all.filter((m) => marqueoModo(m) === 'resumen' && resumenRows(m).length);
+  if (!scopeMqs.length) return '';
+  const firstRows = scopeMqs.find((m) => resumenRows(m).length);
+  const editTarget = (active && marqueoModo(active) === 'resumen') ? active : (firstRows || scopeMqs[0]);
+  const rows = [];
+  let totalN = 0, totalVol = 0;
+  for (const mq of scopeMqs) {
+    for (const f of resumenRows(mq)) {
+      const g = db.config.grupos.find((x) => x.id === f.grupo) || { nombre: f.grupo, color: '#8a9a8f' };
+      const cnt = Math.max(0, Math.round(num(f.arboles)));
+      if (!cnt) continue;
+      const v = resumenRowVol(f);
+      totalN += cnt; totalVol += v;
+      rows.push('<tr><td>' + (scopeMqs.length > 1 ? '<small class="group-sub">' + esc(mq.nombre) + '</small> ' : '') +
+        '<i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + '</td>' +
+        '<td>' + fmt(f.diametro, 0) + '</td><td>' + fmt(f.altura, 0) + '</td><td>' + fmt(cnt) + '</td><td>' + fmt(v, 3) + '</td></tr>');
+    }
+  }
+  if (!rows.length && !(editTarget && marqueoModo(editTarget) === 'resumen')) return '';
+  const notes = scopeMqs.map((mq) => {
+    const res = mq.resumen || {};
+    if (!res.nota && !res.actualizado) return '';
+    const upd = res.actualizado ? new Date(res.actualizado) : null;
+    const updTxt = upd && isFinite(upd.getTime())
+      ? upd.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+      : '';
+    return '<p class="micro-help" style="text-align:left;margin:8px 0 0">' +
+      (res.nota ? '<b>' + esc(mq.nombre) + ':</b> ' + esc(res.nota) + (updTxt ? ' · ' : '') : '') +
+      (updTxt ? 'Actualizado ' + esc(updTxt) : '') + '</p>';
+  }).join('');
+  return '<div class="section-head" style="margin-top:20px"><h2>Resumen de libreta de campo</h2><span class="hint">' +
+      (rows.length ? fmt(totalN) + ' árboles · ' + fmt(totalVol, 3) + ' m³' : 'sin captura') + '</span></div>' +
+    (rows.length
+      ? '<div class="card flush table-wrap"><table class="table"><thead><tr><th>Grupo</th><th>Ø cm</th><th>Altura m</th><th>Árboles</th><th>m³</th></tr></thead><tbody>' +
+          rows.join('') +
+          '<tr><td colspan="3"><b>Total</b></td><td><b>' + fmt(totalN) + '</b></td><td><b>' + fmt(totalVol, 3) + '</b></td></tr>' +
+        '</tbody></table></div>'
+      : '<div class="card"><p class="micro-help" style="margin:0;text-align:left">Aún no hay conteos capturados en la libreta de campo para este marqueo.</p></div>') +
+    notes +
+    (editTarget && rodalProgramado(r)
+      ? '<div class="row-actions" style="margin-top:10px"><button class="btn small" data-action="edit-resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + editTarget.id + '">' + ICON.edit + ' Editar resumen de libreta</button></div>'
+      : '');
+}
+
 function tabResumen(p, r, s) {
   const cfg = db.config;
   const active = !ui.verTodos ? marqueoById(r, r.activoMarqueo) : null;
@@ -4836,11 +5128,14 @@ function tabResumen(p, r, s) {
     '<div class="section-head" style="margin-top:20px"><h2>Matriz Ø × altura</h2><span class="hint">n.º de árboles</span></div>' +
     '<div class="card flush table-wrap"><table class="table matrix"><thead>' + matrixHead + '</thead><tbody>' + matrixBody + '</tbody></table></div>' +
 
+    resumenLibretaHTML(p, r, s, active) +
+
     '<div class="section-head" style="margin-top:20px"><h2>Informe de marqueo</h2><span class="hint">' + esc(scopeName) + '</span></div>' +
     '<div class="card">' +
       '<div class="kv"><span>Predio</span><strong>' + esc(p.nombre) + '</strong></div>' +
       '<div class="kv"><span>Rodal</span><strong>' + esc(r.numero) + ' · ' + fmt(r.superficieHa, 1) + ' ha</strong></div>' +
       '<div class="kv"><span>Marqueo</span><strong>' + esc(scopeName) + (active && active.folio ? ' · ' + esc(active.folio) : '') + '</strong></div>' +
+      '<div class="kv"><span>Origen de datos</span><strong>' + (s.nResumen > 0 ? (s.nMarcas > 0 ? 'Árbol por árbol + resumen de libreta' : 'Resumen de libreta de campo') : 'Árbol por árbol') + '</strong></div>' +
       '<div class="kv"><span>Volumen marcado</span><strong>' + fmt(s.vol, 3) + ' m³</strong></div>' +
       '<div class="kv"><span>Existencias reales</span><strong>' + fmt(s.exist, 0) + ' m³' + (s.exist ? ' · ' + fmt(s.vol / s.exist * 100, 1) + '% marcado' : '') + '</strong></div>' +
       '<div class="kv"><span>Intensidad aplicada</span><strong>' + fmt(s.intAplicada, 1) + ' %</strong></div>' +
@@ -4884,7 +5179,7 @@ function tabMarqueos(p, r) {
       '<div class="mq-card-top">' +
         '<div>' +
           '<div class="mq-card-name">' + esc(mq.nombre) + '</div>' +
-          '<div class="mq-card-sub">' + (mq.folio ? 'Folio ' + esc(mq.folio) + ' · ' : '') + fechaCorta(mq.fecha) + '</div>' +
+          '<div class="mq-card-sub">' + (mq.folio ? 'Folio ' + esc(mq.folio) + ' · ' : '') + fechaCorta(mq.fecha) + ' · ' + (marqueoModo(mq) === 'resumen' ? 'Resumen de libreta' : 'Árbol por árbol') + '</div>' +
         '</div>' +
         '<span class="tag ' + (mq.estado === 'cerrado' ? 'tag-closed' : 'tag-open') + '">' + (mq.estado === 'cerrado' ? 'Cerrado' : 'En captura') + '</span>' +
       '</div>' +
@@ -5123,7 +5418,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.11</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.12</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5588,6 +5883,25 @@ function marqueoForm(p, r, mq) {
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
         '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Crear y activar') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function resumenForm(p, r, mq) {
+  const active = mq || marqueoById(r, r.activoMarqueo);
+  const target = active || { nombre: 'Nuevo marqueo', resumen: { filas: [], nota: '' } };
+  const hayMarcas = active && marqueoModo(active) !== 'resumen' && marksFor(r, active.id).length > 0;
+  openSheet(
+    sheetHead('Editar resumen de libreta de campo', 'Rodal ' + r.numero + (active ? ' · ' + active.nombre : '') + '. Corrige los conteos por grupo, diámetro y altura; el volumen se calcula con el coeficiente de cada grupo.') +
+    (hayMarcas
+      ? '<div class="auth-note" style="margin-bottom:10px">Este marqueo tiene marcas árbol por árbol; al guardar el resumen se usará el conteo de libreta para el informe y las marcas individuales se conservarán sin sumarse.</div>'
+      : '') +
+    '<form data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (active ? active.id : '') + '">' +
+      resumenEditorHTML(target) +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">Guardar resumen</button>' +
       '</div>' +
     '</form>'
   );
@@ -6455,7 +6769,13 @@ function nearestRodal(lat, lng) {
 function marksWithCoords() {
   const out = [];
   for (const p of db.predios) for (const r of p.rodales || []) {
-    for (const m of r.marcas || []) if (m.lat && m.lng) out.push({ p, r, m });
+    for (const m of r.marcas || []) {
+      if (m.lat && m.lng) {
+        const mq = marqueoById(r, m.marqueoId);
+        if (mq && marqueoModo(mq) === 'resumen') continue;
+        out.push({ p, r, m });
+      }
+    }
   }
   return out;
 }
@@ -8367,6 +8687,55 @@ function onAction(action, el) {
       if (p && r && mq) marqueoForm(p, r, mq);
       break;
     }
+    case 'set-modo': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (!r) return;
+      if (!rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
+      const mq = ensureMarqueo(r);
+      const modo = el.dataset.modo === 'resumen' ? 'resumen' : 'arbol';
+      mq.modo = modo;
+      mq.resumen = normalizeResumen(mq.resumen);
+      r.activoMarqueo = mq.id;
+      ui.verTodos = false;
+      ui.diam = null;
+      save();
+      render();
+      toast(modo === 'resumen'
+        ? 'Modo resumen de libreta de campo' + (marksFor(r, mq.id).length ? ' · las marcas individuales se conservan' : '')
+        : 'Modo árbol por árbol');
+      break;
+    }
+    case 'edit-resumen': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (!p || !r) return;
+      if (!rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
+      const mq = marqueoById(r, marqueoId) || marqueoById(r, r.activoMarqueo) || null;
+      resumenForm(p, r, mq);
+      break;
+    }
+    case 'add-resumen-row': {
+      const form = el.closest('form');
+      const rows = form && form.querySelector('[data-res-rows]');
+      if (!rows) break;
+      rows.insertAdjacentHTML('beforeend', resumenRowHTML(null, db.config));
+      resumenEditorTotals(form);
+      const last = rows.lastElementChild;
+      const sel = last && last.querySelector('select');
+      if (sel) { try { sel.focus(); } catch (e) {} }
+      break;
+    }
+    case 'del-resumen-row': {
+      const form = el.closest('form');
+      const row = el.closest('[data-res-row]');
+      if (!form || !row) break;
+      const rows = form.querySelector('[data-res-rows]');
+      row.remove();
+      if (rows && !rows.querySelector('[data-res-row]')) rows.insertAdjacentHTML('beforeend', resumenRowHTML(null, db.config));
+      resumenEditorTotals(form);
+      break;
+    }
     case 'activate-marqueo': {
       const r = getRodal(predioId, id);
       const mq = r && marqueoById(r, marqueoId);
@@ -8397,10 +8766,10 @@ function onAction(action, el) {
       const p = getPredio(predioId);
       const mq = r && marqueoById(r, marqueoId);
       if (!r || !p || !mq) return;
-      const n = marksFor(r, mq.id).length;
+      const n = stats(r, mq.id).n;
       confirmSheet({
         title: 'Eliminar marqueo',
-        body: 'Se eliminará “' + esc(mq.nombre) + '” y sus ' + n + ' marcas. Las demás marcas del rodal no se tocan. Esta acción no se puede deshacer.',
+        body: 'Se eliminará "' + esc(mq.nombre) + '" y sus ' + n + ' marcas. Las demás marcas del rodal no se tocan. Esta acción no se puede deshacer.',
         label: 'Eliminar marqueo',
         action: 'confirm-del-marqueo',
         id: r.id,
@@ -8509,18 +8878,37 @@ function onAction(action, el) {
       const p = getPredio(route.predioId);
       const r = p && (p.rodales || []).find((x) => x.id === route.id);
       if (!r) return;
-      const scoped = marqueoId ? marksFor(r, marqueoId) : r.marcas;
       const mq = marqueoId ? marqueoById(r, marqueoId) : null;
-      const head = 'predio,rodal,marqueo,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha\n';
-      const body = (scoped || []).map((m) => {
-        const mm = marqueoById(r, m.marqueoId);
-        return [
-          q(p.nombre), q(r.numero), q(mm ? mm.nombre : ''), q(grupoById(m.grupo).nombre), m.diametro, m.altura,
-          m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '', q(m.marcador), new Date(m.ts).toISOString()
-        ].join(',');
-      }).join('\n');
+      const head = 'predio,rodal,marqueo,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha,arboles,origen\n';
+      const lines = [];
+      const resMqs = marqueoId
+        ? (mq && marqueoModo(mq) === 'resumen' ? [mq] : [])
+        : (r.marqueos || []).filter((x) => marqueoModo(x) === 'resumen');
+      if (!(mq && marqueoModo(mq) === 'resumen')) {
+        const scoped = marqueoId ? marksFor(r, marqueoId) : (r.marcas || []);
+        for (const m of scoped) {
+          const mm = marqueoById(r, m.marqueoId);
+          if (mm && marqueoModo(mm) === 'resumen') continue;
+          lines.push([
+            q(p.nombre), q(r.numero), q(mm ? mm.nombre : ''), q(grupoById(m.grupo).nombre), m.diametro, m.altura,
+            m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '', q(m.marcador), new Date(m.ts).toISOString(), 1, 'arbol'
+          ].join(','));
+        }
+      }
+      for (const rmq of resMqs) {
+        const ts = rmq.resumen && rmq.resumen.actualizado ? new Date(rmq.resumen.actualizado).toISOString() : new Date(rmq.creado || Date.now()).toISOString();
+        for (const f of resumenRows(rmq)) {
+          const cnt = Math.max(0, Math.round(num(f.arboles)));
+          if (!cnt) continue;
+          const g = grupoById(f.grupo);
+          lines.push([
+            q(p.nombre), q(r.numero), q(rmq.nombre), q(g.nombre), f.diametro, f.altura,
+            resumenRowVol(f).toFixed(3), '', '', '', 'Resumen de libreta', ts, cnt, 'resumen'
+          ].join(','));
+        }
+      }
       const suffix = mq ? '_' + slug(mq.nombre) : '_rodal';
-      download('marqueo_' + slug(p.nombre) + '_rodal_' + slug(r.numero) + suffix + '.csv', head + body, 'text/csv;charset=utf-8');
+      download('marqueo_' + slug(p.nombre) + '_rodal_' + slug(r.numero) + suffix + '.csv', head + lines.join('\n'), 'text/csv;charset=utf-8');
       toast('CSV de marqueo descargado');
       break;
     }
@@ -8538,13 +8926,27 @@ function onAction(action, el) {
       break;
     }
     case 'export-all-csv': {
-      const head = 'predio,anualidad,rodal,marqueo,municipio,superficie_ha,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha\n';
+      const head = 'predio,anualidad,rodal,marqueo,municipio,superficie_ha,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha,arboles,origen\n';
       const rows = [];
-      for (const p of db.predios) for (const r of p.rodales || []) for (const m of r.marcas || []) {
-        const mm = marqueoById(r, m.marqueoId);
-        rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mm ? mm.nombre : ''), q(p.municipio), r.superficieHa,
-          q(grupoById(m.grupo).nombre), m.diametro, m.altura, m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '',
-          q(m.marcador), new Date(m.ts).toISOString()].join(','));
+      for (const p of db.predios) for (const r of p.rodales || []) {
+        for (const m of r.marcas || []) {
+          const mm = marqueoById(r, m.marqueoId);
+          if (mm && marqueoModo(mm) === 'resumen') continue;
+          rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mm ? mm.nombre : ''), q(p.municipio), r.superficieHa,
+            q(grupoById(m.grupo).nombre), m.diametro, m.altura, m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '',
+            q(m.marcador), new Date(m.ts).toISOString(), 1, 'arbol'].join(','));
+        }
+        for (const mq of r.marqueos || []) {
+          if (marqueoModo(mq) !== 'resumen') continue;
+          const ts = mq.resumen && mq.resumen.actualizado ? new Date(mq.resumen.actualizado).toISOString() : new Date(mq.creado || Date.now()).toISOString();
+          for (const f of resumenRows(mq)) {
+            const cnt = Math.max(0, Math.round(num(f.arboles)));
+            if (!cnt) continue;
+            rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mq.nombre), q(p.municipio), r.superficieHa,
+              q(grupoById(f.grupo).nombre), f.diametro, f.altura, resumenRowVol(f).toFixed(3), '', '', '',
+              'Resumen de libreta', ts, cnt, 'resumen'].join(','));
+          }
+        }
       }
       download('rodal_marqueo_completo.csv', head + rows.join('\n'), 'text/csv;charset=utf-8');
       toast('Marqueo completo exportado');
@@ -8954,6 +9356,31 @@ function onSubmit(e) {
     }
   }
 
+  if (type === 'resumen') {
+    const p = getPredio(predioId);
+    const r = p && (p.rodales || []).find((x) => x.id === id);
+    if (!p || !r) return;
+    if (!rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
+    const parsed = readResumenForm(form);
+    if (!parsed) return;
+    let mq = marqueoById(r, form.dataset.marqueo) || marqueoById(r, r.activoMarqueo);
+    if (!mq) mq = ensureMarqueo(r);
+    mq.modo = 'resumen';
+    mq.resumen = normalizeResumen({ filas: parsed.filas, nota: parsed.nota, actualizado: nowISO() });
+    r.activoMarqueo = mq.id;
+    ui.verTodos = false;
+    ui.diam = null;
+    save();
+    const inSheet = !!form.closest('#sheet');
+    if (inSheet) closeSheet();
+    render();
+    const st = stats(r, mq.id);
+    const over = st.aut > 0 && st.vol > st.aut + 0.5;
+    toast((inSheet ? 'Resumen actualizado' : 'Resumen guardado') + ' · ' + fmt(st.n) + ' árboles · ' + fmt(st.vol, 3) + ' m³' +
+      (over ? ' · ⚠ supera el cupo del rodal' : ''));
+    return;
+  }
+
   if (type === 'marqueo') {
     const p = getPredio(predioId);
     const r = p && (p.rodales || []).find((x) => x.id === form.dataset.rodal);
@@ -8975,7 +9402,7 @@ function onSubmit(e) {
       Object.assign(mq, base);
       toast('Marqueo actualizado');
     } else {
-      const mq = { id: uid(), ...base, creado: nowISO() };
+      const mq = { id: uid(), ...base, creado: nowISO(), modo: 'arbol', resumen: { filas: [], nota: '', actualizado: '' } };
       if (!Array.isArray(r.marqueos)) r.marqueos = [];
       r.marqueos.push(mq);
       r.activoMarqueo = mq.id;
@@ -9099,6 +9526,11 @@ document.addEventListener('submit', onSubmit);
 
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.closest('[data-res-row]')) {
+    const form = t.closest('form');
+    if (form) resumenEditorTotals(form);
+    return;
+  }
   if (t.id === 'rodal-search') {
     ui.rodalQuery = t.value;
     updateRodalList();
@@ -9113,6 +9545,12 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+
+  if (t.closest('[data-res-row]')) {
+    const form = t.closest('form');
+    if (form) resumenEditorTotals(form);
+    return;
+  }
 
   if ((t.name === 'ay_inicio' || t.name === 'ay_fin') && t.closest('[data-year-row]')) {
     const row = t.closest('[data-year-row]');

@@ -309,6 +309,39 @@ autorizado (`suma de autorizado = 0`) **y/o** no tiene anualidad asignada (`anua
   defecto; si se marcan manualmente se importan con `anualidad = 0` y la vista previa las
   identifica como **No programado para aprovechamiento**.
 
+### 5.6 Modos de captura del marqueo: árbol por árbol o resumen de libreta
+
+Al abrir el marqueo de un rodal programado, la pestaña **Marqueo** ofrece un selector con
+dos modos de captura para el marqueo activo:
+
+- **Árbol por árbol** (modo actual por omisión): grupo de especie → categoría diamétrica →
+  categoría de altura; cada árbol queda como una marca individual con su volumen, fecha y
+  GPS si se capturó dentro del rodal.
+- **Resumen de libreta de campo**: se capturan filas agregadas (grupo, diámetro, altura y
+  número de árboles) más una nota libre. El volumen de cada fila se calcula en vivo con
+  `(π / 4) · (D / 100)² · H · f · árboles`, usando el coeficiente mórfico del grupo; el
+  formulario muestra el total de árboles y de volumen antes de guardar.
+
+El resumen se guarda en el marqueo (`modo: 'resumen'`, `resumen.filas[]`,
+`resumen.nota`, `resumen.actualizado`). En modo resumen, las marcas individuales que ya
+existieran en el marqueo se conservan pero se excluyen de las estadísticas y del informe;
+las filas del resumen se integran a los totales por grupo, por diámetro, por altura, por
+producto y a la matriz Ø × altura, de modo que el panel de avance, la ficha del rodal, el
+resumen, el control de volumen, las exportaciones y el informe reflejan el mismo volumen.
+Volver a **Árbol por árbol** restaura las marcas individuales sin borrar el resumen
+guardado, y regresar a **Resumen de libreta** vuelve a aplicar las filas.
+
+El resumen puede editarse después:
+
+- Desde **Rodal → Resumen → Editar resumen de libreta**, que abre el editor con las filas
+  precargadas, permite corregir cantidades, agregar o quitar filas y recalcula totales.
+- Desde el **informe del rodal** (`informe.html`), en la tabla **D. RESUMEN DE LIBRETA DE
+  CAMPO**, con el botón **Editar resumen de libreta**; el modal valida las filas, guarda el
+  cambio en `localStorage` (`rodal.marqueo.v1`) y vuelve a renderizar el informe.
+
+Los rodales **No programado para aprovechamiento** no muestran el selector ni el formulario
+de resumen, y cualquier intento forzado de edición se bloquea con el aviso correspondiente.
+
 ---
 
 ## 6. Modelo de datos
@@ -360,6 +393,8 @@ autorizado (`suma de autorizado = 0`) **y/o** no tiene anualidad asignada (`anua
 | `subclas` | texto | Subclase (`SUBCLAS`) |
 | `nsup` | número | Dato de apoyo del shapefile (`NSUP`, p. ej. número de árboles) |
 | `validacion` | objeto | Resultado de la comparación con la poligonal |
+| `marqueo.modo` | texto | Modo de captura del marqueo: `arbol` (árbol por árbol, por omisión) o `resumen` (libreta de campo) |
+| `marqueo.resumen` | objeto | `{ filas: [{ id, grupo, diametro, altura, arboles }], nota, actualizado }` para el resumen de libreta |
 
 ### 6.3 Persistencia y sincronización
 
@@ -705,6 +740,7 @@ Para el oficio de ejemplo:
 | Sincronización en nube simulada | Ruta rápida con `rodal_estado_meta` sin descargar estado ni subir si no hay cambios; push directo con base correcta; nube avanzada baja, mezcla y publica; RPC meta ausente degrada al flujo completo; error transitorio reintenta y publica una sola vez; edición durante sincronización queda pendiente y se reenvía (2 pushes, sin bloqueo final) |
 | Esquema SQL ampliado | `rodal_estado_meta` devuelve revisión/rol/autor y rechaza sin membresía (`SIN_ACCESO`); `rodal_sync` persiste `clas_sup`, `tratamiento` y `subclas` en `rodal_rodales` |
 | Sin Vercel ni Edge Function desplegada | Aviso claro en español sin mencionar Vercel ni `/api/descargar-resolutivo`; se ofrecen **Abrir PDF oficial** e **Ir a la pestaña PDF** y se conservan PDF manual y Texto; un error real del servidor oficial (PDF no encontrado) no se oculta |
+| Resumen de libreta de campo | Al abrir el marqueo de un rodal programado se elige **Árbol por árbol** o **Resumen de libreta**; el resumen guarda filas (grupo, Ø, altura, árboles) y nota, calcula el volumen por fila con `(π/4)·(D/100)²·H·f·árboles`, integra los totales a `stats()`, panel, grupos, matriz Ø × altura y exportaciones, conserva las marcas individuales sin duplicarlas y permite editar el resumen desde la pestaña Resumen y desde el informe (`informe.html`), con persistencia en `localStorage`; en rodal no programado no hay modos ni edición forzada |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -737,6 +773,7 @@ Para el oficio de ejemplo:
 | Rodal | Unidad mínima de manejo forestal |
 | Marqueo | Selección y marcado de árboles a cortar |
 | Marqueo parcial | Campaña, brigada o fecha dentro de un rodal |
+| Resumen de libreta de campo | Captura agregada del marqueo por grupo, diámetro, altura y número de árboles, en sustitución del registro árbol por árbol |
 | Anualidad | Año del programa de manejo |
 | Clave de anualidad | Año de inicio del periodo del oficio que agrupa los rodales de esa anualidad y define el cupo autorizado |
 | Existencias reales | Volumen del inventario en pie |
@@ -776,6 +813,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.25 | 24 dic 2026 | Modos de captura del marqueo: al abrir un rodal programado se elige **Árbol por árbol** (captura actual) o **Resumen de libreta de campo** (filas por grupo, diámetro, altura y número de árboles, con volumen calculado en vivo y nota); el resumen se guarda en el marqueo (`modo` y `resumen`), se integra a estadísticas, panel, matriz Ø × altura, exportaciones e informe, conserva las marcas individuales sin duplicarlas y se puede editar desde la pestaña Resumen y desde `informe.html` (modal que valida, guarda en `localStorage` y re-renderiza); versión 3.12, caché `rodal-v60` |
 | 1.24 | 22 dic 2026 | Descarga directa del PDF del oficio sin depender de Vercel en GitHub Pages: en sitios estáticos usa la Edge Function de Supabase (`descargar-resolutivo` o `index`) y, si ninguna está disponible, muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo o pegar el texto; en Vercel conserva `/api/descargar-resolutivo` como primera opción; versión 3.11, caché `rodal-v59` |
 | 1.23 | 22 dic 2026 | En el mapa los rodales no programados se dibujan debajo de los programados: si dos polígonos del SHP se solapan, el toque abre el popup del rodal programado y no muestra la leyenda **No programado para aprovechamiento** sobre un rodal con volumen y anualidad; el popup no programado muestra su volumen autorizado real y la edición de un rodal sin anualidad conserva **Sin asignar** (no asigna la anualidad del predio en silencio); versión 3.10, caché `rodal-v58` |
 | 1.22 | 20 dic 2026 | Tabla resumen por anualidad tras importar: compara el oficio SEMARNAT contra los rodales importados (oficio m³/ha, rodales, superficie, asignado, diferencia, marcado y estado), con detalle desplegable de cada rodal al tocar la anualidad (superficie, autorizado, existencias, marcado, árboles, % de cupo, estado y acceso al rodal); hoja de resumen en el mapa, aviso **Ver resumen** tras importar y reporte comparativo `informe.html?predio=…&anualidades=1`; versión 3.9, caché `rodal-v57` |

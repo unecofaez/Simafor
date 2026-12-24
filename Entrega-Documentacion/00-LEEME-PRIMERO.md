@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 22 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.11 · formato de datos v5 · caché `rodal-v59`)  
+**Aplicación:** `forestal-pwa/` (versión 3.12 · formato de datos v5 · caché `rodal-v60`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -30,6 +30,16 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.12:** al abrir el marqueo de un rodal programado se ofrece
+> elegir entre **Árbol por árbol** (captura actual) o **Resumen de libreta de campo**: un
+> formulario de filas por grupo, diámetro, altura y número de árboles (más una nota) que
+> calcula el volumen en vivo con `(π/4)·(D/100)²·H·f·árboles`. El resumen se guarda en el
+> marqueo, se integra a totales, panel, matriz Ø × altura, exportaciones e informe,
+> conserva las marcas individuales sin duplicarlas y puede editarse después desde la
+> pestaña **Resumen** o desde el propio informe con el botón **Editar resumen de libreta**
+> (el modal del informe valida, guarda en `localStorage` y vuelve a renderizar). Los
+> rodales **No programado para aprovechamiento** no ofrecen estos modos ni edición forzada.
+>
 > **Novedades de la versión 3.11:** la descarga directa del PDF del oficio ya no depende de
 > Vercel cuando la app está publicada en GitHub Pages: en sitios estáticos usa la Edge
 > Function de Supabase `descargar-resolutivo` (o `index`) y, si ninguna función está

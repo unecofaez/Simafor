@@ -53,7 +53,7 @@ la autenticación de Supabase).
 | Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
 | Geometría | Rodal → Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa. La hoja de importación ofrece la **plantilla shapefile** descargable |
-| Marqueo | Rodal → Marqueo | Grupo de especie → categoría diamétrica → categoría de altura. El volumen se calcula al tocar y se acumula |
+| Marqueo | Rodal → Marqueo | Selector de modo: **Árbol por árbol** (grupo → categoría diamétrica → categoría de altura; el volumen se calcula al tocar y se acumula) o **Resumen de libreta de campo** (filas de grupo, diámetro, altura y número de árboles con volumen en vivo y nota) |
 | Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
 | GPS | Mapa → botón de ubicación | Muestra el punto, la precisión, el rodal en el que estás y las **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** del lugar; si estás fuera, indica el más cercano |
 | Control | Panel superior y ficha del predio | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles. Por **clave de anualidad** compara asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante por asignar y bloqueo al exceder |
@@ -213,6 +213,29 @@ propio conjunto de marcas; el volumen autorizado del rodal se comparte entre tod
   “Informe de todo el rodal” genera el consolidado.
 - Cada **rodal tiene su propia clave de anualidad** (por defecto la del predio). El predio agrupa los
   rodales por clave y permite filtrar y generar un **reporte consolidado de anualidad**.
+
+### Modos de captura: árbol por árbol o resumen de libreta
+
+Al abrir **Rodal → Marqueo** de un rodal programado, el selector superior permite elegir
+cómo capturar el marqueo activo:
+
+- **Árbol por árbol** (por omisión): conserva la captura existente por grupo, diámetro y
+  altura; cada árbol guarda su volumen y, si el GPS está dentro del rodal, sus coordenadas.
+- **Resumen de libreta de campo**: captura filas con **grupo**, **diámetro**, **altura** y
+  **número de árboles**, más una **nota** libre. El volumen por fila se calcula en vivo con
+  `(π / 4) · (D / 100)² · H · f · árboles` y el formulario muestra los totales antes de
+  guardar.
+
+El resumen se guarda en el marqueo (`modo: 'resumen'`, `resumen.filas[]`, `resumen.nota`
+y `resumen.actualizado`). En modo resumen, las marcas individuales previas del marqueo se
+conservan pero se excluyen de las estadísticas, exportaciones e informe; las filas del
+resumen se integran a los totales por grupo, diámetro, altura, producto y a la matriz
+Ø × altura. Al volver a **Árbol por árbol** se restauran las marcas individuales sin
+perder el resumen guardado. El resumen se puede editar desde **Rodal → Resumen → Editar
+resumen de libreta** y desde el informe del rodal (**Editar resumen de libreta** en la
+tabla **D. RESUMEN DE LIBRETA DE CAMPO**); el modal del informe valida las filas, guarda
+en `localStorage` y vuelve a renderizar. Los rodales **No programado para aprovechamiento**
+no ofrecen estos modos ni permiten edición forzada.
 
 ### Clave de anualidad y control de volumen
 
@@ -401,7 +424,8 @@ También se puede generar el **consolidado de una anualidad** desde el predio y 
 **reporte comparativo por anualidad** (`informe.html?predio=…&anualidades=1`), con la
 tabla resumen del oficio vs. rodales importados y el detalle de cada rodal por clave.
 
-- Portada, datos generales, volumen autorizado, **existencias reales** y marcado por grupo y por producto.
+- **Portada, datos generales, volumen autorizado, existencias reales y marcado por grupo y por producto.**
+- Si el marqueo se capturó como **resumen de libreta de campo**, incluye la tabla **D. RESUMEN DE LIBRETA DE CAMPO** con filas, notas, fecha de actualización y el botón **Editar resumen de libreta** para corregirlo sin salir del informe.
 - Matriz Ø × altura con árboles y volumen por celda.
 - Gráficas SVG de distribución diamétrica, de altura y de productos.
 - Bloque **MRV**: indicadores de calidad, cobertura y precisión GPS, huella SHA-256 del
@@ -457,8 +481,10 @@ conectar **Supabase** para respaldar y colaborar; aun así el dispositivo conser
 copia local y sigue operando sin señal. Los datos existentes de la versión anterior se
 migran automáticamente y reciben la geometría de demostración cuando corresponde.
 
-- **CSV de árboles**: una fila por marca (predio, rodal, grupo, Ø, altura, volumen,
-  latitud, longitud, precisión, marcador y fecha).
+- **CSV de árboles**: una fila por marca (predio, rodal, marqueo, grupo, Ø, altura, volumen,
+  latitud, longitud, precisión, marcador, fecha, árboles y origen). En modo resumen se
+  exporta una fila por fila de libreta con `origen = resumen`, sin las marcas individuales
+  excluidas.
 - **Respaldo JSON**: estado completo, reimportable desde Ajustes.
 - **GeoJSON**: polígono del rodal con volumen autorizado y marcado.
 - **Supabase**: copia exacta + tablas normalizadas (`rodal_predios`, `rodal_rodales`,
