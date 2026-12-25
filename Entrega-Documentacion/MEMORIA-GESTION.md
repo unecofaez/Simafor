@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.22 · 20 de diciembre de 2026  
+**Versión del documento:** 1.27 · 25 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -318,10 +318,15 @@ dos modos de captura para el marqueo activo:
 - **Árbol por árbol** (modo actual por omisión): grupo de especie → categoría diamétrica →
   categoría de altura; cada árbol queda como una marca individual con su volumen, fecha y
   GPS si se capturó dentro del rodal.
-- **Resumen de libreta de campo**: se capturan filas agregadas (grupo, diámetro, altura y
-  número de árboles) más una nota libre. El volumen de cada fila se calcula en vivo con
-  `(π / 4) · (D / 100)² · H · f · árboles`, usando el coeficiente mórfico del grupo; el
-  formulario muestra el total de árboles y de volumen antes de guardar.
+- **Resumen de libreta de campo**: matriz editable **Ø × altura** organizada en pestañas por
+  grupo de especie. Las filas son los diámetros (cm) y las columnas las alturas (m); cada
+  celda captura el número de árboles de ese grupo, diámetro y altura. La matriz calcula en
+  vivo los totales por **fila** (diámetro), **columna** (altura), **grupo** y **generales**,
+  el volumen del grupo y el volumen total con `(π / 4) × (D / 100)² × H × f × árboles`
+  (coeficiente mórfico del grupo), y una **nota** libre. Se muestran las categorías
+  configuradas de diámetro y altura y se agregan las que ya existan en filas guardadas.
+  Al guardar, cada celda con conteo se convierte en una fila de `resumen.filas`
+  (`grupo`, `diametro`, `altura`, `arboles`); las celdas vacías o en cero no generan fila.
 
 El resumen se guarda en el marqueo (`modo: 'resumen'`, `resumen.filas[]`,
 `resumen.nota`, `resumen.actualizado`). En modo resumen, las marcas individuales que ya
@@ -332,13 +337,19 @@ resumen, el control de volumen, las exportaciones y el informe reflejan el mismo
 Volver a **Árbol por árbol** restaura las marcas individuales sin borrar el resumen
 guardado, y regresar a **Resumen de libreta** vuelve a aplicar las filas.
 
-El resumen puede editarse después:
+El resumen puede editarse después con la misma matriz Ø × altura desde tres puntos:
 
-- Desde **Rodal → Resumen → Editar resumen de libreta**, que abre el editor con las filas
-  precargadas, permite corregir cantidades, agregar o quitar filas y recalcula totales.
-- Desde el **informe del rodal** (`informe.html`), en la tabla **D. RESUMEN DE LIBRETA DE
-  CAMPO**, con el botón **Editar resumen de libreta**; el modal valida las filas, guarda el
-  cambio en `localStorage` (`rodal.marqueo.v1`) y vuelve a renderizar el informe.
+- **Rodal → Resumen → Editar resumen de libreta**, que abre la matriz con los conteos
+  precargados, permite corregirlos y recalcula totales; exige al menos un árbol.
+- **Rodal → Marqueos → Editar** de un marqueo existente: el formulario incluye la matriz
+  Ø × altura. En modo resumen guarda metadatos y libreta (si se modifican los conteos exige
+  al menos un árbol y actualiza `actualizado`). En modo árbol la matriz es opcional y solo
+  cambia el marqueo a modo resumen si se modifican o capturan conteos; editar solo los
+  metadatos conserva el modo árbol y el resumen antiguo sin reactivarlo.
+- El **informe del rodal** (`informe.html`), en la tabla **D. RESUMEN DE LIBRETA DE
+  CAMPO**, con el botón **Editar resumen de libreta**; el modal usa la misma matriz con
+  pestañas por grupo y totales, valida al menos un árbol, guarda el cambio en
+  `localStorage` (`rodal.marqueo.v1`) y vuelve a renderizar el informe.
 
 Los rodales **No programado para aprovechamiento** no muestran el selector ni el formulario
 de resumen, y cualquier intento forzado de edición se bloquea con el aviso correspondiente.
@@ -741,7 +752,7 @@ Para el oficio de ejemplo:
 | Sincronización en nube simulada | Ruta rápida con `rodal_estado_meta` sin descargar estado ni subir si no hay cambios; push directo con base correcta; nube avanzada baja, mezcla y publica; RPC meta ausente degrada al flujo completo; error transitorio reintenta y publica una sola vez; edición durante sincronización queda pendiente y se reenvía (2 pushes, sin bloqueo final) |
 | Esquema SQL ampliado | `rodal_estado_meta` devuelve revisión/rol/autor y rechaza sin membresía (`SIN_ACCESO`); `rodal_sync` persiste `clas_sup`, `tratamiento` y `subclas` en `rodal_rodales` |
 | Sin Vercel ni Edge Function desplegada | Aviso claro en español sin mencionar Vercel ni `/api/descargar-resolutivo`; se ofrecen **Abrir PDF oficial** e **Ir a la pestaña PDF** y se conservan PDF manual y Texto; un error real del servidor oficial (PDF no encontrado) no se oculta |
-| Resumen de libreta de campo | Al abrir el marqueo de un rodal programado se elige **Árbol por árbol** o **Resumen de libreta**; el resumen guarda filas (grupo, Ø, altura, árboles) y nota, calcula el volumen por fila con `(π/4)·(D/100)²·H·f·árboles`, integra los totales a `stats()`, panel, grupos, matriz Ø × altura y exportaciones, conserva las marcas individuales sin duplicarlas y permite editar el resumen desde la pestaña Resumen y desde el informe (`informe.html`), con persistencia en `localStorage`; en rodal no programado no hay modos ni edición forzada |
+| Resumen de libreta de campo | Al abrir el marqueo de un rodal programado se elige **Árbol por árbol** o **Resumen de libreta**; el resumen usa una matriz editable **Ø × altura** con pestañas por grupo, conteos por celda y totales por diámetro, altura, grupo y generales; cada celda con conteo se guarda como fila (grupo, Ø, altura, árboles) y nota, calcula el volumen con `(π/4)·(D/100)²·H·f·árboles`, integra los totales a `stats()`, panel, grupos, matriz Ø × altura y exportaciones, conserva las marcas individuales sin duplicarlas y permite editar el resumen desde la pestaña Resumen, desde **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos) y desde el informe (`informe.html`, mismo editor de matriz), con persistencia en `localStorage`; en rodal no programado no hay modos ni edición forzada |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -814,6 +825,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.27 | 25 dic 2026 | Edición del resumen de libreta en **matriz Ø × altura** por grupo de especie: pestañas de grupo, conteos por celda, totales en vivo por fila (diámetro), columna (altura), grupo y generales, volumen por grupo y nota; al guardar cada celda con conteo se emite como fila de `resumen.filas` (compatibilidad con el modelo, exportaciones e informe) y las celdas vacías no generan fila. La matriz está disponible en **Rodal → Marqueo** (modo resumen), **Resumen → Editar resumen de libreta**, **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos y exige al menos un árbol al editar un resumen) y en el modal del informe, que valida y persiste en `localStorage`; ejemplo verificado Ø15/H5, Ø20/H5, Ø30/H15, Ø35/H20 y Ø35/H25 con totales por fila 1, 1, 1 y 2; versión 3.13, caché `rodal-v61` |
 | 1.26 | 24 dic 2026 | Análisis de `Cuadros 3 y 6 de la NOM.xlsx` y del shapefile `pmf_rodal_utm`, y redacción del `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md`: vinculación 1 a 1 de las 450 UMM con los 450 rodales de aprovechamiento del SHP; Cuadro 6 (2) como fuente de volumen autorizado, IC y tratamiento y Cuadro 3 para existencias y posibilidad por especie; modelo `rodal.nom` compatible con los campos actuales; conciliación de anomalías (20 UMM con encino desalineado en Cuadro 3, 6 rodales con encino desalineado en el SHP, tratamiento distinto entre géneros en 77/78, superficie de corta vs polígono, claves decimales y `2017-2018` → 2017); visualización en popup, pestaña NOM, captura, resumen, informe y exportaciones; plan por fases. Sin cambios en la app (versión 3.12, caché `rodal-v60`). |
 | 1.25 | 24 dic 2026 | Modos de captura del marqueo: al abrir un rodal programado se elige **Árbol por árbol** (captura actual) o **Resumen de libreta de campo** (filas por grupo, diámetro, altura y número de árboles, con volumen calculado en vivo y nota); el resumen se guarda en el marqueo (`modo` y `resumen`), se integra a estadísticas, panel, matriz Ø × altura, exportaciones e informe, conserva las marcas individuales sin duplicarlas y se puede editar desde la pestaña Resumen y desde `informe.html` (modal que valida, guarda en `localStorage` y re-renderiza); versión 3.12, caché `rodal-v60` |
 | 1.24 | 22 dic 2026 | Descarga directa del PDF del oficio sin depender de Vercel en GitHub Pages: en sitios estáticos usa la Edge Function de Supabase (`descargar-resolutivo` o `index`) y, si ninguna está disponible, muestra un aviso claro con **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo o pegar el texto; en Vercel conserva `/api/descargar-resolutivo` como primera opción; versión 3.11, caché `rodal-v59` |

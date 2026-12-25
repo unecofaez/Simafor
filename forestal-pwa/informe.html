@@ -142,21 +142,47 @@
   }
   .res-edit-panel h3{margin:0 0 4px; color:var(--green); font-size:15px}
   .res-edit-panel .sub{font-size:10.5px; color:var(--muted); margin:0 0 12px}
-  .res-edit-row{
-    display:grid; grid-template-columns:1.1fr .8fr .8fr .8fr auto; gap:6px; align-items:end;
-    padding:8px 0; border-bottom:1px dashed var(--line);
+  .res-edit-editor{display:flex; flex-direction:column; gap:10px; min-width:0}
+  .res-edit-gtabs{display:flex; flex-wrap:wrap; gap:6px}
+  .res-edit-gtab{
+    display:inline-flex; align-items:center; gap:5px; padding:6px 11px;
+    border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--muted);
+    font:inherit; font-size:11px; font-weight:700; cursor:pointer;
   }
-  .res-edit-row label{display:flex; flex-direction:column; gap:3px; font-size:9px; font-weight:700; color:var(--muted); min-width:0}
-  .res-edit-row select,.res-edit-row input{
-    width:100%; font:inherit; font-size:11px; padding:7px 6px; border:1px solid var(--line);
-    border-radius:8px; background:#fff; color:var(--ink); min-height:34px;
+  .res-edit-gtab i{width:7px; height:7px; border-radius:50%; background:var(--c,var(--green))}
+  .res-edit-gtab b{font-variant-numeric:tabular-nums}
+  .res-edit-gtab.on{border-color:var(--c,var(--green)); color:var(--ink); background:var(--green-l)}
+  .res-edit-pane[hidden]{display:none}
+  .res-edit-matrix-wrap{
+    overflow-x:auto; -webkit-overflow-scrolling:touch;
+    border:1px solid var(--line); border-radius:10px; background:#fff;
   }
-  .res-edit-row .rvol{font-size:10px; font-weight:700; color:var(--green); align-self:center; text-align:right; white-space:nowrap; padding-bottom:8px}
-  .res-edit-row .rdel{
-    border:0; background:transparent; color:var(--red); font:inherit; font-size:16px; font-weight:700;
-    cursor:pointer; padding:4px 6px 8px;
+  .res-edit-matrix{border-collapse:collapse; width:100%; min-width:380px; font-size:11px}
+  .res-edit-matrix th,.res-edit-matrix td{
+    padding:3px 4px; text-align:center;
+    border-bottom:1px solid var(--line); border-right:1px solid var(--line);
   }
-  .res-edit-g{grid-column:1/-1}
+  .res-edit-matrix tr>:last-child{border-right:0}
+  .res-edit-matrix thead th{background:var(--grey-l); color:var(--muted); font-size:10px; font-weight:700; white-space:nowrap}
+  .res-edit-matrix tbody th{background:var(--grey-l); color:var(--muted); font-size:10.5px; font-weight:700; white-space:nowrap}
+  .res-edit-matrix th small{font-size:8px; font-weight:600; opacity:.8}
+  .res-edit-matrix tbody tr:last-child th,.res-edit-matrix tbody tr:last-child td{border-bottom:0}
+  .res-edit-matrix tfoot th,.res-edit-matrix tfoot td{border-bottom:0; border-top:1px solid var(--line); background:var(--grey-l)}
+  .res-edit-matrix .tot{color:var(--green); font-weight:800; background:var(--grey-l); font-variant-numeric:tabular-nums}
+  .res-edit-matrix .res-grand{background:var(--green-l)}
+  .res-edit-matrix th.corner{font-size:9px}
+  .res-edit-cell{
+    width:100%; min-width:34px; height:34px; padding:2px;
+    border:1px solid transparent; border-radius:6px; background:transparent;
+    color:var(--ink); font:inherit; font-size:12px; font-weight:700; text-align:center;
+    -moz-appearance:textfield; appearance:textfield;
+  }
+  .res-edit-cell::-webkit-outer-spin-button,
+  .res-edit-cell::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+  .res-edit-cell:focus{outline:none; border-color:var(--green); background:#fff; box-shadow:0 0 0 2px rgba(47,125,79,.18)}
+  .res-edit-cell.has{border-color:rgba(47,125,79,.35); background:var(--green-l)}
+  .res-edit-group-vol{margin:6px 2px 0; font-size:10.5px; color:var(--muted)}
+  .res-edit-group-vol b{color:var(--green); font-variant-numeric:tabular-nums}
   .res-edit-actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px}
   .res-edit-actions button{
     font:inherit; font-size:12px; font-weight:700; cursor:pointer; border-radius:9px;
@@ -190,9 +216,6 @@
     .two,.three{grid-template-columns:1fr}
     .kvrow{grid-template-columns:1fr}
     .signgrid{grid-template-columns:1fr; gap:26px}
-    .res-edit-row{grid-template-columns:1fr 1fr; gap:6px}
-    .res-edit-row .rvol{text-align:left; padding-bottom:0}
-    .res-edit-row .rdel{justify-self:end}
     .res-edit-panel{border-radius:14px 14px 0 0; padding:16px 14px 20px}
   }
   @media print{
@@ -1822,62 +1845,129 @@ function croquisSVG(r, s){
 }
 
 /* ---------- edición del resumen de libreta desde el informe ---------- */
-function resEditOptions(list, selected, suffix){
-  var out = '<option value="">—</option>';
-  (list || []).forEach(function(v){
-    out += '<option value="'+esc(v)+'"'+(num(v)===num(selected)?' selected':'')+'>'+esc(v)+' '+esc(suffix||'')+'</option>';
-  });
-  if(num(selected) > 0 && (list || []).map(Number).indexOf(num(selected)) < 0){
-    out += '<option value="'+esc(selected)+'" selected>'+esc(selected)+' '+esc(suffix||'')+'</option>';
-  }
-  return out;
-}
-function resEditRowHTML(f){
+function resEditMatrixGroups(mq){
   var cfg = db.config || {};
-  var grupos = cfg.grupos || [];
-  var g = grupos.filter(function(x){ return x.id === (f && f.grupo); })[0] || grupos[0] || { id:'pino', nombre:'Pino' };
-  var d = num(f && f.diametro), h = num(f && f.altura), a = Math.round(num(f && f.arboles));
-  var gOpts = grupos.map(function(x){
-    return '<option value="'+esc(x.id)+'"'+(x.id===g.id?' selected':'')+'>'+esc(x.nombre)+'</option>';
-  }).join('');
-  return '<div class="res-edit-row" data-res-row data-row-id="'+esc((f && f.id) || ('r-' + Math.random().toString(36).slice(2,9)))+'">'+
-    '<label class="res-edit-g">Grupo de especie<select name="grupo" data-res-field="grupo">'+gOpts+'</select></label>'+
-    '<label>Diámetro (cm)<select name="diametro" data-res-field="diametro">'+resEditOptions(cfg.diametros, d, 'cm')+'</select></label>'+
-    '<label>Altura (m)<select name="altura" data-res-field="altura">'+resEditOptions(cfg.alturas, h, 'm')+'</select></label>'+
-    '<label>Árboles<input name="arboles" data-res-field="arboles" type="number" inputmode="numeric" min="0" step="1" value="'+(a>0?a:'')+'" placeholder="0"></label>'+
-    '<div class="rvol" data-res-vol></div>'+
-    '<button type="button" class="rdel" data-action="del-resumen-row" aria-label="Quitar fila">×</button>'+
-  '</div>';
+  var groups = (cfg.grupos || []).slice();
+  resumenRows(mq).forEach(function(f){
+    var gid = String((f && f.grupo) || '');
+    if(gid && !groups.some(function(g){ return g.id === gid; })) groups.push({ id:gid, nombre:gid, color:'#8a9a8f', coef:0.45 });
+  });
+  if(!groups.length) groups = [{ id:'pino', nombre:'Pino', color:'#2f7d4f', coef:0.5 }];
+  return groups;
 }
-function resEditRowVol(row){
-  var gid = $('[name="grupo"]', row) ? $('[name="grupo"]', row).value : 'pino';
-  var d = num($('[name="diametro"]', row) ? $('[name="diametro"]', row).value : 0);
-  var h = num($('[name="altura"]', row) ? $('[name="altura"]', row).value : 0);
-  var a = Math.max(0, Math.round(num($('[name="arboles"]', row) ? $('[name="arboles"]', row).value : 0)));
-  if(!(d>0 && h>0 && a>0)) return { a:a, vol:0 };
-  return { a:a, vol: resumenRowVol({ grupo:gid, diametro:d, altura:h, arboles:a }) };
+function resEditMatrixHTML(mq){
+  var cfg = db.config || {};
+  var ds = {}, hs = {};
+  (cfg.diametros || []).forEach(function(d){ d = num(d); if(d > 0) ds[d] = 1; });
+  (cfg.alturas || []).forEach(function(h){ h = num(h); if(h > 0) hs[h] = 1; });
+  var rows = resumenRows(mq);
+  rows.forEach(function(f){
+    var d = num(f && f.diametro), h = num(f && f.altura);
+    if(d > 0) ds[d] = 1;
+    if(h > 0) hs[h] = 1;
+  });
+  var dList = Object.keys(ds).map(Number).sort(function(a,b){ return a-b; });
+  var hList = Object.keys(hs).map(Number).sort(function(a,b){ return a-b; });
+  var groups = resEditMatrixGroups(mq);
+  var cellMap = {};
+  rows.forEach(function(f){
+    var cnt = Math.max(0, Math.round(num(f && f.arboles)));
+    if(!cnt) return;
+    var d = num(f.diametro), h = num(f.altura), gid = String(f.grupo || groups[0].id);
+    if(!(d > 0 && h > 0)) return;
+    var key = gid+'|'+d+'|'+h;
+    if(cellMap[key]) cellMap[key].arboles += cnt;
+    else cellMap[key] = { id:f.id || '', arboles:cnt };
+  });
+  var activeGid = (groups.filter(function(g){
+    return rows.some(function(f){ return f.grupo === g.id && num(f.arboles) > 0; });
+  })[0] || groups[0]).id;
+  var statsByGroup = {}, initN = 0, initVol = 0;
+  groups.forEach(function(g){
+    var rowTot = {}, colTot = {}, gn = 0, gv = 0;
+    dList.forEach(function(d){
+      hList.forEach(function(h){
+        var cell = cellMap[g.id+'|'+d+'|'+h];
+        var cnt = cell ? cell.arboles : 0;
+        if(!cnt) return;
+        gn += cnt;
+        gv += resumenRowVol({ grupo:g.id, diametro:d, altura:h, arboles:cnt });
+        rowTot[String(d)] = (rowTot[String(d)] || 0) + cnt;
+        colTot[String(h)] = (colTot[String(h)] || 0) + cnt;
+      });
+    });
+    statsByGroup[g.id] = { n:gn, vol:gv, rowTot:rowTot, colTot:colTot };
+    initN += gn; initVol += gv;
+  });
+  var tabs = groups.map(function(g){
+    var on = g.id === activeGid;
+    return '<button type="button" role="tab" class="res-edit-gtab'+(on?' on':'')+'" aria-selected="'+on+'" data-res-gtab data-grupo="'+esc(g.id)+'" style="--c:'+(g.color || '#2f7d4f')+'">'+
+      '<i></i>'+esc(g.nombre)+' <b data-res-tab-n="'+esc(g.id)+'">'+fmt(statsByGroup[g.id].n)+'</b></button>';
+  }).join('');
+  var panes = groups.map(function(g){
+    var gs = statsByGroup[g.id];
+    var head = '<tr><th class="corner">Ø \\ h</th>'+hList.map(function(h){ return '<th>'+h+' <small>m</small></th>'; }).join('')+'<th class="tot">Total</th></tr>';
+    var body = dList.map(function(d){
+      var cells = hList.map(function(h){
+        var cell = cellMap[g.id+'|'+d+'|'+h];
+        var cnt = cell ? cell.arboles : 0;
+        return '<td><input class="res-edit-cell'+(cnt?' has':'')+'" type="number" inputmode="numeric" min="0" step="1" data-res-cell data-grupo="'+esc(g.id)+'" data-diametro="'+d+'" data-altura="'+h+'" data-row-id="'+esc(cell?cell.id:'')+'" value="'+(cnt||'')+'" placeholder="·" aria-label="'+esc(g.nombre+' · Ø '+d+' cm · altura '+h+' m')+'"></td>';
+      }).join('');
+      return '<tr><th>'+d+' <small>cm</small></th>'+cells+'<td class="tot" data-res-row-total="'+d+'">'+fmt(gs.rowTot[String(d)]||0)+'</td></tr>';
+    }).join('');
+    var foot = '<tr><th class="tot">Total</th>'+hList.map(function(h){ return '<td class="tot" data-res-col-total="'+h+'">'+fmt(gs.colTot[String(h)]||0)+'</td>'; }).join('')+'<td class="tot res-grand" data-res-group-total>'+fmt(gs.n)+'</td></tr>';
+    return '<div class="res-edit-pane" data-res-pane="'+esc(g.id)+'"'+(g.id===activeGid?'':' hidden')+'>'+
+      '<div class="res-edit-matrix-wrap"><table class="res-edit-matrix"><thead>'+head+'</thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+
+      '<p class="res-edit-group-vol">Volumen del grupo: <b data-res-group-vol="'+esc(g.id)+'">'+fmt(gs.vol,3)+'</b> m³</p></div>';
+  }).join('');
+  return '<div class="res-edit-editor" data-res-editor>'+
+    '<div class="res-edit-gtabs" role="tablist" aria-label="Grupo de especie">'+tabs+'</div>'+
+    '<div class="res-edit-panes">'+panes+'</div>'+
+    '<div class="res-edit-totals"><span>Total <b data-res-total-n>'+fmt(initN)+'</b> árboles</span><span><b data-res-total-vol>'+fmt(initVol,3)+'</b> m³</span></div>'+
+  '</div>';
 }
 function resEditTotals(){
   var panel = $('#res-edit-panel');
   if(!panel) return { n:0, vol:0 };
-  var n=0, vol=0;
-  Array.prototype.forEach.call(panel.querySelectorAll('[data-res-row]'), function(row){
-    var rv = resEditRowVol(row);
-    n += rv.a; vol += rv.vol;
-    var el = $('[data-res-vol]', row);
-    if(el) el.textContent = rv.vol > 0 ? fmt(rv.vol,3)+' m³' : '—';
+  var totalN = 0, totalVol = 0, groupTotals = {};
+  Array.prototype.forEach.call(panel.querySelectorAll('[data-res-pane]'), function(pane){
+    var gid = pane.getAttribute('data-res-pane');
+    var rowTot = {}, colTot = {}, gn = 0, gv = 0;
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-res-cell]'), function(cell){
+      var a = Math.max(0, Math.round(num(cell.value)));
+      cell.classList.toggle('has', a > 0);
+      if(!a) return;
+      var d = num(cell.getAttribute('data-diametro')), h = num(cell.getAttribute('data-altura'));
+      if(!(d > 0 && h > 0)) return;
+      gn += a;
+      gv += resumenRowVol({ grupo:gid, diametro:d, altura:h, arboles:a });
+      rowTot[String(d)] = (rowTot[String(d)] || 0) + a;
+      colTot[String(h)] = (colTot[String(h)] || 0) + a;
+    });
+    groupTotals[gid] = { n:gn, vol:gv };
+    totalN += gn; totalVol += gv;
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-res-row-total]'), function(el){
+      el.textContent = fmt(rowTot[el.getAttribute('data-res-row-total')] || 0);
+    });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-res-col-total]'), function(el){
+      el.textContent = fmt(colTot[el.getAttribute('data-res-col-total')] || 0);
+    });
+    var gt = pane.querySelector('[data-res-group-total]'); if(gt) gt.textContent = fmt(gn);
+    var gvEl = pane.querySelector('[data-res-group-vol]'); if(gvEl) gvEl.textContent = fmt(gv,3);
   });
-  var nEl = $('#res-edit-total-n'), vEl = $('#res-edit-total-vol');
-  if(nEl) nEl.textContent = fmt(n);
-  if(vEl) vEl.textContent = fmt(vol,3);
-  return { n:n, vol:vol };
+  Array.prototype.forEach.call(panel.querySelectorAll('[data-res-tab-n]'), function(el){
+    var t = groupTotals[el.getAttribute('data-res-tab-n')];
+    el.textContent = fmt(t ? t.n : 0);
+  });
+  var nEl = panel.querySelector('[data-res-total-n]'), vEl = panel.querySelector('[data-res-total-vol]');
+  if(nEl) nEl.textContent = fmt(totalN);
+  if(vEl) vEl.textContent = fmt(totalVol,3);
+  return { n:totalN, vol:totalVol };
 }
 function openResEdit(p, r, mq){
   if(!p || !r || !mq) return;
   var prev = $('#res-edit-backdrop');
   if(prev) prev.remove();
-  var rows = resumenRows(mq);
-  var rowsHTML = rows.length ? rows.map(resEditRowHTML).join('') : resEditRowHTML({ grupo: (db.config.grupos[0]||{}).id, diametro:'', altura:'', arboles:'' });
   var note = (mq.resumen && mq.resumen.nota) ? mq.resumen.nota : '';
   var wrap = document.createElement('div');
   wrap.id = 'res-edit-backdrop';
@@ -1885,10 +1975,8 @@ function openResEdit(p, r, mq){
   wrap.innerHTML =
     '<div class="res-edit-panel" id="res-edit-panel" role="dialog" aria-modal="true" aria-label="Editar resumen de libreta">'+
       '<h3>Editar resumen de libreta de campo</h3>'+
-      '<p class="sub">Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+'. Corrige los conteos por grupo, diámetro y altura; el volumen se recalcula con el coeficiente de cada grupo.</p>'+
-      '<div id="res-edit-rows">'+rowsHTML+'</div>'+
-      '<div class="res-edit-actions"><button type="button" class="small" id="res-edit-add">+ Agregar fila</button></div>'+
-      '<div class="res-edit-totals"><span>Total <b id="res-edit-total-n">0</b> árboles</span><span><b id="res-edit-total-vol">0.000</b> m³</span></div>'+
+      '<p class="sub">Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+'. Corrige los conteos en la matriz Ø × altura; el volumen se recalcula con el coeficiente de cada grupo.</p>'+
+      resEditMatrixHTML(mq)+
       '<div class="res-edit-nota"><label>Nota de la libreta (opcional)<input id="res-edit-nota" value="'+esc(note)+'" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label></div>'+
       '<div class="res-edit-actions">'+
         '<button type="button" id="res-edit-cancel">Cancelar</button>'+
@@ -1897,8 +1985,8 @@ function openResEdit(p, r, mq){
     '</div>';
   document.body.appendChild(wrap);
   resEditTotals();
-  var firstSel = wrap.querySelector('[data-res-row] select');
-  if(firstSel){ try{ firstSel.focus(); }catch(e){} }
+  var firstCell = wrap.querySelector('[data-res-cell]');
+  if(firstCell){ try{ firstCell.focus(); }catch(e){} }
 }
 function closeResEdit(){
   var el = $('#res-edit-backdrop');
@@ -1922,19 +2010,18 @@ function saveResEdit(){
   var r = p && (p.rodales||[]).filter(function(x){ return x.id === pEl.dataset.rodal; })[0];
   var mq = r && (r.marqueos||[]).filter(function(x){ return x.id === pEl.dataset.marqueo; })[0];
   if(!p || !r || !mq){ resToast('No se encontró el marqueo para guardar'); return; }
-  var filas = [], incomplete = false, empty = true;
-  Array.prototype.forEach.call(panel.querySelectorAll('[data-res-row]'), function(row){
-    var gid = $('[name="grupo"]', row) ? $('[name="grupo"]', row).value : '';
-    var d = num($('[name="diametro"]', row) ? $('[name="diametro"]', row).value : 0);
-    var h = num($('[name="altura"]', row) ? $('[name="altura"]', row).value : 0);
-    var a = Math.max(0, Math.round(num($('[name="arboles"]', row) ? $('[name="arboles"]', row).value : 0)));
-    if(!(d>0 || h>0 || a>0)) return;
-    empty = false;
-    if(!gid || !(d>0) || !(h>0) || !(a>0)){ incomplete = true; return; }
-    filas.push({ id: row.getAttribute('data-row-id') || ('r-' + Math.random().toString(36).slice(2,9)), grupo:gid, diametro:d, altura:h, arboles:a });
+  var filas = [];
+  var editor = panel.querySelector('[data-res-editor]');
+  Array.prototype.forEach.call((editor || panel).querySelectorAll('[data-res-cell]'), function(cell){
+    var a = Math.max(0, Math.round(num(cell.value)));
+    if(!a) return;
+    var gid = cell.getAttribute('data-grupo') || '';
+    var d = num(cell.getAttribute('data-diametro'));
+    var h = num(cell.getAttribute('data-altura'));
+    if(!gid || !(d > 0) || !(h > 0)) return;
+    filas.push({ id: cell.getAttribute('data-row-id') || ('r-' + Math.random().toString(36).slice(2,9)), grupo:gid, diametro:d, altura:h, arboles:a });
   });
-  if(incomplete){ resToast('Completa grupo, diámetro, altura y número de árboles en cada fila'); return; }
-  if(empty || !filas.length){ resToast('Agrega al menos una fila con número de árboles'); return; }
+  if(!filas.length){ resToast('Captura al menos un árbol en la matriz Ø × altura'); return; }
   var nota = $('#res-edit-nota') ? String($('#res-edit-nota').value || '').trim() : '';
   mq.modo = 'resumen';
   mq.resumen = { filas: filas, nota: nota, actualizado: new Date().toISOString() };
@@ -1965,18 +2052,19 @@ document.addEventListener('click', function(e){
     }
     return;
   }
-  if(e.target.closest && e.target.closest('#res-edit-add')){
-    var rows = $('#res-edit-rows');
-    if(rows){ rows.insertAdjacentHTML('beforeend', resEditRowHTML({ grupo:(db.config.grupos[0]||{}).id })); resEditTotals(); }
-    return;
-  }
-  var del = e.target.closest ? e.target.closest('[data-action="del-resumen-row"]') : null;
-  if(del){
-    var row = del.closest('[data-res-row]');
-    var list = $('#res-edit-rows');
-    if(row && list){
-      row.remove();
-      if(!list.querySelector('[data-res-row]')) list.insertAdjacentHTML('beforeend', resEditRowHTML({ grupo:(db.config.grupos[0]||{}).id }));
+  var gtab = e.target.closest ? e.target.closest('[data-res-gtab]') : null;
+  if(gtab){
+    var editor = gtab.closest('[data-res-editor]');
+    if(editor){
+      var gid = gtab.getAttribute('data-grupo');
+      Array.prototype.forEach.call(editor.querySelectorAll('[data-res-pane]'), function(pane){
+        pane.hidden = pane.getAttribute('data-res-pane') !== gid;
+      });
+      Array.prototype.forEach.call(editor.querySelectorAll('[data-res-gtab]'), function(tab){
+        var on = tab.getAttribute('data-grupo') === gid;
+        tab.classList.toggle('on', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
       resEditTotals();
     }
     return;

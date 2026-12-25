@@ -97,8 +97,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v60` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.12` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v61` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.13` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 
 ---
 
@@ -589,7 +589,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.12` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.13` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -597,8 +597,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] App instalada.
 - [ ] Mapas offline descargados.
 - [ ] GPS probado.
-- [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo guardado con sus filas y totales.
-- [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar desde la pestaña Resumen o desde el informe del rodal.
+- [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
+- [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
 - [ ] Volumen marcado dentro del cupo.
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.

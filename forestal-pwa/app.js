@@ -3742,100 +3742,185 @@ function resumenRowsTotals(filas) {
   }
   return { n, vol };
 }
-function resumenRowHTML(f, cfg) {
-  cfg = cfg || db.config;
-  const row = f || {};
-  const grupos = cfg.grupos || [];
-  const g = grupos.find((x) => x.id === row.grupo) || grupos[0] || { id: 'pino', nombre: 'Pino' };
-  const diam = num(row.diametro) || 0;
-  const alt = num(row.altura) || 0;
-  const arboles = Math.max(0, Math.round(num(row.arboles)));
-  const diamOpts = ((cfg.diametros || []).slice());
-  if (diam > 0 && !diamOpts.includes(diam)) diamOpts.push(diam);
-  diamOpts.sort((a, b) => a - b);
-  const altOpts = ((cfg.alturas || []).slice());
-  if (alt > 0 && !altOpts.includes(alt)) altOpts.push(alt);
-  altOpts.sort((a, b) => a - b);
-  const volTxt = diam > 0 && alt > 0 && arboles > 0
-    ? fmt(resumenRowVol({ grupo: g.id, diametro: diam, altura: alt, arboles }), 3) + ' m³'
-    : '—';
-  return '<div class="res-row" data-res-row data-row-id="' + esc(row.id || uid()) + '">' +
-    '<label class="res-field res-g"><span>Grupo</span><select name="grupo" data-res-field="grupo">' +
-      grupos.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('') +
-    '</select></label>' +
-    '<label class="res-field"><span>Diámetro</span><select name="diametro" data-res-field="diametro"><option value="">Ø cm</option>' +
-      diamOpts.map((d) => '<option value="' + d + '"' + (d === diam ? ' selected' : '') + '>' + d + ' cm</option>').join('') +
-    '</select></label>' +
-    '<label class="res-field"><span>Altura</span><select name="altura" data-res-field="altura"><option value="">Altura m</option>' +
-      altOpts.map((h) => '<option value="' + h + '"' + (h === alt ? ' selected' : '') + '>' + h + ' m</option>').join('') +
-    '</select></label>' +
-    '<label class="res-field res-n"><span>Árboles</span><input name="arboles" data-res-field="arboles" type="number" inputmode="numeric" min="0" step="1" value="' + (arboles || '') + '" placeholder="0"></label>' +
-    '<div class="res-vol" data-res-vol>' + volTxt + '</div>' +
-    '<button type="button" class="icon-btn ghost sm res-del" data-action="del-resumen-row" aria-label="Quitar fila">' + ICON.trash + '</button>' +
+/* Matriz Ø × altura: filas = categoría diamétrica, columnas = altura.
+   Cada celda guarda el número de árboles del grupo seleccionado. */
+function resumenMatrixShape(mq) {
+  const cfg = db.config;
+  const ds = new Set((cfg.diametros || []).map(num).filter((n) => n > 0));
+  const hs = new Set((cfg.alturas || []).map(num).filter((n) => n > 0));
+  for (const f of resumenRows(mq)) {
+    const d = num(f && f.diametro), h = num(f && f.altura);
+    if (d > 0) ds.add(d);
+    if (h > 0) hs.add(h);
+  }
+  return {
+    diametros: Array.from(ds).sort((a, b) => a - b),
+    alturas: Array.from(hs).sort((a, b) => a - b)
+  };
+}
+function resumenMatrixGroups(mq) {
+  const groups = (db.config.grupos || []).slice();
+  for (const f of resumenRows(mq)) {
+    const gid = String((f && f.grupo) || '');
+    if (gid && !groups.some((g) => g.id === gid)) {
+      groups.push({ id: gid, nombre: gid, color: '#8a9a8f', coef: 0.45 });
+    }
+  }
+  return groups.length ? groups : [{ id: 'pino', nombre: 'Pino', color: '#2f7d4f', coef: 0.5 }];
+}
+function resumenMatrixHTML(mq) {
+  const shape = resumenMatrixShape(mq);
+  const groups = resumenMatrixGroups(mq);
+  const rows = resumenRows(mq);
+  const cellMap = new Map();
+  for (const f of rows) {
+    const cnt = Math.max(0, Math.round(num(f && f.arboles)));
+    if (!cnt) continue;
+    const d = num(f.diametro), h = num(f.altura);
+    const gid = String(f.grupo || groups[0].id);
+    if (!(d > 0) || !(h > 0)) continue;
+    const key = gid + '|' + d + '|' + h;
+    const prev = cellMap.get(key);
+    if (prev) prev.arboles += cnt;
+    else cellMap.set(key, { id: f.id || '', arboles: cnt });
+  }
+  const activeGid = (groups.find((g) => rows.some((f) => f.grupo === g.id && num(f.arboles) > 0)) || groups[0]).id;
+  const statsByGroup = {};
+  let initN = 0, initVol = 0;
+  for (const g of groups) {
+    const rowTot = {}, colTot = {};
+    let gn = 0, gv = 0;
+    for (const d of shape.diametros) {
+      for (const h of shape.alturas) {
+        const cell = cellMap.get(g.id + '|' + d + '|' + h);
+        const cnt = cell ? cell.arboles : 0;
+        if (!cnt) continue;
+        gn += cnt;
+        gv += resumenRowVol({ grupo: g.id, diametro: d, altura: h, arboles: cnt }, g.coef);
+        rowTot[String(d)] = (rowTot[String(d)] || 0) + cnt;
+        colTot[String(h)] = (colTot[String(h)] || 0) + cnt;
+      }
+    }
+    statsByGroup[g.id] = { n: gn, vol: gv, rowTot, colTot };
+    initN += gn;
+    initVol += gv;
+  }
+  const tabs = groups.map((g) => {
+    const on = g.id === activeGid;
+    return '<button type="button" role="tab" class="res-gtab' + (on ? ' on' : '') + '" aria-selected="' + on + '" data-action="res-grupo" data-res-gtab data-grupo="' + esc(g.id) + '" style="--c:' + g.color + '">' +
+      '<i></i>' + esc(g.nombre) + ' <b data-res-tab-n="' + esc(g.id) + '">' + fmt(statsByGroup[g.id].n) + '</b></button>';
+  }).join('');
+  const panes = groups.map((g) => {
+    const gs = statsByGroup[g.id];
+    const head = '<tr><th class="res-corner">Ø \\ h</th>' +
+      shape.alturas.map((h) => '<th>' + h + ' <small>m</small></th>').join('') +
+      '<th class="res-tot">Total</th></tr>';
+    const body = shape.diametros.map((d) => {
+      const cells = shape.alturas.map((h) => {
+        const cell = cellMap.get(g.id + '|' + d + '|' + h);
+        const cnt = cell ? cell.arboles : 0;
+        return '<td><input class="res-cell' + (cnt ? ' has' : '') + '" type="number" inputmode="numeric" min="0" step="1"' +
+          ' data-res-cell data-grupo="' + esc(g.id) + '" data-diametro="' + d + '" data-altura="' + h + '"' +
+          ' data-row-id="' + esc(cell ? cell.id : '') + '" value="' + (cnt || '') + '" placeholder="·"' +
+          ' aria-label="' + esc(g.nombre + ' · Ø ' + d + ' cm · altura ' + h + ' m') + '"></td>';
+      }).join('');
+      return '<tr><th>' + d + ' <small>cm</small></th>' + cells +
+        '<td class="res-tot" data-res-row-total="' + d + '">' + fmt(gs.rowTot[String(d)] || 0) + '</td></tr>';
+    }).join('');
+    const foot = '<tr><th class="res-tot">Total</th>' +
+      shape.alturas.map((h) => '<td class="res-tot" data-res-col-total="' + h + '">' + fmt(gs.colTot[String(h)] || 0) + '</td>').join('') +
+      '<td class="res-tot res-grand" data-res-group-total>' + fmt(gs.n) + '</td></tr>';
+    return '<div class="res-pane" data-res-pane="' + esc(g.id) + '"' + (g.id === activeGid ? '' : ' hidden') + '>' +
+      '<div class="res-matrix-wrap"><table class="res-matrix" data-res-matrix><thead>' + head + '</thead>' +
+        '<tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+      '<p class="micro-help res-group-vol">Volumen del grupo: <b data-res-group-vol="' + esc(g.id) + '">' + fmt(gs.vol, 3) + '</b> m³</p>' +
+    '</div>';
+  }).join('');
+  const nota = mq && mq.resumen ? mq.resumen.nota || '' : '';
+  return '<div class="res-editor" data-res-editor>' +
+    '<div class="res-gtabs" role="tablist" aria-label="Grupo de especie">' + tabs + '</div>' +
+    '<div class="res-panes">' + panes + '</div>' +
+    '<div class="res-totals">' +
+      '<span>Total <b data-res-total-n>' + fmt(initN) + '</b> árboles</span>' +
+      '<span><b data-res-total-vol>' + fmt(initVol, 3) + '</b> m³</span>' +
+    '</div>' +
+    '<label class="field"><span>Nota de la libreta (opcional)</span>' +
+      '<input name="res_nota" data-res-nota value="' + esc(nota) + '" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label>' +
   '</div>';
 }
 function resumenEditorHTML(mq) {
-  const cfg = db.config;
-  const rows = resumenRows(mq).slice();
-  const initial = rows.length ? rows.map((f) => resumenRowHTML(f, cfg)).join('') : resumenRowHTML(null, cfg);
-  const totals = resumenRowsTotals(rows);
-  const nota = mq && mq.resumen ? mq.resumen.nota || '' : '';
-  return '<div class="res-editor">' +
-    '<div class="res-rows" data-res-rows>' + initial + '</div>' +
-    '<button type="button" class="btn small res-add" data-action="add-resumen-row">' + ICON.plus + ' Agregar fila</button>' +
-    '<div class="res-totals">' +
-      '<span>Total <b data-res-total-n>' + fmt(totals.n) + '</b> árboles</span>' +
-      '<span><b data-res-total-vol>' + fmt(totals.vol, 3) + '</b> m³</span>' +
-    '</div>' +
-    '<label class="field"><span>Nota de la libreta (opcional)</span>' +
-      '<input name="nota" data-res-nota value="' + esc(nota) + '" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label>' +
-  '</div>';
+  return resumenMatrixHTML(mq);
 }
-function resumenEditorTotals(form) {
-  if (!form) return { n: 0, vol: 0 };
-  let n = 0, vol = 0;
-  for (const row of $$('[data-res-row]', form)) {
-    const get = (name) => {
-      const el = row.querySelector('[name="' + name + '"]');
-      return el ? el.value : '';
-    };
-    const d = num(get('diametro'));
-    const h = num(get('altura'));
-    const a = Math.max(0, Math.round(num(get('arboles'))));
-    let rv = 0;
-    if (d > 0 && h > 0 && a > 0) {
-      rv = resumenRowVol({ grupo: get('grupo') || 'pino', diametro: d, altura: h, arboles: a });
-      n += a; vol += rv;
+function resumenEditorTotals(scope) {
+  if (!scope) return { n: 0, vol: 0 };
+  const editor = scope.matches && scope.matches('[data-res-editor]') ? scope : scope.querySelector('[data-res-editor]');
+  if (!editor) return { n: 0, vol: 0 };
+  let totalN = 0, totalVol = 0;
+  const groupTotals = {};
+  for (const pane of $$('[data-res-pane]', editor)) {
+    const gid = pane.dataset.resPane;
+    const g = (db.config.grupos || []).find((x) => x.id === gid) || { coef: 0.45 };
+    const rowTot = {}, colTot = {};
+    let gn = 0, gv = 0;
+    for (const cell of $$('[data-res-cell]', pane)) {
+      const a = Math.max(0, Math.round(num(cell.value)));
+      cell.classList.toggle('has', a > 0);
+      if (!a) continue;
+      const d = num(cell.dataset.diametro), h = num(cell.dataset.altura);
+      if (!(d > 0) || !(h > 0)) continue;
+      gn += a;
+      gv += resumenRowVol({ grupo: gid, diametro: d, altura: h, arboles: a }, g.coef);
+      rowTot[String(d)] = (rowTot[String(d)] || 0) + a;
+      colTot[String(h)] = (colTot[String(h)] || 0) + a;
     }
-    const lab = row.querySelector('[data-res-vol]');
-    if (lab) lab.textContent = rv > 0 ? fmt(rv, 3) + ' m³' : '—';
+    groupTotals[gid] = { n: gn, vol: gv };
+    totalN += gn;
+    totalVol += gv;
+    $$('[data-res-row-total]', pane).forEach((el) => { el.textContent = fmt(rowTot[el.dataset.resRowTotal] || 0); });
+    $$('[data-res-col-total]', pane).forEach((el) => { el.textContent = fmt(colTot[el.dataset.resColTotal] || 0); });
+    const gt = pane.querySelector('[data-res-group-total]');
+    if (gt) gt.textContent = fmt(gn);
+    const gvEl = pane.querySelector('[data-res-group-vol]');
+    if (gvEl) gvEl.textContent = fmt(gv, 3);
   }
-  const nEl = form.querySelector('[data-res-total-n]');
-  const vEl = form.querySelector('[data-res-total-vol]');
-  if (nEl) nEl.textContent = fmt(n);
-  if (vEl) vEl.textContent = fmt(vol, 3);
-  return { n, vol };
+  $$('[data-res-tab-n]', editor).forEach((el) => {
+    const t = groupTotals[el.dataset.resTabN];
+    el.textContent = fmt(t ? t.n : 0);
+  });
+  const nEl = editor.querySelector('[data-res-total-n]');
+  const vEl = editor.querySelector('[data-res-total-vol]');
+  if (nEl) nEl.textContent = fmt(totalN);
+  if (vEl) vEl.textContent = fmt(totalVol, 3);
+  return { n: totalN, vol: totalVol };
+}
+function resumenSnapshot(filas) {
+  return (filas || []).map((f) => [
+    String(f && f.grupo || ''),
+    num(f && f.diametro),
+    num(f && f.altura),
+    Math.max(0, Math.round(num(f && f.arboles)))
+  ].join('|')).filter(Boolean).sort().join(';');
+}
+function readResumenMatrix(editor) {
+  const filas = [];
+  if (!editor) return { filas, nota: '' };
+  for (const cell of $$('[data-res-cell]', editor)) {
+    const a = Math.max(0, Math.round(num(cell.value)));
+    if (!a) continue;
+    const g = String(cell.dataset.grupo || '');
+    const d = num(cell.dataset.diametro);
+    const h = num(cell.dataset.altura);
+    if (!g || !(d > 0) || !(h > 0)) continue;
+    filas.push({ id: cell.dataset.rowId || uid(), grupo: g, diametro: d, altura: h, arboles: a });
+  }
+  const notaEl = editor.querySelector('[data-res-nota]');
+  return { filas, nota: notaEl ? String(notaEl.value || '').trim() : '' };
 }
 function readResumenForm(form) {
-  const filas = [];
-  let incomplete = false;
-  for (const row of $$('[data-res-row]', form)) {
-    const get = (name) => {
-      const el = row.querySelector('[name="' + name + '"]');
-      return el ? el.value : '';
-    };
-    const grupo = get('grupo');
-    const d = num(get('diametro'));
-    const h = num(get('altura'));
-    const a = Math.max(0, Math.round(num(get('arboles'))));
-    if (!(d > 0 || h > 0 || a > 0)) continue;
-    if (!grupo || !(d > 0) || !(h > 0) || !(a > 0)) { incomplete = true; continue; }
-    filas.push({ id: row.dataset.rowId || uid(), grupo, diametro: d, altura: h, arboles: a });
-  }
-  if (incomplete) { toast('Completa grupo, diámetro, altura y número de árboles en cada fila'); return null; }
-  if (!filas.length) { toast('Agrega al menos una fila con número de árboles'); return null; }
-  const notaEl = form.querySelector('[data-res-nota]');
-  return { filas, nota: notaEl ? String(notaEl.value || '').trim() : '' };
+  const editor = form.querySelector('[data-res-editor]') || form;
+  const parsed = readResumenMatrix(editor);
+  if (!parsed.filas.length) { toast('Captura al menos un árbol en la matriz Ø × altura'); return null; }
+  return parsed;
 }
 /* Un rodal solo es programable para aprovechamiento si tiene volumen
    autorizado y una anualidad asignada. Si falta cualquiera de los dos se
@@ -4915,7 +5000,7 @@ function tabMarqueo(p, r, s) {
       '<button type="button" role="tab" aria-selected="' + (modo === 'resumen') + '" data-action="set-modo" data-modo="resumen" data-id="' + r.id + '" data-predio="' + p.id + '">Resumen de libreta</button>' +
     '</div>' +
     '<p class="micro-help mode-help">' + (modo === 'resumen'
-      ? 'Captura los conteos de tu libreta de campo por grupo, diámetro y altura. El volumen se calcula automáticamente con el coeficiente de cada grupo.'
+      ? 'Captura los conteos de tu libreta de campo en la matriz Ø × altura por grupo; el volumen se calcula automáticamente con el coeficiente de cada grupo.'
       : 'Captura árbol por árbol con diámetro, altura y GPS. Es el registro individual del marqueo.') + '</p>';
 
   const chips = cfg.grupos.map((g) => {
@@ -4966,7 +5051,7 @@ function tabMarqueo(p, r, s) {
       (hasArbolMarks
         ? '<div class="auth-note" style="margin-bottom:10px">Este marqueo conserva ' + fmt(marksFor(r, activeMq.id).length) + ' marcas árbol por árbol; en modo resumen solo se considera el conteo de la libreta.</div>'
         : '') +
-      '<div class="section-head" style="margin-top:20px"><h2>Resumen de libreta de campo</h2><span class="hint">conteos por categoría</span></div>' +
+      '<div class="section-head" style="margin-top:20px"><h2>Resumen de libreta de campo</h2><span class="hint">matriz Ø × altura</span></div>' +
       '<form class="card res-form" data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (activeMq ? activeMq.id : '') + '">' +
         resumenEditorHTML(activeMq) +
         '<div class="row-actions" style="margin-top:12px">' +
@@ -4975,7 +5060,7 @@ function tabMarqueo(p, r, s) {
         '</div>' +
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
-        'Cada fila suma el número de árboles del grupo, diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo. Luego podrás corregirlo desde el informe.</p>';
+        'Cada celda de la matriz suma el número de árboles del grupo, diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo. Luego podrás corregirlo desde el informe.</p>';
     return modeHTML + panel + geoHTML + resumenBody;
   }
 
@@ -5418,7 +5503,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.12</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.13</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -5866,6 +5951,14 @@ function marqueoForm(p, r, mq) {
   const edit = !!mq;
   mq = mq || { nombre: nextMarqueoName(r), folio: '', fecha: new Date().toISOString().slice(0, 10), estado: 'abierto', nota: '' };
   const fecha = String(mq.fecha || '').slice(0, 10);
+  const modoRes = edit && marqueoModo(mq) === 'resumen';
+  const resumenBlock = edit
+    ? '<div class="form-sub">Resumen de libreta de campo</div>' +
+      '<p class="hint-text">' + (modoRes
+        ? 'Corrige los conteos de la libreta en la matriz Ø × altura. El volumen se recalcula con el coeficiente de cada grupo.'
+        : 'Opcional: captura conteos en la matriz Ø × altura para cambiar este marqueo a modo Resumen de libreta; sus marcas árbol por árbol se conservan sin sumarse.') + '</p>' +
+      resumenEditorHTML(mq)
+    : '';
   openSheet(
     sheetHead(edit ? 'Editar marqueo' : 'Nuevo marqueo parcial', 'Identifica la campaña, brigada o fecha de este marqueo dentro del rodal ' + r.numero + '.') +
     '<form data-form="marqueo" data-id="' + (edit ? mq.id : '') + '" data-predio="' + p.id + '" data-rodal="' + r.id + '">' +
@@ -5880,12 +5973,15 @@ function marqueoForm(p, r, mq) {
         '<input type="radio" id="mq-closed" name="estado" value="cerrado"' + (mq.estado === 'cerrado' ? ' checked' : '') + '><label for="mq-closed">Cerrado</label>' +
       '</div>' +
       '<label class="field"><span>Nota (opcional)</span><input name="nota" value="' + esc(mq.nota) + '" placeholder="Brigada, zona o condiciones del marqueo"></label>' +
+      resumenBlock +
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
         '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Crear y activar') + '</button>' +
       '</div>' +
     '</form>'
   );
+  const form = $('#sheet form[data-form="marqueo"]');
+  if (form && form.querySelector('[data-res-editor]')) resumenEditorTotals(form);
 }
 
 function resumenForm(p, r, mq) {
@@ -5893,7 +5989,7 @@ function resumenForm(p, r, mq) {
   const target = active || { nombre: 'Nuevo marqueo', resumen: { filas: [], nota: '' } };
   const hayMarcas = active && marqueoModo(active) !== 'resumen' && marksFor(r, active.id).length > 0;
   openSheet(
-    sheetHead('Editar resumen de libreta de campo', 'Rodal ' + r.numero + (active ? ' · ' + active.nombre : '') + '. Corrige los conteos por grupo, diámetro y altura; el volumen se calcula con el coeficiente de cada grupo.') +
+    sheetHead('Editar resumen de libreta de campo', 'Rodal ' + r.numero + (active ? ' · ' + active.nombre : '') + '. Corrige los conteos en la matriz Ø × altura; el volumen se calcula con el coeficiente de cada grupo.') +
     (hayMarcas
       ? '<div class="auth-note" style="margin-bottom:10px">Este marqueo tiene marcas árbol por árbol; al guardar el resumen se usará el conteo de libreta para el informe y las marcas individuales se conservarán sin sumarse.</div>'
       : '') +
@@ -5905,6 +6001,8 @@ function resumenForm(p, r, mq) {
       '</div>' +
     '</form>'
   );
+  const form = $('#sheet form[data-form="resumen"]');
+  if (form) resumenEditorTotals(form);
 }
 
 function faunaForm(p, r) {
@@ -8715,25 +8813,17 @@ function onAction(action, el) {
       resumenForm(p, r, mq);
       break;
     }
-    case 'add-resumen-row': {
-      const form = el.closest('form');
-      const rows = form && form.querySelector('[data-res-rows]');
-      if (!rows) break;
-      rows.insertAdjacentHTML('beforeend', resumenRowHTML(null, db.config));
-      resumenEditorTotals(form);
-      const last = rows.lastElementChild;
-      const sel = last && last.querySelector('select');
-      if (sel) { try { sel.focus(); } catch (e) {} }
-      break;
-    }
-    case 'del-resumen-row': {
-      const form = el.closest('form');
-      const row = el.closest('[data-res-row]');
-      if (!form || !row) break;
-      const rows = form.querySelector('[data-res-rows]');
-      row.remove();
-      if (rows && !rows.querySelector('[data-res-row]')) rows.insertAdjacentHTML('beforeend', resumenRowHTML(null, db.config));
-      resumenEditorTotals(form);
+    case 'res-grupo': {
+      const editor = el.closest('[data-res-editor]');
+      if (!editor) break;
+      const gid = el.dataset.grupo;
+      $$('[data-res-pane]', editor).forEach((pane) => { pane.hidden = pane.dataset.resPane !== gid; });
+      $$('[data-res-gtab]', editor).forEach((tab) => {
+        const on = tab.dataset.grupo === gid;
+        tab.classList.toggle('on', on);
+        tab.setAttribute('aria-selected', String(on));
+      });
+      resumenEditorTotals(editor);
       break;
     }
     case 'activate-marqueo': {
@@ -9399,8 +9489,35 @@ function onSubmit(e) {
     if (id) {
       const mq = marqueoById(r, id);
       if (!mq) return;
+      const editor = form.querySelector('[data-res-editor]');
+      const parsedRes = editor ? readResumenMatrix(editor) : null;
+      const wasResumen = marqueoModo(mq) === 'resumen';
+      const oldSnap = resumenSnapshot(resumenRows(mq));
+      const oldNote = (mq.resumen && mq.resumen.nota) || '';
+      if (parsedRes && wasResumen) {
+        const newSnap = resumenSnapshot(parsedRes.filas);
+        const changed = newSnap !== oldSnap || parsedRes.nota !== oldNote;
+        if (changed && !parsedRes.filas.length) {
+          toast('Captura al menos un árbol en la matriz Ø × altura');
+          return;
+        }
+      }
       Object.assign(mq, base);
-      toast('Marqueo actualizado');
+      let resumenChanged = false;
+      if (parsedRes) {
+        const newSnap = resumenSnapshot(parsedRes.filas);
+        const changed = newSnap !== oldSnap || parsedRes.nota !== oldNote;
+        if (wasResumen && changed) {
+          mq.modo = 'resumen';
+          mq.resumen = normalizeResumen({ filas: parsedRes.filas, nota: parsedRes.nota, actualizado: nowISO() });
+          resumenChanged = true;
+        } else if (!wasResumen && parsedRes.filas.length > 0 && newSnap !== oldSnap) {
+          mq.modo = 'resumen';
+          mq.resumen = normalizeResumen({ filas: parsedRes.filas, nota: parsedRes.nota, actualizado: nowISO() });
+          resumenChanged = true;
+        }
+      }
+      toast(resumenChanged ? 'Marqueo y libreta actualizados' : 'Marqueo actualizado');
     } else {
       const mq = { id: uid(), ...base, creado: nowISO(), modo: 'arbol', resumen: { filas: [], nota: '', actualizado: '' } };
       if (!Array.isArray(r.marqueos)) r.marqueos = [];
@@ -9526,9 +9643,9 @@ document.addEventListener('submit', onSubmit);
 
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.closest('[data-res-row]')) {
-    const form = t.closest('form');
-    if (form) resumenEditorTotals(form);
+  if (t.closest('[data-res-editor]')) {
+    const scope = t.closest('form') || t.closest('[data-res-editor]');
+    if (scope) resumenEditorTotals(scope);
     return;
   }
   if (t.id === 'rodal-search') {
@@ -9546,9 +9663,9 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
 
-  if (t.closest('[data-res-row]')) {
-    const form = t.closest('form');
-    if (form) resumenEditorTotals(form);
+  if (t.closest('[data-res-editor]')) {
+    const scope = t.closest('form') || t.closest('[data-res-editor]');
+    if (scope) resumenEditorTotals(scope);
     return;
   }
 

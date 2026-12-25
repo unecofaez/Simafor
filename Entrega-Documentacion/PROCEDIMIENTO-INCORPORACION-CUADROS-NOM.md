@@ -2,7 +2,7 @@
 
 **Fecha del análisis:** 24 de diciembre de 2026  
 **Estado:** propuesta técnica y operativa para revisión. **No implementada aún.**  
-**App base:** `forestal-pwa` versión 3.12 · formato de datos v5 · caché `rodal-v60`  
+**App base:** `forestal-pwa` versión 3.13 · formato de datos v5 · caché `rodal-v61`  
 **Fuente analizada:** `forestal-pwa/Samples/Cuadros 3 y 6 de la NOM.xlsx`  
 **Fuente geográfica de muestra:** `forestal-pwa/Samples/pmf_rodal_utm` (`.shp` + `.dbf` + `.prj`)
 
@@ -35,8 +35,8 @@ La propuesta es incorporar esa información **sin romper el modelo actual** de l
 4. **Importador asistido** con vista previa y conciliación (sin tocar geometrías), más una
    **visualización en campo** en popup del mapa, ficha del rodal (pestaña NOM), captura,
    resumen, informe y exportaciones.
-5. **Fases:** v3.13 modelo y carga; v3.14 visualización en campo; v3.15 Supabase/informe y
-   documentación; v3.16 filtros y alertas. Cada fase con pruebas automáticas y publicación
+5. **Fases:** v3.14 modelo y carga; v3.15 visualización en campo; v3.16 Supabase/informe y
+   documentación; v3.17 filtros y alertas. Cada fase con pruebas automáticas y publicación
    según el proceso vigente.
 
 > **Hallazgo importante:** el archivo contiene **dos desalineaciones de columnas** (20 UMM
@@ -617,10 +617,10 @@ para que el Responsable Técnico decida.
 | Fase | Versión / caché | Alcance | Entregables | Pruebas / criterios |
 |---|---|---|---|---|
 | **0. Validación** | sin cambio de app | Revisar este procedimiento con el Responsable Técnico; idealmente pedir al prestador que corrija el Excel (H1) y el SHP (H2) en origen. Congelar hash de fuentes. | Este documento aprobado; fuentes con hash. | Firmas/OK del Responsable Técnico. |
-| **1. Modelo y carga** | v3.13 / `rodal-v61` | Lector XLSX local (SheetJS) o JSON normalizado; parser Cuadro 3/6(2); motor de conciliación; objeto `nom`; aplicar agregados; wizard **Cargar SHP + NOM** e **Importar NOM**; reimportación idempotente; reporte de conciliación; migración v5→v6. | Cambios en `app.js`, `sw.js`, `vendor/xlsx/`, `styles.css`, `supabase/schema.sql` (columna `nom`), `README`/manual. | Prueba nueva `nom-import-test.mjs` (450/450, totales 3,928.64 ha, 93,323.475 + 6,716.070 m³, existencias 395,307.411, 2,108 no programados, claves decimales, H1/H2/H3, idempotencia). Regresiones: `shp-real-import-test.mjs`, `shp-real-quota-test.mjs`, `no-programado-test.mjs`, `anualidad-clave-test.mjs`, `anualidad-resumen-test.mjs`, `predio-flow-test.mjs`, `cloud-sync-test.mjs`, `resumen-libreta-test.mjs`. |
-| **2. Visualización en campo** | v3.14 / `rodal-v62` | Popup enriquecido; pestaña **NOM** (quinta pestaña); tira NOM en Marqueo; contexto NOM en Resumen; badges de discrepancia; exportaciones CSV y detalle NOM; listado con tratamiento. | `app.js`, `styles.css`, `informe.html` (si se adelanta) | Pruebas: popup de programado con tratamiento/IC/existencias y sin la leyenda de no programado; popup de no programado intacto; pestaña NOM con 11 especies; CSV con columnas nuevas; `mapa-rodal-popup-gps-test.mjs`, `resumen-libreta-test.mjs`, `no-programado-test.mjs`, `descarga-githubpages-test.mjs`, `mapa-solape-programado-test.mjs`. Screenshots 412×915. |
-| **3. Informe y nube** | v3.15 / `rodal-v63` | Sección NOM en `informe.html` y reportes por anualidad; columnas/vistas Supabase y RPC; actualización de `schema.sql`; documentación y ZIP. | `informe.html`, `supabase/schema.sql`, docs y copias de entrega | `cloud-sync-test.mjs` con `nom`; prueba de informe NOM; comparación de totales app–informe; verificación en vivo tras publicar. |
-| **4. Filtros y mejoras** | v3.16 / `rodal-v64` | Filtro por tratamiento/estado NOM en mapa; alertas configurables; actualización anual de PMF (reimportar solo diferencias); exportación de conciliación desde el predio. | `app.js`, docs | Pruebas de filtros y de actualización anual. |
+| **1. Modelo y carga** | v3.14 / `rodal-v62` | Lector XLSX local (SheetJS) o JSON normalizado; parser Cuadro 3/6(2); motor de conciliación; objeto `nom`; aplicar agregados; wizard **Cargar SHP + NOM** e **Importar NOM**; reimportación idempotente; reporte de conciliación; migración v5→v6. | Cambios en `app.js`, `sw.js`, `vendor/xlsx/`, `styles.css`, `supabase/schema.sql` (columna `nom`), `README`/manual. | Prueba nueva `nom-import-test.mjs` (450/450, totales 3,928.64 ha, 93,323.475 + 6,716.070 m³, existencias 395,307.411, 2,108 no programados, claves decimales, H1/H2/H3, idempotencia). Regresiones: `shp-real-import-test.mjs`, `shp-real-quota-test.mjs`, `no-programado-test.mjs`, `anualidad-clave-test.mjs`, `anualidad-resumen-test.mjs`, `predio-flow-test.mjs`, `cloud-sync-test.mjs`, `resumen-libreta-test.mjs`. |
+| **2. Visualización en campo** | v3.15 / `rodal-v63` | Popup enriquecido; pestaña **NOM** (quinta pestaña); tira NOM en Marqueo; contexto NOM en Resumen; badges de discrepancia; exportaciones CSV y detalle NOM; listado con tratamiento. | `app.js`, `styles.css`, `informe.html` (si se adelanta) | Pruebas: popup de programado con tratamiento/IC/existencias y sin la leyenda de no programado; popup de no programado intacto; pestaña NOM con 11 especies; CSV con columnas nuevas; `mapa-rodal-popup-gps-test.mjs`, `resumen-libreta-test.mjs`, `no-programado-test.mjs`, `descarga-githubpages-test.mjs`, `mapa-solape-programado-test.mjs`. Screenshots 412×915. |
+| **3. Informe y nube** | v3.16 / `rodal-v64` | Sección NOM en `informe.html` y reportes por anualidad; columnas/vistas Supabase y RPC; actualización de `schema.sql`; documentación y ZIP. | `informe.html`, `supabase/schema.sql`, docs y copias de entrega | `cloud-sync-test.mjs` con `nom`; prueba de informe NOM; comparación de totales app–informe; verificación en vivo tras publicar. |
+| **4. Filtros y mejoras** | v3.17 / `rodal-v65` | Filtro por tratamiento/estado NOM en mapa; alertas configurables; actualización anual de PMF (reimportar solo diferencias); exportación de conciliación desde el predio. | `app.js`, docs | Pruebas de filtros y de actualización anual. |
 
 Proceso de entrega en cada fase (vigente): actualizar app, docs, caché, copias en
 `Entrega-Documentacion/`, regenerar ZIP, commit y push a `main`, workflow de GitHub Pages,
@@ -799,7 +799,7 @@ Diferencias menores de *Pinus* del SHP (solo informativas, no bloquean): 579 (�
 
 ### Anexo E. Referencias de código para la implementación
 
-| Punto | Archivo / función (v3.12) | Cambio previsto |
+| Punto | Archivo / función (v3.13) | Cambio previsto |
 |---|---|---|
 | Modelo del rodal | `forestal-pwa/app.js` · `normalize()` (≈451) | Aceptar `nom`, subir versión a 6 |
 | Parsers | `app.js` · `normalizeGeoFeatures()` (≈7103), `parseShpBuffers()` (≈7222) | Mantener SHP; agregar parser XLSX y conciliación |

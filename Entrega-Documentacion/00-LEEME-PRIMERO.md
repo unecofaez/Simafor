@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 22 de diciembre de 2026  
+**Fecha de la entrega:** 25 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.12 · formato de datos v5 · caché `rodal-v60`)  
+**Aplicación:** `forestal-pwa/` (versión 3.13 · formato de datos v5 · caché `rodal-v61`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -31,10 +31,21 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.13:** la captura y edición del **Resumen de libreta de campo**
+> usa una matriz editable **Ø × altura** por grupo de especie (pestañas Pino / Otras coníf. /
+> Hojosas), con conteos por celda y totales en vivo por **fila** (diámetro), **columna**
+> (altura), **grupo** y **generales**, volumen del grupo y total y nota de libreta. Al
+> guardar, cada celda con conteo se emite como fila de `resumen.filas`, conservando la
+> compatibilidad con exportaciones, estadísticas e informes. La misma matriz está en
+> **Rodal → Marqueo** (modo resumen), **Resumen → Editar resumen de libreta**,
+> **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos) y en
+> el modal **Editar resumen de libreta** del informe, que valida y guarda en `localStorage`.
+>
 > **Novedades de la versión 3.12:** al abrir el marqueo de un rodal programado se ofrece
 > elegir entre **Árbol por árbol** (captura actual) o **Resumen de libreta de campo**: un
 > formulario de filas por grupo, diámetro, altura y número de árboles (más una nota) que
-> calcula el volumen en vivo con `(π/4)·(D/100)²·H·f·árboles`. El resumen se guarda en el
+> calcula el volumen en vivo con `(π/4)·(D/100)²·H·f·árboles` (en la versión 3.13 este
+> formulario se sustituye por la matriz Ø × altura con los mismos datos). El resumen se guarda en el
 > marqueo, se integra a totales, panel, matriz Ø × altura, exportaciones e informe,
 > conserva las marcas individuales sin duplicarlas y puede editarse después desde la
 > pestaña **Resumen** o desde el propio informe con el botón **Editar resumen de libreta**
@@ -130,7 +141,7 @@
 5. **DESPLIEGUE-GITHUB-SUPABASE.md** - publicación y nube.
 6. **MIGRACION-VERCEL.md** - publicación en Vercel y función de descarga del PDF.
 7. **INFORME-MRV-SEMARNAT.md** - informes y trazabilidad.
-8. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.12).
+8. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.13).
 
 ---
 

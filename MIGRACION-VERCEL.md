@@ -32,7 +32,7 @@ desde la carpeta `forestal-pwa/`.
 - `forestal-pwa/app.js`: la descarga del PDF intenta primero `/api/descargar-resolutivo`
   en Vercel; en GitHub Pages u otro sitio estático usa la Edge Function de Supabase y,
   si ninguna función está disponible, guía a **Abrir PDF oficial** y la pestaña **PDF**.
-- `forestal-pwa/sw.js`: caché actualizada a `rodal-v60`.
+- `forestal-pwa/sw.js`: caché actualizada a `rodal-v61`.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
 
@@ -224,7 +224,7 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `rodal-v60`.
+  sitio; la versión actual del service worker es `rodal-v61`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|

@@ -53,7 +53,7 @@ la autenticación de Supabase).
 | Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
 | Geometría | Rodal → Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa. La hoja de importación ofrece la **plantilla shapefile** descargable |
-| Marqueo | Rodal → Marqueo | Selector de modo: **Árbol por árbol** (grupo → categoría diamétrica → categoría de altura; el volumen se calcula al tocar y se acumula) o **Resumen de libreta de campo** (filas de grupo, diámetro, altura y número de árboles con volumen en vivo y nota) |
+| Marqueo | Rodal → Marqueo | Selector de modo: **Árbol por árbol** (grupo → categoría diamétrica → categoría de altura; el volumen se calcula al tocar y se acumula) o **Resumen de libreta de campo** (matriz Ø × altura con pestañas por grupo: conteo por celda, totales por diámetro, altura y grupo, volumen en vivo y nota) |
 | Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
 | GPS | Mapa → botón de ubicación | Muestra el punto, la precisión, el rodal en el que estás y las **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** del lugar; si estás fuera, indica el más cercano |
 | Control | Panel superior y ficha del predio | Volumen marcado vs. autorizado, % del cupo, intensidad aplicada y n.º de árboles. Por **clave de anualidad** compara asignado y marcado contra el autorizado del periodo, total y por grupo, con faltante por asignar y bloqueo al exceder |
@@ -221,21 +221,38 @@ cómo capturar el marqueo activo:
 
 - **Árbol por árbol** (por omisión): conserva la captura existente por grupo, diámetro y
   altura; cada árbol guarda su volumen y, si el GPS está dentro del rodal, sus coordenadas.
-- **Resumen de libreta de campo**: captura filas con **grupo**, **diámetro**, **altura** y
-  **número de árboles**, más una **nota** libre. El volumen por fila se calcula en vivo con
-  `(π / 4) · (D / 100)² · H · f · árboles` y el formulario muestra los totales antes de
-  guardar.
+- **Resumen de libreta de campo**: matriz editable **Ø × altura** con una pestaña por
+  grupo de especie. Las filas de la matriz son los diámetros (cm) y las columnas las
+  alturas (m); cada celda guarda el número de árboles de ese grupo, diámetro y altura. La
+  matriz muestra en vivo los totales por **fila** (diámetro), **columna** (altura),
+  **grupo** y **generales**, además del volumen del grupo y total con
+  `(π / 4) × (D / 100)² × H × f × árboles` y el coeficiente mórfico del grupo; incluye
+  una **nota** libre. Las categorías de diámetro/altura configuradas se muestran siempre y
+  se agregan las que ya existan en filas guardadas. Al guardar, cada celda con conteo se
+  convierte en una fila de `resumen.filas` (`grupo`, `diametro`, `altura`, `arboles`) y
+  las celdas vacías o en cero no generan fila, de modo que se conserva la compatibilidad
+  con el modelo, las exportaciones y el informe.
 
 El resumen se guarda en el marqueo (`modo: 'resumen'`, `resumen.filas[]`, `resumen.nota`
 y `resumen.actualizado`). En modo resumen, las marcas individuales previas del marqueo se
 conservan pero se excluyen de las estadísticas, exportaciones e informe; las filas del
 resumen se integran a los totales por grupo, diámetro, altura, producto y a la matriz
 Ø × altura. Al volver a **Árbol por árbol** se restauran las marcas individuales sin
-perder el resumen guardado. El resumen se puede editar desde **Rodal → Resumen → Editar
-resumen de libreta** y desde el informe del rodal (**Editar resumen de libreta** en la
-tabla **D. RESUMEN DE LIBRETA DE CAMPO**); el modal del informe valida las filas, guarda
-en `localStorage` y vuelve a renderizar. Los rodales **No programado para aprovechamiento**
-no ofrecen estos modos ni permiten edición forzada.
+perder el resumen guardado. El resumen se puede editar desde tres lugares con la misma
+matriz Ø × altura:
+
+- **Rodal → Resumen → Editar resumen de libreta**.
+- **Rodal → Marqueos → Editar** en un marqueo existente: la matriz aparece dentro del
+  formulario del marqueo. Si el marqueo está en modo resumen, guarda los metadatos y la
+  libreta (exige al menos un árbol si se modifican los conteos). Si está en modo árbol, la
+  matriz es opcional y solo cambia el marqueo a modo resumen cuando se modifican o
+  capturan conteos; editar solo los metadatos conserva el modo árbol y el resumen antiguo.
+- **Informe del rodal** (`informe.html`), botón **Editar resumen de libreta** en la tabla
+  **D. RESUMEN DE LIBRETA DE CAMPO**; el modal usa la misma matriz con pestañas por grupo
+  y totales, valida al menos un árbol, guarda en `localStorage` y vuelve a renderizar.
+
+Los rodales **No programado para aprovechamiento** no ofrecen estos modos ni permiten
+edición forzada.
 
 ### Clave de anualidad y control de volumen
 
@@ -425,7 +442,7 @@ También se puede generar el **consolidado de una anualidad** desde el predio y 
 tabla resumen del oficio vs. rodales importados y el detalle de cada rodal por clave.
 
 - **Portada, datos generales, volumen autorizado, existencias reales y marcado por grupo y por producto.**
-- Si el marqueo se capturó como **resumen de libreta de campo**, incluye la tabla **D. RESUMEN DE LIBRETA DE CAMPO** con filas, notas, fecha de actualización y el botón **Editar resumen de libreta** para corregirlo sin salir del informe.
+- Si el marqueo se capturó como **resumen de libreta de campo**, incluye la tabla **D. RESUMEN DE LIBRETA DE CAMPO** con filas (grupo, Ø, altura, árboles, volumen), notas, fecha de actualización y el botón **Editar resumen de libreta** para corregirlo sin salir del informe; el modal usa la misma matriz **Ø × altura** con pestañas por grupo, totales por fila/columna/grupo y validación de al menos un árbol.
 - Matriz Ø × altura con árboles y volumen por celda.
 - Gráficas SVG de distribución diamétrica, de altura y de productos.
 - Bloque **MRV**: indicadores de calidad, cobertura y precisión GPS, huella SHA-256 del
