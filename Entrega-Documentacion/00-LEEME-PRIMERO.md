@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 26 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.14 · formato de datos v5 · caché `rodal-v62`)  
+**Aplicación:** `forestal-pwa/` (versión 3.15 · formato de datos v5 · caché `rodal-v63`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -19,7 +19,8 @@
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
 | `MIGRACION-VERCEL.md` | Publicación en Vercel, función `/api/descargar-resolutivo` y endurecimiento con Supabase |
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
-| `MODULO-SIBIFOR.md` | Módulo SiBiFor: campos por UMAFOR, fórmulas de volumen/ahusamiento/índice de sitio, validaciones, ejemplos del manual, cita y límites |
+| `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, permisos, sincronización y límites |
+| `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Ajustes): campos por UMAFOR, fórmulas de volumen/ahusamiento/índice de sitio, validaciones, ejemplos del manual, cita y límites |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
@@ -32,7 +33,24 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
-> **Novedades de la versión 3.14:** nueva pestaña **SiBiFor** (y acceso desde **Ajustes**)
+> **Novedades de la versión 3.15:** la barra principal queda con cinco accesos
+> (**Predios, Mapa, Biodiversidad, Guía y Ajustes**). **Biodiversidad** ocupa el lugar
+> de SiBiFor como módulo principal y registra **avistamientos e indicios de aves,
+> mamíferos y reptiles por rodal** (unidad mínima de manejo), con subtipo de indicio
+> (huella, rasgo y signo, restos, piel, heces, otro), especie, cantidad, sexo, edad,
+> fecha, hora, nota y **coordenada GPS opcional**. Incluye tablero con Registros,
+> Riqueza de especies, Avistamientos e Indicios, riqueza por grupo, **Shannon (H′)** y
+> **equidad de Pielou (J′)** por frecuencia de registros, especies más registradas,
+> filtros por grupo, tipo, predio, rodal, año y búsqueda, listado agrupado por predio y
+> rodal con edición/eliminación, y **CSV filtrado**; los mismos registros se comparten
+> con la pestaña **Fauna** del rodal, el respaldo JSON y la sincronización. La captura
+> está abierta a todos los roles, incluido Auxiliar de campo. **SiBiFor** se mueve a
+> **Ajustes** (ya no está en la barra; al abrirlo la barra marca Ajustes y hay botón
+> volver). Supabase amplía `rodal_fauna` (`subtipo`, `cantidad`, `sexo`, `edad`, `hora`,
+> `lat`, `lng`, `precision_m`) y el RPC `rodal_sync`; hay que volver a ejecutar
+> `schema.sql` en bases existentes. Detalle en `MODULO-BIODIVERSIDAD.md`.
+>
+> **Novedades de la versión 3.14:** nueva pestaña **SiBiFor** (actualmente accesible solo desde **Ajustes**)
 > para capturar, editar y consultar **parámetros biométricos por UMAFOR** con **Chihuahua,
 > Durango y Sinaloa** como estados piloto. Soporta **volumen** (Schumacher-Hall:
 > `vrtacc`, `vramascc`, `vtacc`, `vrtasc`), **ahusamiento-volumen** (Fang et al. 2000:
@@ -157,8 +175,9 @@
 5. **DESPLIEGUE-GITHUB-SUPABASE.md** - publicación y nube.
 6. **MIGRACION-VERCEL.md** - publicación en Vercel y función de descarga del PDF.
 7. **INFORME-MRV-SEMARNAT.md** - informes y trazabilidad.
-8. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR: campos, fórmulas, validaciones, ejemplos y límites.
-9. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.14).
+8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal: campos, tablero, Shannon/Pielou, filtros, CSV, permisos y límites.
+9. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
+10. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.15).
 
 ---
 
@@ -174,9 +193,10 @@
 7. Importar KML/SHP con número, autorizado y existencias por especie (también el shapefile real `pmf_rodal_utm`, con varias anualidades en una sola operación)
 8. Revisar el control de cada clave: la suma de volúmenes no debe exceder el autorizado del periodo
 9. Validar los rodales contra la poligonal y vincular el listado con el mapa (**Ver en mapa**)
-10. Capturar en **SiBiFor** los parámetros biométricos oficiales por UMAFOR (el manual y la app solo traen ejemplos demostrativos)
-11. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
-12. Sincronizar, generar informes, respaldar y archivar
+10. Registrar avistamientos e indicios en **Biodiversidad** durante el recorrido (aves, mamíferos y reptiles por rodal, con GPS opcional) y revisar la riqueza de especies y el CSV
+11. Capturar en **Ajustes → SiBiFor** los parámetros biométricos oficiales por UMAFOR (el manual y la app solo traen ejemplos demostrativos)
+12. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
+13. Sincronizar, generar informes, respaldar y archivar
 ```
 
 > **Trabajo en equipo:** varios técnicos pueden marcar rodales distintos del mismo predio.
@@ -207,7 +227,8 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Listado ↔ mapa:** filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** encuadra y resalta el rodal; en el mapa los filtros se abren desde un botón compacto **Filtros** con panel desplegable.
 - **Almacenamiento:** si `localStorage` se llena, el estado se respalda en **IndexedDB** y se hidrata antes del primer render; el modo se muestra en **Ajustes → Aplicación**.
 - **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).
-- **SiBiFor:** pestaña con parámetros por UMAFOR y especie; pilotos Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`); UMAFOR de 4 dígitos que inicia con el estado; modelos de volumen, ahusamiento e índice de sitio con calculadora; 3 ejemplos del manual de la UMAFOR 0801 etiquetados como demostrativos; sin parámetros oficiales precargados (CD-ROM anexo no incluido; Sinaloa no aparece en el manual).
+- **Biodiversidad:** pestaña principal con registros de fauna por rodal; avistamiento o indicio; subtipos huella/rasgo/restos/piel/heces/otro; especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero con riqueza de especies, avistamientos, indicios, Shannon y Pielou; filtros por grupo/tipo/predio/rodal/año/búsqueda; CSV filtrado.
+- **SiBiFor:** se abre desde **Ajustes** (no en la barra principal); parámetros por UMAFOR y especie; pilotos Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`); UMAFOR de 4 dígitos que inicia con el estado; modelos de volumen, ahusamiento e índice de sitio con calculadora; 3 ejemplos del manual de la UMAFOR 0801 etiquetados como demostrativos; sin parámetros oficiales precargados (CD-ROM anexo no incluido; Sinaloa no aparece en el manual).
 
 ---
 
@@ -222,3 +243,10 @@ Los parámetros y resultados de **SiBiFor** son de apoyo técnico: la app no inc
 6,414 ecuaciones oficiales del CD-ROM anexo al manual CONAFOR (2018) ni parámetros de
 Sinaloa; los ejemplos cargados son demostrativos y las tablas oficiales deben capturarse
 y verificarse contra la fuente antes de usarse en el programa de manejo o en el marqueo.
+
+El módulo **Biodiversidad** es una herramienta de registro de campo: la lista de especies
+del datalist es una ayuda (no un catálogo oficial), los índices Shannon y Pielou usan
+frecuencia de registros (no abundancia corregida por detectabilidad), la fracción de
+muestreo anual 1/10, 1/5 o 1/12 es una referencia y no se impone, y la coordenada GPS es
+opcional según señal y contexto seguro. Los registros se comparten con Supabase; en bases
+existentes hay que volver a ejecutar `supabase/schema.sql`.

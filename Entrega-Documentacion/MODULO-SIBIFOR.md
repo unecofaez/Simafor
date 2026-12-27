@@ -1,7 +1,7 @@
 # Módulo SiBiFor · parámetros biométricos por UMAFOR
 
 **Fecha de incorporación:** 26 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.14** de `forestal-pwa` (caché `rodal-v62`)  
+**Estado:** implementado en la versión **3.14** y reubicado en **Ajustes** en la versión **3.15** de `forestal-pwa` (caché `rodal-v63`)  
 **Fuente técnica:** *SiBiFor: Sistema Biométrico para la Planeación del Manejo Forestal Sostenible de los Bosques de México* (Vargas-Larreta et al., 2018; CONAFOR–CONACYT; 100 páginas)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -9,9 +9,13 @@
 
 ## 1. Propósito y alcance
 
-La versión 3.14 agrega en la app una **quinta pestaña**, **SiBiFor**, para capturar,
+La versión 3.14 agregó en la app una **quinta pestaña**, **SiBiFor**, para capturar,
 revisar y aplicar a modo de calculadora los **parámetros biométricos por UMAFOR y
-especie** (volumen, ahusamiento-volumen e índice de sitio). El módulo trabaja con
+especie** (volumen, ahusamiento-volumen e índice de sitio). Desde la versión **3.15**,
+**SiBiFor** ya no ocupa la barra principal: la quinta pestaña la ocupa **Biodiversidad**
+y SiBiFor se abre **únicamente desde Ajustes** (tarjeta **SiBiFor · parámetros por
+UMAFOR**), con la barra marcando **Ajustes** y un botón volver en la barra superior. El
+módulo trabaja con
 captura manual y editable: no incluye ni asume parámetros oficiales, porque las
 **6,414 ecuaciones oficiales** del SiBiFor vienen en el **CD-ROM anexo** al manual y
 ese anexo no está incluido en el PDF distribuido.
@@ -55,9 +59,11 @@ pilotos aparecen como chips de filtro y con la etiqueta `piloto` en las tarjetas
 
 ### 3.1 Acceso
 
-- **Barra inferior:** quinta pestaña **SiBiFor** (`data-action="nav-sibifor"`).
-- **Ajustes:** tarjeta **SiBiFor · parámetros por UMAFOR** con el resumen de cuántos
-  parámetros hay y cuántos de los estados piloto, y botón para abrir el módulo.
+- **Ajustes (único acceso):** tarjeta **SiBiFor · parámetros por UMAFOR** con el resumen
+  de cuántos parámetros hay y cuántos de los estados piloto, y botón (`nav-sibifor`) para
+  abrir el módulo. La barra inferior queda con **Predios, Mapa, Biodiversidad, Guía y
+  Ajustes**; al estar en SiBiFor, la pestaña **Ajustes** se marca como activa y la barra
+  superior muestra el botón volver a Ajustes (`nav-ajustes`).
 - **Roles:**
   - **Admin** y **Responsable Técnico:** consultan, capturan, editan, eliminan, cargan
     ejemplos y usan la calculadora.
@@ -315,15 +321,17 @@ Resultados verificados con la app y con un script independiente de Node (toleran
 
 ---
 
-## 8. Pruebas realizadas en la versión 3.14
+## 8. Pruebas realizadas en la versión 3.14 y actualización 3.15
 
-Prueba Playwright `sibifor-test.mjs` (Edge en modo headless, vista 412×915):
+Prueba Playwright `sibifor-test.mjs` (Edge en modo headless, vista 412×915), actualizada
+y ejecutada en verde en la versión 3.15:
 
 1. Fórmulas puras contra los ejemplos del manual (volumen, Fang y sitio en los cinco
    casos de la sección 6) y validaciones (`d = 7.5`, `0 < p1 < p2 < 1`, `t_ref`).
-2. Pestaña SiBiFor, 3 ejemplos semilla con etiquetas `piloto` y `ejemplo del manual`,
-   advertencia del CD-ROM y conteos de chips (`Todos 3`, `Chihuahua 3`, `Durango 0`,
-   `Sinaloa 0`).
+2. SiBiFor abierto desde **Ajustes**: 3 ejemplos semilla con etiquetas `piloto` y
+   `ejemplo del manual`, advertencia del CD-ROM, conteos de chips (`Todos 3`,
+   `Chihuahua 3`, `Durango 0`, `Sinaloa 0`), barra marcando **Ajustes**, botón volver y
+   barra principal sin SiBiFor (`Predios, Mapa, Biodiversidad, Guía, Ajustes`).
 3. Filtros por estado, restauración con **Todos** y búsqueda por especie.
 4. Calculadora de volumen en la UI: `2.1981 / 0.1408 / 2.3389 / 1.7499 m³` y bloqueo de
    `d = 7 cm`.
@@ -337,10 +345,12 @@ Prueba Playwright `sibifor-test.mjs` (Edge en modo headless, vista 412×915):
 8. Calculadora de sitio: `IS = 28.86 m` y `H2 = 28.78–30.28 m` en los casos b y c.
 9. Persistencia de los 5 registros tras recargar; edición sin duplicar; eliminación con
    confirmación y recarga de ejemplos sin duplicar los existentes.
-10. Ajustes: versión **3.14**, tarjeta de acceso a SiBiFor y navegación al módulo.
+10. Ajustes: versión **3.15**, tarjeta de acceso a SiBiFor, navegación al módulo y botón
+    volver a Ajustes.
 11. Rol **Auxiliar de campo**: solo lectura y calculadora, sin alta/edición/eliminación;
     intento forzado de apertura y envío bloqueado.
-12. Vista móvil sin desbordes horizontales y barra inferior con 5 accesos.
+12. Vista móvil sin desbordes horizontales y barra inferior con 5 accesos, con
+    **Biodiversidad** en lugar de SiBiFor.
 
 Regresiones ejecutadas en verde: `predio-flow`, `no-programado`, `mapa-rodal-popup-gps`,
 `anualidad-clave`, `anualidad-resumen`, `mapa-solape-programado`, `cloud-sync`,
@@ -351,7 +361,7 @@ Regresiones ejecutadas en verde: `predio-flow`, `no-programado`, `mapa-rodal-pop
 
 ## 9. Uso paso a paso
 
-1. Abre la app → pestaña **SiBiFor** (o **Ajustes → SiBiFor**).
+1. Abre la app → **Ajustes → SiBiFor** (tarjeta **SiBiFor · parámetros por UMAFOR**).
 2. Filtra por **Chihuahua**, **Durango** o **Sinaloa** (o deja **Todos**).
 3. Para revisar un ejemplo: **Calcular** en su tarjeta, captura `d` y `h` (y `hst`, `hi`
    o `H1`, `t1`, `t_ref` según el tipo) y lee los resultados en vivo.

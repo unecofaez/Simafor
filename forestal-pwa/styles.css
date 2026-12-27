@@ -2327,4 +2327,33 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .sib-out .kv:last-child { border-bottom: 0; }
 .sib-err { padding: 6px 0 10px; color: var(--danger); font-size: .84rem; font-weight: 650; line-height: 1.4; }
 
+/* ---------- Biodiversidad ---------- */
+.bio-notice { margin-bottom: 4px; }
+.bio-chips { padding-bottom: 6px; }
+.bio-chips-tipo { padding-top: 0; padding-bottom: 10px; }
+.bio-tools { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+.bio-tools input { flex: 1; min-width: 0; }
+.bio-tools .btn { flex: none; white-space: nowrap; }
+.bio-filters { grid-template-columns: 1fr 1fr; margin-bottom: 12px; }
+.bio-filters .field:first-child { grid-column: 1 / -1; }
+.bio-richness { margin-top: 12px; }
+.bio-richness .form-sub:first-child { margin-top: 0; }
+.bio-species { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bio-species .tag { font-size: .72rem; }
+.bio-species .tag b { font-weight: 700; margin-left: 2px; }
+.bio-list-head { margin-top: 18px; }
+.bio-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 14px 2px 6px; }
+.bio-group-head strong { font-size: .86rem; letter-spacing: -.01em; }
+.bio-group-head span { flex: none; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bio-group { margin-top: 0; }
+.fauna-row { align-items: flex-start; }
+.fauna-actions { display: flex; flex: none; gap: 2px; }
+.fauna-ico.ave { background: #e6f4ea; }
+.fauna-ico.mamifero { background: #fbf1da; }
+.fauna-ico.reptil { background: #e8f0fb; }
+.bio-opt { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.bio-gps-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 2px; }
+.bio-gps-info { margin: 4px 0 8px; }
+[data-fauna-indicio][hidden] { display: none; }
+
 

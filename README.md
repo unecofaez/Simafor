@@ -38,7 +38,8 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md
 ├─ PASO-A-PASO-IMPLEMENTACION.md
 ├─ ANEXO-CAMPOS-IMPORTACION.md
-├─ MODULO-SIBIFOR.md             # módulo de parámetros biométricos por UMAFOR
+├─ MODULO-BIODIVERSIDAD.md        # módulo de biodiversidad: fauna e indicios por rodal
+├─ MODULO-SIBIFOR.md             # módulo de parámetros biométricos por UMAFOR (desde Ajustes)
 ├─ PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md
 └─ GUIA-DE-USO-Rodal.pptx
 ```
@@ -62,9 +63,10 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 7. Ver el listado de rodales vinculado al mapa: los filtros de anualidad, estado y búsqueda son compartidos y el botón **Ver en mapa** abre, encuadra y resalta el rodal elegido.
 8. Descargar mapas sin conexión.
 9. Marcar árboles por grupo, diámetro y altura, o capturar el resumen de la libreta de campo en una matriz **Ø × altura** por grupo (conteos por celda y totales por fila, columna y grupo); el resumen se guarda en el marqueo y se puede editar desde **Editar marqueo**, desde el resumen y desde el informe.
-10. Consultar la pestaña **SiBiFor** para capturar parámetros biométricos por UMAFOR y calcular volumen, ahusamiento o índice de sitio (con Chihuahua, Durango y Sinaloa como estados piloto).
-11. Generar informes por rodal, marqueo parcial o anualidad.
-12. Respaldar en JSON o Supabase.
+10. Registrar avistamientos e indicios de fauna en la pestaña **Biodiversidad** (aves, mamíferos y reptiles por rodal, con cantidad, sexo, edad, fecha, hora, nota y coordenada GPS opcional), revisar el tablero de riqueza de especies, Shannon, equidad de Pielou y exportar el CSV filtrado.
+11. Abrir **Ajustes → SiBiFor** para capturar parámetros biométricos por UMAFOR y calcular volumen, ahusamiento o índice de sitio (con Chihuahua, Durango y Sinaloa como estados piloto).
+12. Generar informes por rodal, marqueo parcial o anualidad.
+13. Respaldar en JSON o Supabase.
 
 ---
 
@@ -79,7 +81,8 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 | [`MIGRACION-VERCEL.md`](MIGRACION-VERCEL.md) | Publicación en Vercel y endurecimiento con Supabase |
 | [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md) | GitHub Pages y Supabase (guía anterior) |
 | [`ANEXO-CAMPOS-IMPORTACION.md`](ANEXO-CAMPOS-IMPORTACION.md) | Campos y alias KML/SHP |
-| [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md) | Módulo SiBiFor: parámetros por UMAFOR, fórmulas, validaciones, ejemplos y límites |
+| [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md) | Módulo Biodiversidad: fauna e indicios por rodal, riqueza de especies, Shannon y Pielou, filtros, CSV, GPS opcional y límites |
+| [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md) | Módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas, validaciones, ejemplos y límites |
 | [`PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md`](PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md) | Procedimiento propuesto para incorporar los Cuadros 3 y 6 de la NOM (análisis, modelo, conciliación y visualización en campo) |
 | [`Entrega-Documentacion/`](Entrega-Documentacion/) | Paquete fechado para entregar |
 
@@ -106,7 +109,8 @@ anterior [`DESPLIEGUE-GITHUB-SUPABASE.md`](DESPLIEGUE-GITHUB-SUPABASE.md).
 - **Tabla y reporte resumen por anualidad**: una vez importados los rodales, la ficha del predio (y la hoja de resumen del mapa) compara el oficio SEMARNAT contra los rodales importados en cada clave —oficio en m³ y ha, rodales y su superficie, volumen asignado, diferencia, marcado y estado—; al tocar una anualidad se despliega el resumen de cada rodal (superficie, autorizado, existencias, marcado, árboles, % de cupo, estado y acceso a la ficha), con comparativo por grupo. El aviso de importación ofrece **Ver resumen** y el reporte imprimible comparativo por anualidad (`informe.html?predio=…&anualidades=1`) incluye la tabla comparativa, una sección por clave y el respaldo de la autorización.
 - GPS con **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** visibles al activarlo, mapas satelitales offline y descarga recortada al polígono.
 - Informe MRV por rodal, por marqueo y por anualidad, con el control de la clave de anualidad y el reporte comparativo por anualidad.
-- **Módulo SiBiFor (pestaña SiBiFor)**: captura, edición, filtrado y consulta de parámetros biométricos por UMAFOR y especie (volumen Schumacher-Hall, ahusamiento-volumen Fang et al. 2000 e índice de sitio GADA Chapman-Richards) con Chihuahua, Durango y Sinaloa como estados piloto; calculadora en vivo con las fórmulas del manual SiBiFor (2018); 3 ejemplos del manual de la UMAFOR 0801 Casas Grandes etiquetados como demostrativos; validación de UMAFOR (4 dígitos que inician con el estado), parámetros y R²; la app advierte que las ecuaciones oficiales (6,414) están en el CD-ROM anexo no incluido; permisos de captura para Admin y Responsable Técnico, consulta y cálculo para Auxiliar de campo.
+- **Módulo Biodiversidad (pestaña principal)**: registro de avistamientos e indicios de aves, mamíferos y reptiles por rodal (unidad mínima de manejo), con cantidad, sexo, edad, fecha, hora, nota y coordenada GPS opcional; subtipos de indicio (huella, rasgo y signo, restos, piel, heces, otro); tablero con registros, riqueza de especies, avistamientos, indicios, riqueza por grupo, Shannon (H′) y equidad de Pielou (J′) por frecuencia de registros y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal con edición y eliminación; CSV filtrado; los mismos registros se comparten con la pestaña **Fauna** de cada rodal, el respaldo JSON y la sincronización; captura abierta para todos los roles. Referencia de muestreo anual 1/10, 1/5 o 1/12 y apoyo a auditorías técnicas preventivas y certificación.
+- **Módulo SiBiFor (Ajustes → SiBiFor)**: captura, edición, filtrado y consulta de parámetros biométricos por UMAFOR y especie (volumen Schumacher-Hall, ahusamiento-volumen Fang et al. 2000 e índice de sitio GADA Chapman-Richards) con Chihuahua, Durango y Sinaloa como estados piloto; calculadora en vivo con las fórmulas del manual SiBiFor (2018); 3 ejemplos del manual de la UMAFOR 0801 Casas Grandes etiquetados como demostrativos; validación de UMAFOR (4 dígitos que inician con el estado), parámetros y R²; la app advierte que las ecuaciones oficiales (6,414) están en el CD-ROM anexo no incluido; permisos de captura para Admin y Responsable Técnico, consulta y cálculo para Auxiliar de campo. SiBiFor ya no ocupa la barra principal: se abre desde la tarjeta de Ajustes y conserva el botón volver.
 - Respaldo local y espacio de trabajo opcional en Supabase.
 - Roles por espacio **Admin**, **Responsable Técnico** y **Auxiliar de campo**, con panel de control de usuarios y permisos por rol.
 - Sincronización colaborativa con control de revisión: dos técnicos pueden marcar rodales
@@ -130,7 +134,7 @@ del SHP real sobre un predio con autorización y cupo por clave (los 450 rodales
 en 10 claves y el exceso de 2026 se ajusta a 5 000 m³ con observación en cada rodal y en la
 autorización), listado vinculado al mapa
 (filtros compartidos, **Ver en mapa**, botón compacto **Filtros** con panel desplegable que inicia cerrado, limpia y se compacta con **Listo**), tabla resumen por anualidad con detalle desplegable de cada rodal (clic en la anualidad, hoja del mapa y aviso **Ver resumen**) y reporte comparativo por anualidad, resolución de traslapes de polígonos del SHP real (los clics en zonas compartidas abren el rodal programado y no el no programado), popup no programado con volumen autorizado real y edición con **Sin asignar**, respaldo en IndexedDB con hidratación al recargar, descarga del PDF con respaldo (Vercel → Edge Function de Supabase → **Abrir PDF oficial** / pestaña **PDF**, sin mencionar Vercel en GitHub Pages), captura del resumen de libreta de campo en matriz Ø × altura por grupo con totales por diámetro, altura y grupo, volumen por celda, integración a estadísticas y exportaciones, edición desde la pestaña Resumen, desde Editar marqueo y desde el modal del informe (misma matriz Ø × altura),
-módulo SiBiFor con captura por estado/UMAFOR, pilotos Chihuahua, Durango y Sinaloa, fórmulas verificadas contra los ejemplos del manual (volumen 2.198/0.141/2.339/1.750 m³; ahusamiento 14.01 cm, 1.614 y 1.596 m³; sitio 28.78, 28.86 y 30.28 m), 3 ejemplos etiquetados, calculadora en vivo, persistencia y permisos por rol,
+módulo Biodiversidad con barra principal de cinco accesos (Predios, Mapa, Biodiversidad, Guía, Ajustes), tablero de 4 métricas, riqueza por grupo, Shannon y Pielou, filtros combinados por grupo/tipo/predio/rodal/año y búsqueda, listado agrupado por predio y rodal, alta/edición/eliminación con subtipo de indicio, cantidad, sexo, edad, hora y GPS opcional, migración de fauna antigua, CSV filtrado y acceso de captura para el rol Auxiliar de campo; SiBiFor movido a **Ajustes** (barra marcando Ajustes y botón volver) con captura por estado/UMAFOR, pilotos Chihuahua, Durango y Sinaloa, fórmulas verificadas contra los ejemplos del manual (volumen 2.198/0.141/2.339/1.750 m³; ahusamiento 14.01 cm, 1.614 y 1.596 m³; sitio 28.78, 28.86 y 30.28 m), 3 ejemplos etiquetados, calculadora en vivo, persistencia y permisos por rol,
 sincronización simulada de la nube (ruta rápida, fallback, reintentos y cambios pendientes) y
 apertura sin conexión. El esquema SQL se ejecutó en PostgreSQL (PGlite) y se probaron roles,
 conflictos de revisión y mezcla de cambios concurrentes. El detalle está en

@@ -116,10 +116,29 @@ const DEMO_GEOM = {
   }
 };
 
+/* =========================================================================
+   Biodiversidad · fauna e indicios por rodal (unidad mínima de manejo)
+   -------------------------------------------------------------------------
+   Los registros se guardan en r.fauna de cada rodal (compatibles con el
+   respaldo, la sincronización y la pestaña Fauna del rodal). El módulo
+   principal agrega captura ampliada, filtros, riqueza de especies y CSV.
+   ========================================================================= */
+const FAUNA_GRUPOS = { ave: 'Ave', mamifero: 'Mamífero', reptil: 'Reptil' };
+const FAUNA_GRUPO_ICON = { ave: '🐦', mamifero: '🦌', reptil: '🦎' };
+const FAUNA_SUBTIPOS = { huella: 'Huella', rasgo: 'Rasgo y signo', restos: 'Restos', piel: 'Piel o exuvia', heces: 'Heces', otro: 'Otro' };
+const FAUNA_SEXOS = { macho: 'Macho', hembra: 'Hembra', mixto: 'Mixto' };
+const FAUNA_EDADES = { cria: 'Cría', juvenil: 'Juvenil', adulto: 'Adulto', mixto: 'Mixta' };
+const FAUNA_ESPECIES = [
+  'Guajolote silvestre', 'Venado cola blanca', 'Venado bura', 'Oso negro', 'Puma',
+  'Lobo mexicano', 'Coyote', 'Zorra gris', 'Tejón', 'Coatí', 'Ardilla', 'Liebre',
+  'Jabalí', 'Víbora de cascabel', 'Coralillo', 'Lagartija', 'Carpintero', 'Halcón',
+  'Búho', 'Correcaminos', 'Paloma', 'Trogón', 'Quetzal'
+];
+
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -172,8 +191,18 @@ function nowISO() {
 }
 function fechaCorta(iso) {
   const d = new Date(iso);
-  if (isNaN(d)) return '—';
+  if (isNaN(d)) return '-';
   return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+function localDateInput(d) {
+  d = d instanceof Date ? d : new Date(d);
+  if (isNaN(d)) d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function localTimeInput(d) {
+  d = d instanceof Date ? d : new Date(d);
+  if (isNaN(d)) d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 function round(n, d = 3) {
   const p = Math.pow(10, d);
@@ -476,6 +505,46 @@ function normalizeResumen(res) {
     filas,
     nota: String((res && res.nota) || ''),
     actualizado: res && res.actualizado ? String(res.actualizado) : ''
+  };
+}
+
+/* Normaliza un registro de fauna/biodiversidad. Conserva los campos nuevos
+   y asigna valores por defecto a los registros antiguos (solo grupo, tipo,
+   especie, nota y fecha). */
+function normalizeFauna(f, fallbackId) {
+  f = f && typeof f === 'object' ? f : {};
+  const grupo = FAUNA_GRUPOS[f.grupo] ? f.grupo : 'ave';
+  const tipo = f.tipo === 'indicio' ? 'indicio' : 'avistamiento';
+  const subtipo = tipo === 'indicio' && FAUNA_SUBTIPOS[f.subtipo] ? f.subtipo : '';
+  const cantidadRaw = num(f.cantidad);
+  const cantidad = cantidadRaw >= 1 ? Math.round(cantidadRaw) : 1;
+  const sexo = FAUNA_SEXOS[f.sexo] ? f.sexo : '';
+  const edad = FAUNA_EDADES[f.edad] ? f.edad : '';
+  const horaRaw = String(f.hora || '').trim().slice(0, 5);
+  const hora = /^\d{2}:\d{2}$/.test(horaRaw) ? horaRaw : '';
+  const coordNum = (v) => {
+    if (v == null || v === '') return NaN;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    const raw = String(v).trim().replace(',', '.');
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(raw)) return NaN;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const latRaw = coordNum(f.lat), lngRaw = coordNum(f.lng);
+  const coordsOk = Number.isFinite(latRaw) && Number.isFinite(lngRaw) &&
+    Math.abs(latRaw) <= 90 && Math.abs(lngRaw) <= 180;
+  const lat = coordsOk ? latRaw : null;
+  const lng = coordsOk ? lngRaw : null;
+  const accRaw = f.acc == null || f.acc === '' ? NaN : num(f.acc);
+  const acc = Number.isFinite(accRaw) && accRaw >= 0 ? accRaw : null;
+  return {
+    id: String(f.id || fallbackId || uid()),
+    grupo, tipo, subtipo,
+    especie: String(f.especie || ''),
+    cantidad, sexo, edad,
+    nota: String(f.nota || ''),
+    fecha: f.fecha || nowISO(),
+    hora, lat, lng, acc
   };
 }
 
@@ -849,14 +918,7 @@ function normalize(d) {
         marqueos,
         activoMarqueo: activo,
         marcas,
-        fauna: (r.fauna || []).map((f) => ({
-          id: f.id || uid(),
-          grupo: f.grupo || 'ave',
-          tipo: f.tipo || 'avistamiento',
-          especie: String(f.especie || ''),
-          nota: String(f.nota || ''),
-          fecha: f.fecha || nowISO()
-        }))
+        fauna: (r.fauna || []).map((f) => normalizeFauna(f))
       };
     });
     return predio;
@@ -4428,8 +4490,11 @@ function render() {
   } else if (route.name === 'guia') {
     top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas y buenas prácticas');
     view.innerHTML = viewGuia();
+  } else if (route.name === 'biodiversidad') {
+    top.innerHTML = topbarBiodiversidad();
+    view.innerHTML = viewBiodiversidad();
   } else if (route.name === 'sibifor') {
-    top.innerHTML = topbarSimple('SiBiFor', 'Parámetros por UMAFOR · Chihuahua, Durango y Sinaloa');
+    top.innerHTML = topbarSibifor();
     view.innerHTML = viewSibifor();
   } else {
     top.innerHTML = topbarSimple('Ajustes', 'Configuración y respaldo');
@@ -4538,6 +4603,14 @@ function topbarSimple(title, sub) {
   return '<div class="brand-mark">' + ICON.tree + '</div>' +
     '<div class="titles"><h1>' + esc(title) + '</h1><p>' + esc(sub) + '</p></div>';
 }
+function topbarBiodiversidad() {
+  return '<div class="brand-mark">' + ICON.paw + '</div>' +
+    '<div class="titles"><h1>Biodiversidad</h1><p>Fauna e indicios por rodal · ' + netStatusMarkup() + '</p></div>';
+}
+function topbarSibifor() {
+  return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver a Ajustes">' + ICON.back + '</button>' +
+    '<div class="titles"><h1>SiBiFor</h1><p>Parámetros por UMAFOR · Chihuahua, Durango y Sinaloa</p></div>';
+}
 function topbarAutorizacion(a) {
   return '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>' +
     '<div class="titles"><h1>Autorización</h1><p>' + esc(a.predio || 'SEMARNAT') + ' · ' + esc(a.vigencia || 'sin vigencia') + '</p></div>' +
@@ -4545,14 +4618,19 @@ function topbarAutorizacion(a) {
 }
 
 function renderTabbar() {
-  const active = route.name === 'sibifor' ? 'sibifor' : route.name === 'guia' ? 'guia' : (route.name === 'ajustes' || route.name === 'usuarios') ? 'ajustes' : route.name === 'mapa' ? 'mapa' : 'predios';
+  /* SiBiFor vive dentro de Ajustes: la barra marca Ajustes como activo. */
+  const active = (route.name === 'ajustes' || route.name === 'usuarios' || route.name === 'sibifor') ? 'ajustes'
+    : route.name === 'guia' ? 'guia'
+    : route.name === 'biodiversidad' ? 'biodiversidad'
+    : route.name === 'mapa' ? 'mapa'
+    : 'predios';
   const item = (id, icon, label) =>
     '<button data-action="nav-' + id + '"' + (active === id ? ' aria-current="page"' : '') + '>' +
     icon + '<span>' + label + '</span></button>';
   $('#tabbar').innerHTML =
     item('predios', ICON.tree, 'Predios') +
     item('mapa', ICON.map, 'Mapa') +
-    item('sibifor', ICON.calc, 'SiBiFor') +
+    item('biodiversidad', ICON.paw, 'Biodiversidad') +
     item('guia', ICON.book, 'Guía') +
     item('ajustes', ICON.gear, 'Ajustes');
 }
@@ -4562,6 +4640,7 @@ function syncFab() {
   if (old) old.remove();
   let action = null, label = '';
   if (route.name === 'predio') { action = 'add-rodal'; label = 'Nuevo rodal'; }
+  if (route.name === 'biodiversidad') { action = 'bio-add'; label = 'Nuevo registro de biodiversidad'; }
   if (route.name === 'sibifor' && canManageData()) { action = 'add-sibifor'; label = 'Nuevo parámetro SiBiFor'; }
   if (!action) return;
   const b = document.createElement('button');
@@ -5585,24 +5664,69 @@ function tabMarqueos(p, r) {
       : 'No programado para aprovechamiento: solo visualización, sin captura de marqueo.') + '</p>';
 }
 
-/* ---------------- fauna ---------------- */
-const FAUNA_GRUPOS = { ave: 'Ave', mamifero: 'Mamífero', reptil: 'Reptil' };
+/* ---------------- fauna / biodiversidad ---------------- */
+function faunaAllRecords() {
+  const out = [];
+  for (const p of db.predios || []) {
+    for (const r of p.rodales || []) {
+      for (const f of r.fauna || []) out.push({ f, p, r });
+    }
+  }
+  return out;
+}
+
+function findFaunaById(fid) {
+  if (!fid) return null;
+  for (const p of db.predios || []) {
+    for (const r of p.rodales || []) {
+      const f = (r.fauna || []).find((x) => x.id === fid);
+      if (f) return { f, p, r };
+    }
+  }
+  return null;
+}
+
+function faunaRowHTML(f, mode) {
+  const g = FAUNA_GRUPOS[f.grupo] ? f.grupo : 'ave';
+  const detalle = [];
+  if (f.tipo === 'indicio') detalle.push('Indicio' + (f.subtipo && FAUNA_SUBTIPOS[f.subtipo] ? ' · ' + FAUNA_SUBTIPOS[f.subtipo] : ''));
+  else detalle.push('Avistamiento');
+  if (num(f.cantidad) > 1) detalle.push('×' + Math.round(num(f.cantidad)));
+  if (f.sexo && FAUNA_SEXOS[f.sexo]) detalle.push(FAUNA_SEXOS[f.sexo]);
+  if (f.edad && FAUNA_EDADES[f.edad]) detalle.push(FAUNA_EDADES[f.edad]);
+  const meta = [FAUNA_GRUPOS[g], ...detalle, fechaCorta(f.fecha) + (f.hora ? ' ' + f.hora : '')].join(' · ');
+  const conGps = f.lat != null && f.lng != null;
+  const gps = conGps
+    ? 'GPS ' + Number(f.lat).toFixed(5) + ', ' + Number(f.lng).toFixed(5) + (f.acc != null ? ' (±' + fmt(f.acc, 0) + ' m)' : '')
+    : '';
+  const editAction = mode === 'bio' ? 'bio-edit' : 'edit-fauna';
+  const delAction = mode === 'bio' ? 'bio-del' : 'del-fauna';
+  return '<div class="fauna-row" data-fauna-id="' + esc(f.id) + '">' +
+    '<span class="fauna-ico ' + g + '" aria-hidden="true">' + (FAUNA_GRUPO_ICON[g] || '🐾') + '</span>' +
+    '<span class="fauna-body">' +
+      '<span class="fauna-name">' + esc(f.especie || 'Sin especie') + '</span>' +
+      '<span class="fauna-meta">' + esc(meta) + '</span>' +
+      (f.nota ? '<span class="fauna-meta">' + esc(f.nota) + '</span>' : '') +
+      (gps ? '<span class="fauna-meta">' + esc(gps) + '</span>' : '') +
+    '</span>' +
+    '<span class="fauna-actions">' +
+      '<button class="icon-btn ghost sm" data-action="' + editAction + '" data-id="' + esc(f.id) + '" aria-label="Editar registro">' + ICON.edit + '</button>' +
+      '<button class="icon-btn ghost sm" data-action="' + delAction + '" data-id="' + esc(f.id) + '" aria-label="Eliminar registro">' + ICON.trash + '</button>' +
+    '</span>' +
+  '</div>';
+}
 
 function tabFauna(p, r, s) {
   const lista = (r.fauna || []).slice().sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   const counts = { ave: 0, mamifero: 0, reptil: 0 };
-  lista.forEach((f) => counts[f.grupo] = (counts[f.grupo] || 0) + 1);
+  const especies = new Set();
+  lista.forEach((f) => {
+    counts[f.grupo] = (counts[f.grupo] || 0) + 1;
+    if (normKey(f.especie)) especies.add(normKey(f.especie));
+  });
 
-  const items = lista.map((f) =>
-    '<div class="fauna-row">' +
-      '<span class="fauna-ico ' + f.grupo + '">' + (f.grupo === 'ave' ? '🐦' : f.grupo === 'reptil' ? '🦎' : '🦌') + '</span>' +
-      '<span class="fauna-body">' +
-        '<span class="fauna-name">' + esc(f.especie) + '</span>' +
-        '<span class="fauna-meta">' + FAUNA_GRUPOS[f.grupo] + ' · ' + (f.tipo === 'indicio' ? 'Indicio' : 'Avistamiento') + ' · ' + fechaCorta(f.fecha) + (f.nota ? ' · ' + esc(f.nota) : '') + '</span>' +
-      '</span>' +
-      '<button class="icon-btn ghost sm" data-action="del-fauna" data-id="' + f.id + '" aria-label="Eliminar registro">' + ICON.trash + '</button>' +
-    '</div>'
-  ).join('') || '<div class="empty-cell" style="padding:22px">Aún no hay registros de fauna en este rodal.</div>';
+  const items = lista.map((f) => faunaRowHTML(f, 'rodal')).join('') ||
+    '<div class="empty-cell" style="padding:22px">Aún no hay registros de biodiversidad en este rodal.</div>';
 
   return '' +
     '<div class="metric-grid three">' +
@@ -5610,10 +5734,252 @@ function tabFauna(p, r, s) {
       '<div class="metric"><div class="label">Mamíferos</div><div class="value">' + counts.mamifero + '</div></div>' +
       '<div class="metric"><div class="label">Reptiles</div><div class="value">' + counts.reptil + '</div></div>' +
     '</div>' +
-    '<div class="section-head" style="margin-top:20px"><h2>Registros</h2><span class="hint">' + lista.length + '</span></div>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Registros</h2><span class="hint">' + lista.length + ' registros · ' + especies.size + ' especies</span></div>' +
     '<div class="card flush">' + items + '</div>' +
     '<div class="section"><button class="btn primary block" data-action="add-fauna">' + ICON.paw + ' Registrar avistamiento o indicio</button></div>' +
-    '<p class="micro-help">El registro de fauna aprovecha el recorrido del marqueo: aves, mamíferos y reptiles, con fecha y rodal.</p>';
+    '<p class="micro-help">El registro de fauna aprovecha el recorrido del marqueo: aves, mamíferos y reptiles, con fecha, hora y coordenada opcional. También se consulta en el módulo Biodiversidad.</p>';
+}
+
+function bioYears() {
+  const ys = new Set();
+  for (const { f } of faunaAllRecords()) {
+    const d = new Date(f.fecha);
+    if (!isNaN(d)) ys.add(String(d.getFullYear()));
+  }
+  return Array.from(ys).sort((a, b) => b.localeCompare(a));
+}
+
+function bioFilteredRecords() {
+  const q = normKey(ui.bioQuery);
+  return faunaAllRecords().filter(({ f, p, r }) => {
+    if (ui.bioPredio && p.id !== ui.bioPredio) return false;
+    if (ui.bioRodal && r.id !== ui.bioRodal) return false;
+    if (ui.bioGrupo && f.grupo !== ui.bioGrupo) return false;
+    if (ui.bioTipo && (f.tipo === 'indicio' ? 'indicio' : 'avistamiento') !== ui.bioTipo) return false;
+    if (ui.bioAnio) {
+      const d = new Date(f.fecha);
+      if (isNaN(d) || String(d.getFullYear()) !== String(ui.bioAnio)) return false;
+    }
+    if (q) {
+      const campos = [f.especie, f.nota, f.subtipo, FAUNA_GRUPOS[f.grupo], FAUNA_SUBTIPOS[f.subtipo], p.nombre, p.municipio, r.numero];
+      if (!campos.some((x) => normKey(x).includes(q))) return false;
+    }
+    return true;
+  });
+}
+
+/* Riqueza de especies, Shannon (H') y equidad de Pielou (J') calculados con
+   la frecuencia de registros por especie (métrica sencilla de monitoreo). */
+function biodiversidadStats(records) {
+  const byGroup = {
+    ave: { regs: 0, sp: new Set() },
+    mamifero: { regs: 0, sp: new Set() },
+    reptil: { regs: 0, sp: new Set() }
+  };
+  const spMap = new Map();
+  let avistamientos = 0, indicios = 0, conGps = 0, individuos = 0;
+  for (const { f } of records) {
+    const g = byGroup[f.grupo] || byGroup.ave;
+    g.regs++;
+    const key = normKey(f.especie) || '__sin_especie__';
+    g.sp.add(key);
+    const cur = spMap.get(key);
+    if (cur) cur.n++;
+    else spMap.set(key, { nombre: String(f.especie || '(sin especie)'), n: 1 });
+    if (f.tipo === 'indicio') indicios++; else avistamientos++;
+    if (f.lat != null && f.lng != null) conGps++;
+    individuos += Math.max(1, Math.round(num(f.cantidad)));
+  }
+  const riqueza = spMap.size;
+  let h = 0;
+  const total = records.length;
+  for (const x of spMap.values()) {
+    const pi = x.n / total;
+    if (pi > 0) h -= pi * Math.log(pi);
+  }
+  const shannon = total ? h : 0;
+  const equidad = riqueza > 1 ? shannon / Math.log(riqueza) : 0;
+  return { total, avistamientos, indicios, conGps, individuos, riqueza, shannon, equidad, byGroup, spMap };
+}
+
+function bioRodalOptions() {
+  const p = ui.bioPredio ? getPredio(ui.bioPredio) : null;
+  const opts = [];
+  if (p) {
+    for (const r of p.rodales || []) opts.push({ id: r.id, label: 'Rodal ' + r.numero });
+  } else {
+    for (const pr of db.predios || []) {
+      for (const r of pr.rodales || []) opts.push({ id: r.id, label: pr.nombre + ' · Rodal ' + r.numero });
+    }
+  }
+  return opts;
+}
+
+function bioResultsHTML() {
+  const recs = bioFilteredRecords();
+  const st = biodiversidadStats(recs);
+  const allTotal = faunaAllRecords().length;
+  const metrics = '<div class="metric-grid">' +
+    '<div class="metric"><div class="label">Registros</div><div class="value">' + st.total + '</div></div>' +
+    '<div class="metric"><div class="label">Riqueza</div><div class="value">' + st.riqueza + '</div></div>' +
+    '<div class="metric"><div class="label">Avistamientos</div><div class="value">' + st.avistamientos + '</div></div>' +
+    '<div class="metric"><div class="label">Indicios</div><div class="value">' + st.indicios + '</div></div>' +
+  '</div>';
+
+  const grpRows = [
+    ['Aves', st.byGroup.ave],
+    ['Mamíferos', st.byGroup.mamifero],
+    ['Reptiles', st.byGroup.reptil]
+  ].map(([lab, g]) =>
+    '<div class="kv"><span>' + lab + '</span><strong>' + g.sp.size + ' esp. · ' + g.regs + ' reg.</strong></div>'
+  ).join('');
+  const topSpecies = Array.from(st.spMap.values())
+    .sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, 'es'))
+    .slice(0, 10);
+  const richness = '<div class="card bio-richness">' +
+    '<div class="form-sub">Riqueza de especies</div>' +
+    grpRows +
+    '<div class="kv"><span>Shannon (H′, por registros)</span><strong>' + fmt(st.shannon, 2) + '</strong></div>' +
+    '<div class="kv"><span>Equidad de Pielou (J′)</span><strong>' + fmt(st.equidad, 2) + '</strong></div>' +
+    (topSpecies.length
+      ? '<div class="bio-species">' + topSpecies.map((x) =>
+          '<span class="tag muted">' + esc(x.nombre) + ' <b>' + x.n + '</b></span>'
+        ).join('') + '</div>'
+      : '') +
+  '</div>';
+
+  let listHTML = '';
+  if (!recs.length) {
+    listHTML = '<div class="empty" style="margin-top:16px">' +
+      '<div class="empty-ico">' + ICON.paw + '</div>' +
+      '<h3>' + (allTotal ? 'Sin resultados con los filtros' : 'Aún no hay registros de biodiversidad') + '</h3>' +
+      '<p>' + (allTotal
+        ? 'Cambia o limpia los filtros para ver los ' + allTotal + ' registros disponibles.'
+        : 'Registra avistamientos e indicios (huella, rasgo y signo, restos, piel, heces) durante tus recorridos por rodal.') + '</p>' +
+      (allTotal
+        ? '<button class="btn" data-action="bio-clear-filters">Limpiar filtros</button>'
+        : '<button class="btn primary" data-action="bio-add">' + ICON.paw + ' Registrar fauna o indicio</button>') +
+    '</div>';
+  } else {
+    const groups = new Map();
+    for (const item of recs) {
+      const key = item.p.id + '::' + item.r.id;
+      if (!groups.has(key)) groups.set(key, { p: item.p, r: item.r, items: [] });
+      groups.get(key).items.push(item.f);
+    }
+    const arr = Array.from(groups.values()).sort((a, b) =>
+      String(a.p.nombre).localeCompare(String(b.p.nombre), 'es') ||
+      String(a.r.numero).localeCompare(String(b.r.numero), 'es', { numeric: true })
+    );
+    listHTML = arr.map((g) => {
+      const items = g.items.slice().sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+      const sp = new Set(items.map((f) => normKey(f.especie)).filter(Boolean)).size;
+      return '<div class="bio-group-head"><strong>' + esc(g.p.nombre) + ' · Rodal ' + esc(g.r.numero) + '</strong>' +
+        '<span>' + items.length + ' reg. · ' + sp + ' esp.</span></div>' +
+        '<div class="card flush bio-group">' + items.map((f) => faunaRowHTML(f, 'bio')).join('') + '</div>';
+    }).join('');
+  }
+
+  return metrics + richness +
+    '<div class="section-head bio-list-head"><h2>Registros</h2><span class="hint">' + recs.length + ' de ' + allTotal + '</span></div>' +
+    listHTML;
+}
+
+function viewBiodiversidad() {
+  const hasRodales = (db.predios || []).some((p) => (p.rodales || []).length);
+  if (!hasRodales) {
+    return '<div class="empty" style="margin-top:28px">' +
+      '<div class="empty-ico">' + ICON.paw + '</div>' +
+      '<h3>Sin rodales para muestrear</h3>' +
+      '<p>El módulo de biodiversidad registra avistamientos e indicios de fauna por rodal, que es la unidad mínima de manejo. Primero agrega un predio con sus rodales.</p>' +
+      (canManageData() ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>' : '') +
+    '</div>';
+  }
+
+  const all = faunaAllRecords();
+  const gCount = { ave: 0, mamifero: 0, reptil: 0 };
+  const tCount = { avistamiento: 0, indicio: 0 };
+  for (const { f } of all) {
+    gCount[f.grupo] = (gCount[f.grupo] || 0) + 1;
+    tCount[f.tipo === 'indicio' ? 'indicio' : 'avistamiento']++;
+  }
+  const rodalOpts = bioRodalOptions();
+  if (ui.bioRodal && !rodalOpts.some((o) => o.id === ui.bioRodal)) ui.bioRodal = '';
+  const years = bioYears();
+  if (ui.bioAnio && !years.includes(String(ui.bioAnio))) ui.bioAnio = '';
+  const hasFilter = !!(ui.bioPredio || ui.bioRodal || ui.bioGrupo || ui.bioTipo || ui.bioAnio || ui.bioQuery);
+
+  const chipGroup = (value, label, n, on) =>
+    '<button class="chip' + (on ? ' on' : '') + '" data-action="bio-grupo" data-grupo="' + value + '">' + label + ' <b>' + n + '</b></button>';
+  const chipTipo = (value, label, n, on) =>
+    '<button class="chip' + (on ? ' on' : '') + '" data-action="bio-tipo" data-tipo="' + value + '">' + label + ' <b>' + n + '</b></button>';
+
+  const predioSel = '<label class="field"><span>Predio</span><select id="bio-predio" aria-label="Filtrar por predio"><option value="">Todos</option>' +
+    (db.predios || []).map((p) =>
+      '<option value="' + esc(p.id) + '"' + (ui.bioPredio === p.id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'
+    ).join('') + '</select></label>';
+  const rodalSel = '<label class="field"><span>Rodal</span><select id="bio-rodal" aria-label="Filtrar por rodal"><option value="">Todos</option>' +
+    rodalOpts.map((o) =>
+      '<option value="' + esc(o.id) + '"' + (ui.bioRodal === o.id ? ' selected' : '') + '>' + esc(o.label) + '</option>'
+    ).join('') + '</select></label>';
+  const anioSel = '<label class="field"><span>Año</span><select id="bio-anio" aria-label="Filtrar por año"><option value="">Todos</option>' +
+    years.map((y) =>
+      '<option value="' + esc(y) + '"' + (String(ui.bioAnio) === y ? ' selected' : '') + '>' + esc(y) + '</option>'
+    ).join('') + '</select></label>';
+
+  return '' +
+    '<div class="notice-card bio-notice">' +
+      '<div><strong>Biodiversidad · unidad mínima de manejo: rodal.</strong> ' +
+      'Registra avistamientos (individuos, parvadas, machos adultos) e indicios (huella, rasgo y signo, restos, piel, heces) de aves, mamíferos y reptiles, con fecha, hora y coordenada opcional. ' +
+      'La riqueza de especies resume el muestreo anual (referencia SiMarFor: 1/10, 1/5 o 1/12 de la superficie aprovechable) y apoya auditorías técnicas preventivas y certificación.</div>' +
+    '</div>' +
+    '<div class="chips bio-chips">' +
+      chipGroup('', 'Todos', all.length, !ui.bioGrupo) +
+      chipGroup('ave', 'Aves', gCount.ave, ui.bioGrupo === 'ave') +
+      chipGroup('mamifero', 'Mamíferos', gCount.mamifero, ui.bioGrupo === 'mamifero') +
+      chipGroup('reptil', 'Reptiles', gCount.reptil, ui.bioGrupo === 'reptil') +
+    '</div>' +
+    '<div class="chips bio-chips bio-chips-tipo">' +
+      chipTipo('', 'Todo tipo', all.length, !ui.bioTipo) +
+      chipTipo('avistamiento', 'Avistamientos', tCount.avistamiento, ui.bioTipo === 'avistamiento') +
+      chipTipo('indicio', 'Indicios', tCount.indicio, ui.bioTipo === 'indicio') +
+    '</div>' +
+    '<div class="bio-tools">' +
+      '<input id="bio-search" type="search" placeholder="Buscar especie, predio, rodal o nota" value="' + esc(ui.bioQuery) + '" aria-label="Buscar en biodiversidad">' +
+      (hasFilter ? '<button class="btn small" data-action="bio-clear-filters">Limpiar</button>' : '') +
+      '<button class="btn small" data-action="bio-export-csv" title="Exportar CSV de los registros filtrados">' + ICON.down + ' CSV</button>' +
+    '</div>' +
+    '<div class="field-row three bio-filters">' + predioSel + rodalSel + anioSel + '</div>' +
+    '<div id="bio-results">' + bioResultsHTML() + '</div>' +
+    '<p class="micro-help">Los registros se comparten con la pestaña Fauna de cada rodal, el respaldo JSON y la sincronización. Coordenada GPS opcional; sin señal, captura solo fecha y hora.</p>';
+}
+
+function updateBiodiversidad() {
+  const box = $('#bio-results');
+  if (box) box.innerHTML = bioResultsHTML();
+}
+
+function bioExportCsv() {
+  const recs = bioFilteredRecords();
+  if (!recs.length) { toast('No hay registros para exportar'); return; }
+  const head = 'predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,lat,lng,precision_m,nota\n';
+  const rows = recs.slice()
+    .sort((a, b) => new Date(b.f.fecha) - new Date(a.f.fecha))
+    .map(({ f, p, r }) => {
+      const d = new Date(f.fecha);
+      return [
+        q(p.nombre), q(r.numero), r.anualidad || p.anualidad || '',
+        q(FAUNA_GRUPOS[f.grupo] || f.grupo), f.tipo === 'indicio' ? 'indicio' : 'avistamiento',
+        q(f.subtipo ? (FAUNA_SUBTIPOS[f.subtipo] || f.subtipo) : ''),
+        q(f.especie), Math.max(1, Math.round(num(f.cantidad))),
+        f.sexo ? (FAUNA_SEXOS[f.sexo] || f.sexo) : '', f.edad ? (FAUNA_EDADES[f.edad] || f.edad) : '',
+        isNaN(d) ? '' : d.toISOString(), f.hora || '',
+        f.lat != null ? f.lat : '', f.lng != null ? f.lng : '', f.acc != null ? f.acc : '',
+        q(f.nota)
+      ].join(',');
+    });
+  download('biodiversidad_registros.csv', head + rows.join('\n'), 'text/csv;charset=utf-8');
+  toast(recs.length + ' registro(s) de biodiversidad exportados');
 }
 
 /* ---------------- guía ---------------- */
@@ -6098,7 +6464,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.14</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.15</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -6600,27 +6966,141 @@ function resumenForm(p, r, mq) {
   if (form) resumenEditorTotals(form);
 }
 
-function faunaForm(p, r) {
+function syncFaunaForm(form) {
+  if (!form) return;
+  const tipoEl = form.querySelector('input[name="tipo"]:checked');
+  const tipo = tipoEl ? tipoEl.value : 'avistamiento';
+  const ind = form.querySelector('[data-fauna-indicio]');
+  if (ind) ind.hidden = tipo !== 'indicio';
+  const sel = form.querySelector('select[name="fauna_predio"]');
+  const rodSel = form.querySelector('select[name="fauna_rodal"]');
+  if (sel && rodSel) {
+    const p = getPredio(sel.value);
+    const rods = (p && p.rodales) || [];
+    const prev = rodSel.dataset.selected || '';
+    const keep = rods.some((r) => r.id === prev) ? prev : (rods[0] ? rods[0].id : '');
+    rodSel.innerHTML = rods.map((r) => '<option value="' + esc(r.id) + '">Rodal ' + esc(r.numero) + '</option>').join('') ||
+      '<option value="">Sin rodales</option>';
+    if (keep) rodSel.value = keep;
+    rodSel.dataset.selected = keep;
+  }
+}
+
+function fillFaunaGps(pos) {
+  const form = $('#sheet form[data-form="fauna"]');
+  if (!form) return;
+  if (!pos || !Number.isFinite(Number(pos.lat)) || !Number.isFinite(Number(pos.lng))) {
+    toast('Sin señal GPS disponible');
+    return;
+  }
+  const latEl = form.querySelector('[name="fauna_lat"]');
+  const lngEl = form.querySelector('[name="fauna_lng"]');
+  const accEl = form.querySelector('[name="fauna_acc"]');
+  if (latEl) latEl.value = Number(pos.lat).toFixed(6);
+  if (lngEl) lngEl.value = Number(pos.lng).toFixed(6);
+  if (accEl) accEl.value = pos.accuracy != null && Number.isFinite(Number(pos.accuracy)) ? String(Math.round(Number(pos.accuracy))) : '';
+  const info = $('#fauna-gps-info');
+  if (info) info.textContent = pos.accuracy != null ? 'Precisión ±' + fmt(Math.round(num(pos.accuracy)), 0) + ' m' : '';
+  toast('Ubicación GPS agregada al registro');
+}
+
+function faunaForm(p, r, f) {
+  const rec = f ? normalizeFauna(f) : null;
+  const withRodales = (db.predios || []).filter((x) => (x.rodales || []).length);
+  if (!withRodales.length) { toast('Primero crea un predio con rodales'); return; }
+  let curPredio = p && (p.rodales || []).length ? p : null;
+  if (!curPredio && !rec) {
+    const filtP = getPredio(ui.bioPredio);
+    curPredio = filtP && (filtP.rodales || []).length ? filtP : withRodales[0];
+  }
+  if (!curPredio) curPredio = withRodales[0];
+  let curRodal = r || null;
+  if (!curRodal) {
+    const list = curPredio.rodales || [];
+    curRodal = list.find((x) => x.id === ui.bioRodal) || list[0] || null;
+  }
+  if (!curPredio || !curRodal) { toast('Primero crea un predio con rodales'); return; }
+
+  const isEdit = !!rec;
+  const grupo = rec ? rec.grupo : (FAUNA_GRUPOS[ui.bioGrupo] ? ui.bioGrupo : 'ave');
+  const tipoDefault = ui.bioTipo === 'indicio' ? 'indicio' : (ui.bioTipo === 'avistamiento' ? 'avistamiento' : 'avistamiento');
+  const tipo = rec ? rec.tipo : tipoDefault;
+  const subtipo = rec ? rec.subtipo : '';
+  const sexo = rec ? rec.sexo : '';
+  const edad = rec ? rec.edad : '';
+  const now = new Date();
+  const fechaVal = rec ? localDateInput(new Date(rec.fecha)) : localDateInput(now);
+  const horaVal = rec ? rec.hora : localTimeInput(now);
+  const cantidadVal = rec ? rec.cantidad : 1;
+  const latVal = rec && rec.lat != null ? rec.lat : '';
+  const lngVal = rec && rec.lng != null ? rec.lng : '';
+  const accVal = rec && rec.acc != null ? rec.acc : '';
+  const predioOptions = withRodales.map((x) =>
+    '<option value="' + esc(x.id) + '"' + (x.id === curPredio.id ? ' selected' : '') + '>' + esc(x.nombre) + '</option>'
+  ).join('');
+  const rodalOptions = (curPredio.rodales || []).map((x) =>
+    '<option value="' + esc(x.id) + '"' + (x.id === curRodal.id ? ' selected' : '') + '>Rodal ' + esc(x.numero) + '</option>'
+  ).join('');
+  const radio = (name, value, cur, id, label) =>
+    '<input type="radio" id="' + id + '" name="' + name + '" value="' + value + '"' + (cur === value ? ' checked' : '') + '>' +
+    '<label for="' + id + '">' + label + '</label>';
+  const opt = (map, cur) => '<option value="">Sin especificar</option>' + Object.keys(map).map((k) =>
+    '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(map[k]) + '</option>'
+  ).join('');
+  const datalist = FAUNA_ESPECIES.map((s) => '<option>' + esc(s) + '</option>').join('');
+  const gpsInfo = latVal !== '' && lngVal !== ''
+    ? 'Precisión ±' + fmt(Math.round(num(accVal)), 0) + ' m'
+    : 'La coordenada es opcional; usa el GPS del dispositivo o escríbela.';
+
   openSheet(
-    sheetHead('Registrar fauna', 'Avistamiento o indicio durante el recorrido del rodal ' + r.numero + '.') +
-    '<form data-form="fauna" data-id="' + r.id + '" data-predio="' + p.id + '">' +
+    sheetHead(isEdit ? 'Editar registro de biodiversidad' : 'Registrar biodiversidad',
+      isEdit ? 'Actualiza los datos del avistamiento o indicio.' : 'Avistamiento o indicio durante el recorrido del rodal (unidad mínima de manejo).') +
+    '<form data-form="fauna" data-edit="' + (isEdit ? esc(rec.id) : '') + '" data-id="' + esc(curRodal.id) + '" data-predio="' + esc(curPredio.id) + '">' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Predio</span><select name="fauna_predio" aria-label="Predio">' + predioOptions + '</select></label>' +
+        '<label class="field"><span>Rodal</span><select name="fauna_rodal" data-selected="' + esc(curRodal.id) + '" aria-label="Rodal">' + rodalOptions + '</select></label>' +
+      '</div>' +
       '<div class="form-sub">Grupo</div>' +
-      '<div class="seg-input" style="margin-bottom:14px">' +
-        '<input type="radio" id="fg-ave" name="grupo" value="ave" checked><label for="fg-ave">Ave</label>' +
-        '<input type="radio" id="fg-mam" name="grupo" value="mamifero"><label for="fg-mam">Mamífero</label>' +
-        '<input type="radio" id="fg-rep" name="grupo" value="reptil"><label for="fg-rep">Reptil</label>' +
+      '<div class="seg-input" style="margin-bottom:12px">' +
+        radio('grupo', 'ave', grupo, 'fg-ave', 'Ave') +
+        radio('grupo', 'mamifero', grupo, 'fg-mam', 'Mamífero') +
+        radio('grupo', 'reptil', grupo, 'fg-rep', 'Reptil') +
       '</div>' +
       '<div class="form-sub">Tipo de registro</div>' +
-      '<div class="seg-input" style="margin-bottom:14px">' +
-        '<input type="radio" id="ft-avi" name="tipo" value="avistamiento" checked><label for="ft-avi">Avistamiento</label>' +
-        '<input type="radio" id="ft-ind" name="tipo" value="indicio"><label for="ft-ind">Indicio / huella</label>' +
+      '<div class="seg-input" style="margin-bottom:12px">' +
+        radio('tipo', 'avistamiento', tipo, 'ft-avi', 'Avistamiento') +
+        radio('tipo', 'indicio', tipo, 'ft-ind', 'Indicio') +
       '</div>' +
-      '<label class="field"><span>Especie o descripción</span><input name="especie" required placeholder="Ej. Guajolote silvestre" list="fauna-list"></label>' +
-      '<datalist id="fauna-list"><option>Guajolote silvestre</option><option>Venado cola blanca</option><option>Oso negro</option><option>Puma</option><option>Víbora de cascabel</option><option>Carpintero</option></datalist>' +
-      '<label class="field"><span>Nota (opcional)</span><input name="nota" placeholder="Parvada de 6 individuos"></label>' +
+      '<div data-fauna-indicio' + (tipo === 'indicio' ? '' : ' hidden') + '>' +
+        '<label class="field"><span>Tipo de indicio</span><select name="subtipo">' + opt(FAUNA_SUBTIPOS, subtipo) + '</select></label>' +
+        '<p class="hint-text">Huella; rasgo y signo (rasguños, marcas, madrigueras); restos; piel o exuvia; heces u otro.</p>' +
+      '</div>' +
+      '<label class="field"><span>Especie o descripción</span><input name="especie" required maxlength="80" placeholder="Ej. Guajolote silvestre" list="fauna-list" value="' + esc(rec ? rec.especie : '') + '"></label>' +
+      '<datalist id="fauna-list">' + datalist + '</datalist>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Cantidad</span><input name="cantidad" type="number" min="1" step="1" inputmode="numeric" value="' + esc(cantidadVal) + '"></label>' +
+        '<label class="field"><span>Sexo</span><select name="sexo">' + opt(FAUNA_SEXOS, sexo) + '</select></label>' +
+        '<label class="field"><span>Edad</span><select name="edad">' + opt(FAUNA_EDADES, edad) + '</select></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Fecha</span><input name="fauna_fecha" type="date" value="' + esc(fechaVal) + '"></label>' +
+        '<label class="field"><span>Hora</span><input name="fauna_hora" type="time" value="' + esc(horaVal) + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Nota (opcional)</span><input name="nota" maxlength="240" placeholder="Ej. Parvada de 6 individuos" value="' + esc(rec ? rec.nota : '') + '"></label>' +
+      '<div class="form-sub">GPS del avistamiento <span class="bio-opt">(opcional)</span></div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Latitud</span><input name="fauna_lat" inputmode="decimal" type="number" step="any" placeholder="29.241144" value="' + esc(latVal) + '"></label>' +
+        '<label class="field"><span>Longitud</span><input name="fauna_lng" inputmode="decimal" type="number" step="any" placeholder="-108.173278" value="' + esc(lngVal) + '"></label>' +
+      '</div>' +
+      '<input type="hidden" name="fauna_acc" value="' + esc(accVal) + '">' +
+      '<div class="bio-gps-row">' +
+        '<button type="button" class="btn small" data-action="fauna-use-gps">' + ICON.target + ' Usar mi ubicación</button>' +
+        '<button type="button" class="btn small" data-action="fauna-clear-gps">Quitar</button>' +
+      '</div>' +
+      '<p class="hint-text bio-gps-info" id="fauna-gps-info">' + esc(gpsInfo) + '</p>' +
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
-        '<button type="submit" class="btn primary">Guardar registro</button>' +
+        '<button type="submit" class="btn primary">' + (isEdit ? 'Guardar cambios' : 'Guardar registro') + '</button>' +
       '</div>' +
     '</form>'
   );
@@ -9043,7 +9523,16 @@ function onAction(action, el) {
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
     case 'nav-usuarios': go({ name: 'usuarios' }); break;
+    case 'nav-biodiversidad': go({ name: 'biodiversidad' }); break;
     case 'nav-sibifor': go({ name: 'sibifor' }); break;
+    case 'bio-grupo': ui.bioGrupo = el.dataset.grupo || ''; render(); break;
+    case 'bio-tipo': ui.bioTipo = el.dataset.tipo || ''; render(); break;
+    case 'bio-clear-filters': {
+      ui.bioPredio = ''; ui.bioRodal = ''; ui.bioGrupo = ''; ui.bioTipo = ''; ui.bioAnio = ''; ui.bioQuery = '';
+      render();
+      break;
+    }
+    case 'bio-export-csv': bioExportCsv(); break;
     case 'sibifor-estado': ui.sibiforEstado = el.dataset.estado || ''; render(); break;
     case 'add-sibifor': openSibiforSheet(null); break;
     case 'edit-sibifor': openSibiforSheet(sibiforById(id)); break;
@@ -9521,12 +10010,78 @@ function onAction(action, el) {
       if (p && r) faunaForm(p, r);
       break;
     }
+    case 'edit-fauna': {
+      const r = getRodal(route.predioId, route.id);
+      const p = r ? getPredio(route.predioId) : null;
+      if (!p || !r) break;
+      const f = (r.fauna || []).find((x) => x.id === id);
+      if (f) faunaForm(p, r, f);
+      break;
+    }
     case 'del-fauna': {
       const r = getRodal(route.predioId, route.id);
       if (!r) return;
       r.fauna = r.fauna.filter((f) => f.id !== id);
       save(); render();
       toast('Registro eliminado');
+      break;
+    }
+    case 'bio-add': {
+      const filtP = getPredio(ui.bioPredio);
+      const filtR = filtP ? (filtP.rodales || []).find((x) => x.id === ui.bioRodal) : null;
+      faunaForm(filtP || null, filtR || null, null);
+      break;
+    }
+    case 'bio-edit': {
+      const hit = findFaunaById(id);
+      if (hit) faunaForm(hit.p, hit.r, hit.f);
+      break;
+    }
+    case 'bio-del': {
+      const hit = findFaunaById(id);
+      if (!hit) break;
+      confirmSheet({
+        title: 'Eliminar registro de biodiversidad',
+        body: 'Se eliminará <strong>' + esc(hit.f.especie) + '</strong> (' + esc(FAUNA_GRUPOS[hit.f.grupo] || 'fauna') + ') del rodal ' + esc(hit.r.numero) + ' de ' + esc(hit.p.nombre) + '. Esta acción no se puede deshacer.',
+        label: 'Eliminar registro',
+        action: 'confirm-del-bio',
+        id: hit.f.id
+      });
+      break;
+    }
+    case 'confirm-del-bio': {
+      const hit = findFaunaById(id);
+      if (!hit) { closeSheet(); break; }
+      hit.r.fauna = (hit.r.fauna || []).filter((x) => x.id !== id);
+      save(); closeSheet(); render();
+      toast('Registro de biodiversidad eliminado');
+      break;
+    }
+    case 'fauna-use-gps': {
+      if (gps.pos && Number.isFinite(Number(gps.pos.lat)) && Number.isFinite(Number(gps.pos.lng))) {
+        fillFaunaGps(gps.pos);
+        break;
+      }
+      if (!navigator.geolocation) { toast('Este dispositivo no ofrece GPS al navegador'); break; }
+      if (!window.isSecureContext) { toast('El GPS requiere HTTPS o localhost'); break; }
+      toast('Buscando señal GPS…');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => fillFaunaGps({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 }),
+        () => toast('No se pudo obtener la ubicación GPS'),
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+      );
+      break;
+    }
+    case 'fauna-clear-gps': {
+      const form = $('#sheet form[data-form="fauna"]');
+      if (form) {
+        ['fauna_lat', 'fauna_lng', 'fauna_acc'].forEach((n) => {
+          const el = form.querySelector('[name="' + n + '"]');
+          if (el) el.value = '';
+        });
+        const info = $('#fauna-gps-info');
+        if (info) info.textContent = 'La coordenada es opcional; usa el GPS del dispositivo o escríbela.';
+      }
       break;
     }
     case 'del-predio': {
@@ -10320,19 +10875,70 @@ function onSubmit(e) {
   }
 
   if (type === 'fauna') {
-    const r = getRodal(predioId, id);
-    if (!r) return;
+    const fp = getPredio(String(data.get('fauna_predio') || predioId || ''));
+    const fr = fp && (fp.rodales || []).find((x) => x.id === String(data.get('fauna_rodal') || id || ''));
+    if (!fp || !fr) { toast('Selecciona un predio y un rodal válidos'); return; }
     const especie = String(data.get('especie') || '').trim();
-    if (!especie) { toast('Escribe la especie'); return; }
-    r.fauna.push({
-      id: uid(),
-      grupo: String(data.get('grupo') || 'ave'),
-      tipo: String(data.get('tipo') || 'avistamiento'),
-      especie,
+    if (!especie) { toast('Escribe la especie o descripción'); return; }
+    const grupo = FAUNA_GRUPOS[String(data.get('grupo') || '')] ? String(data.get('grupo')) : 'ave';
+    const tipo = String(data.get('tipo') || '') === 'indicio' ? 'indicio' : 'avistamiento';
+    const subtipoRaw = String(data.get('subtipo') || '');
+    const subtipo = tipo === 'indicio' && FAUNA_SUBTIPOS[subtipoRaw] ? subtipoRaw : '';
+    const cantidad = Math.max(1, Math.round(num(data.get('cantidad')) || 1));
+    const sexoRaw = String(data.get('sexo') || '');
+    const sexo = FAUNA_SEXOS[sexoRaw] ? sexoRaw : '';
+    const edadRaw = String(data.get('edad') || '');
+    const edad = FAUNA_EDADES[edadRaw] ? edadRaw : '';
+    const fdate = String(data.get('fauna_fecha') || '').trim();
+    let ftime = String(data.get('fauna_hora') || '').trim().slice(0, 5);
+    if (!/^\d{2}:\d{2}$/.test(ftime)) ftime = '';
+    let iso = nowISO();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fdate)) {
+      const parts = fdate.split('-').map(Number);
+      let hh = 12, mm = 0;
+      if (ftime) { hh = Number(ftime.slice(0, 2)); mm = Number(ftime.slice(3, 5)); }
+      const dt = new Date(parts[0], parts[1] - 1, parts[2], hh, mm, 0, 0);
+      if (!isNaN(dt)) iso = dt.toISOString();
+    }
+    const latRaw = String(data.get('fauna_lat') || '').trim();
+    const lngRaw = String(data.get('fauna_lng') || '').trim();
+    let lat = null, lng = null, acc = null;
+    if (latRaw || lngRaw) {
+      if (!latRaw || !lngRaw) { toast('Escribe latitud y longitud, o deja ambas vacías'); return; }
+      const la = Number(latRaw.replace(',', '.'));
+      const lo = Number(lngRaw.replace(',', '.'));
+      if (!isFinite(la) || !isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) {
+        toast('Coordenadas GPS inválidas');
+        return;
+      }
+      lat = round(la, 7); lng = round(lo, 7);
+      const aRaw = String(data.get('fauna_acc') || '').trim();
+      const a = Number(aRaw.replace(',', '.'));
+      acc = aRaw !== '' && isFinite(a) && a >= 0 ? round(a, 1) : null;
+    }
+    const values = {
+      grupo, tipo, subtipo, especie, cantidad, sexo, edad,
       nota: String(data.get('nota') || '').trim(),
-      fecha: nowISO()
-    });
-    toast('Registro de fauna guardado');
+      fecha: iso, hora: ftime, lat, lng, acc
+    };
+    const editId = form.dataset.edit || '';
+    const prev = editId ? findFaunaById(editId) : null;
+    if (prev) {
+      if (prev.r.id !== fr.id) {
+        prev.r.fauna = (prev.r.fauna || []).filter((x) => x.id !== editId);
+        fr.fauna = fr.fauna || [];
+        fr.fauna.push(normalizeFauna({ id: editId, ...values }));
+      } else {
+        const idx = (prev.r.fauna || []).findIndex((x) => x.id === editId);
+        if (idx >= 0) prev.r.fauna[idx] = normalizeFauna({ id: editId, ...values });
+        else { fr.fauna = fr.fauna || []; fr.fauna.push(normalizeFauna({ id: editId, ...values })); }
+      }
+      toast('Registro de biodiversidad actualizado');
+    } else {
+      fr.fauna = fr.fauna || [];
+      fr.fauna.push(normalizeFauna({ ...values }));
+      toast('Registro de biodiversidad guardado');
+    }
   }
 
   save();
@@ -10356,6 +10962,11 @@ document.addEventListener('submit', onSubmit);
 
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.id === 'bio-search') {
+    ui.bioQuery = t.value;
+    updateBiodiversidad();
+    return;
+  }
   if (t.closest('[data-res-editor]')) {
     const scope = t.closest('form') || t.closest('[data-res-editor]');
     if (scope) resumenEditorTotals(scope);
@@ -10401,6 +11012,40 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+
+  if (t.id === 'bio-predio') {
+    ui.bioPredio = t.value || '';
+    ui.bioRodal = '';
+    render();
+    return;
+  }
+  if (t.id === 'bio-rodal') {
+    ui.bioRodal = t.value || '';
+    render();
+    return;
+  }
+  if (t.id === 'bio-anio') {
+    ui.bioAnio = t.value || '';
+    render();
+    return;
+  }
+  if (t.closest && t.closest('form[data-form="fauna"]')) {
+    const formFauna = t.closest('form[data-form="fauna"]');
+    if (t.name === 'fauna_predio') {
+      const rodSel = formFauna.querySelector('select[name="fauna_rodal"]');
+      if (rodSel) rodSel.dataset.selected = '';
+      syncFaunaForm(formFauna);
+      return;
+    }
+    if (t.name === 'fauna_rodal') {
+      t.dataset.selected = t.value;
+      return;
+    }
+    if (t.name === 'tipo') {
+      syncFaunaForm(formFauna);
+      return;
+    }
+  }
 
   if (t.closest('[data-res-editor]')) {
     const scope = t.closest('form') || t.closest('[data-res-editor]');

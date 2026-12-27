@@ -29,7 +29,8 @@ Documentos de apoyo:
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
 - **[GUIA-DE-USO-Rodal.pptx](../GUIA-DE-USO-Rodal.pptx)** — guía de uso paso a paso en PowerPoint.
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
-- **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor: parámetros por UMAFOR, fórmulas, validaciones y límites.
+- **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV y límites.
+- **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
 También se puede abrir `index.html` directamente, pero el service worker (uso offline
@@ -62,9 +63,10 @@ la autenticación de Supabase).
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
 | Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
-| Fauna | Rodal → Fauna | Aves, mamíferos y reptiles: avistamiento o indicio, especie, nota, fecha y rodal |
+| Biodiversidad | Pestaña Biodiversidad | Registro de avistamientos e indicios de aves, mamíferos y reptiles por rodal con subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero de riqueza de especies, Shannon, Pielou y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal; edición, eliminación y CSV filtrado |
+| Fauna | Rodal → Fauna | Vista por rodal de los mismos registros de biodiversidad, con el mismo formulario compartido (predio/rodal, grupo, tipo, subtipo, especies, cantidad, sexo, edad, fecha, hora, nota y GPS opcional) |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
-| SiBiFor | Pestaña SiBiFor · Ajustes → SiBiFor | Captura y consulta parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; los ejemplos del manual están etiquetados como demostrativos |
+| SiBiFor | Ajustes → SiBiFor | Captura y consulta parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; los ejemplos del manual están etiquetados como demostrativos. Se abre solo desde Ajustes (botón volver y barra marcando Ajustes) |
 | Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, módulo SiBiFor, respaldo/importación, caché de mapas |
 
 ## Módulo geográfico
@@ -481,10 +483,54 @@ Con D = 30 cm, H = 15 m y f = 0.50 → ≈ 0.530 m³, el orden del ejemplo del v
 En producción, `f` se sustituye por la tabla de volumen del género que se carga desde
 el sistema central; aquí el coeficiente cumple ese papel y queda visible y auditable.
 
+## Módulo Biodiversidad
+
+La barra principal tiene cinco accesos: **Predios**, **Mapa**, **Biodiversidad**,
+**Guía** y **Ajustes**. **Biodiversidad** (`route.name = 'biodiversidad'`) es la vista
+principal para registrar fauna durante el recorrido del marqueo, con el **rodal** como
+unidad mínima de manejo. El detalle completo está en
+[`../MODULO-BIODIVERSIDAD.md`](../MODULO-BIODIVERSIDAD.md).
+
+- **Qué registra:** avistamientos (individuos, parvadas, machos adultos) e indicios
+  (huella, rasgo y signo, restos, piel, heces, otro) de **aves, mamíferos y reptiles**,
+  con especie o descripción, **cantidad**, **sexo** (macho/hembra/mixto), **edad**
+  (cría/juvenil/adulto/mixto), **fecha**, **hora**, nota y **coordenada GPS opcional**
+  (latitud, longitud y precisión; botón **Usar mi ubicación** y **Quitar**).
+- **Tablero:** métricas de **Registros**, **Riqueza de especies**, **Avistamientos** e
+  **Indicios**; riqueza por grupo (aves, mamíferos, reptiles); **Shannon (H′)** y
+  **equidad de Pielou (J′)** calculados con la frecuencia de registros por especie;
+  hasta 10 especies más registradas.
+- **Filtros y búsqueda:** chips de grupo y tipo con conteo, búsqueda por especie, nota,
+  subtipo, grupo, predio, municipio o rodal, y selects de predio, rodal dependiente y
+  año; botón **Limpiar**.
+- **Listado:** agrupado por **predio + rodal** con número de registros y especies; cada
+  fila muestra grupo, tipo/subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS; botones
+  **Editar** y **Eliminar** (con confirmación).
+- **Formulario compartido:** el alta desde el módulo (FAB), desde la pestaña **Fauna**
+  del rodal y desde la edición permiten elegir predio y rodal; al mover un registro de
+  rodal conserva su `id`. Si no hay predios con rodales se avisa *Primero crea un predio
+  con rodales*.
+- **CSV:** `biodiversidad_registros.csv` con columnas `predio, rodal, anualidad, grupo,
+  tipo, subtipo, especie, cantidad, sexo, edad, fecha, hora, lat, lng, precision_m,
+  nota`, respetando los filtros activos y con BOM UTF-8.
+- **Compatibilidad:** los registros antiguos de fauna (solo grupo, tipo, especie, nota y
+  fecha) se migran con `subtipo = ''`, `cantidad = 1`, `sexo/edad/hora = ''`, GPS nulo;
+  se guardan en `r.fauna[]` y se comparten con la pestaña Fauna del rodal, el respaldo
+  JSON, la sincronización y Supabase (`rodal_fauna` ampliada con `subtipo`, `cantidad`,
+  `sexo`, `edad`, `hora`, `lat`, `lng`, `precision_m` y RPC `rodal_sync` actualizado).
+  En bases existentes hay que volver a ejecutar `supabase/schema.sql`.
+- **Roles:** todos los roles (incluido Auxiliar de campo) pueden capturar, editar y
+  eliminar registros de biodiversidad.
+- **Referencia de muestreo:** la fuente SiMarFor cita recorrer anualmente 1/10, 1/5 o
+  1/12 de la superficie aprovechable para observar la fauna; la app lo muestra como
+  referencia y no impone la fracción.
+
 ## Módulo SiBiFor
 
-La pestaña **SiBiFor** (quinta pestaña; también se abre desde **Ajustes**) administra
-parámetros biométricos por **UMAFOR** y especie. Los estados piloto son **Chihuahua**
+El módulo **SiBiFor** se abre únicamente desde **Ajustes → SiBiFor** (tarjeta
+**SiBiFor · parámetros por UMAFOR**). Ya no ocupa la barra principal: al abrirse, la
+barra marca **Ajustes** como activo y la barra superior muestra el botón volver a
+Ajustes. Administra parámetros biométricos por **UMAFOR** y especie. Los estados piloto son **Chihuahua**
 (`08`), **Durango** (`10`) y **Sinaloa** (`25`); la clave de UMAFOR debe tener 4 dígitos
 e iniciar con el código del estado.
 
@@ -544,6 +590,9 @@ migran automáticamente y reciben la geometría de demostración cuando correspo
   latitud, longitud, precisión, marcador, fecha, árboles y origen). En modo resumen se
   exporta una fila por fila de libreta con `origen = resumen`, sin las marcas individuales
   excluidas.
+- **CSV de biodiversidad**: una fila por avistamiento o indicio filtrado con predio,
+  rodal, anualidad, grupo, tipo, subtipo, especie, cantidad, sexo, edad, fecha, hora,
+  latitud, longitud, precisión y nota (`biodiversidad_registros.csv`).
 - **Respaldo JSON**: estado completo, reimportable desde Ajustes.
 - **GeoJSON**: polígono del rodal con volumen autorizado y marcado.
 - **Supabase**: copia exacta + tablas normalizadas (`rodal_predios`, `rodal_rodales`,
@@ -610,7 +659,11 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
   manual no distribuido con el PDF) ni parámetros de Sinaloa; los ejemplos cargados son
   demostrativos y los parámetros oficiales se capturan manualmente.
 - Los informes son de campo (CSV/JSON/GeoJSON), no el formato oficial de la Secretaría.
-- El registro de fauna es local y en la nube; no incluye coordenadas GPS.
+- El registro de fauna es local y en la nube; la **coordenada GPS es opcional** y depende
+  de la señal del dispositivo (en navegador requiere HTTPS o localhost). El módulo
+  Biodiversidad calcula Shannon y Pielou con frecuencia de registros y no impone la
+  fracción anual de muestreo (1/10, 1/5 o 1/12), que es una referencia de la fuente.
+  La lista de especies del datalist es una ayuda, no un catálogo oficial.
 - La importación vectorial usa WGS84 o la proyección declarada en el `.prj`; geometrías
   en coordenadas proyectadas sin `.prj` pueden quedar fuera de lugar.
 - Las teselas satelitales de ejemplo son un mosaico de demostración; para producción

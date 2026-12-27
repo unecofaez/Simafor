@@ -33,7 +33,8 @@ Al terminar tendrás:
 ├─ Entrega-Documentacion/        # documentos para entregar
 ├─ .github/workflows/pages.yml   # publicación automática
 ├─ MEMORIA-GESTION.md
-├─ MODULO-SIBIFOR.md              # módulo de parámetros biométricos por UMAFOR
+├─ MODULO-BIODIVERSIDAD.md        # módulo de biodiversidad: fauna e indicios por rodal
+├─ MODULO-SIBIFOR.md              # módulo de parámetros biométricos por UMAFOR (desde Ajustes)
 ├─ INFORME-MRV-SEMARNAT.md
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md
 ├─ PASO-A-PASO-IMPLEMENTACION.md # este documento
@@ -98,9 +99,10 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v62` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.14` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
-- [ ] La pestaña **SiBiFor** muestra los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, y la advertencia del CD-ROM anexo no incluido.
+- [ ] El service worker queda registrado y la caché `rodal-v63` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.15` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre el tablero con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal.
+- [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
 
 ---
 
@@ -493,13 +495,59 @@ Controles disponibles:
 
 ---
 
-## 10-A. Módulo SiBiFor (parámetros biométricos por UMAFOR)
+## 10-A. Módulo Biodiversidad (fauna e indicios por rodal)
 
-La pestaña **SiBiFor** (también accesible desde **Ajustes**) permite capturar y aplicar
-parámetros biométricos por UMAFOR y especie. El detalle técnico está en
-[`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+La pestaña **Biodiversidad** de la barra principal permite registrar avistamientos e
+indicios de fauna por rodal y consultar métricas de riqueza de especies. El detalle
+técnico está en [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
 
-1. Abre la pestaña **SiBiFor**. Verás el aviso de que las 6,414 ecuaciones oficiales
+1. Abre **Biodiversidad** en la barra inferior. Verás el aviso de que el **rodal** es la
+   unidad mínima de manejo, la referencia de muestreo anual (1/10, 1/5 o 1/12 de la
+   superficie aprovechable) y el apoyo a auditorías técnicas preventivas y certificación.
+2. Revisa el tablero: **Registros**, **Riqueza de especies**, **Avistamientos** e
+   **Indicios**; riqueza por grupo (aves, mamíferos, reptiles), **Shannon (H′)**,
+   **equidad de Pielou (J′)** y especies más registradas. Los registros de ejemplo
+   iniciales suman 3 registros, 3 especies, 2 avistamientos y 1 indicio.
+3. Filtra con los chips de **grupo** y **tipo**, el buscador (especie, nota, predio,
+   rodal), o los selects de **Predio**, **Rodal** y **Año**; **Limpiar** restablece los
+   filtros. El listado se agrupa por **predio + rodal**.
+4. Pulsa el botón flotante **+** (**Nuevo registro de biodiversidad**) o **Registrar
+   fauna o indicio** desde el estado vacío:
+   - elige **Predio** y **Rodal** (al cambiar de predio se recargan sus rodales);
+   - elige **Grupo** (Ave, Mamífero, Reptil) y **Tipo** (Avistamiento o Indicio);
+   - si es **Indicio**, elige el **Tipo de indicio** (huella, rasgo y signo, restos,
+     piel o exuvia, heces u otro);
+   - escribe la **Especie o descripción**, la **Cantidad**, **Sexo**, **Edad**,
+     **Fecha**, **Hora** y **Nota** opcional;
+   - la **coordenada GPS es opcional**: pulsa **Usar mi ubicación** (requiere HTTPS o
+     localhost) o escribe latitud y longitud; **Quitar** la borra. Deben capturarse
+     ambas coordenadas;
+   - guarda. El registro aparece en su grupo de predio y rodal y también en **Rodal →
+     Fauna**.
+5. Usa los botones de la fila para **Editar** (puedes mover el registro a otro predio o
+   rodal) o **Eliminar** (pide confirmación).
+6. Pulsa **CSV** para descargar `biodiversidad_registros.csv` con los registros que
+   cumplen los filtros activos.
+7. Todos los roles, incluido **Auxiliar de campo**, pueden capturar, editar y eliminar
+   registros de biodiversidad.
+
+> Los campos nuevos (`subtipo`, `cantidad`, `sexo`, `edad`, `hora`, `lat`, `lng`, `acc`)
+> viajan en `r.fauna[]`, el respaldo JSON y la sincronización. Los registros antiguos se
+> migran automáticamente con cantidad 1 y los demás campos vacíos. En Supabase hay que
+> volver a ejecutar `supabase/schema.sql` para ampliar `rodal_fauna`. Los índices
+> Shannon/Pielou usan frecuencia de registros y son descriptivos.
+
+---
+
+## 10-B. Módulo SiBiFor (parámetros biométricos por UMAFOR, desde Ajustes)
+
+El módulo **SiBiFor** se abre **únicamente desde Ajustes**: entra a **Ajustes** y pulsa
+la tarjeta **SiBiFor · parámetros por UMAFOR**. Al abrirse, la barra inferior marca
+**Ajustes** como activo y la barra superior muestra el botón **volver** a Ajustes. SiBiFor
+permite capturar y aplicar parámetros biométricos por UMAFOR y especie. El detalle
+técnico está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+
+1. Abre **Ajustes → SiBiFor**. Verás el aviso de que las 6,414 ecuaciones oficiales
    están en el CD-ROM anexo al manual CONAFOR (2018), no incluido en el PDF, y los 3
    ejemplos demostrativos de la UMAFOR **0801 Casas Grandes (Chihuahua)**.
 2. Filtra por **Chihuahua**, **Durango** o **Sinaloa** con los chips, o busca por especie,
@@ -626,8 +674,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.14` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
-- [ ] En **SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.15` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -637,6 +685,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] GPS probado.
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
+- [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
 - [ ] Volumen marcado dentro del cupo.
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.
@@ -644,7 +693,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 ### Nube (si se usa)
 
 - [ ] `cloud-config.json` con URL y clave.
-- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_estado_meta` y columnas `clas_sup`, `tratamiento`, `subclas`).
+- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_estado_meta`, columnas `clas_sup`, `tratamiento`, `subclas` y columnas de biodiversidad en `rodal_fauna`: `subtipo`, `cantidad`, `sexo`, `edad`, `hora`, `lat`, `lng`, `precision_m`).
 - [ ] Sesión iniciada y rol visible.
 - [ ] Equipo agregado por correo (Auxiliar de campo, Responsable Técnico o Admin).
 - [ ] Sincronización probada con dos usuarios.
@@ -675,8 +724,11 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | No hay mapas offline | Teselas no descargadas | Descarga la zona con Wi-Fi |
 | No aparece el informe | Bloqueador de ventanas | Permite ventanas emergentes |
 | La nube no sincroniza | URL/clave, sesión o esquema viejo | Revisa configuración, inicia sesión y ejecuta `schema.sql` |
-| No hay parámetros oficiales por UMAFOR | Las ecuaciones oficiales del SiBiFor están en el CD-ROM anexo al manual y no se distribuyen con el PDF; Sinaloa no aparece en el manual | Captura las tablas oficiales con **SiBiFor → Nuevo** y verifica contra la fuente; los ejemplos de 0801 son solo demostrativos |
+| No aparece SiBiFor en la barra | Desde la versión 3.15 se movió a Ajustes | Abre **Ajustes → SiBiFor**; la barra marcará Ajustes y arriba estará el botón volver |
+| No hay parámetros oficiales por UMAFOR | Las ecuaciones oficiales del SiBiFor están en el CD-ROM anexo al manual y no se distribuyen con el PDF; Sinaloa no aparece en el manual | Captura las tablas oficiales con **Ajustes → SiBiFor → Nuevo** y verifica contra la fuente; los ejemplos de 0801 son solo demostrativos |
 | SiBiFor rechaza la UMAFOR | La clave no tiene 4 dígitos o no inicia con el código del estado | Corrige la clave (p. ej. `1003` en Durango) o el estado seleccionado |
+| No se puede guardar un registro de biodiversidad con GPS | Solo se capturó latitud o longitud, la coordenada está fuera de rango o no hay contexto seguro | Captura ambas coordenadas o pulsa **Quitar** para guardar sin GPS; usa HTTPS o `localhost` para el GPS del dispositivo |
+| La biodiversidad no aparece en la nube | El esquema Supabase es anterior a la versión 3.15 | Vuelve a ejecutar `supabase/schema.sql` en **SQL Editor** y sincroniza |
 | `SIN_ACCESO` | No eres miembro del espacio | Pide al administrador que te agregue en **Equipo** |
 | `SIN_PERMISO` | Tu rol es Auxiliar de campo | Pide a un administrador o responsable técnico que haga el cambio |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | **Sincronizar ahora**; elige en la hoja de conflictos si aparece |

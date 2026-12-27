@@ -159,12 +159,29 @@ create table if not exists public.rodal_fauna (
   predio_id     text,
   grupo         text,
   tipo          text,
+  subtipo       text,
   especie       text,
+  cantidad      integer     not null default 1,
+  sexo          text,
+  edad          text,
   nota          text,
   fecha         timestamptz,
+  hora          text,
+  lat           double precision,
+  lng           double precision,
+  precision_m   numeric,
   updated_at    timestamptz not null default now(),
   primary key (user_id, workspace, id)
 );
+-- Campos ampliados del módulo Biodiversidad (v3.15). Seguro en instalaciones existentes.
+alter table public.rodal_fauna add column if not exists subtipo text;
+alter table public.rodal_fauna add column if not exists cantidad integer not null default 1;
+alter table public.rodal_fauna add column if not exists sexo text;
+alter table public.rodal_fauna add column if not exists edad text;
+alter table public.rodal_fauna add column if not exists hora text;
+alter table public.rodal_fauna add column if not exists lat double precision;
+alter table public.rodal_fauna add column if not exists lng double precision;
+alter table public.rodal_fauna add column if not exists precision_m numeric;
 
 create table if not exists public.rodal_config (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -1141,9 +1158,10 @@ begin
     updated_at  = excluded.updated_at;
   get diagnostics v_marcas = row_count;
 
-  -- 5.4.5 Fauna --------------------------------------------------------------
+  -- 5.4.5 Fauna / biodiversidad ----------------------------------------------
   insert into public.rodal_fauna
-    (user_id, workspace, id, rodal_id, predio_id, grupo, tipo, especie, nota, fecha, updated_at)
+    (user_id, workspace, id, rodal_id, predio_id, grupo, tipo, subtipo, especie,
+     cantidad, sexo, edad, nota, fecha, hora, lat, lng, precision_m, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(f ->> 'id', ''), md5(f::text)),
@@ -1151,22 +1169,38 @@ begin
     coalesce(nullif(p ->> 'id', ''), md5(p::text)),
     f ->> 'grupo',
     f ->> 'tipo',
+    nullif(f ->> 'subtipo', ''),
     f ->> 'especie',
+    greatest(1, coalesce(nullif(f ->> 'cantidad', '')::integer, 1)),
+    nullif(f ->> 'sexo', ''),
+    nullif(f ->> 'edad', ''),
     f ->> 'nota',
     public.rodal_ts(f ->> 'fecha'),
+    nullif(f ->> 'hora', ''),
+    nullif(f ->> 'lat', '')::double precision,
+    nullif(f ->> 'lng', '')::double precision,
+    nullif(f ->> 'acc', '')::numeric,
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
   cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
   cross join lateral jsonb_array_elements(coalesce(r -> 'fauna', '[]'::jsonb)) f
   on conflict (user_id, workspace, id) do update set
-    rodal_id   = excluded.rodal_id,
-    predio_id  = excluded.predio_id,
-    grupo      = excluded.grupo,
-    tipo       = excluded.tipo,
-    especie    = excluded.especie,
-    nota       = excluded.nota,
-    fecha      = excluded.fecha,
-    updated_at = excluded.updated_at;
+    rodal_id    = excluded.rodal_id,
+    predio_id   = excluded.predio_id,
+    grupo       = excluded.grupo,
+    tipo        = excluded.tipo,
+    subtipo     = excluded.subtipo,
+    especie     = excluded.especie,
+    cantidad    = excluded.cantidad,
+    sexo        = excluded.sexo,
+    edad        = excluded.edad,
+    nota        = excluded.nota,
+    fecha       = excluded.fecha,
+    hora        = excluded.hora,
+    lat         = excluded.lat,
+    lng         = excluded.lng,
+    precision_m = excluded.precision_m,
+    updated_at  = excluded.updated_at;
   get diagnostics v_fauna = row_count;
 
   -- 5.4.6 Configuración ------------------------------------------------------
