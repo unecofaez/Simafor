@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 25 de diciembre de 2026  
+**Fecha de la entrega:** 26 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.13 · formato de datos v5 · caché `rodal-v61`)  
+**Aplicación:** `forestal-pwa/` (versión 3.14 · formato de datos v5 · caché `rodal-v62`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -19,6 +19,7 @@
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
 | `MIGRACION-VERCEL.md` | Publicación en Vercel, función `/api/descargar-resolutivo` y endurecimiento con Supabase |
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
+| `MODULO-SIBIFOR.md` | Módulo SiBiFor: campos por UMAFOR, fórmulas de volumen/ahusamiento/índice de sitio, validaciones, ejemplos del manual, cita y límites |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
@@ -31,6 +32,21 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.14:** nueva pestaña **SiBiFor** (y acceso desde **Ajustes**)
+> para capturar, editar y consultar **parámetros biométricos por UMAFOR** con **Chihuahua,
+> Durango y Sinaloa** como estados piloto. Soporta **volumen** (Schumacher-Hall:
+> `vrtacc`, `vramascc`, `vtacc`, `vrtasc`), **ahusamiento-volumen** (Fang et al. 2000:
+> `di`, `disc`, `V`, `vi`) e **índice de sitio** (GADA Chapman-Richards: `IS`, `H2`), con
+> calculadora en vivo y validaciones (`d > 7.5 cm`, `0 < p1 < p2 < 1`, `b1 ≠ 0`,
+> `t_ref > 0`, `0 ≤ R² ≤ 1`). La clave de UMAFOR debe tener 4 dígitos e iniciar con el
+> código del estado; solo se autocompletan los nombres documentados `0801` Casas Grandes
+> y `0808` Guadalupe y Calvo. La app **no precarga parámetros oficiales**: advierte que
+> las 6,414 ecuaciones oficiales están en el CD-ROM anexo al manual CONAFOR (2018), no
+> incluido en el PDF, y solo carga **3 ejemplos del manual** de la UMAFOR 0801 etiquetados
+> **ejemplo del manual** (recargables si se eliminan). Admin y Responsable Técnico
+> capturan y editan; Auxiliar de campo solo consulta y calcula. Detalle en
+> `MODULO-SIBIFOR.md`.
+>
 > **Novedades de la versión 3.13:** la captura y edición del **Resumen de libreta de campo**
 > usa una matriz editable **Ø × altura** por grupo de especie (pestañas Pino / Otras coníf. /
 > Hojosas), con conteos por celda y totales en vivo por **fila** (diámetro), **columna**
@@ -141,7 +157,8 @@
 5. **DESPLIEGUE-GITHUB-SUPABASE.md** - publicación y nube.
 6. **MIGRACION-VERCEL.md** - publicación en Vercel y función de descarga del PDF.
 7. **INFORME-MRV-SEMARNAT.md** - informes y trazabilidad.
-8. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.13).
+8. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR: campos, fórmulas, validaciones, ejemplos y límites.
+9. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.14).
 
 ---
 
@@ -157,8 +174,9 @@
 7. Importar KML/SHP con número, autorizado y existencias por especie (también el shapefile real `pmf_rodal_utm`, con varias anualidades en una sola operación)
 8. Revisar el control de cada clave: la suma de volúmenes no debe exceder el autorizado del periodo
 9. Validar los rodales contra la poligonal y vincular el listado con el mapa (**Ver en mapa**)
-10. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
-11. Sincronizar, generar informes, respaldar y archivar
+10. Capturar en **SiBiFor** los parámetros biométricos oficiales por UMAFOR (el manual y la app solo traen ejemplos demostrativos)
+11. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
+12. Sincronizar, generar informes, respaldar y archivar
 ```
 
 > **Trabajo en equipo:** varios técnicos pueden marcar rodales distintos del mismo predio.
@@ -189,6 +207,7 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Listado ↔ mapa:** filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** encuadra y resalta el rodal; en el mapa los filtros se abren desde un botón compacto **Filtros** con panel desplegable.
 - **Almacenamiento:** si `localStorage` se llena, el estado se respalda en **IndexedDB** y se hidrata antes del primer render; el modo se muestra en **Ajustes → Aplicación**.
 - **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).
+- **SiBiFor:** pestaña con parámetros por UMAFOR y especie; pilotos Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`); UMAFOR de 4 dígitos que inicia con el estado; modelos de volumen, ahusamiento e índice de sitio con calculadora; 3 ejemplos del manual de la UMAFOR 0801 etiquetados como demostrativos; sin parámetros oficiales precargados (CD-ROM anexo no incluido; Sinaloa no aparece en el manual).
 
 ---
 
@@ -198,3 +217,8 @@ La validación espacial es una comprobación geométrica de punto en polígono s
 vértices y el centroide de cada rodal. **No sustituye** una intersección catastral, un
 levantamiento topográfico ni la revisión de la autoridad. Los casos limítrofes deben
 revisarse en el mapa y cotejarse con el programa de manejo y la autorización vigente.
+
+Los parámetros y resultados de **SiBiFor** son de apoyo técnico: la app no incluye las
+6,414 ecuaciones oficiales del CD-ROM anexo al manual CONAFOR (2018) ni parámetros de
+Sinaloa; los ejemplos cargados son demostrativos y las tablas oficiales deben capturarse
+y verificarse contra la fuente antes de usarse en el programa de manejo o en el marqueo.

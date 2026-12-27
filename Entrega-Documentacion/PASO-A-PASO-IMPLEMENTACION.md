@@ -33,6 +33,7 @@ Al terminar tendrás:
 ├─ Entrega-Documentacion/        # documentos para entregar
 ├─ .github/workflows/pages.yml   # publicación automática
 ├─ MEMORIA-GESTION.md
+├─ MODULO-SIBIFOR.md              # módulo de parámetros biométricos por UMAFOR
 ├─ INFORME-MRV-SEMARNAT.md
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md
 ├─ PASO-A-PASO-IMPLEMENTACION.md # este documento
@@ -97,8 +98,9 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v61` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.13` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v62` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.14` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] La pestaña **SiBiFor** muestra los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, y la advertencia del CD-ROM anexo no incluido.
 
 ---
 
@@ -491,6 +493,41 @@ Controles disponibles:
 
 ---
 
+## 10-A. Módulo SiBiFor (parámetros biométricos por UMAFOR)
+
+La pestaña **SiBiFor** (también accesible desde **Ajustes**) permite capturar y aplicar
+parámetros biométricos por UMAFOR y especie. El detalle técnico está en
+[`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+
+1. Abre la pestaña **SiBiFor**. Verás el aviso de que las 6,414 ecuaciones oficiales
+   están en el CD-ROM anexo al manual CONAFOR (2018), no incluido en el PDF, y los 3
+   ejemplos demostrativos de la UMAFOR **0801 Casas Grandes (Chihuahua)**.
+2. Filtra por **Chihuahua**, **Durango** o **Sinaloa** con los chips, o busca por especie,
+   UMAFOR o fuente.
+3. Pulsa **Calcular** en una tarjeta para usar la calculadora en vivo:
+   - **Volumen:** `d` (cm) y `h` (m) → `vrtacc`, `vramascc`, `vtacc`, `vrtasc` (m³).
+   - **Ahusamiento-volumen:** `d`, `h`, `hst` y `hi` → `di`, `disc`, `V`, `vi`.
+   - **Índice de sitio:** `H1`, `t1`, `t_ref` y `t2` (opcional) → `IS` y `H2`.
+4. Para capturar parámetros oficiales pulsa **Nuevo**:
+   - elige **tipo de modelo**, **estado** y **clave de UMAFOR** (4 dígitos que inician
+     con el código del estado; por ejemplo `1003` en Durango);
+   - escribe la **especie** y, si se conoce, el nombre de la UMAFOR (la app solo
+     autocompleta `0801` Casas Grandes y `0808` Guadalupe y Calvo);
+   - captura los parámetros de la tabla oficial, estadísticos (`n`, `REMC`, `R²`),
+     `t_ref` en índice de sitio, fuente y notas;
+   - deja sin marcar **Ejemplo o demostración** si son parámetros oficiales.
+5. Guarda. La tarjeta queda etiquetada `capturado`; **Editar** corrige y el icono de
+   eliminar pide confirmación.
+6. Los permisos se aplican por rol: **Admin** y **Responsable Técnico** capturan y
+   editan; **Auxiliar de campo** solo consulta y calcula.
+7. Si se elimina un ejemplo del manual, la tarjeta **Cargar ejemplos del manual (0801
+   Chihuahua)** lo recupera sin duplicar los existentes.
+
+> Los parámetros se guardan en `db.config.sibifor.parametros[]` (respaldo JSON y
+> configuración sincronizada). Verifica siempre contra la tabla oficial vigente.
+
+---
+
 ## 11. Generar informes
 
 ### Por rodal
@@ -589,7 +626,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.13` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.14` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] En **SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos.
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -637,6 +675,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | No hay mapas offline | Teselas no descargadas | Descarga la zona con Wi-Fi |
 | No aparece el informe | Bloqueador de ventanas | Permite ventanas emergentes |
 | La nube no sincroniza | URL/clave, sesión o esquema viejo | Revisa configuración, inicia sesión y ejecuta `schema.sql` |
+| No hay parámetros oficiales por UMAFOR | Las ecuaciones oficiales del SiBiFor están en el CD-ROM anexo al manual y no se distribuyen con el PDF; Sinaloa no aparece en el manual | Captura las tablas oficiales con **SiBiFor → Nuevo** y verifica contra la fuente; los ejemplos de 0801 son solo demostrativos |
+| SiBiFor rechaza la UMAFOR | La clave no tiene 4 dígitos o no inicia con el código del estado | Corrige la clave (p. ej. `1003` en Durango) o el estado seleccionado |
 | `SIN_ACCESO` | No eres miembro del espacio | Pide al administrador que te agregue en **Equipo** |
 | `SIN_PERMISO` | Tu rol es Auxiliar de campo | Pide a un administrador o responsable técnico que haga el cambio |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | **Sincronizar ahora**; elige en la hoja de conflictos si aparece |

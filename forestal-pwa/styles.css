@@ -2299,4 +2299,32 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 }
 .res-totals b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
+/* ---------- SiBiFor ---------- */
+.sib-notice { align-items: flex-start; }
+.sib-chips { margin-top: 2px; }
+.sib-tools { display: flex; gap: 8px; align-items: stretch; margin-bottom: 4px; }
+.sib-tools input { flex: 1; min-width: 0; }
+.sib-tools .btn { flex: none; white-space: nowrap; }
+.sib-list { display: flex; flex-direction: column; gap: 10px; }
+.sib-list .card { margin-top: 0; }
+.sib-card { padding: 14px; }
+.sib-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sib-species { min-width: 0; }
+.sib-species strong { display: block; font-size: 1rem; font-style: italic; line-height: 1.25; overflow-wrap: anywhere; }
+.sib-sub { display: block; margin-top: 3px; font-size: .78rem; color: var(--muted); line-height: 1.35; }
+.sib-tipo { flex: none; white-space: nowrap; }
+.sib-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.sib-params { margin-top: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface-2); font-size: .76rem; line-height: 1.45; word-break: break-word; font-variant-numeric: tabular-nums; }
+.sib-stats { margin-top: 6px; font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sib-meta { margin-top: 6px; font-size: .76rem; color: var(--muted); line-height: 1.4; }
+.sib-meta b { color: var(--ink); font-weight: 650; }
+.sib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sib-actions .btn { flex: 1; min-width: 0; }
+.sib-actions .btn[aria-label] { flex: none; }
+.sib-ejemplos-card { margin-top: 12px; }
+.sib-params-group[hidden] { display: none; }
+.sib-out { margin-top: 12px; padding: 12px 12px 4px; border-radius: 12px; background: var(--surface-2); }
+.sib-out .kv:last-child { border-bottom: 0; }
+.sib-err { padding: 6px 0 10px; color: var(--danger); font-size: .84rem; font-weight: 650; line-height: 1.4; }
+
 

@@ -29,6 +29,7 @@ Documentos de apoyo:
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
 - **[GUIA-DE-USO-Rodal.pptx](../GUIA-DE-USO-Rodal.pptx)** — guía de uso paso a paso en PowerPoint.
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
+- **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor: parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
 También se puede abrir `index.html` directamente, pero el service worker (uso offline
@@ -63,7 +64,8 @@ la autenticación de Supabase).
 | Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
 | Fauna | Rodal → Fauna | Aves, mamíferos y reptiles: avistamiento o indicio, especie, nota, fecha y rodal |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
-| Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, respaldo/importación, caché de mapas |
+| SiBiFor | Pestaña SiBiFor · Ajustes → SiBiFor | Captura y consulta parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; los ejemplos del manual están etiquetados como demostrativos |
+| Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, módulo SiBiFor, respaldo/importación, caché de mapas |
 
 ## Módulo geográfico
 
@@ -479,6 +481,46 @@ Con D = 30 cm, H = 15 m y f = 0.50 → ≈ 0.530 m³, el orden del ejemplo del v
 En producción, `f` se sustituye por la tabla de volumen del género que se carga desde
 el sistema central; aquí el coeficiente cumple ese papel y queda visible y auditable.
 
+## Módulo SiBiFor
+
+La pestaña **SiBiFor** (quinta pestaña; también se abre desde **Ajustes**) administra
+parámetros biométricos por **UMAFOR** y especie. Los estados piloto son **Chihuahua**
+(`08`), **Durango** (`10`) y **Sinaloa** (`25`); la clave de UMAFOR debe tener 4 dígitos
+e iniciar con el código del estado.
+
+- **Modelos soportados:**
+  - **Volumen (Schumacher-Hall):** `vrtacc = a0·d^a1·h^a2`,
+    `vramascc = b0·d²`, `vtacc = vrtacc + vramascc`,
+    `vrtasc = vrtacc·g2` (para `d > 7.5 cm`; `g2` opcional).
+  - **Ahusamiento-volumen (Fang et al. 2000):** sistema compatible con tramos `I1` en
+    `[p1, p2)` e `I2` en `[p2, 1]`; calcula `di` (cm), `disc = di·g1` (cm),
+    `V = a0·d^a1·h^a2` y `vi` (m³) a la altura de interés.
+  - **Índice de sitio (GADA Chapman-Richards):** `f(t) = 1 − e^(−a·t)`,
+    `IS = H1·[f(t_ref)/f(t1)]^(b0+b1/X)` y altura esperada `H2` a una edad futura `t2`.
+- **Captura manual y editable:** campos de estado, UMAFOR, nombre, código `sp`, especie,
+  grupo, parámetros del modelo, estadísticos (`n`, `REMC`, `R²`),
+  `t_ref`, fuente, notas y casilla de ejemplo. Se valida `a0,a1,a2 > 0` (y `b0,g2 ≥ 0`)
+  en volumen; `a0,a1,a2,b1,b2,b3,g1,g2 > 0` y `0 < p1 < p2 < 1` en ahusamiento;
+  `a > 0`, `b1 ≠ 0` y `t_ref > 0` en sitio; `R²` entre 0 y 1 y `REMC ≥ 0`.
+- **Sin parámetros oficiales precargados:** la app advierte que las 6,414 ecuaciones
+  oficiales por UMAFOR y especie están en el CD-ROM anexo al manual CONAFOR (2018), no
+  incluido en el PDF. Solo se siembran **3 ejemplos del manual** de la UMAFOR `0801`
+  Casas Grandes, Chihuahua, etiquetados **ejemplo del manual**; si se eliminan, se
+  pueden recargar sin duplicar los existentes. Los nombres de UMAFOR solo se
+  autocompletan para `0801` (Casas Grandes) y `0808` (Guadalupe y Calvo).
+- **Calculadora en vivo:** los resultados se recalculan al escribir; bloquea `d ≤ 7.5 cm`,
+  alturas incoherentes o edades inválidas.
+- **Permisos y persistencia:** Admin y Responsable Técnico capturan, editan y eliminan;
+  Auxiliar de campo solo consulta y calcula. Los parámetros se guardan en
+  `db.config.sibifor.parametros[]` (dentro de `rodal.marqueo.v1`, respaldo JSON y hash de
+  configuración sincronizada).
+- **Verificación con los ejemplos del manual:** *Pinus arizonica* (d=45.5 cm, h=27.3 m)
+  → `vrtacc = 2.198`, `vramascc = 0.141`, `vtacc = 2.339`, `vrtasc = 1.750 m³`;
+  *P. durangensis* (d=46, h=19.2, hst=0.05, hi=16) → `di = 14.01 cm`,
+  `disc = 12.38 cm`, `V = 1.614`, `vi = 1.596 m³`; índice de sitio → `28.78 m`,
+  `28.86 m` y `30.28 m` en los tres casos del manual. Detalle, cita y erratas en
+  [`../MODULO-SIBIFOR.md`](../MODULO-SIBIFOR.md).
+
 ## Categorías por defecto
 
 - Diámetros: 10, 15, 20, …, 60 cm (configurables, cualquier paso).
@@ -564,6 +606,9 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
   fauna, autorización y predio). Si dos técnicos editan **el mismo** registro de forma
   distinta, la app pide elegir; conviene asignar rodales distintos a cada brigada.
 - El volumen usa coeficiente mórfico, no una tabla de volumen por género importada.
+- El módulo **SiBiFor** no incluye las 6,414 ecuaciones oficiales (CD-ROM anexo del
+  manual no distribuido con el PDF) ni parámetros de Sinaloa; los ejemplos cargados son
+  demostrativos y los parámetros oficiales se capturan manualmente.
 - Los informes son de campo (CSV/JSON/GeoJSON), no el formato oficial de la Secretaría.
 - El registro de fauna es local y en la nube; no incluye coordenadas GPS.
 - La importación vectorial usa WGS84 o la proyección declarada en el `.prj`; geometrías

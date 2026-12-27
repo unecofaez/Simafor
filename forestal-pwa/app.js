@@ -42,6 +42,35 @@ const DEFAULT_CONFIG = {
   noTurno: false
 };
 
+/* Catálogo SiBiFor: estados piloto y referencia de UMAFOR documentadas en el
+   manual CONAFOR (2018). Las ecuaciones completas por UMAFOR viven en el
+   CD-ROM anexo; la app permite capturarlas y calcular con ellas. */
+const SIBIFOR_TIPOS = {
+  volumen: { label: 'Volumen', desc: 'Schumacher-Hall · vrtacc, vramascc y vtacc' },
+  ahusamiento: { label: 'Ahusamiento-volumen', desc: 'Fang et al. (2000) · perfil compatible' },
+  sitio: { label: 'Índice de sitio', desc: 'GADA Chapman-Richards · altura dominante' }
+};
+const SIBIFOR_PILOTO = ['08', '10', '25'];
+const SIBIFOR_ESTADOS = [
+  { c: '01', n: 'Aguascalientes' }, { c: '02', n: 'Baja California' },
+  { c: '03', n: 'Baja California Sur' }, { c: '04', n: 'Campeche' },
+  { c: '05', n: 'Coahuila' }, { c: '06', n: 'Colima' },
+  { c: '07', n: 'Chiapas' }, { c: '08', n: 'Chihuahua' },
+  { c: '09', n: 'Ciudad de México' }, { c: '10', n: 'Durango' },
+  { c: '11', n: 'Guanajuato' }, { c: '12', n: 'Guerrero' },
+  { c: '13', n: 'Hidalgo' }, { c: '14', n: 'Jalisco' },
+  { c: '15', n: 'Estado de México' }, { c: '16', n: 'Michoacán' },
+  { c: '17', n: 'Morelos' }, { c: '18', n: 'Nayarit' },
+  { c: '19', n: 'Nuevo León' }, { c: '20', n: 'Oaxaca' },
+  { c: '21', n: 'Puebla' }, { c: '22', n: 'Querétaro' },
+  { c: '23', n: 'Quintana Roo' }, { c: '24', n: 'San Luis Potosí' },
+  { c: '25', n: 'Sinaloa' }, { c: '26', n: 'Sonora' },
+  { c: '27', n: 'Tabasco' }, { c: '28', n: 'Tamaulipas' },
+  { c: '29', n: 'Tlaxcala' }, { c: '30', n: 'Veracruz' },
+  { c: '31', n: 'Yucatán' }, { c: '32', n: 'Zacatecas' }
+];
+const SIBIFOR_UMAFOR_REF = { '0801': 'Casas Grandes', '0808': 'Guadalupe y Calvo' };
+
 const ICON = {
   tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 6.2 11h11.6L12 2.8Z"/><path d="M12 8.6 7.6 15h8.8L12 8.6Z"/><path d="M12 15v6.2"/><path d="M8.4 21.2h7.2"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6A2.6 2.6 0 0 0 9.4 4H4v14h5.4A2.6 2.6 0 0 1 12 20.6"/><path d="M12 6.6A2.6 2.6 0 0 1 14.6 4H20v14h-5.4A2.6 2.6 0 0 0 12 20.6"/><path d="M12 6.6v14"/></svg>',
@@ -64,6 +93,7 @@ const ICON = {
   draw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18.5 8 17l9.5-9.5a2.1 2.1 0 0 0-3-3L5 14l-1.5 4.5Z"/><path d="M13 5.5 18.5 11"/><circle cx="6" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.2 8.8-1.8 4.6-4.6 1.8 1.8-4.6 4.6-1.8Z"/></svg>',
+  calc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h5"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.5 4.5"/></svg>',
   filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.6v.1"/></svg>',
@@ -89,7 +119,7 @@ const DEMO_GEOM = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -448,6 +478,248 @@ function normalizeResumen(res) {
     actualizado: res && res.actualizado ? String(res.actualizado) : ''
   };
 }
+
+/* =========================================================================
+   SiBiFor · Sistema Biométrico Forestal (CONAFOR, 2018)
+   -------------------------------------------------------------------------
+   Captura de parámetros por estado / UMAFOR / especie para tres familias:
+   1) Volumen (Schumacher-Hall): vrtacc = a0·d^a1·h^a2, vramascc = b0·d²,
+      vtacc = vrtacc + vramascc, vrtasc = vrtacc·g2 (δ1).
+   2) Ahusamiento-volumen (Fang et al. 2000, sistema compatible).
+   3) Índice de sitio (GADA Chapman-Richards, 3 parámetros).
+   Las 6,414 ecuaciones oficiales vienen en el CD-ROM anexo al manual; aquí
+   se capturan y validan las tablas oficiales que el usuario proporcione.
+   ========================================================================= */
+function sibiforEjemplos() {
+  return [
+    {
+      id: 'sib-ej-0801-arizonica-vol',
+      tipo: 'volumen', estado: '08', umafor: '0801', umaforNombre: 'Casas Grandes',
+      sp: '3', especie: 'Pinus arizonica', grupo: 'pino',
+      params: { a0: 0.000055, a1: 1.956748, a2: 0.945138, b0: 0.000068, g2: 0.796097 },
+      stats: { n: 151, remc: 0.119, r2: 0.98 }, tref: 0,
+      fuente: 'Manual SiBiFor 2018, Cuadro 3 (p. 28) y ejemplo (p. 29)',
+      notas: 'Ejemplo del manual. El código sp 3 se asocia a Pinus arizonica por los parámetros del ejemplo. g2 (δ1) = 0.796097.',
+      esEjemplo: true, creado: '2026-12-26T00:00:00.000Z', actualizado: '2026-12-26T00:00:00.000Z'
+    },
+    {
+      id: 'sib-ej-0801-durangensis-vol',
+      tipo: 'volumen', estado: '08', umafor: '0801', umaforNombre: 'Casas Grandes',
+      sp: '2', especie: 'Pinus durangensis', grupo: 'pino',
+      params: { a0: 0.000044, a1: 2.052745, a2: 0.897032, b0: 0.000078, g2: 0 },
+      stats: { n: 152, remc: 0.117, r2: 0.98 }, tref: 0,
+      fuente: 'Manual SiBiFor 2018, Cuadro 3 (p. 28) y ejemplo (p. 39)',
+      notas: 'Ejemplo del manual. El código sp 2 se asocia a Pinus durangensis por los parámetros del ejemplo.',
+      esEjemplo: true, creado: '2026-12-26T00:00:00.000Z', actualizado: '2026-12-26T00:00:00.000Z'
+    },
+    {
+      id: 'sib-ej-0801-durangensis-ahus',
+      tipo: 'ahusamiento', estado: '08', umafor: '0801', umaforNombre: 'Casas Grandes',
+      sp: '2', especie: 'Pinus durangensis', grupo: 'pino',
+      params: {
+        a0: 0.000044, a1: 2.052745, a2: 0.897032,
+        b1: 0.000008, b2: 0.000037, b3: 0.000029,
+        p1: 0.045209, p2: 0.639983, g1: 0.883794, g2: 0.796097
+      },
+      stats: { n: 0, remc: 0, r2: 0 }, tref: 0,
+      fuente: 'Manual SiBiFor 2018, ejemplo de aplicación (pp. 39-41)',
+      notas: 'b1 = 0.000008 en el ejemplo resuelto (el texto del manual imprime 0.0000088; con 0.000008 se reproduce d16 = 14.01 cm).',
+      esEjemplo: true, creado: '2026-12-26T00:00:00.000Z', actualizado: '2026-12-26T00:00:00.000Z'
+    }
+  ];
+}
+function sibiforTipoInfo(tipo) {
+  return SIBIFOR_TIPOS[tipo] || SIBIFOR_TIPOS.volumen;
+}
+function sibiforEstadoNombre(code) {
+  const c = String(code || '').padStart(2, '0');
+  const e = SIBIFOR_ESTADOS.find((x) => x.c === c);
+  return e ? e.n : '';
+}
+function normalizeSibiforParam(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const tipo = SIBIFOR_TIPOS[raw.tipo] ? raw.tipo : 'volumen';
+  let estado = String(raw.estado || '').trim();
+  if (/^\d{1,2}$/.test(estado)) estado = estado.padStart(2, '0');
+  else {
+    const byName = SIBIFOR_ESTADOS.find((e) => normKey(e.n) === normKey(estado));
+    estado = byName ? byName.c : '';
+  }
+  const umafor = String(raw.umafor || '').replace(/\D/g, '').slice(0, 4);
+  const especie = String(raw.especie || '').trim();
+  if (!estado || !umafor || !especie) return null;
+  const pin = (raw.params && typeof raw.params === 'object') ? raw.params : {};
+  let params;
+  if (tipo === 'volumen') {
+    params = { a0: num(pin.a0), a1: num(pin.a1), a2: num(pin.a2), b0: num(pin.b0), g2: num(pin.g2) };
+  } else if (tipo === 'ahusamiento') {
+    params = {
+      a0: num(pin.a0), a1: num(pin.a1), a2: num(pin.a2),
+      b1: num(pin.b1), b2: num(pin.b2), b3: num(pin.b3),
+      p1: num(pin.p1), p2: num(pin.p2), g1: num(pin.g1), g2: num(pin.g2)
+    };
+  } else {
+    params = { a: num(pin.a), b0: num(pin.b0), b1: num(pin.b1) };
+  }
+  const sin = (raw.stats && typeof raw.stats === 'object') ? raw.stats : {};
+  const ts = String(raw.actualizado || raw.creado || nowISO());
+  return {
+    id: String(raw.id || uid()),
+    tipo,
+    estado,
+    umafor,
+    umaforNombre: String(raw.umaforNombre || SIBIFOR_UMAFOR_REF[umafor] || '').trim(),
+    sp: String(raw.sp == null ? '' : raw.sp).trim(),
+    especie,
+    grupo: String(raw.grupo || 'pino'),
+    params,
+    stats: {
+      n: Math.max(0, Math.round(num(sin.n))),
+      remc: num(sin.remc),
+      r2: num(sin.r2)
+    },
+    tref: Math.max(0, num(raw.tref)),
+    fuente: String(raw.fuente || '').trim(),
+    notas: String(raw.notas || '').trim(),
+    esEjemplo: raw.esEjemplo === true,
+    creado: String(raw.creado || ts),
+    actualizado: ts
+  };
+}
+function normalizeSibifor(s) {
+  const src = (s && typeof s === 'object') ? s : { parametros: sibiforEjemplos() };
+  const list = Array.isArray(src.parametros) ? src.parametros : [];
+  const seen = new Set();
+  const parametros = [];
+  for (const raw of list) {
+    const r = normalizeSibiforParam(raw);
+    if (!r) continue;
+    if (seen.has(r.id)) r.id = uid();
+    seen.add(r.id);
+    parametros.push(r);
+  }
+  return { parametros };
+}
+function sibiforList() {
+  return (db && db.config && db.config.sibifor && db.config.sibifor.parametros) || [];
+}
+function sibiforById(id) {
+  return sibiforList().find((r) => r.id === id) || null;
+}
+function sibiforNumFmt(v) {
+  const n = num(v);
+  if (!Number.isFinite(n)) return '-';
+  if (n === 0) return '0';
+  const a = Math.abs(n);
+  if (a >= 0.001) return String(round(n, 6));
+  const exp = n.toExponential(4);
+  return exp.replace('e-', '×10⁻').replace(/⁻(\d+)/, (_, d) => '⁻' + d.replace(/\d/g, (x) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+x]));
+}
+function sibiforParamSummary(rec) {
+  const p = rec.params || {};
+  if (rec.tipo === 'volumen') {
+    return 'a0=' + sibiforNumFmt(p.a0) + ' · a1=' + sibiforNumFmt(p.a1) + ' · a2=' + sibiforNumFmt(p.a2) +
+      ' · b0=' + sibiforNumFmt(p.b0) + (num(p.g2) > 0 ? ' · g2=' + sibiforNumFmt(p.g2) : '');
+  }
+  if (rec.tipo === 'ahusamiento') {
+    return 'a0=' + sibiforNumFmt(p.a0) + ' · a1=' + sibiforNumFmt(p.a1) + ' · a2=' + sibiforNumFmt(p.a2) +
+      ' · b1=' + sibiforNumFmt(p.b1) + ' · b2=' + sibiforNumFmt(p.b2) + ' · b3=' + sibiforNumFmt(p.b3) +
+      ' · p1=' + sibiforNumFmt(p.p1) + ' · p2=' + sibiforNumFmt(p.p2) +
+      ' · g1=' + sibiforNumFmt(p.g1) + ' · g2=' + sibiforNumFmt(p.g2);
+  }
+  return 'a=' + sibiforNumFmt(p.a) + ' · b0=' + sibiforNumFmt(p.b0) + ' · b1=' + sibiforNumFmt(p.b1) +
+    (num(rec.tref) > 0 ? ' · t_ref=' + sibiforNumFmt(rec.tref) + ' años' : '');
+}
+
+/* Cálculos SiBiFor (funciones puras, verificadas contra los ejemplos del manual) */
+function sibiforCalcVolumen(rec, d, h) {
+  if (!rec || rec.tipo !== 'volumen') return { ok: false, error: 'Registro de volumen no válido' };
+  const p = rec.params || {};
+  d = num(d); h = num(h);
+  if (!(d > 7.5)) return { ok: false, error: 'El diámetro normal debe ser mayor a 7.5 cm (manual SiBiFor)' };
+  if (!(h > 0)) return { ok: false, error: 'La altura total debe ser mayor a 0 m' };
+  if (!(num(p.a0) > 0 && num(p.a1) > 0 && num(p.a2) > 0)) return { ok: false, error: 'Faltan parámetros a0, a1 o a2 válidos' };
+  const a0 = num(p.a0), a1 = num(p.a1), a2 = num(p.a2);
+  const b0 = Math.max(0, num(p.b0));
+  const vrtacc = a0 * Math.pow(d, a1) * Math.pow(h, a2);
+  const vramas = b0 * d * d;
+  const vtacc = vrtacc + vramas;
+  const g2 = num(p.g2);
+  const vrtasc = g2 > 0 ? vrtacc * g2 : null;
+  return { ok: true, d, h, vrtacc, vramas, vtacc, vrtasc, g2 };
+}
+function sibiforCalcFang(rec, d, h, hst, hi) {
+  if (!rec || rec.tipo !== 'ahusamiento') return { ok: false, error: 'Registro de ahusamiento no válido' };
+  const p = rec.params || {};
+  d = num(d); h = num(h); hst = num(hst); hi = num(hi);
+  if (!(d > 7.5)) return { ok: false, error: 'El diámetro normal debe ser mayor a 7.5 cm (manual SiBiFor)' };
+  if (!(h > 0)) return { ok: false, error: 'La altura total debe ser mayor a 0 m' };
+  if (!(hst >= 0 && hst < h)) return { ok: false, error: 'La altura del tocón debe ser ≥ 0 y menor que la altura total' };
+  if (!(hi >= hst && hi <= h)) return { ok: false, error: 'La altura de interés debe estar entre la altura del tocón y la altura total' };
+  const a0 = num(p.a0), a1 = num(p.a1), a2 = num(p.a2);
+  const b1 = num(p.b1), b2 = num(p.b2), b3 = num(p.b3);
+  const p1 = num(p.p1), p2 = num(p.p2), g1 = num(p.g1), g2 = num(p.g2);
+  if (!(a0 > 0 && a1 > 0 && a2 > 0 && b1 > 0 && b2 > 0 && b3 > 0)) return { ok: false, error: 'Los parámetros a0, a1, a2, b1, b2 y b3 deben ser mayores a 0' };
+  if (!(p1 > 0 && p2 > p1 && p2 < 1)) return { ok: false, error: 'Debe cumplirse 0 < p1 < p2 < 1' };
+  if (!(g1 > 0 && g2 > 0)) return { ok: false, error: 'g1 y g2 deben ser mayores a 0' };
+  const k = Math.PI / 40000;
+  const q = hi / h;
+  /* Segmentos no traslapados: el punto de unión q = p2 pertenece al tramo superior. */
+  const I2 = q >= p2 ? 1 : 0;
+  const I1 = (q >= p1 && q < p2) ? 1 : 0;
+  const beta = Math.pow(b1, 1 - (I1 + I2)) * Math.pow(b2, I1) * Math.pow(b3, I2);
+  const r0 = Math.pow(1 - hst / h, k / b1);
+  const r1 = Math.pow(1 - p1, k / b1);
+  const r2 = Math.pow(1 - p2, k / b2);
+  const alpha1 = Math.pow(1 - p1, (b2 - b1) * k / (b1 * b2));
+  const alpha2 = Math.pow(1 - p2, (b3 - b2) * k / (b2 * b3));
+  const den = b1 * (r0 - r1) + b2 * (r1 - alpha1 * r2) + b3 * alpha1 * r2;
+  if (!(den > 0)) return { ok: false, error: 'El denominador de c1 no es válido con estos parámetros' };
+  const c1 = Math.sqrt(a0 * Math.pow(d, a1) * Math.pow(h, a2 - k / b1) / den);
+  const oneMinusQ = Math.max(0, 1 - q);
+  const di = c1 * Math.sqrt(
+    Math.pow(h, (k - b1) / b1) *
+    Math.pow(oneMinusQ, (k - beta) / beta) *
+    Math.pow(alpha1, I1 + I2) *
+    Math.pow(alpha2, I2)
+  );
+  const disc = di * g1;
+  const vi = c1 * c1 * Math.pow(h, k / b1) * (
+    b1 * r0 + (I1 + I2) * (b2 - b1) * r1 + I2 * (b3 - b2) * alpha1 * r2 -
+    beta * Math.pow(oneMinusQ, k / beta) * Math.pow(alpha1, I1 + I2) * Math.pow(alpha2, I2)
+  );
+  const V = a0 * Math.pow(d, a1) * Math.pow(h, a2);
+  return {
+    ok: true, d, h, hst, hi, q, k, I1, I2, beta, r0, r1, r2, alpha1, alpha2, c1,
+    di, disc, vi, V, g1, g2
+  };
+}
+function sibiforCalcSitio(rec, H1, t1, t2, tref) {
+  if (!rec || rec.tipo !== 'sitio') return { ok: false, error: 'Registro de índice de sitio no válido' };
+  const p = rec.params || {};
+  const a = num(p.a), b0 = num(p.b0), b1 = num(p.b1);
+  H1 = num(H1); t1 = num(t1); tref = num(tref) || num(rec.tref);
+  const hasT2 = t2 != null && String(t2).trim() !== '';
+  t2 = hasT2 ? num(t2) : 0;
+  if (!(a > 0)) return { ok: false, error: 'El parámetro a debe ser mayor a 0' };
+  if (!(b1 !== 0)) return { ok: false, error: 'El parámetro b1 no puede ser 0' };
+  if (!(H1 > 0)) return { ok: false, error: 'La altura dominante H1 debe ser mayor a 0 m' };
+  if (!(t1 > 0)) return { ok: false, error: 'La edad t1 debe ser mayor a 0 años' };
+  if (!(tref > 0)) return { ok: false, error: 'La edad de referencia debe ser mayor a 0 años' };
+  if (hasT2 && !(t2 > 0)) return { ok: false, error: 'La edad t2 debe ser mayor a 0 años' };
+  const f = (t) => 1 - Math.exp(-a * t);
+  const L0 = Math.log(f(t1));
+  const A = Math.log(H1) - b0 * L0;
+  const disc = A * A - 4 * b1 * L0;
+  if (disc < 0) return { ok: false, error: 'El discriminante es negativo: revisa los parámetros y la edad t1' };
+  const X = 0.5 * (A + Math.sqrt(disc));
+  if (!(X > 0) || !Number.isFinite(X)) return { ok: false, error: 'La solución X no es válida con estos parámetros' };
+  const expo = b0 + b1 / X;
+  const IS = H1 * Math.pow(f(tref) / f(t1), expo);
+  const H2 = hasT2 ? H1 * Math.pow(f(t2) / f(t1), expo) : null;
+  return { ok: true, H1, t1, t2: hasT2 ? t2 : null, tref, a, b0, b1, L0, A, disc, X, expo, IS, H2 };
+}
+
 function normalize(d) {
   d = d || {};
   d.version = 5;
@@ -465,6 +737,7 @@ function normalize(d) {
     color: g.color || '#2f7d4f'
   }));
   if (!cfg.grupos.some((g) => g.id === 'pino')) cfg.grupos.unshift(GRUPOS_BASE[0]);
+  cfg.sibifor = normalizeSibifor(cfg.sibifor);
   d.config = cfg;
 
   d.predios = (d.predios || []).map((p) => {
@@ -4155,6 +4428,9 @@ function render() {
   } else if (route.name === 'guia') {
     top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas y buenas prácticas');
     view.innerHTML = viewGuia();
+  } else if (route.name === 'sibifor') {
+    top.innerHTML = topbarSimple('SiBiFor', 'Parámetros por UMAFOR · Chihuahua, Durango y Sinaloa');
+    view.innerHTML = viewSibifor();
   } else {
     top.innerHTML = topbarSimple('Ajustes', 'Configuración y respaldo');
     view.innerHTML = viewAjustes();
@@ -4269,13 +4545,14 @@ function topbarAutorizacion(a) {
 }
 
 function renderTabbar() {
-  const active = route.name === 'guia' ? 'guia' : (route.name === 'ajustes' || route.name === 'usuarios') ? 'ajustes' : route.name === 'mapa' ? 'mapa' : 'predios';
+  const active = route.name === 'sibifor' ? 'sibifor' : route.name === 'guia' ? 'guia' : (route.name === 'ajustes' || route.name === 'usuarios') ? 'ajustes' : route.name === 'mapa' ? 'mapa' : 'predios';
   const item = (id, icon, label) =>
     '<button data-action="nav-' + id + '"' + (active === id ? ' aria-current="page"' : '') + '>' +
     icon + '<span>' + label + '</span></button>';
   $('#tabbar').innerHTML =
     item('predios', ICON.tree, 'Predios') +
     item('mapa', ICON.map, 'Mapa') +
+    item('sibifor', ICON.calc, 'SiBiFor') +
     item('guia', ICON.book, 'Guía') +
     item('ajustes', ICON.gear, 'Ajustes');
 }
@@ -4285,6 +4562,7 @@ function syncFab() {
   if (old) old.remove();
   let action = null, label = '';
   if (route.name === 'predio') { action = 'add-rodal'; label = 'Nuevo rodal'; }
+  if (route.name === 'sibifor' && canManageData()) { action = 'add-sibifor'; label = 'Nuevo parámetro SiBiFor'; }
   if (!action) return;
   const b = document.createElement('button');
   b.id = 'fab';
@@ -5339,6 +5617,317 @@ function tabFauna(p, r, s) {
 }
 
 /* ---------------- guía ---------------- */
+/* ---------------- SiBiFor: validación, formulario y calculadora ---------------- */
+function sibiforValidateParams(tipo, params, tref) {
+  const p = params || {};
+  if (tipo === 'volumen') {
+    if (!(num(p.a0) > 0 && num(p.a1) > 0 && num(p.a2) > 0)) return 'a0, a1 y a2 deben ser mayores a 0';
+    if (num(p.b0) < 0) return 'b0 no puede ser negativo';
+    if (num(p.g2) < 0) return 'g2 no puede ser negativo';
+    return '';
+  }
+  if (tipo === 'ahusamiento') {
+    if (!(num(p.a0) > 0 && num(p.a1) > 0 && num(p.a2) > 0)) return 'a0, a1 y a2 deben ser mayores a 0';
+    if (!(num(p.b1) > 0 && num(p.b2) > 0 && num(p.b3) > 0)) return 'b1, b2 y b3 deben ser mayores a 0';
+    if (!(num(p.p1) > 0 && num(p.p2) > num(p.p1) && num(p.p2) < 1)) return 'Debe cumplirse 0 < p1 < p2 < 1';
+    if (!(num(p.g1) > 0 && num(p.g2) > 0)) return 'g1 y g2 deben ser mayores a 0';
+    return '';
+  }
+  if (!(num(p.a) > 0)) return 'El parámetro a debe ser mayor a 0';
+  if (num(p.b1) === 0) return 'El parámetro b1 no puede ser 0';
+  if (!(num(tref) > 0)) return 'La edad de referencia t_ref debe ser mayor a 0 años';
+  return '';
+}
+
+function sibiforFiltered() {
+  const q = normKey(ui.sibiforQuery);
+  const est = ui.sibiforEstado;
+  return sibiforList().filter((r) => {
+    if (est && r.estado !== est) return false;
+    if (!q) return true;
+    return [r.especie, r.sp, r.umafor, r.umaforNombre, r.estado, sibiforEstadoNombre(r.estado), r.fuente, sibiforTipoInfo(r.tipo).label]
+      .some((x) => normKey(x).includes(q));
+  }).sort((a, b) => (a.estado + a.umafor + a.tipo + a.especie).localeCompare(b.estado + b.umafor + b.tipo + b.especie, 'es'));
+}
+
+function sibiforCardHTML(rec) {
+  const eNom = sibiforEstadoNombre(rec.estado) || ('Estado ' + rec.estado);
+  const tipo = sibiforTipoInfo(rec.tipo);
+  const stats = [];
+  if (rec.tipo === 'sitio' && rec.tref > 0) stats.push('t_ref ' + sibiforNumFmt(rec.tref) + ' años');
+  if (rec.stats && rec.stats.n > 0) stats.push('n = ' + fmt(rec.stats.n, 0));
+  if (rec.stats && rec.stats.r2 > 0) stats.push('R² = ' + sibiforNumFmt(rec.stats.r2));
+  if (rec.stats && rec.stats.remc > 0) stats.push('REMC = ' + sibiforNumFmt(rec.stats.remc));
+  const editor = canManageData();
+  return '<div class="card sib-card" data-sib-id="' + esc(rec.id) + '" data-sib-tipo="' + esc(rec.tipo) + '" data-sib-estado="' + esc(rec.estado) + '">' +
+    '<div class="sib-card-top">' +
+      '<div class="sib-species"><strong>' + esc(rec.especie) + '</strong>' +
+        '<span class="sib-sub">' + esc(eNom) + ' · UMAFOR ' + esc(rec.umafor) + (rec.umaforNombre ? ' ' + esc(rec.umaforNombre) : '') + (rec.sp ? ' · sp ' + esc(rec.sp) : '') + '</span>' +
+      '</div>' +
+      '<span class="tag sib-tipo ' + esc(rec.tipo) + '">' + esc(tipo.label) + '</span>' +
+    '</div>' +
+    '<div class="sib-badges">' +
+      (SIBIFOR_PILOTO.includes(rec.estado) ? '<span class="tag ok">piloto</span>' : '') +
+      (rec.esEjemplo ? '<span class="tag warn">ejemplo del manual</span>' : '<span class="tag muted">capturado</span>') +
+      '<span class="tag muted">' + esc(grupoById(rec.grupo).nombre) + '</span>' +
+    '</div>' +
+    '<div class="sib-params">' + esc(sibiforParamSummary(rec)) + '</div>' +
+    (stats.length ? '<div class="sib-stats">' + esc(stats.join(' · ')) + '</div>' : '') +
+    (rec.fuente ? '<div class="sib-meta"><b>Fuente:</b> ' + esc(rec.fuente) + '</div>' : '') +
+    (rec.notas ? '<div class="sib-meta"><b>Notas:</b> ' + esc(rec.notas) + '</div>' : '') +
+    '<div class="sib-actions">' +
+      '<button class="btn small primary" data-action="calc-sibifor" data-id="' + esc(rec.id) + '">' + ICON.calc + ' Calcular</button>' +
+      (editor
+        ? '<button class="btn small" data-action="edit-sibifor" data-id="' + esc(rec.id) + '">' + ICON.edit + ' Editar</button>' +
+          '<button class="btn small" data-action="del-sibifor" data-id="' + esc(rec.id) + '" aria-label="Eliminar parámetro">' + ICON.trash + '</button>'
+        : '') +
+    '</div>' +
+  '</div>';
+}
+
+function sibiforListHTML() {
+  const list = sibiforFiltered();
+  if (!list.length) {
+    const any = sibiforList().length;
+    return '<div class="empty" style="margin-top:16px">' +
+      '<div class="empty-ico">' + ICON.calc + '</div>' +
+      '<h3>' + (any ? 'Sin resultados' : 'Sin parámetros SiBiFor') + '</h3>' +
+      '<p>' + (any
+        ? 'Prueba con otro estado, UMAFOR o especie.'
+        : 'Captura las ecuaciones por UMAFOR que te entregue CONAFOR o tu prestador de servicios técnicos. Los ejemplos del manual son solo demostrativos.') + '</p>' +
+      (canManageData() && !any ? '<button class="btn primary" data-action="add-sibifor">' + ICON.plus + ' Capturar parámetro</button>' : '') +
+    '</div>';
+  }
+  return list.map(sibiforCardHTML).join('');
+}
+
+function updateSibiforList() {
+  const box = $('#sibifor-list');
+  if (box) box.innerHTML = sibiforListHTML();
+  const cnt = $('#sibifor-count');
+  if (cnt) cnt.textContent = sibiforFiltered().length + ' de ' + sibiforList().length;
+}
+
+function viewSibifor() {
+  const all = sibiforList();
+  const editor = canManageData();
+  const estado = ui.sibiforEstado;
+  const chips =
+    '<button class="chip' + (!estado ? ' on' : '') + '" data-action="sibifor-estado" data-estado="">Todos <b>' + all.length + '</b></button>' +
+    SIBIFOR_PILOTO.map((c) => {
+      const n = all.filter((r) => r.estado === c).length;
+      return '<button class="chip' + (estado === c ? ' on' : '') + '" data-action="sibifor-estado" data-estado="' + c + '">' +
+        esc(sibiforEstadoNombre(c)) + ' <b>' + n + '</b></button>';
+    }).join('');
+  const ejDisponibles = sibiforEjemplos().filter((e) => !all.some((r) => r.id === e.id)).length;
+  return '' +
+    '<div class="notice-card sib-notice">' +
+      '<div><strong>SiBiFor · parámetros biométricos por UMAFOR.</strong> ' +
+      'Estados piloto: <strong>Chihuahua, Durango y Sinaloa</strong>. Las ecuaciones oficiales por UMAFOR y especie (6,414 modelos) vienen en el CD-ROM anexo al manual CONAFOR (2018), que no está incluido en el PDF: captura y valida aquí las tablas oficiales que tengas. Los registros marcados <em>ejemplo del manual</em> son solo demostrativos y no sustituyen los parámetros oficiales.</div>' +
+    '</div>' +
+    '<div class="chips sib-chips">' + chips + '</div>' +
+    '<div class="sib-tools">' +
+      '<input id="sibifor-search" type="search" placeholder="Buscar UMAFOR, especie o fuente" value="' + esc(ui.sibiforQuery) + '" aria-label="Buscar parámetro SiBiFor">' +
+      (editor ? '<button class="btn small primary" data-action="add-sibifor">' + ICON.plus + ' Nuevo</button>' : '') +
+    '</div>' +
+    '<div class="section-head" style="margin-top:12px"><h2>Parámetros capturados</h2><span class="hint" id="sibifor-count">' + sibiforFiltered().length + ' de ' + all.length + '</span></div>' +
+    '<div id="sibifor-list" class="sib-list">' + sibiforListHTML() + '</div>' +
+    (ejDisponibles > 0 && editor
+      ? '<div class="card sib-ejemplos-card"><p class="hint-text" style="margin:0 0 10px">Hay ' + ejDisponibles + ' ejemplo(s) del manual CONAFOR para la UMAFOR 0801 (Casas Grandes, Chihuahua) que puedes cargar como referencia editable. Verifica siempre contra tus tablas oficiales.</p>' +
+        '<button class="btn small" data-action="sibifor-ejemplos">' + ICON.down + ' Cargar ejemplos del manual (0801 Chihuahua)</button></div>'
+      : '') +
+    '<p class="micro-help">Modelos: Schumacher-Hall (volumen), Fang et al. 2000 (ahusamiento-volumen) e índice de sitio GADA Chapman-Richards. Fuente: Manual SiBiFor 2018, CONAFOR-CONACYT, Vargas-Larreta et al.</p>';
+}
+
+function sibiforEstadoOptions(sel) {
+  return '<option value="">Selecciona…</option>' + SIBIFOR_ESTADOS.map((e) =>
+    '<option value="' + e.c + '"' + (sel === e.c ? ' selected' : '') + '>' + e.c + ' · ' + esc(e.n) + (SIBIFOR_PILOTO.includes(e.c) ? ' (piloto)' : '') + '</option>'
+  ).join('');
+}
+function sibiforTipoOptions(sel) {
+  const labels = {
+    volumen: 'Volumen (Schumacher-Hall)',
+    ahusamiento: 'Ahusamiento-volumen (Fang et al. 2000)',
+    sitio: 'Índice de sitio (GADA Chapman-Richards)'
+  };
+  return Object.keys(SIBIFOR_TIPOS).map((k) =>
+    '<option value="' + k + '"' + (sel === k ? ' selected' : '') + '>' + esc(labels[k] || SIBIFOR_TIPOS[k].label) + '</option>'
+  ).join('');
+}
+function sibiforNumField(name, label, value, placeholder) {
+  const val = (value === '' || value == null) ? '' : String(value);
+  return '<label class="field"><span>' + esc(label) + '</span>' +
+    '<input name="' + name + '" inputmode="decimal" autocomplete="off" placeholder="' + esc(placeholder || '') + '" value="' + esc(val) + '"></label>';
+}
+
+function openSibiforSheet(rec) {
+  if (!canManageData()) { toast('Solo un administrador o responsable técnico puede editar los parámetros SiBiFor'); return; }
+  const isNew = !rec;
+  const r = rec || {
+    id: '', tipo: 'volumen', estado: '', umafor: '', umaforNombre: '', sp: '', especie: '', grupo: 'pino',
+    params: {}, stats: {}, tref: 0, fuente: '', notas: '', esEjemplo: false
+  };
+  const p = r.params || {};
+  const st = r.stats || {};
+  const grupos = db.config.grupos.map((g) =>
+    '<option value="' + esc(g.id) + '"' + (r.grupo === g.id ? ' selected' : '') + '>' + esc(g.nombre) + '</option>'
+  ).join('');
+  const hiddenGroup = (t) => (r.tipo === t ? '' : ' hidden');
+  const val = (x) => (x === '' || x == null ? '' : x);
+  openSheet(
+    sheetHead(isNew ? 'Nuevo parámetro SiBiFor' : 'Editar parámetro SiBiFor',
+      'Captura por estado, UMAFOR y especie. Los campos se validan antes de guardar.') +
+    '<form data-form="sibifor" data-id="' + esc(r.id || '') + '" novalidate>' +
+      '<label class="field"><span>Tipo de modelo</span><select name="sb_tipo">' + sibiforTipoOptions(r.tipo) + '</select></label>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Estado</span><select name="sb_estado">' + sibiforEstadoOptions(r.estado) + '</select></label>' +
+        '<label class="field"><span>Clave de UMAFOR (4 dígitos)</span><input name="sb_umafor" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0801" value="' + esc(val(r.umafor)) + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Nombre de la UMAFOR (opcional)</span><input name="sb_umafor_nombre" autocomplete="off" placeholder="Casas Grandes" value="' + esc(val(r.umaforNombre)) + '"></label>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Código de especie sp (opcional)</span><input name="sb_sp" inputmode="numeric" autocomplete="off" placeholder="3" value="' + esc(val(r.sp)) + '"></label>' +
+        '<label class="field"><span>Grupo de especie</span><select name="sb_grupo">' + grupos + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Especie</span><input name="sb_especie" autocomplete="off" placeholder="Pinus durangensis" value="' + esc(r.especie || '') + '"></label>' +
+      '<div class="sib-params-group" data-sib-params="volumen"' + hiddenGroup('volumen') + '>' +
+        '<div class="form-sub">Parámetros · volumen (Schumacher-Hall)</div>' +
+        '<div class="field-row three">' +
+          sibiforNumField('sb_a0', 'a0', val(p.a0), '0.000055') +
+          sibiforNumField('sb_a1', 'a1', val(p.a1), '1.956748') +
+          sibiforNumField('sb_a2', 'a2', val(p.a2), '0.945138') +
+        '</div>' +
+        '<div class="field-row">' +
+          sibiforNumField('sb_b0', 'b0 (ramas: b0·d²)', val(p.b0), '0.000068') +
+          sibiforNumField('sb_g2', 'g2 (δ1: vrtasc = vrtacc·δ1)', val(p.g2), 'opcional') +
+        '</div>' +
+        '<p class="hint-text">vrtacc = a0·d^a1·h^a2 · vramascc = b0·d² · vtacc = vrtacc + vramascc · vrtasc = vrtacc·g2. Aplica a d > 7.5 cm.</p>' +
+      '</div>' +
+      '<div class="sib-params-group" data-sib-params="ahusamiento"' + hiddenGroup('ahusamiento') + '>' +
+        '<div class="form-sub">Parámetros · ahusamiento-volumen (Fang et al. 2000)</div>' +
+        '<div class="field-row three">' +
+          sibiforNumField('sb_f_a0', 'a0', val(p.a0), '0.000044') +
+          sibiforNumField('sb_f_a1', 'a1', val(p.a1), '2.052745') +
+          sibiforNumField('sb_f_a2', 'a2', val(p.a2), '0.897032') +
+        '</div>' +
+        '<div class="field-row three">' +
+          sibiforNumField('sb_f_b1', 'b1', val(p.b1), '0.000008') +
+          sibiforNumField('sb_f_b2', 'b2', val(p.b2), '0.000037') +
+          sibiforNumField('sb_f_b3', 'b3', val(p.b3), '0.000029') +
+        '</div>' +
+        '<div class="field-row">' +
+          sibiforNumField('sb_f_p1', 'p1 (punto de inflexión)', val(p.p1), '0.045209') +
+          sibiforNumField('sb_f_p2', 'p2 (cambio de tramo)', val(p.p2), '0.639983') +
+        '</div>' +
+        '<div class="field-row">' +
+          sibiforNumField('sb_f_g1', 'g1 (corteza en diámetro)', val(p.g1), '0.883794') +
+          sibiforNumField('sb_f_g2', 'g2 (δ1 de volumen)', val(p.g2), '0.796097') +
+        '</div>' +
+        '<p class="hint-text">Sistema compatible: deben cumplirse a0,a1,a2,b1,b2,b3,g1,g2 &gt; 0 y 0 &lt; p1 &lt; p2 &lt; 1.</p>' +
+      '</div>' +
+      '<div class="sib-params-group" data-sib-params="sitio"' + hiddenGroup('sitio') + '>' +
+        '<div class="form-sub">Parámetros · índice de sitio (GADA Chapman-Richards)</div>' +
+        '<div class="field-row three">' +
+          sibiforNumField('sb_s_a', 'a', val(p.a), '0.054606') +
+          sibiforNumField('sb_s_b0', 'b0', val(p.b0), '-1.04135') +
+          sibiforNumField('sb_s_b1', 'b1', val(p.b1), '11.93028') +
+        '</div>' +
+        '<div class="field-row">' +
+          sibiforNumField('sb_s_tref', 'Edad de referencia t_ref (años)', r.tref > 0 ? r.tref : '', '40') +
+        '</div>' +
+        '<p class="hint-text">IS = H1·[f(t_ref)/f(t1)]^(b0 + b1/X), con f(t) = 1 − e^(−a·t).</p>' +
+      '</div>' +
+      '<div class="form-sub">Estadísticos de ajuste (opcional)</div>' +
+      '<div class="field-row three">' +
+        sibiforNumField('sb_n', 'n', st.n > 0 ? st.n : '', '151') +
+        sibiforNumField('sb_remc', 'REMC', st.remc > 0 ? st.remc : '', '0.119') +
+        sibiforNumField('sb_r2', 'R²', st.r2 > 0 ? st.r2 : '', '0.98') +
+      '</div>' +
+      '<label class="field"><span>Fuente (documento, tabla, página)</span><input name="sb_fuente" autocomplete="off" placeholder="Manual SiBiFor 2018, Cuadro 6 (2)" value="' + esc(r.fuente || '') + '"></label>' +
+      '<label class="field"><span>Notas</span><textarea name="sb_notas" placeholder="Observaciones, erratas, unidad de volumen...">' + esc(r.notas || '') + '</textarea></label>' +
+      '<label class="check-row"><input type="checkbox" name="sb_ejemplo"' + (r.esEjemplo ? ' checked' : '') + '> Marcar como ejemplo o demostración (no oficial)</label>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + (isNew ? 'Guardar parámetro' : 'Guardar cambios') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+function sibiforCalcDefaults(rec) {
+  if (rec.tipo === 'volumen') return { d: '30', h: '20' };
+  if (rec.tipo === 'ahusamiento') return { d: '30', h: '20', hst: '0.3', hi: '10' };
+  return { H1: '18', t1: '10', tref: String(rec.tref > 0 ? rec.tref : 40), t2: '' };
+}
+function sibiforCalcFieldsHTML(rec, vals) {
+  const f = (name, label, value) =>
+    '<label class="field"><span>' + esc(label) + '</span><input type="number" step="any" inputmode="decimal" data-sib-calc-field="' + name + '" value="' + esc(value) + '"></label>';
+  if (rec.tipo === 'volumen') {
+    return '<div class="field-row">' + f('d', 'Diámetro normal d (cm)', vals.d) + f('h', 'Altura total h (m)', vals.h) + '</div>' +
+      '<p class="hint-text">Válido para d &gt; 7.5 cm.</p>';
+  }
+  if (rec.tipo === 'ahusamiento') {
+    return '<div class="field-row">' + f('d', 'Diámetro normal d (cm)', vals.d) + f('h', 'Altura total h (m)', vals.h) + '</div>' +
+      '<div class="field-row three">' + f('hst', 'Altura del tocón (m)', vals.hst) + f('hi', 'Altura de interés (m)', vals.hi) + '</div>' +
+      '<p class="hint-text">d &gt; 7.5 cm · 0 ≤ tocón &lt; h · tocón ≤ altura de interés ≤ h.</p>';
+  }
+  return '<div class="field-row three">' + f('H1', 'Altura dominante H1 (m)', vals.H1) + f('t1', 'Edad actual t1 (años)', vals.t1) + f('tref', 'Edad de referencia (años)', vals.tref) + '</div>' +
+    '<div class="field-row">' + f('t2', 'Edad futura t2 (años, opcional)', vals.t2) + '</div>';
+}
+function sibiforCalcOutputsHTML(rec, vals) {
+  if (rec.tipo === 'volumen') {
+    const res = sibiforCalcVolumen(rec, vals.d, vals.h);
+    if (!res.ok) return '<div class="sib-err">' + esc(res.error) + '</div>';
+    return '<div class="kv"><span>Volumen de fuste con corteza · vrtacc</span><strong>' + fmt(res.vrtacc, 4) + ' m³</strong></div>' +
+      '<div class="kv"><span>Volumen de ramas con corteza · vramascc</span><strong>' + fmt(res.vramas, 4) + ' m³</strong></div>' +
+      '<div class="kv"><span>Volumen total árbol con corteza · vtacc</span><strong>' + fmt(res.vtacc, 4) + ' m³</strong></div>' +
+      (res.vrtasc != null
+        ? '<div class="kv"><span>Volumen de fuste sin corteza · vrtasc</span><strong>' + fmt(res.vrtasc, 4) + ' m³</strong></div>'
+        : '<div class="kv"><span>Volumen sin corteza · vrtasc</span><strong>Sin g2 capturado</strong></div>');
+  }
+  if (rec.tipo === 'ahusamiento') {
+    const res = sibiforCalcFang(rec, vals.d, vals.h, vals.hst, vals.hi);
+    if (!res.ok) return '<div class="sib-err">' + esc(res.error) + '</div>';
+    const tramo = res.I2 ? 'superior (q ≥ p2)' : res.I1 ? 'medio (p1 ≤ q &lt; p2)' : 'base (q &lt; p1)';
+    return '<div class="kv"><span>Diámetro a la altura de interés · di</span><strong>' + fmt(res.di, 2) + ' cm</strong></div>' +
+      '<div class="kv"><span>Diámetro con corteza · di·g1</span><strong>' + fmt(res.disc, 2) + ' cm</strong></div>' +
+      '<div class="kv"><span>Volumen total del fuste · V</span><strong>' + fmt(res.V, 3) + ' m³</strong></div>' +
+      '<div class="kv"><span>Volumen hasta la altura de interés · vi</span><strong>' + fmt(res.vi, 3) + ' m³</strong></div>' +
+      '<div class="kv"><span>Altura relativa q = hi/h · tramo</span><strong>' + fmt(res.q, 3) + ' · ' + tramo + '</strong></div>';
+  }
+  const res = sibiforCalcSitio(rec, vals.H1, vals.t1, vals.t2, vals.tref);
+  if (!res.ok) return '<div class="sib-err">' + esc(res.error) + '</div>';
+  let html = '<div class="kv"><span>Índice de sitio · IS a t_ref = ' + fmt(res.tref, 0) + ' años</span><strong>' + fmt(res.IS, 2) + ' m</strong></div>';
+  if (res.H2 != null) {
+    html += '<div class="kv"><span>Altura dominante esperada a t2 = ' + fmt(res.t2, 0) + ' años</span><strong>' + fmt(res.H2, 2) + ' m</strong></div>';
+  }
+  html += '<div class="kv"><span>X · exponente (b0 + b1/X)</span><strong>' + fmt(res.X, 4) + ' · ' + fmt(res.expo, 4) + '</strong></div>';
+  return html;
+}
+function sibiforCalcRefresh(scope) {
+  if (!scope) return;
+  const rec = sibiforById(scope.dataset.sibCalc);
+  const out = scope.querySelector('[data-sib-out]');
+  if (!rec || !out) return;
+  const vals = {};
+  scope.querySelectorAll('[data-sib-calc-field]').forEach((inp) => { vals[inp.dataset.sibCalcField] = inp.value; });
+  out.innerHTML = sibiforCalcOutputsHTML(rec, vals);
+}
+function openSibiforCalc(rec) {
+  if (!rec) { toast('Selecciona un parámetro SiBiFor'); return; }
+  const eNom = sibiforEstadoNombre(rec.estado);
+  const vals = sibiforCalcDefaults(rec);
+  openSheet(
+    sheetHead('Calculadora · ' + sibiforTipoInfo(rec.tipo).label,
+      rec.especie + ' · UMAFOR ' + rec.umafor + (rec.umaforNombre ? ' ' + rec.umaforNombre : '') + ' · ' + eNom) +
+    (rec.esEjemplo ? '<div class="notice-card sib-notice" style="margin-bottom:12px"><div>Registro marcado como <strong>ejemplo del manual</strong>: úsalo solo para validar fórmulas, no como parámetro oficial.</div></div>' : '') +
+    '<form data-sib-calc="' + esc(rec.id) + '" data-tipo="' + esc(rec.tipo) + '" novalidate>' +
+      sibiforCalcFieldsHTML(rec, vals) +
+      '<div class="sib-out" data-sib-out aria-live="polite">' + sibiforCalcOutputsHTML(rec, vals) + '</div>' +
+    '</form>' +
+    '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cerrar</button></div>'
+  );
+}
+
 function viewGuia() {
   return '' +
     '<div class="card guide">' +
@@ -5463,6 +6052,12 @@ function viewAjustes() {
     '<div class="section-head" style="margin-top:20px"><h2>Coeficiente mórfico</h2><span class="hint">volumen por grupo</span></div>' +
     '<div class="card">' + grupos + '</div>' +
 
+    '<div class="section-head" style="margin-top:20px"><h2>SiBiFor</h2><span class="hint">' + sibiforList().length + ' parámetros</span></div>' +
+    '<div class="card">' +
+      '<p class="hint-text" style="margin:0 0 10px">Captura y calcula parámetros biométricos por UMAFOR y especie (volumen, ahusamiento-volumen e índice de sitio) para los estados piloto <strong>Chihuahua, Durango y Sinaloa</strong>.</p>' +
+      '<button class="btn block" data-action="nav-sibifor">' + ICON.calc + ' Abrir módulo SiBiFor</button>' +
+    '</div>' +
+
     '<div class="section-head" style="margin-top:20px"><h2>Datos</h2><span class="hint">' + db.predios.length + ' predios</span></div>' +
     '<div class="card">' +
       '<div class="row-actions">' +
@@ -5503,7 +6098,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.13</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.14</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -8421,7 +9016,8 @@ const DATA_ACTIONS = new Set([
   'open-qr', 'qr-start', 'qr-analyze', 'qr-create', 'qr-fetch-pdf', 'auth-manual',
   'edit-autorizacion', 'delete-autorizacion', 'confirm-delete-autorizacion',
   'link-auth', 'link-auth-now', 'link-auth-predio', 'link-auth-new-predio',
-  'auth-add-year', 'auth-del-year', 'predio-add-year', 'predio-limit-clear'
+  'auth-add-year', 'auth-del-year', 'predio-add-year', 'predio-limit-clear',
+  'add-sibifor', 'edit-sibifor', 'del-sibifor', 'confirm-del-sibifor', 'sibifor-ejemplos'
 ]);
 const ADMIN_ACTIONS = new Set([
   'reset-demo', 'confirm-reset', 'import-json'
@@ -8447,6 +9043,45 @@ function onAction(action, el) {
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
     case 'nav-usuarios': go({ name: 'usuarios' }); break;
+    case 'nav-sibifor': go({ name: 'sibifor' }); break;
+    case 'sibifor-estado': ui.sibiforEstado = el.dataset.estado || ''; render(); break;
+    case 'add-sibifor': openSibiforSheet(null); break;
+    case 'edit-sibifor': openSibiforSheet(sibiforById(id)); break;
+    case 'calc-sibifor': openSibiforCalc(sibiforById(id)); break;
+    case 'del-sibifor': {
+      const recSb = sibiforById(id);
+      if (!recSb) break;
+      confirmSheet({
+        title: 'Eliminar parámetro SiBiFor',
+        body: '¿Eliminar <strong>' + esc(recSb.especie) + '</strong> · ' + esc(sibiforTipoInfo(recSb.tipo).label) +
+          ' · UMAFOR ' + esc(recSb.umafor) + '? Esta acción no se puede deshacer.',
+        label: 'Eliminar',
+        action: 'confirm-del-sibifor',
+        id: recSb.id
+      });
+      break;
+    }
+    case 'confirm-del-sibifor': {
+      const listSb = sibiforList();
+      const idxSb = listSb.findIndex((x) => x.id === id);
+      if (idxSb < 0) { closeSheet(); break; }
+      const recSb = listSb.splice(idxSb, 1)[0];
+      db.config.sibifor = normalizeSibifor({ parametros: listSb });
+      save(); closeSheet(); render();
+      toast('Parámetro eliminado · ' + recSb.especie);
+      break;
+    }
+    case 'sibifor-ejemplos': {
+      const listSb = sibiforList().slice();
+      let addedSb = 0;
+      for (const ej of sibiforEjemplos()) {
+        if (!listSb.some((x) => x.id === ej.id)) { listSb.push(ej); addedSb++; }
+      }
+      db.config.sibifor = normalizeSibifor({ parametros: listSb });
+      if (addedSb) { save(); render(); }
+      toast(addedSb ? addedSb + ' ejemplo(s) del manual cargados' : 'Los ejemplos del manual ya están cargados');
+      break;
+    }
     case 'logout-local': logoutLocal(); break;
     case 'refresh-team': refreshCloudTeam(true); toast('Actualizando equipo…'); break;
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
@@ -9606,6 +10241,84 @@ function onSubmit(e) {
     return;
   }
 
+  if (type === 'sibifor') {
+    if (!canManageData()) { toast('Solo un administrador o responsable técnico puede editar los parámetros SiBiFor'); return; }
+    const tipoRaw = String(data.get('sb_tipo') || '');
+    const tipo = SIBIFOR_TIPOS[tipoRaw] ? tipoRaw : 'volumen';
+    let estado = String(data.get('sb_estado') || '').trim();
+    if (/^\d{1,2}$/.test(estado)) estado = estado.padStart(2, '0');
+    if (!SIBIFOR_ESTADOS.some((x) => x.c === estado)) { toast('Selecciona el estado de la UMAFOR'); return; }
+    const umafor = String(data.get('sb_umafor') || '').replace(/\D/g, '').slice(0, 4);
+    if (umafor.length !== 4) { toast('La clave de UMAFOR debe tener 4 dígitos (por ejemplo 0801)'); return; }
+    if (!umafor.startsWith(estado)) {
+      toast('La UMAFOR ' + umafor + ' no corresponde a ' + sibiforEstadoNombre(estado) + ': debe iniciar con ' + estado);
+      return;
+    }
+    const especie = String(data.get('sb_especie') || '').trim();
+    if (!especie) { toast('Escribe el nombre de la especie'); return; }
+    const raw = (k) => String(data.get(k) == null ? '' : data.get(k)).trim();
+    const need = (keys, label) => {
+      for (const k of keys) {
+        if (raw(k) === '') {
+          toast('Completa los parámetros de ' + label + ': falta ' + k.replace(/^sb_(f_|s_)?/, ''));
+          return false;
+        }
+      }
+      return true;
+    };
+    let params;
+    let tref = 0;
+    if (tipo === 'volumen') {
+      if (!need(['sb_a0', 'sb_a1', 'sb_a2', 'sb_b0'], 'volumen')) return;
+      params = {
+        a0: num(raw('sb_a0')), a1: num(raw('sb_a1')), a2: num(raw('sb_a2')),
+        b0: num(raw('sb_b0')), g2: raw('sb_g2') === '' ? 0 : num(raw('sb_g2'))
+      };
+    } else if (tipo === 'ahusamiento') {
+      if (!need(['sb_f_a0', 'sb_f_a1', 'sb_f_a2', 'sb_f_b1', 'sb_f_b2', 'sb_f_b3', 'sb_f_p1', 'sb_f_p2', 'sb_f_g1', 'sb_f_g2'], 'ahusamiento')) return;
+      params = {
+        a0: num(raw('sb_f_a0')), a1: num(raw('sb_f_a1')), a2: num(raw('sb_f_a2')),
+        b1: num(raw('sb_f_b1')), b2: num(raw('sb_f_b2')), b3: num(raw('sb_f_b3')),
+        p1: num(raw('sb_f_p1')), p2: num(raw('sb_f_p2')),
+        g1: num(raw('sb_f_g1')), g2: num(raw('sb_f_g2'))
+      };
+    } else {
+      if (!need(['sb_s_a', 'sb_s_b0', 'sb_s_b1', 'sb_s_tref'], 'índice de sitio')) return;
+      params = { a: num(raw('sb_s_a')), b0: num(raw('sb_s_b0')), b1: num(raw('sb_s_b1')) };
+      tref = num(raw('sb_s_tref'));
+    }
+    const vErr = sibiforValidateParams(tipo, params, tref);
+    if (vErr) { toast(vErr); return; }
+    const remcRaw = raw('sb_remc');
+    const r2Raw = raw('sb_r2');
+    if (remcRaw !== '' && num(remcRaw) < 0) { toast('REMC no puede ser negativa'); return; }
+    if (r2Raw !== '' && (num(r2Raw) < 0 || num(r2Raw) > 1)) { toast('R² debe estar entre 0 y 1'); return; }
+    const prevSb = id ? sibiforById(id) : null;
+    if (id && !prevSb) { toast('Parámetro SiBiFor no encontrado'); return; }
+    const recSb = normalizeSibiforParam({
+      ...(prevSb || {}),
+      id: prevSb ? prevSb.id : '',
+      tipo, estado, umafor,
+      umaforNombre: raw('sb_umafor_nombre') || SIBIFOR_UMAFOR_REF[umafor] || '',
+      sp: raw('sb_sp'),
+      especie,
+      grupo: String(data.get('sb_grupo') || 'pino'),
+      params, tref,
+      stats: { n: num(raw('sb_n')), remc: num(remcRaw), r2: num(r2Raw) },
+      fuente: raw('sb_fuente'),
+      notas: raw('sb_notas'),
+      esEjemplo: data.get('sb_ejemplo') === 'on',
+      creado: prevSb ? prevSb.creado : nowISO(),
+      actualizado: nowISO()
+    });
+    if (!recSb) { toast('Revisa los datos del parámetro'); return; }
+    const listSb = sibiforList().slice();
+    const idxSb = listSb.findIndex((x) => x.id === recSb.id);
+    if (idxSb >= 0) listSb[idxSb] = recSb; else listSb.push(recSb);
+    db.config.sibifor = normalizeSibifor({ parametros: listSb });
+    toast('Parámetro SiBiFor guardado · ' + sibiforTipoInfo(tipo).label + ' · ' + especie);
+  }
+
   if (type === 'fauna') {
     const r = getRodal(predioId, id);
     if (!r) return;
@@ -9648,6 +10361,32 @@ document.addEventListener('input', (e) => {
     if (scope) resumenEditorTotals(scope);
     return;
   }
+  if (t.closest('[data-sib-calc]')) {
+    sibiforCalcRefresh(t.closest('[data-sib-calc]'));
+    return;
+  }
+  if (t.closest('form[data-form="sibifor"]') && t.name === 'sb_umafor') {
+    const formSb = t.closest('form');
+    const estSb = (formSb && formSb.querySelector('[name="sb_estado"]') || {}).value || '';
+    const codeSb = String(t.value || '').replace(/\D/g, '').slice(0, 4);
+    const ref = codeSb.length === 4 && (!estSb || codeSb.startsWith(estSb)) ? SIBIFOR_UMAFOR_REF[codeSb] : '';
+    const nombreSb = formSb && formSb.querySelector('[name="sb_umafor_nombre"]');
+    if (nombreSb) {
+      if (ref && (!nombreSb.value || nombreSb.dataset.auto === '1')) {
+        nombreSb.value = ref;
+        nombreSb.dataset.auto = '1';
+      } else if (nombreSb.dataset.auto === '1') {
+        nombreSb.value = '';
+        delete nombreSb.dataset.auto;
+      }
+    }
+    return;
+  }
+  if (t.id === 'sibifor-search') {
+    ui.sibiforQuery = t.value;
+    updateSibiforList();
+    return;
+  }
   if (t.id === 'rodal-search') {
     ui.rodalQuery = t.value;
     updateRodalList();
@@ -9683,6 +10422,23 @@ document.addEventListener('change', (e) => {
   }
   if (t.name === 'ay_clave' && t.closest('[data-year-row]')) {
     delete t.dataset.auto;
+    return;
+  }
+  if (t.name === 'sb_tipo' && t.closest('form[data-form="sibifor"]')) {
+    const formSb = t.closest('form');
+    formSb.querySelectorAll('[data-sib-params]').forEach((g) => { g.hidden = g.dataset.sibParams !== t.value; });
+    return;
+  }
+  if (t.name === 'sb_estado' && t.closest('form[data-form="sibifor"]')) {
+    const formSb = t.closest('form');
+    const nombreSb = formSb.querySelector('[name="sb_umafor_nombre"]');
+    const umfSb = formSb.querySelector('[name="sb_umafor"]');
+    if (nombreSb && nombreSb.dataset.auto === '1' && umfSb) {
+      const codeSb = String(umfSb.value || '').replace(/\D/g, '').slice(0, 4);
+      const ref = SIBIFOR_UMAFOR_REF[codeSb];
+      if (!codeSb.startsWith(t.value)) { nombreSb.value = ''; delete nombreSb.dataset.auto; }
+      else if (ref) { nombreSb.value = ref; }
+    }
     return;
   }
   if (t.name === 'anualidad' && t.tagName === 'SELECT' && t.closest('form[data-form="rodal"]')) {

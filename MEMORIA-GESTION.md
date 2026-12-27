@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.27 · 25 de diciembre de 2026  
+**Versión del documento:** 1.28 · 26 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -27,6 +27,7 @@ Estructura principal:
 ├─ .github/workflows/pages.yml    # publicación en GitHub Pages
 ├─ README.md                      # presentación y inicio rápido
 ├─ ANEXO-CAMPOS-IMPORTACION.md    # alias de campos KML/SHP/GeoJSON
+├─ MODULO-SIBIFOR.md              # módulo SiBiFor: parámetros por UMAFOR, fórmulas y límites
 ├─ PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md # propuesta de incorporación de Cuadros 3 y 6
 ├─ MEMORIA-GESTION.md             # este documento
 ├─ INFORME-MRV-SEMARNAT.md        # descripción del informe MRV
@@ -58,6 +59,15 @@ predio:
 El resultado es un expediente digital coherente: la autorización define el límite y los
 cupos; los rodales importados heredan ese contexto; el marqueo descuenta contra el cupo y
 las existencias; y el informe MRV presenta la trazabilidad completa.
+
+A partir de la versión 3.14 se agrega el **módulo SiBiFor** (pestaña propia y acceso
+desde Ajustes) para capturar parámetros biométricos por UMAFOR y especie (volumen
+Schumacher-Hall, ahusamiento-volumen Fang et al. 2000 e índice de sitio GADA
+Chapman-Richards), con **Chihuahua, Durango y Sinaloa** como estados piloto y una
+calculadora en vivo. Las ecuaciones oficiales del SiBiFor (6,414 modelos) están en el
+CD-ROM anexo al manual CONAFOR (2018), no incluido en el PDF: la app no precarga
+parámetros oficiales, solo 3 ejemplos demostrativos etiquetados de la UMAFOR 0801 y
+advertencias visibles. El detalle está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
 
 ---
 
@@ -354,6 +364,51 @@ El resumen puede editarse después con la misma matriz Ø × altura desde tres p
 Los rodales **No programado para aprovechamiento** no muestran el selector ni el formulario
 de resumen, y cualquier intento forzado de edición se bloquea con el aviso correspondiente.
 
+### 5.7 Módulo SiBiFor (parámetros biométricos por UMAFOR)
+
+La **pestaña SiBiFor** (quinta pestaña de la barra inferior; también accesible desde
+**Ajustes**) permite capturar, consultar y calcular parámetros biométricos por UMAFOR y
+especie. El detalle completo de campos, fórmulas y ejemplos está en
+[`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+
+- **Estados piloto:** Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`), con chips de
+  filtro y conteo. La clave de UMAFOR debe tener **4 dígitos** e iniciar con el código del
+  estado; los nombres solo se autocompletan para `0801` (Casas Grandes) y `0808`
+  (Guadalupe y Calvo), documentados en el manual.
+- **Tres familias de modelos:**
+  - **Volumen (Schumacher-Hall):** `vrtacc = a0·d^a1·h^a2`,
+    `vramascc = b0·d²`, `vtacc = vrtacc + vramascc`, `vrtasc = vrtacc·g2`
+    (`d > 7.5 cm`; `g2` opcional).
+  - **Ahusamiento-volumen (Fang et al. 2000):** `k = π/40000`, `q = hi/h`,
+    tramos `I1` en `[p1, p2)` e `I2` en `[p2, 1]` (el punto `q = p2` corresponde al tramo
+    superior); calcula `di` (cm), `disc = di·g1` (cm), `V = a0·d^a1·h^a2` y `vi` (m³)
+    hasta la altura de interés.
+  - **Índice de sitio (GADA Chapman-Richards):** `f(t) = 1 − e^(−a·t)`,
+    `L0 = ln(f(t1))`, `A = ln(H1) − b0·L0`, `X = 0.5·(A + sqrt(A² − 4·b1·L0))`,
+    `IS = H1·[f(t_ref)/f(t1)]^(b0 + b1/X)` y `H2` a la edad futura `t2` si se captura.
+- **Validaciones:** en volumen `a0,a1,a2 > 0`, `b0,g2 ≥ 0`; en ahusamiento
+  `a0,a1,a2,b1,b2,b3,g1,g2 > 0` y `0 < p1 < p2 < 1`; en sitio `a > 0`, `b1 ≠ 0`,
+  `t_ref > 0`; además `0 ≤ R² ≤ 1`, `REMC ≥ 0` y `n ≥ 0`. La calculadora bloquea
+  `d ≤ 7.5 cm`, `h ≤ 0`, `hst` fuera de `[0, h)`, `hi` fuera de `[hst, h]` y edades no
+  positivas.
+- **Sin parámetros oficiales precargados:** la vista advierte que las 6,414 ecuaciones
+  oficiales por UMAFOR y especie están en el CD-ROM anexo al manual CONAFOR (2018), no
+  incluido en el PDF; los 3 registros semilla de la UMAFOR `0801` (Chihuahua) llevan la
+  etiqueta **ejemplo del manual** y no sustituyen parámetros oficiales. Si el usuario
+  elimina todos los parámetros se respeta `parametros: []`; si faltan ejemplos se ofrece
+  **Cargar ejemplos del manual** sin duplicar los existentes.
+- **Permisos:** Admin y Responsable Técnico capturan, editan y eliminan; Auxiliar de
+  campo solo consulta y usa la calculadora; los intentos forzados de alta/edición se
+  bloquean.
+- **Evidencia numérica:** los ejemplos del manual se reproducen con las fórmulas
+  implementadas: *Pinus arizonica* (d=45.5, h=27.3) → 2.198 / 0.141 / 2.339 / 1.750 m³;
+  *P. durangensis* (d=46, h=19.2, hst=0.05, hi=16) → `di = 14.01 cm`, `disc = 12.38 cm`,
+  `V = 1.614`, `vi = 1.596 m³`; índice de sitio → `H2 = 28.78 m`, `IS = 28.86 m`,
+  `IS = 25.00 m` y `H2 = 30.28 m` (el manual imprime 17.4 m en este último caso; se
+  documenta la discrepancia).
+- **Errata adoptada:** en ahusamiento, el ejemplo resuelto usa `b1 = 0.000008` (el texto
+  de “Datos”, p. 39, imprime `0.0000088`); con `0.000008` se reproduce `di = 14.01 cm`.
+
 ---
 
 ## 6. Modelo de datos
@@ -424,6 +479,10 @@ de resumen, y cualquier intento forzado de edición se bloquea con el aviso corr
   degrada al flujo completo (bajar, mezclar y subir). Las peticiones usan tiempo de espera
   con cancelación, reintentos con retroceso ante fallos transitorios y reenvío de cambios
   pendientes hechos durante una sincronización en curso.
+- **SiBiFor:** `db.config.sibifor.parametros[]` guarda los parámetros capturados
+  (`id`, `tipo`, `estado`, `umafor`, `umaforNombre`, `sp`, `especie`, `grupo`, `params`,
+  `stats`, `tref`, `fuente`, `notas`, `esEjemplo`, `creado`, `actualizado`). Viaja dentro
+  de `config` (hash del snapshot) y del respaldo JSON.
 - **Respaldo:** el JSON exportado conserva todos los campos anteriores.
 
 ### 6.4 Roles, equipo y sincronización colaborativa
@@ -753,6 +812,7 @@ Para el oficio de ejemplo:
 | Esquema SQL ampliado | `rodal_estado_meta` devuelve revisión/rol/autor y rechaza sin membresía (`SIN_ACCESO`); `rodal_sync` persiste `clas_sup`, `tratamiento` y `subclas` en `rodal_rodales` |
 | Sin Vercel ni Edge Function desplegada | Aviso claro en español sin mencionar Vercel ni `/api/descargar-resolutivo`; se ofrecen **Abrir PDF oficial** e **Ir a la pestaña PDF** y se conservan PDF manual y Texto; un error real del servidor oficial (PDF no encontrado) no se oculta |
 | Resumen de libreta de campo | Al abrir el marqueo de un rodal programado se elige **Árbol por árbol** o **Resumen de libreta**; el resumen usa una matriz editable **Ø × altura** con pestañas por grupo, conteos por celda y totales por diámetro, altura, grupo y generales; cada celda con conteo se guarda como fila (grupo, Ø, altura, árboles) y nota, calcula el volumen con `(π/4)·(D/100)²·H·f·árboles`, integra los totales a `stats()`, panel, grupos, matriz Ø × altura y exportaciones, conserva las marcas individuales sin duplicarlas y permite editar el resumen desde la pestaña Resumen, desde **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos) y desde el informe (`informe.html`, mismo editor de matriz), con persistencia en `localStorage`; en rodal no programado no hay modos ni edición forzada |
+| Módulo SiBiFor | Pestaña **SiBiFor** y tarjeta en Ajustes; 3 ejemplos semilla de la UMAFOR 0801 etiquetados `ejemplo del manual` y `piloto`; chips `Todos 3 / Chihuahua 3 / Durango 0 / Sinaloa 0`; aviso del CD-ROM anexo no incluido; búsqueda por especie; calculadora de volumen (2.1981 / 0.1408 / 2.3389 / 1.7499 m³ y bloqueo de `d = 7 cm`), ahusamiento (`di = 14.01 cm`, `disc = 12.38 cm`, `V = 1.614`, `vi = 1.596`, `q = 0.833` y bloqueo de `hi > h`) e índice de sitio (`28.86 m`, `25.00 m`, `30.28 m`); alta en Durango con rechazo de UMAFOR `0801` por prefijo, nombre vacío para `1003`, validación de parámetros y `R²`; alta de sitio en Sinaloa con `b1 ≠ 0`, `b0` negativo y `t_ref`; persistencia de 5 registros tras recargar; edición sin duplicar; eliminación con confirmación y recarga de ejemplos sin duplicar; rol Auxiliar de campo solo lectura y cálculo con alta forzada bloqueada; móvil 412×915 sin desbordes y tabbar con 5 accesos |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -773,6 +833,10 @@ Para el oficio de ejemplo:
    marqueo, la app pedirá elegir; conviene asignar rodales distintos a cada brigada.
 8. Cada miembro del equipo debe existir y estar confirmado en **Authentication → Users**
    antes de agregarlo por correo.
+9. El módulo **SiBiFor** no incluye las ecuaciones oficiales por UMAFOR (CD-ROM anexo del
+   manual CONAFOR 2018 no distribuido con el PDF) ni parámetros de Sinaloa; los ejemplos
+   cargados son demostrativos. Capturar las tablas oficiales y verificar unidades,
+   estadísticos y erratas antes de usarlas en el programa de manejo.
 
 ---
 
@@ -791,6 +855,11 @@ Para el oficio de ejemplo:
 | Existencias reales | Volumen del inventario en pie |
 | Volumen autorizado | Cupo de corta de la anualidad |
 | Poligonal autorizada | Límite del área del oficio |
+| SiBiFor | Sistema Biométrico para la Planeación del Manejo Forestal Sostenible de los Bosques de México (CONAFOR–CONACYT, 2018) |
+| UMAFOR | Unidad de Manejo Forestal; región con clave de 4 dígitos que inicia con el estado |
+| Schumacher-Hall | Modelo de volumen por diámetro normal y altura total |
+| Fang et al. (2000) | Sistema compatible de ahusamiento-volumen por tramos |
+| GADA Chapman-Richards | Modelo de índice de sitio con altura dominante y edad |
 | MRV | Monitoreo, Reporte y Verificación |
 
 ### 15.2 Lista de verificación en campo
@@ -809,7 +878,8 @@ Para el oficio de ejemplo:
 
 | Archivo | Contenido |
 | --- | --- |
-| `forestal-pwa/app.js` | Lógica de importación, validación, modelo y UI |
+| `forestal-pwa/app.js` | Lógica de importación, validación, modelo y UI (incluye módulo SiBiFor) |
+| `MODULO-SIBIFOR.md` | Módulo SiBiFor: campos, fórmulas, validaciones, ejemplos y límites |
 | `forestal-pwa/informe.html` | Informe MRV imprimible |
 | `forestal-pwa/styles.css` | Estilos de la vista previa y etiquetas de validación |
 | `supabase/schema.sql` | Tablas, sincronización y vistas |
@@ -825,6 +895,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.28 | 26 dic 2026 | Módulo **SiBiFor**: nueva pestaña **SiBiFor** (quinta en la barra inferior) y tarjeta de acceso en Ajustes; captura y edición de parámetros biométricos por UMAFOR y especie con **Chihuahua, Durango y Sinaloa** como estados piloto; modelos de volumen Schumacher-Hall (`vrtacc`, `vramascc`, `vtacc`, `vrtasc`), ahusamiento-volumen Fang et al. 2000 (`di`, `disc`, `V`, `vi`) e índice de sitio GADA Chapman-Richards (`IS`, `H2`); calculadora en vivo con validaciones (`d > 7.5 cm`, `0 < p1 < p2 < 1`, `b1 ≠ 0`, `t_ref > 0`, `0 ≤ R² ≤ 1`); clave de UMAFOR de 4 dígitos que inicia con el código del estado; 3 ejemplos del manual de la UMAFOR 0801 Casas Grandes etiquetados como demostrativos y advertencia de que las 6,414 ecuaciones oficiales están en el CD-ROM anexo no incluido; permisos de captura para Admin y Responsable Técnico y solo consulta/cálculo para Auxiliar de campo; persistencia en `db.config.sibifor.parametros[]`; documentación en `MODULO-SIBIFOR.md`; versión 3.14, caché `rodal-v62` |
 | 1.27 | 25 dic 2026 | Edición del resumen de libreta en **matriz Ø × altura** por grupo de especie: pestañas de grupo, conteos por celda, totales en vivo por fila (diámetro), columna (altura), grupo y generales, volumen por grupo y nota; al guardar cada celda con conteo se emite como fila de `resumen.filas` (compatibilidad con el modelo, exportaciones e informe) y las celdas vacías no generan fila. La matriz está disponible en **Rodal → Marqueo** (modo resumen), **Resumen → Editar resumen de libreta**, **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos y exige al menos un árbol al editar un resumen) y en el modal del informe, que valida y persiste en `localStorage`; ejemplo verificado Ø15/H5, Ø20/H5, Ø30/H15, Ø35/H20 y Ø35/H25 con totales por fila 1, 1, 1 y 2; versión 3.13, caché `rodal-v61` |
 | 1.26 | 24 dic 2026 | Análisis de `Cuadros 3 y 6 de la NOM.xlsx` y del shapefile `pmf_rodal_utm`, y redacción del `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md`: vinculación 1 a 1 de las 450 UMM con los 450 rodales de aprovechamiento del SHP; Cuadro 6 (2) como fuente de volumen autorizado, IC y tratamiento y Cuadro 3 para existencias y posibilidad por especie; modelo `rodal.nom` compatible con los campos actuales; conciliación de anomalías (20 UMM con encino desalineado en Cuadro 3, 6 rodales con encino desalineado en el SHP, tratamiento distinto entre géneros en 77/78, superficie de corta vs polígono, claves decimales y `2017-2018` → 2017); visualización en popup, pestaña NOM, captura, resumen, informe y exportaciones; plan por fases. Sin cambios en la app (versión 3.12, caché `rodal-v60`). |
 | 1.25 | 24 dic 2026 | Modos de captura del marqueo: al abrir un rodal programado se elige **Árbol por árbol** (captura actual) o **Resumen de libreta de campo** (filas por grupo, diámetro, altura y número de árboles, con volumen calculado en vivo y nota); el resumen se guarda en el marqueo (`modo` y `resumen`), se integra a estadísticas, panel, matriz Ø × altura, exportaciones e informe, conserva las marcas individuales sin duplicarlas y se puede editar desde la pestaña Resumen y desde `informe.html` (modal que valida, guarda en `localStorage` y re-renderiza); versión 3.12, caché `rodal-v60` |
