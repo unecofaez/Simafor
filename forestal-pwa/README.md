@@ -29,7 +29,7 @@ Documentos de apoyo:
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
 - **[GUIA-DE-USO-Rodal.pptx](../GUIA-DE-USO-Rodal.pptx)** — guía de uso paso a paso en PowerPoint.
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
-- **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV y límites.
+- **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
 - **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
@@ -63,7 +63,7 @@ la autenticación de Supabase).
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
 | Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
-| Biodiversidad | Pestaña Biodiversidad | Registro de avistamientos e indicios de aves, mamíferos y reptiles por rodal con subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero de riqueza de especies, Shannon, Pielou y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal; edición, eliminación y CSV filtrado |
+| Biodiversidad | Pestaña Biodiversidad | Tres sub-pestañas: **Registros** (avistamientos e indicios de aves, mamíferos y reptiles por rodal con subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero de riqueza de especies, Shannon, Pielou y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal; edición, eliminación y CSV filtrado), **Guía de especies** (26 fichas técnicas offline con ilustración propia, búsqueda y filtros, lectura de indicios e identificador guiado de 5 pasos) y **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas) |
 | Fauna | Rodal → Fauna | Vista por rodal de los mismos registros de biodiversidad, con el mismo formulario compartido (predio/rodal, grupo, tipo, subtipo, especies, cantidad, sexo, edad, fecha, hora, nota y GPS opcional) |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
 | SiBiFor | Ajustes → SiBiFor | Captura y consulta parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; los ejemplos del manual están etiquetados como demostrativos. Se abre solo desde Ajustes (botón volver y barra marcando Ajustes) |
@@ -491,6 +491,53 @@ principal para registrar fauna durante el recorrido del marqueo, con el **rodal*
 unidad mínima de manejo. El detalle completo está en
 [`../MODULO-BIODIVERSIDAD.md`](../MODULO-BIODIVERSIDAD.md).
 
+- **Sub-pestañas (v3.16):** **Registros** (por defecto, conserva el tablero y los
+  filtros de la v3.15), **Guía de especies** y **Territorio**. El botón flotante **+**
+  sigue disponible en las tres. Guía y Territorio se pueden consultar **sin predios ni
+  rodales**.
+- **Guía de especies (v3.16):**
+  - **26 fichas técnicas offline** (8 aves, 12 mamíferos, 6 reptiles) de la Sierra Madre
+    Occidental: Guajolote silvestre, Trogón elegante, Carpintero bellotero, Búho
+    cornudo, Halcón cola roja, Correcaminos norteño, Paloma de collar, Chara verde,
+    Oso negro, Puma, Lobo mexicano, Coyote, Zorra gris, Venado cola blanca, Venado
+    bura, Jabalí, Coatí, Tejón, Ardilla de Arizona, Liebre de California, Víbora de
+    cascabel, Coralillo, Lagartija de collar, Lagartija espinosa de Clark, Culebra
+    chirrionera y Culebra de agua.
+  - Cada ficha: ilustración SVG esquemática propia, nombre científico, etiquetas
+    NOM-059 / UICN orientativas, claves de identificación, huellas e indicios, ambiente,
+    altitud, actividad, dieta, especies similares y notas de campo.
+  - **Buscador** sin acentos ni mayúsculas (nombre común, científico, alias, rasgos,
+    huellas, hábitat, notas), **chips de grupo** con conteo y **chips de ambiente**
+    (templado, encinar, seco, matorral, ripario, abierto), **Limpiar** y contador
+    `N de 26`.
+  - **Lectura rápida de indicios:** 5 acordeones (huella, rasgo, heces, restos, piel)
+    con qué mirar y tip de campo.
+  - **Identificador guiado:** 5 pasos (grupo, tamaño, ambiente, actividad, evidencia)
+    con opción *No estoy seguro*; propone hasta 8 especies probables con porcentaje de
+    coincidencia y confianza (Alta/Media/Baja), con botones **Ver ficha** y
+    **Registrar**; **Atrás** y **Reiniciar**.
+  - **Registro precargado:** la ficha ofrece **Registrar indicio** y **Registrar esta
+    especie** (abre el formulario compartido con grupo, tipo y especie precargados);
+    las filas de registro con especie conocida muestran el botón
+    **Ficha**. El datalist de especie incluye nombres comunes y científicos.
+- **Territorio (v3.16):**
+  - **Herramienta de campo · Coordenadas, DMS y UTM:** convierte latitud/longitud
+    decimal a grados-minutos-segundos y UTM WGS84; muestra UTM automática, 12N y 13N
+    con la zona preferida resaltada, zona sugerida según el meridiano 108° W, estados
+    posibles por recuadro aproximado y validaciones; botones **Convertir**,
+    **Usar GPS** y **Limpiar**.
+  - **Especies probables por ambiente y altitud:** filtro sobre las 26 fichas por
+    ambiente y altitud (m s.n.m.), con acceso directo a la ficha.
+  - **Acervo geográfico:** 3 estados de referencia con recuadros aproximados, 6 pisos
+    altitudinales (0–600 a > 3,200 m), 9 regiones o áreas naturales protegidas de
+    referencia (Sierra Tarahumara, PN Cumbres de Majalca, PN Basaseachic, RB Janos,
+    APRF Campo Verde, RB La Michilía, Mexiquillo–El Tecuán, Meseta de Cacaxtla y
+    Sierras y valles de Sinaloa) y 9 cuencas hidrográficas, con enlaces a fichas.
+  - Los datos viven en archivos JS locales cargados antes de `app.js`
+    (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
+    `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
+    `biodiversidad-geo.js`) y en la caché `rodal-v64`; no requieren red ni cambian el
+    esquema de datos.
 - **Qué registra:** avistamientos (individuos, parvadas, machos adultos) e indicios
   (huella, rasgo y signo, restos, piel, heces, otro) de **aves, mamíferos y reptiles**,
   con especie o descripción, **cantidad**, **sexo** (macho/hembra/mixto), **edad**
@@ -663,7 +710,12 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
   de la señal del dispositivo (en navegador requiere HTTPS o localhost). El módulo
   Biodiversidad calcula Shannon y Pielou con frecuencia de registros y no impone la
   fracción anual de muestreo (1/10, 1/5 o 1/12), que es una referencia de la fuente.
-  La lista de especies del datalist es una ayuda, no un catálogo oficial.
+  La lista de especies del datalist es una ayuda, no un catálogo oficial. Las fichas,
+  el identificador guiado, las especies probables y el acervo geográfico (pisos,
+  regiones/ANP, cuencas, recuadros estatales y UTM 12N/13N) son contenido curado de
+  apoyo: los estatus NOM-059/UICN, las delimitaciones de las ANP y los rangos de
+  especies deben verificarse con la norma vigente, CONANP y CONABIO antes de usarse en
+  trámites.
 - La importación vectorial usa WGS84 o la proyección declarada en el `.prj`; geometrías
   en coordenadas proyectadas sin `.prj` pueden quedar fuera de lugar.
 - Las teselas satelitales de ejemplo son un mosaico de demostración; para producción
