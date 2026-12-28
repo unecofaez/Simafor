@@ -1,8 +1,8 @@
 # Entrega documental · Rodal · Marqueo forestal
 
-**Fecha de la entrega:** 27 de diciembre de 2026  
+**Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.16 · formato de datos v5 · caché `rodal-v64`)  
+**Aplicación:** `forestal-pwa/` (versión 3.17 · formato de datos v5 · caché `rodal-v65`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,13 +13,14 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 14 diapositivas para capacitación |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.17) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
 | `MIGRACION-VERCEL.md` | Publicación en Vercel, función `/api/descargar-resolutivo` y endurecimiento con Supabase |
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
-| `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), permisos, sincronización y límites |
+| `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos, sincronización y límites |
+| `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable (categorías, MER, texto íntegro y 362 referencias), Lista de 2,759 taxa, ficha NOM, match territorial GBIF, 21 fichas regionales y cruce con la Guía |
 | `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Ajustes): campos por UMAFOR, fórmulas de volumen/ahusamiento/índice de sitio, validaciones, ejemplos del manual, cita y límites |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
@@ -33,6 +34,24 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.17:** **Biodiversidad** suma la cuarta sub-pestaña
+> **NOM-059** (la barra queda **Registros, Guía, Territorio y NOM-059**). Incluye la
+> **NOM-059-SEMARNAT-2026** en formato amigable: las 4 categorías de riesgo con conteos y
+> regla de asignación (E 47, P 599, A 943, Pr 1,170), cómo se integra la Lista, los dos
+> métodos MER (Anexos I y II), los cambios de la edición 2026, texto completo de los 12
+> apartados, 21 definiciones, tabla del Anexo II, **362 referencias** con buscador,
+> considerandos y prefacio. La Lista 2026 completa (**2,759 taxa**, 1,620 endémicas) se
+> explora con búsqueda sin acentos, filtros por grupo, categoría, entidad y endemicidad,
+> y fichas con taxonomía, sinónimos, nombres comunes, UICN global, **zonas con registros
+> públicos GBIF en México** (Chihuahua 368, Durango 366, Sinaloa 364 especies), **referencias
+> de la NOM**, **21 fichas regionales ampliadas** y alta precargada de avistamiento. La
+> vista **Zonas** hace el **match territorial** por entidad con regiones/ANP de
+> referencia y cruza la **Guía de 26 especies** con la Lista 2026 (7 de especie, 9 solo
+> subespecie o población, 10 no listadas). Los datos viven en `nom059-2026-norma.js` y
+> `nom059-2026-especies.js` y en la caché `rodal-v65`; no cambian el esquema de datos ni
+> Supabase. Las zonas GBIF son apoyo de consulta, no distribución potencial oficial: el
+> texto del DOF es la referencia legal. Detalle en `MODULO-NOM-059.md`.
+>
 > **Novedades de la versión 3.16:** el módulo **Biodiversidad** se amplía con
 > información de consulta para el personal de campo en tres sub-pestañas (**Registros**,
 > **Guía de especies** y **Territorio**). La **Guía de especies** incluye **26 fichas
@@ -199,9 +218,10 @@
 5. **DESPLIEGUE-GITHUB-SUPABASE.md** - publicación y nube.
 6. **MIGRACION-VERCEL.md** - publicación en Vercel y función de descarga del PDF.
 7. **INFORME-MRV-SEMARNAT.md** - informes y trazabilidad.
-8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), permisos y límites.
-9. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-10. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.16).
+8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
+9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
+10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.17).
 
 ---
 
@@ -217,7 +237,7 @@
 7. Importar KML/SHP con número, autorizado y existencias por especie (también el shapefile real `pmf_rodal_utm`, con varias anualidades en una sola operación)
 8. Revisar el control de cada clave: la suma de volúmenes no debe exceder el autorizado del periodo
 9. Validar los rodales contra la poligonal y vincular el listado con el mapa (**Ver en mapa**)
-10. Registrar avistamientos e indicios en **Biodiversidad** durante el recorrido (aves, mamíferos y reptiles por rodal, con GPS opcional), apoyarse en **Guía de especies** (26 fichas, identificador guiado) y **Territorio** (coordenadas/DMS/UTM, especies probables, pisos, regiones y cuencas), y revisar la riqueza de especies y el CSV
+10. Registrar avistamientos e indicios en **Biodiversidad** durante el recorrido (aves, mamíferos y reptiles por rodal, con GPS opcional), apoyarse en **Guía** (26 fichas, identificador guiado), **Territorio** (coordenadas/DMS/UTM, especies probables, pisos, regiones y cuencas) y **NOM-059** (norma 2026, Lista de 2,759 taxa, ficha NOM con referencias y match territorial), y revisar la riqueza de especies y el CSV
 11. Capturar en **Ajustes → SiBiFor** los parámetros biométricos oficiales por UMAFOR (el manual y la app solo traen ejemplos demostrativos)
 12. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
 13. Sincronizar, generar informes, respaldar y archivar
@@ -251,7 +271,7 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Listado ↔ mapa:** filtros compartidos de anualidad, estado y búsqueda; **Ver en mapa** encuadra y resalta el rodal; en el mapa los filtros se abren desde un botón compacto **Filtros** con panel desplegable.
 - **Almacenamiento:** si `localStorage` se llena, el estado se respalda en **IndexedDB** y se hidrata antes del primer render; el modo se muestra en **Ajustes → Aplicación**.
 - **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).
-- **Biodiversidad:** pestaña principal con tres sub-pestañas: **Registros** (fauna por rodal; avistamiento o indicio; subtipos huella/rasgo/restos/piel/heces/otro; especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero con riqueza de especies, avistamientos, indicios, Shannon y Pielou; filtros por grupo/tipo/predio/rodal/año/búsqueda; CSV filtrado); **Guía de especies** (26 fichas técnicas offline de aves, mamíferos y reptiles con ilustración propia, rasgos, huellas, hábitat y estatus orientativo; búsqueda y filtros; 5 indicios; identificador guiado de 5 pasos); y **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas).
+- **Biodiversidad:** pestaña principal con cuatro sub-pestañas: **Registros** (fauna por rodal; avistamiento o indicio; subtipos huella/rasgo/restos/piel/heces/otro; especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero con riqueza de especies, avistamientos, indicios, Shannon y Pielou; filtros por grupo/tipo/predio/rodal/año/búsqueda; CSV filtrado); **Guía** (26 fichas técnicas offline de aves, mamíferos y reptiles con ilustración propia, rasgos, huellas, hábitat y categoría NOM 2026; búsqueda y filtros; 5 indicios; identificador guiado de 5 pasos); **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas); y **NOM-059** (norma 2026 amigable, Lista de 2,759 taxa, ficha NOM con referencias, 21 fichas regionales y match territorial GBIF por entidad).
 - **SiBiFor:** se abre desde **Ajustes** (no en la barra principal); parámetros por UMAFOR y especie; pilotos Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`); UMAFOR de 4 dígitos que inicia con el estado; modelos de volumen, ahusamiento e índice de sitio con calculadora; 3 ejemplos del manual de la UMAFOR 0801 etiquetados como demostrativos; sin parámetros oficiales precargados (CD-ROM anexo no incluido; Sinaloa no aparece en el manual).
 
 ---
@@ -281,3 +301,9 @@ norma vigente, la Lista Roja UICN, CONANP y CONABIO antes de usarlos en trámite
 conversión UTM usa WGS84 con zonas 12N/13N y el meridiano 108° W como referencia.
 Los registros se comparten con Supabase; en bases existentes hay que volver a ejecutar
 `supabase/schema.sql`.
+
+La consulta **NOM-059-SEMARNAT-2026** es un resumen y acervo de apoyo: el texto oficial
+del DOF es la referencia legal. Las coincidencias por entidad provienen de registros
+públicos de GBIF (pueden estar incompletos o contener errores; en taxa infraespecíficos
+corresponden al nombre base de la especie) y no son distribución potencial oficial. La
+Lista 2026 puede actualizarse por acuerdo de la Semarnat.

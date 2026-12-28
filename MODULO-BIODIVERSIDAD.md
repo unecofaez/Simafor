@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
-**Fecha de incorporación:** 26 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.16** de `forestal-pwa` (caché `rodal-v64`)  
+**Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa` (caché `rodal-v65`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -47,6 +47,14 @@ sub-pestañas nuevas, sin cambiar el almacenamiento ni la sincronización de los
   (3 estados, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de
   referencia y 9 cuencas hidrográficas) con enlaces a las fichas.
 
+La versión **3.17** agrega la cuarta sub-pestaña **NOM-059** (NOM-059-SEMARNAT-2026):
+la norma amigable con sus 4 categorías, MER, texto íntegro y 362 referencias; el
+explorador de los 2,759 taxa de la Lista 2026; fichas NOM con taxonomía, sinónimos,
+zonas con registros públicos GBIF en México, referencias de la norma y 21 fichas
+regionales ampliadas; el match territorial por entidad (Chihuahua, Durango y Sinaloa);
+y el cruce de la Guía de 26 especies con la Lista 2026. El detalle está en
+[`MODULO-NOM-059.md`](MODULO-NOM-059.md).
+
 Las referencias de la fuente sobre el uso de estos datos son: riqueza de especies como
 métrica sencilla de biodiversidad, coordenada del avistamiento o hallazgo, muestreo anual
 de referencia de **1/10, 1/5 o 1/12** de la superficie aprovechable y apoyo a
@@ -67,30 +75,32 @@ La barra inferior queda con cinco accesos:
 - **Biodiversidad** es la tercera pestaña (`data-action="nav-biodiversidad"`,
   `route.name = 'biodiversidad'`, icono de huella).
 - El botón flotante **+** abre el alta de un registro de biodiversidad
-  (`data-action="bio-add"`) para **todos los roles**, incluido Auxiliar de campo.
+  (`data-action="bio-add"`) para **todos los roles**, incluido Auxiliar de campo, en
+  Registros, Guía y Territorio; en **NOM-059** se oculta porque es una sección de consulta.
 - **SiBiFor** ya no ocupa la barra: se abre desde la tarjeta **SiBiFor** de **Ajustes**.
   Mientras se consulta SiBiFor la barra marca **Ajustes** como activo y la barra superior
   ofrece el botón de volver a Ajustes (`nav-ajustes`).
-- Si no hay predios con rodales, la vista muestra un estado vacío que invita a crear el
+- Si no hay predios con rodales, Registros muestra un estado vacío que invita a crear el
   primer predio; el botón **Agregar predio** solo aparece para roles con permiso de alta
-  de predios.
+  de predios. Guía, Territorio y NOM-059 se consultan sin predios ni rodales.
 
 ### 2.2 Sub-pestañas de Biodiversidad
 
-La vista **Biodiversidad** abre con tres sub-pestañas (`role="tab"`, `data-action="bio-tab"`,
+La vista **Biodiversidad** abre con cuatro sub-pestañas (`role="tab"`, `data-action="bio-tab"`,
 estado en `ui.bioTab`):
 
 | Sub-pestaña | Contenido | Por defecto |
 |---|---|---|
 | **Registros** | Tablero, filtros, listado de registros de fauna y exportación CSV (v3.15) | Sí |
-| **Guía de especies** | Identificador guiado, buscador, filtros por grupo/ambiente, 26 fichas técnicas y lectura rápida de indicios | — |
+| **Guía** | Identificador guiado, buscador, filtros por grupo/ambiente, 26 fichas técnicas y lectura rápida de indicios (v3.16; etiqueta visible `Guía`) | — |
 | **Territorio** | Herramienta de coordenadas/DMS/UTM, especies probables por ambiente y altitud, estados, pisos altitudinales, regiones/ANP y cuencas | — |
+| **NOM-059** | Norma 2026 amigable, Lista de 2,759 taxa, fichas NOM y match territorial (v3.17) | — |
 
-El botón flotante **+** (`bio-add`) y el subtítulo de la barra superior (*Registros,
-fichas y territorio · En línea / Sin conexión*) se conservan en las tres sub-pestañas.
-La sub-pestaña **Guía de especies** y la sub-pestaña **Territorio** son consultables
-**sin predios ni rodales**; **Registros** mantiene el estado vacío *Primero agrega un
-predio con sus rodales.*
+El botón flotante **+** (`bio-add`) se conserva en Registros, Guía y Territorio, y se
+oculta en NOM-059. El subtítulo de la barra superior es *Registros, fichas y territorio ·
+NOM-059 · En línea / Sin conexión*. **Guía**, **Territorio** y **NOM-059** son
+consultables **sin predios ni rodales**; **Registros** mantiene el estado vacío *Primero
+agrega un predio con sus rodales.*
 
 ### 2.3 Registros (vista v3.15)
 
@@ -278,6 +288,30 @@ Contenido en la sub-pestaña **Territorio**:
 
 ---
 
+### 2.11 NOM-059-SEMARNAT-2026 (v3.17)
+
+La sub-pestaña **NOM-059** tiene tres vistas internas (`ui.nomView`: `norma`, `especies`,
+`zonas`) y se documenta en detalle en [`MODULO-NOM-059.md`](MODULO-NOM-059.md):
+
+- **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30
+  segundos*; acordeones E/P/A/Pr con definición, conteo y regla de asignación; cómo se
+  integra la Lista; MER de los Anexos I y II; cambios de la edición 2026; en campo y en
+  trámites; texto completo de 12 apartados (con 21 definiciones y tabla del Anexo II);
+  bibliografía de 362 referencias con buscador y paginación; considerandos y prefacio.
+- **Especies:** 2,759 taxa (E 47, P 599, A 943, Pr 1,170; 1,620 endémicas) con búsqueda
+  sin acentos ordenada por relevancia, filtros por grupo, categoría, entidad y solo
+  endémicas, tarjetas con chips de entidad y paginación de 30 en 30.
+- **Ficha NOM:** categoría y definición, taxonomía, nombres comunes, sinónimos,
+  autoridad, endemicidad, UICN global, ficha regional ampliada (21 especies), zonas con
+  registros públicos GBIF en México por entidad, referencias de la NOM y acciones
+  *Registrar avistamiento* / *Ficha de campo* / *Cerrar*.
+- **Zonas (match territorial):** por entidad (Chihuahua 368, Durango 366, Sinaloa 364
+  taxa), resumen y chips de categoría, fichas regionales destacadas, regiones y ANP de
+  referencia, listado filtrable y cruce de la Guía de 26 especies con la Lista 2026.
+- **Guía:** las 26 fichas muestran su categoría NOM-2026 con alcance (especie,
+  subespecie o no listada), caja NOM en la ficha y botón a la ficha NOM o a las
+  coincidencias de subespecies.
+
 ## 3. Campos y validaciones
 
 Cada registro se guarda dentro de `r.fauna[]` en el rodal seleccionado:
@@ -395,17 +429,18 @@ SiBiFor sigue con su propio control de permisos (consulta y cálculo para Auxili
 campo; captura/edición/eliminación para Admin y Responsable Técnico) y se abre desde
 **Ajustes**.
 
-Las fichas, el identificador y el acervo territorial son **solo consulta** y están
-disponibles para todos los roles; los botones **Registrar esta especie** y **Registrar
-indicio** usan el mismo permiso abierto de captura de fauna.
+Las fichas, el identificador, el acervo territorial y toda la consulta **NOM-059** son
+**solo consulta** y están disponibles para todos los roles; los botones **Registrar
+esta especie**, **Registrar indicio** y **Registrar avistamiento** (ficha NOM) usan el
+mismo permiso abierto de captura de fauna.
 
 ---
 
-## 8. Acervo de consulta offline (v3.16)
+## 8. Acervo de consulta offline (v3.16–v3.17)
 
 Los datos curados se cargan como scripts clásicos **antes de `app.js`** (sin red, sin
 dependencias externas, sin CDN) y se incluyen en la caché del service worker
-(`rodal-v64`):
+(`rodal-v65`):
 
 | Archivo | Variable global | Contenido |
 |---|---|---|
@@ -414,6 +449,8 @@ dependencias externas, sin CDN) y se incluyen en la caché del service worker
 | `forestal-pwa/biodiversidad-especies-mamiferos.js` | `BIO_ESPECIES_MAMIFEROS` → `BIO_ESPECIES.push(...)` | 12 mamíferos |
 | `forestal-pwa/biodiversidad-especies-reptiles.js` | `BIO_ESPECIES_REPTILES` → `BIO_ESPECIES.push(...)`, `BIO_INDICIOS` | 6 reptiles y 5 tipos de indicio con claves y tip de campo |
 | `forestal-pwa/biodiversidad-geo.js` | `BIO_ESTADOS`, `BIO_PISOS`, `BIO_CUENCAS`, `BIO_REGIONES`, `BIO_UTM_NOTA` | 3 estados con recuadros aproximados, 6 pisos altitudinales, 9 cuencas, 9 regiones/ANP y nota UTM |
+| `forestal-pwa/nom059-2026-norma.js` | `NOM_NORMA` | NOM-059-SEMARNAT-2026 amigable: resumen, categorías, MER, 12 apartados con texto íntegro, 21 definiciones, tabla del Anexo II, 362 referencias, considerandos y prefacio (v3.17) |
+| `forestal-pwa/nom059-2026-especies.js` | `NOM_ESTADOS`, `NOM_ESPECIES`, `NOM_META`, `NOM_FICHAS` | 32 entidades, 2,759 taxa de la Lista 2026 con estados GBIF e IUCN, conteos y 21 fichas regionales ampliadas (v3.17) |
 
 **Especies incluidas (26):**
 
@@ -519,11 +556,22 @@ La entrega 3.16 se validó con `biodiversidad-guia-test.mjs` (Edge/Playwright, m
   abre ficha.
 - Acordeones: piso 1,800–2,500 m abierto por defecto; regiones y cuencas con contenido
   curado; 59 chips de especies en regiones; chip de piso abre ficha.
-- Sin predios/rodales: `Registros` mantiene estado vacío y las otras dos sub-pestañas
-  siguen consultables. Sin desbordes horizontales en las tres sub-pestañas ni en la hoja
-  del identificador; sin errores JS. Regresiones `biodiversidad-test.mjs`,
-  `net-test.mjs`, `sibifor-test.mjs`, `no-programado-test.mjs` y
-  `resumen-libreta-test.mjs` en verde con la versión `3.16`.
+- Sin predios/rodales: `Registros` mantiene estado vacío y las otras tres sub-pestañas
+  siguen consultables. Sin desbordes horizontales ni errores JS.
+
+La entrega 3.17 se validó con `test_nom_ui.mjs` (Edge/Playwright, 412 × 915,
+`serviceWorkers: 'block'`): 4 sub-pestañas y NOM-059 sin predios; hero 2,759 taxa / 4
+categorías / 362 referencias; categorías E 47, P 599, A 943, Pr 1,170 y 1,620
+endémicas; 12 apartados; bibliografía en 20 en 20 con búsqueda, estado vacío y mostrar
+más; filtros Plantas 1,067, Plantas + E 8, solo endémicas 1,620; búsqueda `oso negro`
+→ Oso negro primero; ficha NOM de Oso negro (P, ficha regional, estados SMO,
+referencias, alta precargada); Zonas (Chihuahua 368, Durango 366, Sinaloa 364 especies;
+fichas y regiones por entidad; búsqueda `jaguar` → Jaguar; ficha con Sinaloa; filtros);
+Guía (Oso negro especie P, Carpintero bellotero solo subsp. *angustifrons* Pr, Puma no
+listada); sin desbordes ni errores JS. Regresiones `biodiversidad-test.mjs`,
+`biodiversidad-guia-test.mjs` (actualizado a 4 sub-pestañas y NOM 2026), `net-test.mjs`,
+`sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` en verde con la
+versión `3.17`.
 
 ---
 
@@ -532,11 +580,15 @@ La entrega 3.16 se validó con `biodiversidad-guia-test.mjs` (Edge/Playwright, m
 - **No es un formato oficial** de la SEMARNAT ni de SiMarFor; es una herramienta de apoyo.
 - La lista de especies del datalist es una ayuda de captura, no un catálogo taxonómico
   oficial ni exhaustivo; la especie se captura como texto libre validado como no vacío.
-- Las **fichas técnicas**, el **identificador guiado**, las **especies probables** y el
-  **acervo geográfico** (pisos, regiones/ANP, cuencas y recuadros estatales) son
-  contenido curado de apoyo y orientación, no un catálogo oficial ni una delimitación
-  legal. Los estatus NOM-059/UICN pueden actualizarse: verifica la norma vigente, la
-  Lista Roja UICN, CONANP y CONABIO antes de usarlos en trámites o decisiones de manejo.
+- Las **fichas técnicas**, el **identificador guiado**, las **especies probables**, el
+  **acervo geográfico** (pisos, regiones/ANP, cuencas y recuadros estatales) y las
+  **fichas y referencias NOM-059** son contenido curado de apoyo y orientación, no un
+  catálogo oficial ni una delimitación legal. Las categorías de la NOM-059-SEMARNAT-2026
+  provienen de la Lista 2026 y pueden actualizarse por acuerdo de la Semarnat; los
+  estatus UICN son globales. Verifica la norma vigente, la Lista Roja UICN, CONANP y
+  CONABIO antes de usarlos en trámites o decisiones de manejo. Las coincidencias por
+  entidad provienen de registros públicos de GBIF y no son distribución potencial
+  oficial (ver [`MODULO-NOM-059.md`](MODULO-NOM-059.md)).
 - Las **ilustraciones SVG** son siluetas esquemáticas propias; no sustituyen guías
   especializadas ni fotografías de campo.
 - La **conversión UTM** usa WGS84 y las zonas 12N/13N con el meridiano 108° W como
@@ -576,10 +628,11 @@ La entrega 3.16 se validó con `biodiversidad-guia-test.mjs` (Edge/Playwright, m
 | Identificador | `BIO_ID_PASOS`, `bioIdReset()`, `bioIdMatch()`, `bioIdPasoHTML()`, `bioIdResultadosHTML()`, `openBioIdSheet()` |
 | Territorio | `bioDms()`, `bioGeoEstadoList()`, `bioGeoAltValue()`, `bioProbablesList()`, `bioGeoOutHTML()`, `bioGeoHerramientaHTML()`, `bioTerritorioHTML()`, `updateGeoToolUI()`, `geoConvertFromInputs()`, `geoApplyPos()`, `updateGeoProbables()`, `latLngToUtm()` |
 | Datos curados | `biodiversidad-arte.js`, `biodiversidad-especies.js`, `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`, `biodiversidad-geo.js` |
+| NOM-059 (v3.17) | `nom059-2026-norma.js`, `nom059-2026-especies.js`; en `app.js`: `BIO_TABS`, `bioNomHTML()`, `nomNormaHTML()`, `nomEspeciesHTML()`, `nomZonasHTML()`, `nomFichaHTML()`, `nomGuiaInfo()`, `nomGuiaBoxHTML()`, `nomRefsFor()`; acciones `nom-*` |
 | Acciones | `onAction` (`nav-biodiversidad`, `bio-add`, `bio-edit`, `bio-del`, `confirm-del-bio`, `bio-grupo`, `bio-tipo`, `bio-clear-filters`, `bio-export-csv`, `fauna-use-gps`, `fauna-clear-gps`, `add-fauna`, `edit-fauna`, `del-fauna`, `bio-tab`, `bio-guia-grupo`, `bio-guia-ambiente`, `bio-guia-limpiar`, `bio-ficha`, `bio-registrar-especie`, `bio-id-open`, `bio-id-pick`, `bio-id-back`, `bio-id-reset`, `geo-convert`, `geo-use-gps`, `geo-clear`) |
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
-| Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15) y `Biodiversidad v3.16` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v64'` y los 5 archivos de datos en `ASSETS` |
-| Supabase | `supabase/schema.sql` · `rodal_fauna` y RPC `rodal_sync` (sin cambios en v3.16) |
-| Pruebas | `biodiversidad-test.mjs` (v3.15) y `biodiversidad-guia-test.mjs` (v3.16) (Playwright/Edge) |
+| Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v65'` y los 7 archivos de datos en `ASSETS` |
+| Supabase | `supabase/schema.sql` · `rodal_fauna` y RPC `rodal_sync` (sin cambios en v3.16–v3.17) |
+| Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

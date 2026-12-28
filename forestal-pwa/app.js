@@ -138,7 +138,7 @@ const FAUNA_ESPECIES = [
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null } };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -4605,7 +4605,7 @@ function topbarSimple(title, sub) {
 }
 function topbarBiodiversidad() {
   return '<div class="brand-mark">' + ICON.paw + '</div>' +
-    '<div class="titles"><h1>Biodiversidad</h1><p>Registros, fichas y territorio · ' + netStatusMarkup() + '</p></div>';
+    '<div class="titles"><h1>Biodiversidad</h1><p>Registros, fichas y territorio · NOM-059 · ' + netStatusMarkup() + '</p></div>';
 }
 function topbarSibifor() {
   return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver a Ajustes">' + ICON.back + '</button>' +
@@ -4640,7 +4640,7 @@ function syncFab() {
   if (old) old.remove();
   let action = null, label = '';
   if (route.name === 'predio') { action = 'add-rodal'; label = 'Nuevo rodal'; }
-  if (route.name === 'biodiversidad') { action = 'bio-add'; label = 'Nuevo registro de biodiversidad'; }
+  if (route.name === 'biodiversidad' && ui.bioTab !== 'nom') { action = 'bio-add'; label = 'Nuevo registro de biodiversidad'; }
   if (route.name === 'sibifor' && canManageData()) { action = 'add-sibifor'; label = 'Nuevo parámetro SiBiFor'; }
   if (!action) return;
   const b = document.createElement('button');
@@ -5889,14 +5889,15 @@ function bioResultsHTML() {
 
 const BIO_TABS = [
   { id: 'registros', label: 'Registros' },
-  { id: 'guia', label: 'Guía de especies' },
-  { id: 'territorio', label: 'Territorio' }
+  { id: 'guia', label: 'Guía', full: 'Guía de especies' },
+  { id: 'territorio', label: 'Territorio' },
+  { id: 'nom', label: 'NOM-059', full: 'NOM-059-SEMARNAT-2026' }
 ];
 
 function bioTabsHTML(active) {
   return '<div class="bio-tabs" role="tablist" aria-label="Secciones de biodiversidad">' +
     BIO_TABS.map((t) =>
-      '<button type="button" role="tab" id="bio-tab-' + t.id + '" aria-selected="' + (active === t.id ? 'true' : 'false') + '" aria-controls="bio-tabpanel" class="bio-tab' + (active === t.id ? ' on' : '') + '" data-action="bio-tab" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
+      '<button type="button" role="tab" id="bio-tab-' + t.id + '" aria-label="' + esc(t.full || t.label) + '" aria-selected="' + (active === t.id ? 'true' : 'false') + '" aria-controls="bio-tabpanel" class="bio-tab' + (active === t.id ? ' on' : '') + '" data-action="bio-tab" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
     ).join('') +
   '</div>';
 }
@@ -5968,11 +5969,13 @@ function viewBiodiversidad() {
     body = bioGuiaHTML();
   } else if (tab === 'territorio') {
     body = bioTerritorioHTML();
+  } else if (tab === 'nom') {
+    body = bioNomHTML();
   } else if (!hasRodales) {
     body = '<div class="empty" style="margin-top:28px">' +
       '<div class="empty-ico">' + ICON.paw + '</div>' +
       '<h3>Sin rodales para muestrear</h3>' +
-      '<p>El módulo de biodiversidad registra avistamientos e indicios de fauna por rodal, que es la unidad mínima de manejo. Primero agrega un predio con sus rodales. Mientras tanto puedes consultar la guía de especies y el acervo de territorio.</p>' +
+      '<p>El módulo de biodiversidad registra avistamientos e indicios de fauna por rodal, que es la unidad mínima de manejo. Primero agrega un predio con sus rodales. Mientras tanto puedes consultar la guía de especies, el acervo de territorio y la NOM-059-SEMARNAT-2026.</p>' +
       (canManageData() ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>' : '') +
     '</div>';
   } else {
@@ -6090,7 +6093,7 @@ function bioGuiaFiltered() {
     if (!q) return true;
     const campos = [
       sp.nombre, sp.cientifico, sp.tamano, sp.altitud, sp.actividad, sp.dieta,
-      sp.estatusNom, sp.estatusUicn, sp.huellas, sp.rasgosCampo, sp.notas, sp.similares,
+      sp.estatusNom, nomGuiaInfo(sp).resumen, nomGuiaInfo(sp).detalle, sp.estatusUicn, sp.huellas, sp.rasgosCampo, sp.notas, sp.similares,
       ...(sp.alias || []), ...(sp.rasgos || []), ...bioEspecieAmbientes(sp)
     ];
     return campos.some((x) => normKey(x).includes(q));
@@ -6098,7 +6101,6 @@ function bioGuiaFiltered() {
 }
 
 function bioSpCardHTML(sp) {
-  const short = bioEstatusShort(sp.estatusNom);
   const amb = bioEspecieAmbientes(sp).slice(0, 2).join(', ');
   return '<button type="button" class="bio-sp-card" data-action="bio-ficha" data-id="' + esc(sp.id) + '">' +
     bioArteHTML(sp.arte) +
@@ -6107,7 +6109,7 @@ function bioSpCardHTML(sp) {
       '<span class="bio-sp-sci">' + esc(sp.cientifico) + '</span>' +
       '<span class="bio-sp-tags">' +
         '<span class="tag muted">' + esc(FAUNA_GRUPOS[sp.grupo] || sp.grupo) + '</span>' +
-        (short ? '<span class="tag ' + bioEstatusClass(sp.estatusNom) + '">NOM: ' + esc(short) + '</span>' : '') +
+        nomGuiaTagHTML(sp) +
       '</span>' +
       '<span class="bio-sp-meta">' + esc(sp.altitud) + ' · ' + esc(amb) + '</span>' +
     '</span>' +
@@ -6156,9 +6158,10 @@ function bioGuiaHTML() {
   return '' +
     '<div class="notice-card bio-notice">' +
       '<div><strong>Guía de campo sin conexión.</strong> ' +
-      'Fichas técnicas de ' + BIO_ESPECIES.length + ' especies comunes de la Sierra Madre Occidental (Chihuahua, Durango y Sinaloa), con rasgos diagnósticos, huellas e indicios, hábitat y estatus de conservación orientativo. ' +
+      'Fichas técnicas de ' + BIO_ESPECIES.length + ' especies comunes de la Sierra Madre Occidental (Chihuahua, Durango y Sinaloa), con rasgos diagnósticos, huellas e indicios, hábitat y su estatus en la NOM-059-SEMARNAT-2026. ' +
       'Úsala para orientar la identificación en campo y registra siempre la evidencia observada.</div>' +
     '</div>' +
+    '<div class="nom-link-row"><button type="button" class="btn small" data-action="nom-open">' + ICON.book + ' Consultar NOM-059-SEMARNAT-2026</button></div>' +
     '<div class="card bio-id-cta">' +
       '<div class="bio-id-cta-body">' +
         '<span class="bio-id-kicker">Herramienta de campo</span>' +
@@ -6204,10 +6207,11 @@ function bioFichaHTML(sp) {
       bioArteHTML(sp.arte, true) +
       '<div class="bio-ficha-tags">' +
         '<span class="tag muted">' + esc(grupo) + '</span>' +
-        '<span class="tag ' + bioEstatusClass(sp.estatusNom) + '">NOM-059: ' + esc(sp.estatusNom) + '</span>' +
+        '<span class="tag ' + (nomGuiaInfo(sp).listed ? nomGuiaInfo(sp).clase : 'muted') + '">NOM-059: ' + esc(nomGuiaInfo(sp).listed ? (nomGuiaInfo(sp).scope === 'especie' ? nomCatShort(nomGuiaInfo(sp).cat) : nomCatShort(nomGuiaInfo(sp).cat) + ' (subesp.)') : 'No listada') + '</span>' +
         '<span class="tag ' + bioEstatusClass(sp.estatusUicn) + '">UICN: ' + esc(sp.estatusUicn) + '</span>' +
       '</div>' +
     '</div>' +
+    nomGuiaBoxHTML(sp) +
     '<p class="bio-ficha-lead">' + esc(sp.tamano) + ' · ' + esc(sp.altitud) + '</p>' +
     '<div class="form-sub">Claves de identificación</div>' +
     '<ul class="bio-ficha-list">' + (sp.rasgos || []).map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
@@ -6224,7 +6228,7 @@ function bioFichaHTML(sp) {
     '<p class="bio-ficha-p">' + esc(sp.similares) + '</p>' +
     '<div class="form-sub">Notas de campo</div>' +
     '<p class="bio-ficha-p">' + esc(sp.notas) + '</p>' +
-    '<p class="bio-ficha-nota">Estatus de conservación orientativo (NOM-059-SEMARNAT y Lista Roja UICN; pueden existir actualizaciones). Verifica la normatividad vigente antes de usarlo en trámites. Silueta esquemática propia; la identificación definitiva puede requerir una guía especializada.</p>' +
+    '<p class="bio-ficha-nota">Estatus de conservación orientativo: la categoría NOM corresponde a la Lista de Especies en Riesgo 2026 y el estado UICN es global (puede no coincidir con el nacional). Verifica la normatividad vigente antes de usarla en trámites. Silueta esquemática propia; la identificación definitiva puede requerir una guía especializada.</p>' +
     '<div class="sheet-actions">' +
       '<button type="button" class="btn" data-action="close-sheet">Cerrar</button>' +
       '<button type="button" class="btn" data-action="bio-registrar-especie" data-id="' + esc(sp.id) + '" data-tipo="indicio">Registrar indicio</button>' +
@@ -7102,7 +7106,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.16</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.17</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -7157,6 +7161,697 @@ function cloudSettingsCard() {
   '</div>';
 }
 
+/* =====================================================================
+   NOM-059-SEMARNAT-2026 · norma amigable, especies, fichas y zonas
+   Datos offline: nom059-2026-norma.js y nom059-2026-especies.js
+   ===================================================================== */
+const NOM_CAT_IDS = ['E', 'P', 'A', 'Pr'];
+const NOM_PILOT = ['CHIH', 'DGO', 'SIN'];
+const NOM_PILOT_NAME = { CHIH: 'Chihuahua', DGO: 'Durango', SIN: 'Sinaloa' };
+const NOM_GRUPO_LIST = [
+  { id: 'hongo', label: 'Hongos' }, { id: 'planta', label: 'Plantas' },
+  { id: 'invertebrado', label: 'Invertebrados' }, { id: 'pez', label: 'Peces' },
+  { id: 'anfibio', label: 'Anfibios' }, { id: 'reptil', label: 'Reptiles' },
+  { id: 'ave', label: 'Aves' }, { id: 'mamifero', label: 'Mamíferos' }
+];
+const NOM_IUCN_LABEL = {
+  LC: 'Preocupación menor (LC)', NT: 'Casi amenazada (NT)', VU: 'Vulnerable (VU)', EN: 'En peligro (EN)',
+  CR: 'En peligro crítico (CR)', EW: 'Extinta en estado silvestre (EW)', EX: 'Extinta (EX)',
+  DD: 'Datos insuficientes (DD)', NE: 'No evaluada (NE)'
+};
+const NOM_CAT_PRIORITY = { E: 0, P: 1, A: 2, Pr: 3 };
+let _nomIdxCache = null;
+let _nomBibMap = null;
+let _nomGuideByNom = null;
+
+function nomIdx() {
+  if (!_nomIdxCache) {
+    const byId = new Map();
+    const byBase = new Map();
+    for (const r of NOM_ESPECIES) {
+      byId.set(r.id, r);
+      const bk = normKey(r.baseKey);
+      if (!byBase.has(bk)) byBase.set(bk, []);
+      byBase.get(bk).push(r);
+    }
+    _nomIdxCache = { byId, byBase };
+  }
+  return _nomIdxCache;
+}
+function nomById(id) { return nomIdx().byId.get(id) || null; }
+function nomCap(s) { s = String(s || ''); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function nomEstadoName(code) {
+  const e = (NOM_ESTADOS || []).find((x) => x.c === code);
+  return e ? e.n : code;
+}
+function nomCatInfo(id) {
+  return (NOM_NORMA.resumen.categorias || []).find((c) => c.id === id) || { id: id, nombre: id, corto: id, desc: '', puntos: '' };
+}
+function nomCatNombre(id) { return nomCatInfo(id).nombre; }
+function nomCatShort(id) { return ({ E: 'Extinta', P: 'Peligro', A: 'Amenaza', Pr: 'Protección' })[id] || id; }
+function nomCatDesc(id) { return nomCatInfo(id).desc; }
+function nomCatClass(id) { return 'nom-cat-' + id; }
+function nomBibMap() {
+  if (!_nomBibMap) {
+    _nomBibMap = new Map();
+    for (const b of NOM_NORMA.bibliografia) _nomBibMap.set(b.n, b);
+  }
+  return _nomBibMap;
+}
+function nomBibByN(n) { return nomBibMap().get(n) || null; }
+function nomBlob(r) {
+  if (r._sb == null) r._sb = normKey([r.cientifico, r.nombreComun, r.nombresComunes, r.familia, r.genero, r.grupoLabel, r.subgrupo, r.autor, r.notaPoblacion].join(' '));
+  return r._sb;
+}
+
+/* ---------------- NOM · fichas y vínculo con la guía de campo ---------------- */
+function nomGuiaInfo(sp) {
+  if (sp._nomInfo) return sp._nomInfo;
+  const idx = nomIdx();
+  const gk = normKey(sp.cientifico);
+  let hits = idx.byBase.get(gk) || [];
+  if (!hits.length) {
+    for (const [bk, arr] of idx.byBase) {
+      if (bk.length >= 8 && gk.startsWith(bk)) {
+        const filtered = arr.filter((r) => !r.catInfra || gk.endsWith(normKey(r.infra)));
+        if (filtered.length) { hits = filtered; break; }
+      }
+    }
+  }
+  const spRec = hits.find((r) => !r.catInfra);
+  const infra = hits.filter((r) => r.catInfra).sort((a, b) => (NOM_CAT_PRIORITY[a.categoria] ?? 9) - (NOM_CAT_PRIORITY[b.categoria] ?? 9));
+  let info;
+  if (spRec) {
+    info = {
+      listed: true, scope: 'especie', cat: spRec.categoria, clase: 'nom-cat-' + spRec.categoria,
+      records: [spRec].concat(infra), primary: spRec,
+      resumen: 'NOM-059-SEMARNAT-2026: ' + nomCatNombre(spRec.categoria) + ' (' + spRec.categoria + ')',
+      detalle: 'Listada a nivel de especie en la Lista de Especies en Riesgo 2026.' + (infra.length ? ' También se listan ' + infra.length + ' taxa infraespecíficos.' : '')
+    };
+  } else if (infra.length) {
+    const first = infra[0];
+    info = {
+      listed: true, scope: 'infra', cat: first.categoria, clase: 'nom-cat-' + first.categoria,
+      records: infra, primary: first,
+      resumen: 'NOM-059-SEMARNAT-2026: no listada a nivel de especie; solo ' + infra.map((r) => (r.catInfra ? r.catInfra + ' ' : '') + (r.infra || 'población') + ' (' + r.categoria + ')').join(', '),
+      detalle: 'La especie no está listada como tal; la norma incluye únicamente ' + (infra.length === 1 ? 'el taxón ' : 'los taxa ') + infra.map((r) => r.cientifico + ' (' + nomCatNombre(r.categoria) + ')').join('; ') + '.'
+    };
+  } else {
+    info = {
+      listed: false, scope: 'none', cat: '', clase: 'muted', records: [], primary: null,
+      resumen: 'No listada en NOM-059-SEMARNAT-2026',
+      detalle: 'No aparece a nivel de especie ni de subespecie o población en la Lista de Especies en Riesgo 2026. Verifica la norma vigente antes de usarla en trámites.'
+    };
+  }
+  sp._nomInfo = info;
+  return info;
+}
+function nomGuiaTagHTML(sp) {
+  const ni = nomGuiaInfo(sp);
+  if (!ni.listed) return '';
+  const short = ni.scope === 'especie' ? nomCatShort(ni.cat) : 'Solo subesp.';
+  return '<span class="tag ' + ni.clase + '">NOM: ' + esc(short) + '</span>';
+}
+function nomGuiaForNom(r) {
+  if (!_nomGuideByNom) {
+    _nomGuideByNom = new Map();
+    for (const sp of BIO_ESPECIES) {
+      const ni = nomGuiaInfo(sp);
+      for (const rec of ni.records) if (!_nomGuideByNom.has(rec.id)) _nomGuideByNom.set(rec.id, sp);
+    }
+  }
+  return _nomGuideByNom.get(r.id) || null;
+}
+function nomGuiaBoxHTML(sp) {
+  const ni = nomGuiaInfo(sp);
+  return '<div class="nom-guia-box">' +
+    '<div class="nom-guia-head">' +
+      '<span class="tag ' + (ni.listed ? ni.clase : 'muted') + '">NOM-059-SEMARNAT-2026</span>' +
+      '<strong>' + esc(ni.listed ? (ni.scope === 'especie' ? nomCatNombre(ni.cat) + ' (' + ni.cat + ')' : 'Solo subespecie o población (' + ni.cat + ')') : 'No listada') + '</strong>' +
+    '</div>' +
+    '<p>' + esc(ni.detalle) + '</p>' +
+    (ni.listed ? '<button type="button" class="btn small" data-action="nom-guia-open" data-id="' + esc(sp.id) + '">' + ICON.book + (ni.scope === 'infra' && ni.records.length > 1 ? ' Ver coincidencias NOM 2026' : ' Ver ficha NOM 2026') + '</button>' : '') +
+  '</div>';
+}
+function openNomGuiaSheet(spId) {
+  const sp = bioEspecieById(spId);
+  if (!sp) return;
+  const ni = nomGuiaInfo(sp);
+  if (!ni.listed) { toast('No listada en NOM-059-SEMARNAT-2026'); return; }
+  if (ni.scope === 'especie' || ni.records.length === 1) { openNomFicha(ni.primary.id); return; }
+  const cards = ni.records.map((rec) =>
+    '<button type="button" class="nom-card" data-action="nom-ficha" data-id="' + esc(rec.id) + '">' +
+      '<span class="nom-cat-badge nom-cat-' + rec.categoria + '">' + rec.categoria + '</span>' +
+      '<span class="nom-card-main">' +
+        '<span class="nom-card-name">' + esc(rec.nombreComun || rec.cientifico) + '</span>' +
+        '<span class="nom-card-sci">' + esc(rec.cientifico) + '</span>' +
+        '<span class="nom-card-meta">' + esc(nomCatNombre(rec.categoria)) + ' (' + rec.categoria + ')</span>' +
+      '</span>' +
+      '<span class="nom-card-chev" aria-hidden="true">' + ICON.chev + '</span>' +
+    '</button>'
+  ).join('');
+  openSheet(sheetHead('NOM-059-SEMARNAT-2026', sp.nombre + ' · ' + sp.cientifico) +
+    '<p class="bio-ficha-p">' + esc(ni.detalle) + '</p>' +
+    '<div class="nom-list">' + cards + '</div>' +
+    '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cerrar</button></div>');
+}
+
+/* ---------------- NOM · referencia bibliográfica por especie ---------------- */
+function nomRefsFor(r) {
+  const seen = new Set();
+  const out = [];
+  const add = (n) => {
+    if (!n || seen.has(n)) return;
+    const b = nomBibByN(n);
+    if (!b) return;
+    seen.add(n);
+    out.push(b);
+  };
+  const f = NOM_FICHAS[r.id];
+  if (f && f.refs) f.refs.forEach(add);
+  (NOM_NORMA.refsGrupo[r.grupo] || []).forEach(add);
+  if (r.subgrupo) (NOM_NORMA.refsSubgrupo[r.subgrupo] || []).forEach(add);
+  (NOM_NORMA.refsFamilia[r.familia] || []).forEach(add);
+  const gen = normKey(r.genero);
+  const ep = normKey(r.especie);
+  if (gen.length >= 4 || ep.length >= 5) {
+    for (const b of NOM_NORMA.bibliografia) {
+      if (seen.has(b.n)) continue;
+      if (b._t == null) b._t = normKey(b.texto);
+      if ((gen.length >= 4 && b._t.includes(gen)) || (ep.length >= 5 && b._t.includes(ep))) add(b.n);
+    }
+  }
+  return out;
+}
+
+/* ---------------- NOM · vista La norma ---------------- */
+function nomSegHTML() {
+  const view = ['norma', 'especies', 'zonas'].includes(ui.nomView) ? ui.nomView : 'norma';
+  const item = (id, label, icon) =>
+    '<button type="button" role="tab" aria-selected="' + (view === id ? 'true' : 'false') + '" class="' + (view === id ? 'on' : '') + '" data-action="nom-view" data-view="' + id + '">' + (icon || '') + esc(label) + '</button>';
+  return '<div class="nom-seg" role="tablist" aria-label="Consulta de la NOM-059-SEMARNAT-2026">' +
+    item('norma', 'La norma') + item('especies', 'Especies') + item('zonas', 'Zonas') +
+  '</div>';
+}
+function nomHeroHTML() {
+  const m = NOM_NORMA.meta;
+  return '<section class="nom-hero">' +
+    '<div class="nom-hero-kicker">NOM-059-SEMARNAT-2026</div>' +
+    '<h2>Especies en riesgo de México</h2>' +
+    '<p>Guía ciudadana y de campo de la norma que protege la flora y fauna silvestres en riesgo: qué dice, cómo se clasifica y qué especies están listadas.</p>' +
+    '<div class="nom-hero-chips">' +
+      '<span class="nom-hero-chip">' + fmt(NOM_META.total) + ' taxa listados</span>' +
+      '<span class="nom-hero-chip">4 categorías</span>' +
+      '<span class="nom-hero-chip">' + fmt(NOM_NORMA.bibliografia.length) + ' referencias</span>' +
+    '</div>' +
+    '<p class="nom-hero-meta">Publicada el ' + esc(m.publicacion) + '. Entra en vigor ' + esc(m.vigencia) + '. Sustituye a la NOM-059-SEMARNAT-2010.</p>' +
+    '<div class="nom-hero-actions">' +
+      '<button type="button" class="btn nom-btn-light" data-action="nom-view" data-view="especies">' + ICON.search + ' Explorar especies</button>' +
+      '<button type="button" class="btn nom-btn-outline" data-action="nom-view" data-view="zonas">' + ICON.target + ' Match territorial</button>' +
+    '</div>' +
+  '</section>';
+}
+function nomBibListHTML() {
+  if (ui.nomBiblioLimit == null) ui.nomBiblioLimit = 20;
+  const q = normKey(ui.nomBiblioQuery || '');
+  const all = NOM_NORMA.bibliografia.filter((b) => {
+    if (!q) return true;
+    if (b._q == null) b._q = normKey(b.n + ' ' + b.texto);
+    return b._q.includes(q);
+  });
+  if (!all.length) return '<div class="empty"><h3>Sin referencias con esa búsqueda</h3><p>Prueba con autor, tema o año.</p></div>';
+  const shown = all.slice(0, ui.nomBiblioLimit);
+  return '<div class="nom-bib-items">' + shown.map((b) =>
+    '<div class="nom-bib-item"><span class="nom-bib-n">' + esc(b.n) + '</span><p>' + esc(b.texto) + '</p></div>'
+  ).join('') + '</div>' +
+    (all.length > shown.length ? '<button type="button" class="btn block nom-more" data-action="nom-bib-more">Mostrar más (' + (all.length - shown.length) + ' restantes)</button>' : '') +
+    '<p class="nom-foot">Mostrando ' + fmt(shown.length) + ' de ' + fmt(all.length) + ' referencias.</p>';
+}
+function updateNomBiblio() {
+  const box = $('#nom-biblio-list');
+  if (box) box.innerHTML = nomBibListHTML();
+  const cnt = $('#nom-biblio-count');
+  if (cnt) cnt.textContent = 'Apartado 9 · ' + NOM_NORMA.bibliografia.length + ' referencias';
+  const clr = $('#nom-bib-clear');
+  if (clr) clr.style.display = (ui.nomBiblioQuery || '') ? '' : 'none';
+}
+function nomNormaHTML() {
+  const R = NOM_NORMA.resumen;
+  const S = NOM_NORMA.seccionesResumen || {};
+  const cats = R.categorias.map((c) => {
+    const n = NOM_META.categorias[c.id] || 0;
+    return '<details class="card nom-cat-card nom-cat-' + c.id + '">' +
+      '<summary>' +
+        '<span class="nom-cat-badge">' + c.id + '</span>' +
+        '<span class="nom-cat-sum"><strong>' + esc(c.nombre) + '</strong><small>' + fmt(n) + ' taxa en la Lista 2026</small></span>' +
+        '<span class="chev" aria-hidden="true">' + ICON.chev + '</span>' +
+      '</summary>' +
+      '<div class="nom-cat-body">' +
+        '<p>' + esc(c.desc) + '</p>' +
+        '<p class="nom-cat-pts"><b>Cómo se asigna:</b> ' + esc(c.puntos) + '</p>' +
+      '</div>' +
+    '</details>';
+  }).join('');
+  const keys = R.claves.map((k) =>
+    '<div class="nom-key"><div class="nom-key-ico">' + (ICON[k.icon] || ICON.info) + '</div><div><strong>' + esc(k.titulo) + '</strong><span>' + esc(k.texto) + '</span></div></div>'
+  ).join('');
+  const como = R.comoSeLista.map((x, i) =>
+    '<div class="nom-mini"><span class="nom-mini-n">' + (i + 1) + '</span><div><strong>' + esc(x.titulo) + '</strong><p>' + esc(x.texto) + '</p></div></div>'
+  ).join('');
+  const merFaunaCrit = R.merFauna.criterios.map((c) =>
+    '<div class="nom-mer-crit"><span class="nom-mer-letter">' + c.id + '</span><div><strong>' + esc(c.nombre) + '</strong><small>' + esc(c.rango) + '</small>' +
+      '<ul>' + c.niveles.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' +
+      (c.nota ? '<p class="micro-help">' + esc(c.nota) + '</p>' : '') +
+    '</div></div>'
+  ).join('');
+  const merPlantasCrit = R.merPlantas.criterios.map((c) =>
+    '<div class="nom-mer-crit"><span class="nom-mer-letter">' + c.id + '</span><div><strong>' + esc(c.nombre) + '</strong><p>' + esc(c.detalle) + '</p></div></div>'
+  ).join('');
+  const mer = '<div class="card nom-mer">' +
+    '<details class="nom-mer-fold" open>' +
+      '<summary><strong>Anexo I · Fauna, hongos e invertebrados</strong><span>MER</span></summary>' +
+      '<div class="nom-mer-body">' +
+        '<p>' + esc(R.merFauna.intro) + '</p>' + merFaunaCrit +
+        '<div class="nom-rules"><b>Puntaje total</b><ul>' + R.merFauna.reglas.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
+      '</div>' +
+    '</details>' +
+    '<details class="nom-mer-fold">' +
+      '<summary><strong>Anexo II · Plantas</strong><span>MER-Plantas</span></summary>' +
+      '<div class="nom-mer-body">' +
+        '<p>' + esc(R.merPlantas.intro) + '</p>' + merPlantasCrit +
+        '<div class="nom-rules"><b>Categorías</b><ul>' + R.merPlantas.reglas.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
+      '</div>' +
+    '</details>' +
+  '</div>';
+  const cambios = '<div class="card nom-cambios"><ul>' + R.cambios2026.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+  const campo = '<div class="nom-campo">' + R.enCampo.map((x) =>
+    '<div class="nom-campo-item"><span class="nom-campo-ico">' + (ICON[x.icon] || ICON.info) + '</span><div><strong>' + esc(x.titulo) + '</strong><p>' + esc(x.texto) + '</p></div></div>'
+  ).join('') + '</div>';
+  const secs = NOM_NORMA.secciones.map((s) => {
+    const sum = S[s.id] || '';
+    let inner = '';
+    if (sum) inner += '<p class="nom-sec-sum">' + esc(sum) + '</p>';
+    if (s.id === 'definiciones') {
+      inner += '<div class="nom-defs">' + NOM_NORMA.definiciones.map((d) =>
+        '<div class="nom-def"><strong>' + esc(d.titulo) + '</strong>' + (d.texto ? '<p>' + esc(d.texto) + '</p>' : '') + '</div>'
+      ).join('') + '</div>';
+    }
+    if (s.id === 'anexo2' && NOM_NORMA.anexo2Tabla && NOM_NORMA.anexo2Tabla.length) {
+      inner += '<div class="nom-table">' + NOM_NORMA.anexo2Tabla.map((row) =>
+        '<div class="nom-table-row"><strong>' + esc(row[0]) + '</strong><p>' + esc(row[1]).replace(/\n/g, '<br>') + '</p></div>'
+      ).join('') + '</div>';
+    }
+    inner += '<details class="nom-fulltext"><summary>Texto completo del apartado (' + s.paras.length + ' párrafos)</summary>' +
+      '<div class="nom-fulltext-body">' + s.paras.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div></details>';
+    return '<details class="card bio-fold nom-sec">' +
+      '<summary><span class="nom-sec-num">' + esc(s.num) + '</span><span class="bio-fold-title"><strong>' + esc(s.titulo) + '</strong></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+      '<div class="bio-fold-body">' + inner + '</div>' +
+    '</details>';
+  }).join('');
+  const biblio = '<details class="card bio-fold nom-bib">' +
+    '<summary><span class="bio-fold-title"><strong>Bibliografía de la NOM</strong><small>' + NOM_NORMA.bibliografia.length + ' referencias del apartado 9</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+    '<div class="bio-fold-body">' +
+      '<div class="bio-tools">' +
+        '<input id="nom-biblio-search" type="search" placeholder="Buscar autor, tema o año…" value="' + esc(ui.nomBiblioQuery || '') + '" aria-label="Buscar en la bibliografía de la NOM" autocomplete="off">' +
+        '<button type="button" class="btn small" id="nom-bib-clear" data-action="nom-bib-clear" style="' + ((ui.nomBiblioQuery || '') ? '' : 'display:none') + '">Limpiar</button>' +
+      '</div>' +
+      '<div id="nom-biblio-count" class="hint-text nom-bib-count">Apartado 9 · ' + NOM_NORMA.bibliografia.length + ' referencias</div>' +
+      '<div id="nom-biblio-list">' + nomBibListHTML() + '</div>' +
+    '</div>' +
+  '</details>';
+  const considerandos = '<details class="card bio-fold nom-sec">' +
+    '<summary><span class="nom-sec-num">·</span><span class="bio-fold-title"><strong>Considerandos</strong><small>Antecedentes y motivación de la norma</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+    '<div class="bio-fold-body"><div class="nom-fulltext-body">' + NOM_NORMA.considerandos.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div></div>' +
+  '</details>';
+  const prefacio = (NOM_NORMA.prefacio && NOM_NORMA.prefacio.length) ? '<details class="card bio-fold nom-sec">' +
+    '<summary><span class="nom-sec-num">·</span><span class="bio-fold-title"><strong>Prefacio</strong><small>Instituciones y personas participantes</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+    '<div class="bio-fold-body"><div class="nom-fulltext-body">' + NOM_NORMA.prefacio.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div></div>' +
+  '</details>': '';
+  return nomHeroHTML() +
+    '<div class="nom-section-title">En 30 segundos</div>' +
+    '<div class="card nom-30s"><p>' + esc(R.queEs) + '</p><p>' + esc(R.paraQue) + '</p><div class="nom-keys">' + keys + '</div></div>' +
+    '<div class="nom-section-title">Las 4 categorías de riesgo</div>' + cats +
+    '<div class="nom-section-title">¿Cómo se integra la Lista?</div><div class="card">' + como + '</div>' +
+    '<div class="nom-section-title">¿Cómo se evalúa el riesgo?</div>' + mer +
+    '<div class="nom-section-title">Cambios clave de la edición 2026</div>' + cambios +
+    '<div class="nom-section-title">En campo y en trámites</div>' + campo +
+    '<div class="nom-section-title">Texto completo de la norma</div>' + secs + biblio + considerandos + prefacio +
+    '<div class="card nom-aviso"><strong>Fuente y aviso.</strong> ' + esc(R.aviso) + ' Texto base: ' + esc(NOM_NORMA.meta.fuente) + ' · firma ' + esc(NOM_NORMA.meta.firma) + '.</div>';
+}
+
+/* ---------------- NOM · vista Especies ---------------- */
+function nomSearchScore(r, q) {
+  const name = normKey(r.nombreComun || '');
+  const sci = normKey(r.cientifico);
+  if (name === q) return 0;
+  if (name.startsWith(q)) return 1;
+  if (name.includes(q)) return 2;
+  if (sci.startsWith(q)) return 3;
+  if (sci.includes(q)) return 4;
+  return 5;
+}
+function nomSortSearch(list, q) {
+  if (!q) return list;
+  return list.slice().sort((a, b) =>
+    (nomSearchScore(a, q) - nomSearchScore(b, q)) ||
+    ((b.endemica ? 1 : 0) - (a.endemica ? 1 : 0)) ||
+    String(a.nombreComun || a.cientifico).localeCompare(String(b.nombreComun || b.cientifico), 'es')
+  );
+}
+function nomFiltered() {
+  const q = normKey(ui.nomQuery || '');
+  const out = NOM_ESPECIES.filter((r) => {
+    if (ui.nomGrupo && r.grupo !== ui.nomGrupo) return false;
+    if (ui.nomCat && r.categoria !== ui.nomCat) return false;
+    if (ui.nomZona && !(r.estados && r.estados[ui.nomZona])) return false;
+    if (ui.nomEndemic && !r.endemica) return false;
+    if (!q) return true;
+    return nomBlob(r).includes(q);
+  });
+  return nomSortSearch(out, q);
+}
+function nomCardHTML(r, opts) {
+  opts = opts || {};
+  const pilot = NOM_PILOT.filter((c) => r.estados && r.estados[c]);
+  const nStates = r.estados ? Object.keys(r.estados).length : 0;
+  const name = r.nombreComun || r.cientifico;
+  const sci = r.nombreComun ? r.cientifico : '';
+  const zoneHTML = r.catInfra ? '' : (pilot.length
+    ? pilot.map((c) => '<span class="nom-zchip pilot">' + esc(NOM_PILOT_NAME[c]) + '</span>').join('')
+    : (nStates ? '<span class="nom-zchip">' + nStates + ' estado' + (nStates === 1 ? '' : 's') + ' con registros</span>' : ''));
+  const countHTML = (!r.catInfra && opts.zoneCount && r.estados && r.estados[opts.zoneCount])
+    ? '<span class="nom-zcount">' + fmt(r.estados[opts.zoneCount]) + ' reg. en ' + esc(NOM_PILOT_NAME[opts.zoneCount] || opts.zoneCount) + '</span>'
+    : '';
+  return '<button type="button" class="nom-card" data-action="nom-ficha" data-id="' + esc(r.id) + '">' +
+    '<span class="nom-cat-badge nom-cat-' + r.categoria + '">' + r.categoria + '</span>' +
+    '<span class="nom-card-main">' +
+      '<span class="nom-card-name">' + esc(name) + '</span>' +
+      (sci ? '<span class="nom-card-sci">' + esc(sci) + '</span>' : '') +
+      '<span class="nom-card-meta">' + esc(r.grupoLabel) + (r.subgrupo ? ' · ' + esc(r.subgrupo) : '') + ' · ' + esc(r.familia) + (r.endemica ? ' · <em>Endémica</em>' : '') + '</span>' +
+      ((zoneHTML || countHTML) ? '<span class="nom-card-zones">' + zoneHTML + countHTML + '</span>' : '') +
+    '</span>' +
+    '<span class="nom-card-chev" aria-hidden="true">' + ICON.chev + '</span>' +
+  '</button>';
+}
+function nomListHTML() {
+  if (ui.nomLimit == null) ui.nomLimit = 30;
+  const all = nomFiltered();
+  if (!all.length) {
+    return '<div class="empty">' +
+      '<div class="empty-ico">' + ICON.search + '</div>' +
+      '<h3>Sin especies con esos filtros</h3>' +
+      '<p>Prueba con otro nombre común o científico, o quita algún filtro.</p>' +
+      '<button type="button" class="btn" data-action="nom-clear">Limpiar filtros</button>' +
+    '</div>';
+  }
+  const shown = all.slice(0, ui.nomLimit);
+  return '<div class="nom-list">' + shown.map((r) => nomCardHTML(r)).join('') + '</div>' +
+    (all.length > shown.length ? '<button type="button" class="btn block nom-more" data-action="nom-more">Mostrar más (' + (all.length - shown.length) + ' restantes)</button>' : '') +
+    '<p class="nom-foot">Registros por entidad: GBIF (consulta de apoyo, puede estar incompleta). Verifica la categoría en el DOF y consulta la ficha de cada especie.</p>';
+}
+function updateNomList() {
+  const all = nomFiltered();
+  const box = $('#nom-list');
+  if (box) box.innerHTML = nomListHTML();
+  const cnt = $('#nom-count');
+  if (cnt) cnt.textContent = 'Mostrando ' + fmt(Math.min(all.length, ui.nomLimit || 30)) + ' de ' + fmt(all.length) + ' taxa';
+  const clr = $('#nom-clear');
+  if (clr) clr.style.display = (ui.nomQuery || ui.nomGrupo || ui.nomCat || ui.nomZona || ui.nomEndemic) ? '' : 'none';
+}
+function nomEspeciesHTML() {
+  const hasFilter = !!(ui.nomQuery || ui.nomGrupo || ui.nomCat || ui.nomZona || ui.nomEndemic);
+  const chipG = '<button type="button" class="chip' + (!ui.nomGrupo ? ' on' : '') + '" data-action="nom-grupo" data-grupo="">Todos <b>' + fmt(NOM_META.total) + '</b></button>' +
+    NOM_GRUPO_LIST.map((g) =>
+      '<button type="button" class="chip' + (ui.nomGrupo === g.id ? ' on' : '') + '" data-action="nom-grupo" data-grupo="' + g.id + '">' + esc(g.label) + ' <b>' + fmt(NOM_META.grupos[g.id].total) + '</b></button>'
+    ).join('');
+  const chipC = '<button type="button" class="chip' + (!ui.nomCat ? ' on' : '') + '" data-action="nom-cat" data-cat="">Todas</button>' +
+    NOM_CAT_IDS.map((c) =>
+      '<button type="button" class="chip nom-chip-cat nom-cat-' + c + (ui.nomCat === c ? ' on' : '') + '" data-action="nom-cat" data-cat="' + c + '">' + c + ' <b>' + fmt(NOM_META.categorias[c]) + '</b></button>'
+    ).join('');
+  const chipZ = '<button type="button" class="chip' + (!ui.nomZona ? ' on' : '') + '" data-action="nom-zona" data-zona="">Todo México</button>' +
+    NOM_PILOT.map((c) =>
+      '<button type="button" class="chip' + (ui.nomZona === c ? ' on' : '') + '" data-action="nom-zona" data-zona="' + c + '">' + esc(NOM_PILOT_NAME[c]) + ' <b>' + fmt(NOM_META.zonas[c] || 0) + '</b></button>'
+    ).join('') +
+    '<button type="button" class="chip' + (ui.nomEndemic ? ' on' : '') + '" data-action="nom-endemic">Solo endémicas <b>' + fmt(NOM_META.endemicas) + '</b></button>';
+  const all = nomFiltered();
+  return '' +
+    '<div class="section-head bio-list-head"><h2>Lista de Especies en Riesgo</h2><span class="hint">NOM-059-SEMARNAT-2026</span></div>' +
+    '<div class="bio-tools nom-search-row">' +
+      '<input id="nom-search" type="search" placeholder="Buscar nombre común o científico…" value="' + esc(ui.nomQuery || '') + '" aria-label="Buscar especies en la NOM 2026" autocomplete="off">' +
+      '<button type="button" class="btn small" id="nom-clear" data-action="nom-clear" style="' + (hasFilter ? '' : 'display:none') + '">Limpiar</button>' +
+    '</div>' +
+    '<div class="nom-frow"><span class="nom-flabel">Grupo</span><div class="chips nom-chips">' + chipG + '</div></div>' +
+    '<div class="nom-frow"><span class="nom-flabel">Categoría</span><div class="chips nom-chips">' + chipC + '</div></div>' +
+    '<div class="nom-frow"><span class="nom-flabel">Zona</span><div class="chips nom-chips">' + chipZ + '</div></div>' +
+    '<div class="section-head bio-list-head nom-list-head"><h2 id="nom-count">Mostrando ' + fmt(Math.min(all.length, ui.nomLimit || 30)) + ' de ' + fmt(all.length) + ' taxa</h2><span class="hint">' + fmt(NOM_META.total) + ' en total</span></div>' +
+    '<div id="nom-list">' + nomListHTML() + '</div>' +
+    '<div class="card nom-help-cta"><p><b>¿Sabes dónde estás?</b> En <b>Zonas</b> cruzas la Lista 2026 (nivel especie) con los registros por entidad de Chihuahua, Durango y Sinaloa y ves las fichas regionales de la Sierra Madre Occidental.</p><button type="button" class="btn small" data-action="nom-view" data-view="zonas">' + ICON.target + ' Ir a Zonas</button></div>';
+}
+
+/* ---------------- NOM · ficha de especie ---------------- */
+function nomFichaZonasHTML(r) {
+  const entries = Object.entries(r.estados || {}).map(([c, n]) => ({ c: c, n: n, pilot: NOM_PILOT.includes(c) }))
+    .sort((a, b) => (Number(b.pilot) - Number(a.pilot)) || (b.n - a.n));
+  if (!entries.length) {
+    return '<p class="bio-ficha-p">Sin registros públicos de GBIF para este taxón en México. Puede deberse a falta de datos o a que el nombre científico no coincidió; consulta SNIB-Enciclovida y la bibliografía de la norma.</p>';
+  }
+  const pilot = entries.filter((e) => e.pilot);
+  const top = entries.slice(0, 12);
+  const rest = entries.slice(12);
+  const chip = (e) => '<span class="nom-state-chip' + (e.pilot ? ' pilot' : '') + '">' + esc(nomEstadoName(e.c)) + ' <b>' + fmt(e.n) + '</b></span>';
+  const total = entries.reduce((a, e) => a + e.n, 0);
+  return '<div class="nom-states">' + top.map(chip).join('') + '</div>' +
+    (rest.length ? '<details class="nom-more-states"><summary>Ver los ' + entries.length + ' estados con registros</summary><div class="nom-states">' + rest.map(chip).join('') + '</div></details>' : '') +
+    '<p class="micro-help" style="text-align:left;margin:6px 0 0">' +
+      (pilot.length ? '<b>Coincide con la región de la app:</b> ' + esc(pilot.map((e) => NOM_PILOT_NAME[e.c]).join(', ')) + '. ' : '') +
+      'Registros públicos de GBIF en México (' + fmt(total) + '). Son un apoyo de consulta, no un mapa oficial de distribución potencial.' +
+    '</p>' +
+    (r.catInfra ? '<p class="micro-help" style="text-align:left;margin:4px 0 0"><b>Nota:</b> para subespecies o poblaciones, los registros de GBIF corresponden al nombre base de la especie y pueden no reflejar su distribución particular.</p>' : '');
+}
+function nomFichaRefsHTML(r) {
+  const refs = nomRefsFor(r);
+  if (!refs.length) return '';
+  const item = (b) => '<li><span class="nom-ref-n">' + esc(b.n) + '</span><span>' + esc(b.texto) + '</span></li>';
+  const primary = refs.slice(0, 5);
+  return '<div class="form-sub">Referencias de la NOM</div>' +
+    '<ul class="nom-refs">' + primary.map(item).join('') + '</ul>' +
+    (refs.length > 5 ? '<details class="nom-more-refs"><summary>Ver las ' + refs.length + ' referencias relacionadas</summary><ul class="nom-refs">' + refs.slice(5).map(item).join('') + '</ul></details>' : '') +
+    '<p class="micro-help" style="text-align:left;margin:4px 0 0">Apartado 9 de la NOM y referencias de la ficha regional; se incluyen las que mencionan el género o el epíteto de la especie.</p>';
+}
+function nomFichaRegionalHTML(r, f) {
+  const amb = (f.zonas.ambientes || []).map((k) => (BIO_AMBIENTES[k] || {}).label || k).join(' · ');
+  return '<div class="nom-regional">' +
+    '<div class="nom-regional-head"><span class="nom-regional-kicker">Ficha regional ampliada</span><h3>' + esc(f.alias || r.nombreComun || r.cientifico) + '</h3></div>' +
+    '<p class="bio-ficha-p">' + esc(f.resumen) + '</p>' +
+    '<div class="form-sub">Rasgos para identificarla</div>' +
+    '<ul class="bio-ficha-list">' + (f.rasgos || []).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+    '<div class="form-sub">Hábitat y ambiente</div>' +
+    '<p class="bio-ficha-p">' + esc(f.habitat) + '</p>' +
+    '<div class="nom-facts">' +
+      '<div class="nom-fact"><span>Piso altitudinal</span><strong>' + esc((f.zonas && f.zonas.piso) || '—') + '</strong></div>' +
+      '<div class="nom-fact"><span>Ambientes</span><strong>' + esc(amb || '—') + '</strong></div>' +
+    '</div>' +
+    ((f.estados && f.estados.length) ? '<p class="nom-region-line"><b>Posible coincidencia regional:</b> ' + esc(f.estados.map((c) => NOM_PILOT_NAME[c] || c).join(' · ')) + ' <span class="nom-soft-note">(ficha regional y registros públicos)</span></p>' : '') +
+    ((f.zonas && f.zonas.regiones && f.zonas.regiones.length) ? '<p class="nom-region-line"><b>Regiones y ANP de referencia:</b> ' + esc(f.zonas.regiones.join(' · ')) + '</p>' : '') +
+    '<div class="form-sub">Situación y categoría</div>' +
+    '<ul class="bio-ficha-list">' + (f.situacion || []).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+    '<div class="form-sub">Qué hacer en campo</div>' +
+    '<ul class="bio-ficha-list">' + (f.campo || []).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+  '</div>';
+}
+function nomFichaHTML(r) {
+  const f = NOM_FICHAS[r.id];
+  const cat = nomCatNombre(r.categoria);
+  const guide = nomGuiaForNom(r);
+  const iucn = r.iucn && NOM_IUCN_LABEL[r.iucn] ? NOM_IUCN_LABEL[r.iucn] : '';
+  const canRegister = ['ave', 'mamifero', 'reptil'].includes(r.grupo);
+  const tags = '<span class="tag muted">' + esc(r.grupoLabel) + (r.subgrupo ? ' · ' + esc(r.subgrupo) : '') + '</span>' +
+    '<span class="tag ' + nomCatClass(r.categoria) + '">NOM-2026: ' + r.categoria + '</span>' +
+    (r.endemica ? '<span class="tag ok">Endémica de México</span>' : '') +
+    (iucn ? '<span class="tag muted">UICN: ' + esc(iucn) + '</span>' : '');
+  const kv = [
+    ['Nombre común', r.nombresComunes || '—'],
+    ['Nombre científico', r.cientifico],
+    ['Autoridad', r.autor || '—'],
+    ['Familia', r.familia],
+    ['Género', r.genero],
+    ['Especie', r.especie + (r.catInfra ? ' ' + r.catInfra + ' ' + (r.infra || '') : '')],
+    ['Grupo', r.grupoLabel + (r.subgrupo ? ' · ' + r.subgrupo : '')],
+    ['Categoría', cat + ' (' + r.categoria + ')'],
+    ['Endemismo', r.endemica ? 'Endémica de México' : 'No endémica (nativa de México)']
+  ];
+  let html = sheetHead(f ? (f.alias || nomCap(r.nombreComun) || r.cientifico) : (nomCap(r.nombreComun) || r.cientifico), r.cientifico + ' · ' + r.grupoLabel + (r.subgrupo ? ' · ' + r.subgrupo : ''));
+  html += '<div class="nom-ficha-banner nom-cat-' + r.categoria + '">' +
+    '<span class="nom-cat-badge big">' + r.categoria + '</span>' +
+    '<div><strong>' + esc(cat) + '</strong><span>NOM-059-SEMARNAT-2026 · Lista de Especies en Riesgo</span></div>' +
+  '</div>';
+  html += '<p class="nom-ficha-def">' + esc(nomCatDesc(r.categoria)) + '</p>';
+  html += '<div class="bio-ficha-tags nom-ficha-tags">' + tags + '</div>';
+  if (r.notaPoblacion) html += '<div class="nom-pop-note"><b>Aplica a:</b> ' + esc(r.notaPoblacion) + '</div>';
+  if (f) html += nomFichaRegionalHTML(r, f);
+  html += '<div class="form-sub">Ficha técnica</div><dl class="nom-kv">' + kv.map((p) => '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>').join('') + '</dl>';
+  if (r.sinonimia) html += '<details class="nom-fold"><summary>Sinónimos</summary><p class="bio-ficha-p">' + esc(r.sinonimia) + '</p></details>';
+  html += '<div class="form-sub">Zonas con registros en México</div>' + nomFichaZonasHTML(r);
+  html += nomFichaRefsHTML(r);
+  html += '<p class="bio-ficha-nota">Ficha informativa de apoyo elaborada a partir de la NOM-059-SEMARNAT-2026 y su bibliografía. Los registros por entidad provienen de GBIF (pueden estar incompletos). No sustituye el DOF, dictámenes ni verificaciones oficiales.</p>';
+  let actions = '';
+  if (canRegister) actions += '<button type="button" class="btn primary" data-action="nom-registrar" data-id="' + esc(r.id) + '">' + ICON.paw + ' Registrar avistamiento</button>';
+  actions += '<div class="nom-act-row">' +
+    '<button type="button" class="btn" data-action="close-sheet">Cerrar</button>' +
+    (guide ? '<button type="button" class="btn" data-action="bio-ficha" data-id="' + esc(guide.id) + '">' + ICON.book + ' Ficha de campo</button>' : '') +
+  '</div>';
+  html += '<div class="nom-sheet-actions">' + actions + '</div>';
+  return html;
+}
+function openNomFicha(id) {
+  const r = nomById(id);
+  if (!r) { toast('Ficha NOM no encontrada'); return; }
+  openSheet(nomFichaHTML(r));
+}
+
+/* ---------------- NOM · vista Zonas (match territorial) ---------------- */
+function nomZoneFiltered() {
+  const estado = ui.nomZonaEstado || 'CHIH';
+  const q = normKey(ui.nomZonaQuery || '');
+  const out = NOM_ESPECIES.filter((r) => {
+    if (r.catInfra) return false;
+    if (!(r.estados && r.estados[estado])) return false;
+    if (ui.nomZonaCat && r.categoria !== ui.nomZonaCat) return false;
+    if (!q) return true;
+    return nomBlob(r).includes(q);
+  });
+  return nomSortSearch(out, q);
+}
+function nomZoneListHTML() {
+  if (ui.nomZonaLimit == null) ui.nomZonaLimit = 30;
+  const estado = ui.nomZonaEstado || 'CHIH';
+  const all = nomZoneFiltered();
+  if (!all.length) {
+    return '<div class="empty"><div class="empty-ico">' + ICON.target + '</div><h3>Sin especies con esos filtros</h3><p>Prueba con otra categoría o limpia la búsqueda.</p>' +
+      '<button type="button" class="btn" data-action="nom-zona-clear">Limpiar</button></div>';
+  }
+  const shown = all.slice(0, ui.nomZonaLimit);
+  return '<div class="nom-list">' + shown.map((r) => nomCardHTML(r, { zoneCount: estado })).join('') + '</div>' +
+    (all.length > shown.length ? '<button type="button" class="btn block nom-more" data-action="nom-zona-more">Mostrar más (' + (all.length - shown.length) + ' restantes)</button>' : '') +
+    '<p class="nom-foot">Especies (sin subespecies ni variedades) con registros públicos de GBIF en ' + esc(NOM_PILOT_NAME[estado] || estado) + '. No es un mapa oficial de distribución potencial; confirma con SNIB-Enciclovida, CONABIO y CONANP.</p>';
+}
+function updateNomZoneList() {
+  const box = $('#nom-zone-list');
+  if (box) box.innerHTML = nomZoneListHTML();
+  const cnt = $('#nom-zone-count');
+  if (cnt) cnt.textContent = 'Mostrando ' + fmt(Math.min(nomZoneFiltered().length, ui.nomZonaLimit || 30)) + ' de ' + fmt(nomZoneFiltered().length) + ' especies';
+  const clr = $('#nom-zone-clear');
+  if (clr) clr.style.display = (ui.nomZonaQuery || ui.nomZonaCat) ? '' : 'none';
+}
+function nomGuiaResumenHTML() {
+  const esp = [], infra = [], no = [];
+  for (const sp of BIO_ESPECIES) {
+    const ni = nomGuiaInfo(sp);
+    if (ni.scope === 'especie') esp.push({ sp, ni });
+    else if (ni.scope === 'infra') infra.push({ sp, ni });
+    else no.push({ sp, ni });
+  }
+  const chip = (x) => '<button type="button" class="nom-guia-chip ' + (x.ni.scope === 'especie' ? 'nom-cat-' + x.ni.cat : (x.ni.scope === 'infra' ? 'nom-cat-' + x.ni.cat : '')) + '" data-action="nom-guia-open" data-id="' + esc(x.sp.id) + '">' + esc(x.sp.nombre) + (x.ni.listed ? ' <b>' + x.ni.cat + '</b>' : '') + '</button>';
+  return '<details class="card bio-fold nom-guia-res">' +
+    '<summary><span class="bio-fold-title"><strong>Guía de campo (26 especies) frente a la NOM 2026</strong><small>' + esp.length + ' a nivel de especie · ' + infra.length + ' solo subespecie · ' + no.length + ' no listadas</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+    '<div class="bio-fold-body">' +
+      '<div class="form-sub">Listadas a nivel de especie</div><div class="nom-guia-chips">' + esp.map(chip).join('') + '</div>' +
+      '<div class="form-sub">Solo alguna subespecie o población</div><div class="nom-guia-chips">' + infra.map(chip).join('') + '</div>' +
+      '<div class="form-sub">No listadas en la NOM 2026</div><div class="nom-guia-chips">' + no.map(chip).join('') + '</div>' +
+      '<p class="micro-help" style="text-align:left">Toca un nombre para ver la ficha NOM 2026. La guía de campo conserva sus 26 fichas; la categoría que muestra ahora proviene de la Lista 2026.</p>' +
+    '</div>' +
+  '</details>';
+}
+function nomZonasHTML() {
+  const sel = NOM_PILOT.includes(ui.nomZonaEstado) ? ui.nomZonaEstado : 'CHIH';
+  ui.nomZonaEstado = sel;
+  const stateName = NOM_PILOT_NAME[sel];
+  const inState = NOM_ESPECIES.filter((r) => !r.catInfra && r.estados && r.estados[sel]);
+  const cats = { E: 0, P: 0, A: 0, Pr: 0 };
+  let totalReg = 0, endem = 0;
+  for (const r of inState) { cats[r.categoria] = (cats[r.categoria] || 0) + 1; totalReg += r.estados[sel]; if (r.endemica) endem++; }
+  const stateChips = NOM_PILOT.map((c) =>
+    '<button type="button" class="chip' + (sel === c ? ' on' : '') + '" data-action="nom-zona-estado" data-estado="' + c + '">' + esc(NOM_PILOT_NAME[c]) + ' <b>' + fmt((NOM_META.zonas || {})[c] || 0) + '</b></button>'
+  ).join('');
+  const catChips = '<button type="button" class="chip' + (!ui.nomZonaCat ? ' on' : '') + '" data-action="nom-zona-cat" data-cat="">Todas</button>' +
+    NOM_CAT_IDS.map((c) =>
+      '<button type="button" class="chip nom-chip-cat nom-cat-' + c + (ui.nomZonaCat === c ? ' on' : '') + '" data-action="nom-zona-cat" data-cat="' + c + '">' + c + ' <b>' + fmt(cats[c] || 0) + '</b></button>'
+    ).join('');
+  const regions = (BIO_REGIONES || []).filter((rg) => rg.estado === stateName);
+  const regionHTML = regions.map((rg, i) => {
+    const guide = (rg.especies || []).map((id) => bioEspecieById(id)).filter(Boolean);
+    const guideChips = guide.map((sp) => {
+      const ni = nomGuiaInfo(sp);
+      return '<button type="button" class="nom-region-chip' + (ni.listed ? ' nom-cat-' + ni.cat : '') + '" data-action="bio-ficha" data-id="' + esc(sp.id) + '">' + esc(sp.nombre) + '</button>';
+    }).join('');
+    const curated = Object.entries(NOM_FICHAS).filter(([id, f]) => {
+      if (!f.zonas || !(f.zonas.regiones || []).includes(rg.nombre)) return false;
+      const rec = nomById(id);
+      return rec && (!f.estados || f.estados.includes(sel));
+    }).map(([id]) => {
+      const rec = nomById(id);
+      return '<button type="button" class="nom-region-chip nom-region-cur" data-action="nom-ficha" data-id="' + esc(id) + '">' + esc((NOM_FICHAS[id].alias || rec.nombreComun || rec.cientifico)) + ' <b>' + rec.categoria + '</b></button>';
+    }).join('');
+    return '<details class="card bio-fold nom-region"' + (i === 0 ? ' open' : '') + '>' +
+      '<summary><span class="bio-fold-title"><strong>' + esc(rg.nombre) + '</strong><small>' + esc(rg.tipo) + ' · ' + esc(rg.altitud) + '</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+      '<div class="bio-fold-body">' +
+        '<p>' + esc(rg.desc || '') + '</p>' +
+        '<p class="micro-help" style="text-align:left;margin:0 0 8px"><b>Municipios:</b> ' + esc(rg.municipios || '—') + ' · <b>Ambientes:</b> ' + esc((rg.ambientes || []).map((k) => (BIO_AMBIENTES[k] || {}).label || k).join(', ')) + '</p>' +
+        (curated ? '<div class="form-sub">Fichas regionales NOM en esta región</div><div class="nom-region-chips">' + curated + '</div>' : '') +
+        '<div class="form-sub">Especies de la guía de campo en esta región</div><div class="nom-region-chips">' + guideChips + '</div>' +
+        (rg.nota ? '<p class="micro-help" style="text-align:left;margin-top:8px">' + esc(rg.nota) + '</p>' : '') +
+      '</div>' +
+    '</details>';
+  }).join('');
+  const featured = Object.entries(NOM_FICHAS).filter(([id, f]) => {
+    const rec = nomById(id);
+    if (!rec) return false;
+    if (f.estados && f.estados.length) return f.estados.includes(sel);
+    return !!(rec.estados && rec.estados[sel]);
+  });
+  const featHTML = featured.length ? '<div class="nom-section-title">Fichas regionales destacadas · ' + esc(stateName) + '</div><div class="nom-featured">' +
+    featured.map(([id, f]) => {
+      const rec = nomById(id);
+      return '<button type="button" class="nom-feat nom-cat-' + rec.categoria + '" data-action="nom-ficha" data-id="' + esc(id) + '">' +
+        '<span class="nom-cat-badge">' + rec.categoria + '</span>' +
+        '<span class="nom-feat-body"><strong>' + esc(f.alias || rec.nombreComun) + '</strong><em>' + esc(rec.cientifico) + '</em><small>' + esc((f.zonas && f.zonas.piso) || rec.grupoLabel) + '</small></span>' +
+      '</button>';
+    }).join('') + '</div>' : '';
+  const hasFilter = !!(ui.nomZonaQuery || ui.nomZonaCat);
+  return '' +
+    '<div class="card nom-zone-intro">' +
+      '<span class="bio-id-kicker">Match territorial</span>' +
+      '<h3>¿Qué especies listadas coinciden con tu zona?</h3>' +
+      '<p>Cruce de la Lista NOM 2026 con <b>registros públicos de México (GBIF)</b> a nivel de especie por entidad y con las fichas regionales de la Sierra Madre Occidental. Elige una entidad para ver especies, regiones y ANP de referencia.</p>' +
+      '<p class="micro-help" style="text-align:left;margin:6px 0 0">Orientativo: no es distribución potencial oficial. Verifica con SNIB-Enciclovida, CONABIO y CONANP.</p>' +
+    '</div>' +
+    '<div class="nom-frow"><span class="nom-flabel">Entidad</span><div class="chips nom-chips">' + stateChips + '</div></div>' +
+    '<div class="nom-zone-stats">' +
+      '<div class="nom-stat"><strong>' + fmt(inState.length) + '</strong><span>especies listadas con registros en ' + esc(stateName) + '</span></div>' +
+      '<div class="nom-stat"><strong>' + fmt(endem) + '</strong><span>endémicas de México</span></div>' +
+      '<div class="nom-stat"><strong>' + fmt(totalReg) + '</strong><span>registros públicos (GBIF)</span></div>' +
+    '</div>' +
+    '<div class="nom-frow"><span class="nom-flabel">Categoría</span><div class="chips nom-chips">' + catChips + '</div></div>' +
+    featHTML +
+    (regionHTML ? '<div class="nom-section-title">Regiones y ANP de referencia · ' + esc(stateName) + '</div><div class="bio-folds">' + regionHTML + '</div>' : '') +
+    '<div class="section-head bio-list-head nom-list-head"><h2 id="nom-zone-count">Mostrando ' + fmt(Math.min(nomZoneFiltered().length, ui.nomZonaLimit || 30)) + ' de ' + fmt(nomZoneFiltered().length) + ' especies</h2><span class="hint">con registros en ' + esc(stateName) + '</span></div>' +
+    '<div class="bio-tools nom-search-row">' +
+      '<input id="nom-zone-search" type="search" placeholder="Buscar en las especies de ' + esc(stateName) + '…" value="' + esc(ui.nomZonaQuery || '') + '" aria-label="Buscar especies listadas con registros en la entidad" autocomplete="off">' +
+      '<button type="button" class="btn small" id="nom-zone-clear" data-action="nom-zona-clear" style="' + (hasFilter ? '' : 'display:none') + '">Limpiar</button>' +
+    '</div>' +
+    '<div id="nom-zone-list">' + nomZoneListHTML() + '</div>' +
+    nomGuiaResumenHTML() +
+    '<div class="card nom-help-cta"><p><b>¿Necesitas coordenadas o pisos altitudinales?</b> La sub-pestaña <b>Territorio</b> convierte DMS/UTM y consulta especies probables por ambiente y altitud.</p><button type="button" class="btn small" data-action="bio-tab" data-tab="territorio">' + ICON.compass + ' Abrir Territorio</button></div>';
+}
+
+/* ---------------- NOM · contenedor de la sub-pestaña ---------------- */
+function bioNomHTML() {
+  const view = ['norma', 'especies', 'zonas'].includes(ui.nomView) ? ui.nomView : 'norma';
+  const body = view === 'especies' ? nomEspeciesHTML() : view === 'zonas' ? nomZonasHTML() : nomNormaHTML();
+  return nomSegHTML() + '<div id="nom-view-panel" role="tabpanel">' + body + '</div>';
+}
+
+
 /* ---------------- hojas (sheets) ---------------- */
 let sheetOpen = false;
 
@@ -7166,12 +7861,13 @@ function openSheet(html) {
   sheet.innerHTML = '<div class="grabber"></div>' + html;
   sheet.hidden = false;
   back.hidden = false;
+  sheet.scrollTop = 0;
   requestAnimationFrame(() => {
     sheet.classList.add('open');
     back.classList.add('open');
   });
   sheetOpen = true;
-  const first = sheet.querySelector('input:not([type=hidden]):not([type=file]), select, textarea, button.primary');
+  const first = sheet.querySelector('form input:not([type=hidden]):not([type=file]), form select, form textarea, .sheet > input:not([type=hidden]):not([type=file]), .sheet > select, .sheet > textarea');
   if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 120);
 }
 
@@ -10174,6 +10870,35 @@ function onAction(action, el) {
       break;
     }
     case 'bio-export-csv': bioExportCsv(); break;
+    /* NOM-059-SEMARNAT-2026 */
+    case 'nom-open': ui.bioTab = 'nom'; ui.nomView = 'norma'; render(); break;
+    case 'nom-view': ui.nomView = ['norma', 'especies', 'zonas'].includes(el.dataset.view) ? el.dataset.view : 'norma'; render(); break;
+    case 'nom-grupo': ui.nomGrupo = el.dataset.grupo || ''; ui.nomLimit = 30; render(); break;
+    case 'nom-cat': ui.nomCat = el.dataset.cat || ''; ui.nomLimit = 30; render(); break;
+    case 'nom-zona': ui.nomZona = el.dataset.zona || ''; ui.nomLimit = 30; render(); break;
+    case 'nom-endemic': ui.nomEndemic = !ui.nomEndemic; ui.nomLimit = 30; render(); break;
+    case 'nom-clear': ui.nomQuery = ''; ui.nomGrupo = ''; ui.nomCat = ''; ui.nomZona = ''; ui.nomEndemic = false; ui.nomLimit = 30; render(); break;
+    case 'nom-more': ui.nomLimit = (ui.nomLimit || 30) + 30; updateNomList(); break;
+    case 'nom-ficha': openNomFicha(id); break;
+    case 'nom-guia-open': openNomGuiaSheet(id); break;
+    case 'nom-registrar': {
+      const nr = nomById(id);
+      if (!nr) break;
+      faunaForm(null, null, null, { grupo: nr.grupo, tipo: 'avistamiento', subtipo: '', especie: nr.nombreComun || nr.cientifico, nota: '' });
+      break;
+    }
+    case 'nom-zona-estado': ui.nomZonaEstado = el.dataset.estado || 'CHIH'; ui.nomZonaCat = ''; ui.nomZonaQuery = ''; ui.nomZonaLimit = 30; render(); break;
+    case 'nom-zona-cat': ui.nomZonaCat = el.dataset.cat || ''; ui.nomZonaLimit = 30; render(); break;
+    case 'nom-zona-clear': ui.nomZonaCat = ''; ui.nomZonaQuery = ''; ui.nomZonaLimit = 30; render(); break;
+    case 'nom-zona-more': ui.nomZonaLimit = (ui.nomZonaLimit || 30) + 30; updateNomZoneList(); break;
+    case 'nom-bib-more': ui.nomBiblioLimit = (ui.nomBiblioLimit || 20) + 20; updateNomBiblio(); break;
+    case 'nom-bib-clear': {
+      ui.nomBiblioQuery = ''; ui.nomBiblioLimit = 20;
+      const inp = $('#nom-biblio-search');
+      if (inp) inp.value = '';
+      updateNomBiblio();
+      break;
+    }
     case 'bio-tab': ui.bioTab = el.dataset.tab || 'registros'; render(); break;
     case 'bio-guia-grupo': ui.bioGuiaGrupo = el.dataset.grupo || ''; render(); break;
     case 'bio-guia-ambiente': ui.bioGuiaAmbiente = el.dataset.ambiente || ''; render(); break;
@@ -11661,6 +12386,24 @@ document.addEventListener('input', (e) => {
   if (t.id === 'bio-guide-search') {
     ui.bioGuiaQuery = t.value;
     updateBioGuiaList();
+    return;
+  }
+  if (t.id === 'nom-search') {
+    ui.nomQuery = t.value;
+    ui.nomLimit = 30;
+    updateNomList();
+    return;
+  }
+  if (t.id === 'nom-zone-search') {
+    ui.nomZonaQuery = t.value;
+    ui.nomZonaLimit = 30;
+    updateNomZoneList();
+    return;
+  }
+  if (t.id === 'nom-biblio-search') {
+    ui.nomBiblioQuery = t.value;
+    ui.nomBiblioLimit = 20;
+    updateNomBiblio();
     return;
   }
   if (t.id === 'geo-lat') { ui.geoLat = t.value; return; }

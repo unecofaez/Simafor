@@ -31,6 +31,7 @@ Documentos de apoyo:
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
 - **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas, validaciones y límites.
+- **[MODULO-NOM-059.md](../MODULO-NOM-059.md)** — NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, fichas, match territorial y cruce con la Guía de campo.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
 También se puede abrir `index.html` directamente, pero el service worker (uso offline
@@ -63,7 +64,7 @@ la autenticación de Supabase).
 | Reversión | Botón “Revertir último” | Confirma y elimina la última marca del marqueo activo (todo marqueo es reversible) |
 | Informe | Rodal → Resumen · Predio → Reporte de anualidad | Distribución diamétrica, matriz Ø × altura, por grupo, por producto, exportación CSV/JSON/GeoJSON y **“Informe SEMARNAT / MRV”** imprimible (`informe.html`), por rodal, por marqueo parcial o por anualidad completa |
 | Autorización SEMARNAT | Inicio → + → “Desde oficio SEMARNAT” (o Predio → Vincular autorización) | Lee el QR del oficio, el PDF o el texto; prellena la **ficha unificada del predio** (datos generales, límite del predio, oficio, vigencia, superficies, anualidades, especies, vértices); si falta la autorización, la crea y vincula; dibuja la poligonal autorizada, exporta KML y prepara los mapas sin conexión de esa área |
-| Biodiversidad | Pestaña Biodiversidad | Tres sub-pestañas: **Registros** (avistamientos e indicios de aves, mamíferos y reptiles por rodal con subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero de riqueza de especies, Shannon, Pielou y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal; edición, eliminación y CSV filtrado), **Guía de especies** (26 fichas técnicas offline con ilustración propia, búsqueda y filtros, lectura de indicios e identificador guiado de 5 pasos) y **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas) |
+| Biodiversidad | Pestaña Biodiversidad | Cuatro sub-pestañas: **Registros** (avistamientos e indicios de aves, mamíferos y reptiles por rodal con subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero de riqueza de especies, Shannon, Pielou y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal; edición, eliminación y CSV filtrado), **Guía** (26 fichas técnicas offline con ilustración propia, búsqueda y filtros, lectura de indicios e identificador guiado de 5 pasos), **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas) y **NOM-059** (norma 2026 amigable, Lista de 2,759 taxa, ficha por taxón con referencias de la NOM, 21 fichas regionales ampliadas y match territorial por entidad) |
 | Fauna | Rodal → Fauna | Vista por rodal de los mismos registros de biodiversidad, con el mismo formulario compartido (predio/rodal, grupo, tipo, subtipo, especies, cantidad, sexo, edad, fecha, hora, nota y GPS opcional) |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
 | SiBiFor | Ajustes → SiBiFor | Captura y consulta parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; los ejemplos del manual están etiquetados como demostrativos. Se abre solo desde Ajustes (botón volver y barra marcando Ajustes) |
@@ -491,10 +492,11 @@ principal para registrar fauna durante el recorrido del marqueo, con el **rodal*
 unidad mínima de manejo. El detalle completo está en
 [`../MODULO-BIODIVERSIDAD.md`](../MODULO-BIODIVERSIDAD.md).
 
-- **Sub-pestañas (v3.16):** **Registros** (por defecto, conserva el tablero y los
-  filtros de la v3.15), **Guía de especies** y **Territorio**. El botón flotante **+**
-  sigue disponible en las tres. Guía y Territorio se pueden consultar **sin predios ni
-  rodales**.
+- **Sub-pestañas (v3.17):** **Registros** (por defecto, conserva el tablero y los
+  filtros de la v3.15), **Guía** (Guía de especies), **Territorio** y **NOM-059**
+  (NOM-059-SEMARNAT-2026). El botón flotante **+** sigue disponible en las tres
+  primeras y se oculta en NOM-059. Guía, Territorio y NOM-059 se pueden consultar
+  **sin predios ni rodales**.
 - **Guía de especies (v3.16):**
   - **26 fichas técnicas offline** (8 aves, 12 mamíferos, 6 reptiles) de la Sierra Madre
     Occidental: Guajolote silvestre, Trogón elegante, Carpintero bellotero, Búho
@@ -503,9 +505,10 @@ unidad mínima de manejo. El detalle completo está en
     bura, Jabalí, Coatí, Tejón, Ardilla de Arizona, Liebre de California, Víbora de
     cascabel, Coralillo, Lagartija de collar, Lagartija espinosa de Clark, Culebra
     chirrionera y Culebra de agua.
-  - Cada ficha: ilustración SVG esquemática propia, nombre científico, etiquetas
-    NOM-059 / UICN orientativas, claves de identificación, huellas e indicios, ambiente,
-    altitud, actividad, dieta, especies similares y notas de campo.
+  - Cada ficha: ilustración SVG esquemática propia, nombre científico, etiqueta UICN
+    global, **caja NOM-059-SEMARNAT-2026** (categoría y alcance: especie, subespecie o
+    no listada, con enlace a la ficha NOM), claves de identificación, huellas e indicios,
+    ambiente, altitud, actividad, dieta, especies similares y notas de campo.
   - **Buscador** sin acentos ni mayúsculas (nombre común, científico, alias, rasgos,
     huellas, hábitat, notas), **chips de grupo** con conteo y **chips de ambiente**
     (templado, encinar, seco, matorral, ripario, abierto), **Limpiar** y contador
@@ -536,8 +539,36 @@ unidad mínima de manejo. El detalle completo está en
   - Los datos viven en archivos JS locales cargados antes de `app.js`
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
-    `biodiversidad-geo.js`) y en la caché `rodal-v64`; no requieren red ni cambian el
-    esquema de datos.
+    `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
+    caché `rodal-v65`; no requieren red ni cambian el esquema de datos.
+- **NOM-059-SEMARNAT-2026 (v3.17):**
+  - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30
+    segundos*; acordeones E/P/A/Pr con definición, conteo y regla de asignación (MER o
+    vías directas); integración de la Lista (propuestas, expediente, nivel taxonómico,
+    revisión y exclusión); MER de los Anexos I y II; cambios de la edición 2026; en
+    campo y en trámites; texto completo de 12 apartados (con definiciones y tabla del
+    Anexo II); bibliografía de 362 referencias con buscador y paginación; considerandos
+    y prefacio.
+  - **Especies:** 2,759 taxa (E 47, P 599, A 943, Pr 1,170; 1,620 endémicas) con
+    búsqueda sin acentos ordenada por relevancia, filtros por grupo (8), categoría,
+    zona (Chihuahua, Durango, Sinaloa) y solo endémicas, tarjetas con chips de entidad
+    y paginación de 30 en 30.
+  - **Ficha NOM:** categoría y definición, taxonomía, nombres comunes, sinónimos,
+    autoridad, endemicidad, UICN global, posibles coincidencias regionales, **fichas
+    regionales ampliadas** (21 especies de la Sierra Madre Occidental y Durango),
+    **zonas con registros públicos GBIF en México** por entidad (destacando Chihuahua,
+    Durango y Sinaloa), **referencias de la NOM** (ficha regional + grupo/subgrupo/
+    familia + menciones del género o epíteto) y alta precargada de avistamiento para
+    aves, mamíferos y reptiles.
+  - **Zonas (match territorial):** por entidad, tarjetas de resumen (Chihuahua 368,
+    Durango 366, Sinaloa 364 especies a nivel especie), chips de categoría, fichas regionales destacadas,
+    regiones y ANP de referencia con fichas y especies de la guía, listado filtrable de
+    taxa con registros y cruce **Guía de 26 especies vs. NOM 2026** (7 de especie, 9
+    solo subespecie o población, 10 no listadas).
+  - **Datos offline:** `nom059-2026-norma.js` (norma, resumen, 362 referencias,
+    considerandos y prefacio) y `nom059-2026-especies.js` (Lista, estados GBIF, IUCN y
+    21 fichas regionales). El detalle, la metodología y los límites están en
+    [`../MODULO-NOM-059.md`](../MODULO-NOM-059.md).
 - **Qué registra:** avistamientos (individuos, parvadas, machos adultos) e indicios
   (huella, rasgo y signo, restos, piel, heces, otro) de **aves, mamíferos y reptiles**,
   con especie o descripción, **cantidad**, **sexo** (macho/hembra/mixto), **edad**
@@ -716,6 +747,12 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
   apoyo: los estatus NOM-059/UICN, las delimitaciones de las ANP y los rangos de
   especies deben verificarse con la norma vigente, CONANP y CONABIO antes de usarse en
   trámites.
+- **NOM-059-SEMARNAT-2026:** el texto oficial del DOF es la referencia legal; el
+  resumen y las fichas son de apoyo. Las coincidencias por entidad provienen de
+  registros públicos de GBIF (pueden estar incompletos o contener errores; en taxa
+  infraespecíficos corresponden al nombre base de la especie) y no son distribución
+  potencial oficial. Los estatus de la Lista 2026 cambian por acuerdo de la Semarnat;
+  la app debe regenerarse si se actualiza la Lista o la norma.
 - La importación vectorial usa WGS84 o la proyección declarada en el `.prj`; geometrías
   en coordenadas proyectadas sin `.prj` pueden quedar fuera de lugar.
 - Las teselas satelitales de ejemplo son un mosaico de demostración; para producción

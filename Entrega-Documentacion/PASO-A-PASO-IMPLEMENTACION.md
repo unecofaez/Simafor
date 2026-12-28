@@ -2,8 +2,8 @@
 
 **Proyecto:** PWA offline para marqueo forestal, importación de rodales y validación contra la poligonal autorizada  
 **Carpeta raíz:** `1AppMarqueo/`  
-**Actualizado:** 20 de diciembre de 2026  
-**Alcance:** instalación local, publicación en GitHub Pages, Supabase, carga del oficio, importación KML/SHP (incluido el shapefile real `pmf_rodal_utm`), validación, listado vinculado al mapa, mapas offline, marqueo e informes.
+**Actualizado:** 28 de diciembre de 2026  
+**Alcance:** instalación local, publicación en GitHub Pages, Supabase, carga del oficio, importación KML/SHP (incluido el shapefile real `pmf_rodal_utm`), validación, listado vinculado al mapa, mapas offline, marqueo, informes y consulta offline de la NOM-059-SEMARNAT-2026 (v3.17).
 
 > Herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
@@ -99,9 +99,10 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v64` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.16` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
-- [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía de especies** y **Territorio**.
+- [ ] El service worker queda registrado y la caché `rodal-v65` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.17` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
+- [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
 
 ---
@@ -495,17 +496,18 @@ Controles disponibles:
 
 ---
 
-## 10-A. Módulo Biodiversidad (fauna, fichas de especies y territorio)
+## 10-A. Módulo Biodiversidad (fauna, fichas de especies, territorio y NOM-059)
 
 La pestaña **Biodiversidad** de la barra principal permite registrar avistamientos e
 indicios de fauna por rodal, consultar métricas de riqueza de especies y usar el acervo
-de consulta (**Guía de especies** y **Territorio**). El detalle técnico está en
-[`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+de consulta (**Guía**, **Territorio** y **NOM-059**). El detalle técnico está en
+[`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md) y la consulta normativa en
+[`MODULO-NOM-059.md`](MODULO-NOM-059.md).
 
 ### Registros (sub-pestaña por defecto)
 
 1. Abre **Biodiversidad** en la barra inferior. Verás las sub-pestañas **Registros**,
-   **Guía de especies** y **Territorio**. En **Registros** aparece el aviso de que el
+   **Guía**, **Territorio** y **NOM-059**. En **Registros** aparece el aviso de que el
    **rodal** es la unidad mínima de manejo, la referencia de muestreo anual (1/10, 1/5 o
    1/12 de la superficie aprovechable) y el apoyo a auditorías técnicas preventivas y
    certificación.
@@ -536,12 +538,12 @@ de consulta (**Guía de especies** y **Territorio**). El detalle técnico está 
 7. Todos los roles, incluido **Auxiliar de campo**, pueden capturar, editar y eliminar
    registros de biodiversidad.
 8. Si un registro tiene una especie conocida, la fila muestra el botón **Ficha** para
-   abrir su ficha técnica. En cualquiera de las tres sub-pestañas el botón flotante **+**
+   abrir su ficha técnica. En Registros, Guía y Territorio el botón flotante **+**
    captura un registro nuevo.
 
 ### Guía de especies e identificador guiado
 
-1. Toca la sub-pestaña **Guía de especies**. Se muestran 26 fichas técnicas offline
+1. Toca la sub-pestaña **Guía**. Se muestran 26 fichas técnicas offline
    (8 aves, 12 mamíferos y 6 reptiles) con contador `26 de 26`.
 2. Busca por nombre común, nombre científico, rasgo o hábitat (sin importar acentos ni
    mayúsculas), o filtra con los chips de **grupo** (Aves, Mamíferos, Reptiles) y de
@@ -564,7 +566,7 @@ de consulta (**Guía de especies** y **Territorio**). El detalle técnico está 
 
 ### Territorio y acervo geográfico
 
-1. Toca la sub-pestaña **Territorio**. La **Guía de especies** y **Territorio** se
+1. Toca la sub-pestaña **Territorio**. La **Guía** y **Territorio** se
    pueden consultar aunque todavía no haya predios ni rodales.
 2. En **Coordenadas, DMS y UTM** escribe latitud y longitud decimales (negativos para
    oeste y sur) o pulsa **Usar GPS**; pulsa **Convertir**. Verás grados decimales,
@@ -590,6 +592,35 @@ de consulta (**Guía de especies** y **Territorio**). El detalle técnico está 
 > `biodiversidad-geo.js`), no requiere internet ni modifica Supabase; los estatus
 > NOM-059/UICN, límites de ANP y rangos de especies son orientativos y deben verificarse
 > con la norma vigente, CONANP y CONABIO antes de usarse en trámites.
+
+### NOM-059-SEMARNAT-2026 (v3.17, cuarta sub-pestaña)
+
+1. Toca **Biodiversidad → NOM-059**. Se abre **La norma** con el hero (2,759 taxa, 4
+   categorías, 362 referencias), el resumen *En 30 segundos*, las 4 categorías (E, P, A,
+   Pr; toca cada una para leer definición y regla de asignación), cómo se integra la
+   Lista, el MER de los Anexos I y II, los cambios de la edición 2026, recomendaciones de
+   campo y trámites, el texto completo de los 12 apartados (con definiciones y tabla del
+   Anexo II), la bibliografía de 362 referencias con buscador y los considerandos.
+2. Toca **Especies** o el botón **Explorar especies**: busca por nombre común o
+   científico (p. ej. `oso negro`), filtra por grupo, categoría (E/P/A/Pr), zona
+   (Chihuahua, Durango, Sinaloa) o **Solo endémicas**; usa **Mostrar más** para avanzar.
+3. Toca una tarjeta para abrir la **ficha NOM**: categoría y definición, datos
+   taxonómicos, nombres comunes, sinónimos, UICN global, ficha regional ampliada si
+   existe, **zonas con registros públicos GBIF en México** por entidad, **referencias de
+   la NOM** y botones **Registrar avistamiento** (aves, mamíferos y reptiles; precarga
+   grupo y especie), **Ficha de campo** (si está en la guía de 26) y **Cerrar**.
+4. Toca **Zonas** para el **match territorial**: elige Chihuahua, Durango o Sinaloa y
+   revisa el resumen de taxa con registros, los chips de categoría, las fichas
+   regionales destacadas, las regiones y ANP de referencia y el listado filtrable con
+   búsqueda. Abre el acordeón **Guía de campo (26 especies) frente a la NOM 2026** para
+   ver el cruce (7 de especie, 9 solo subespecie o población, 10 no listadas).
+5. En la sub-pestaña **Guía**, abre una ficha (p. ej. Oso negro) y revisa la caja
+   **NOM-059-SEMARNAT-2026**: muestra la categoría, el alcance y el botón **Ver ficha NOM
+   2026**. Si la especie solo está listada en subespecies (p. ej. Carpintero bellotero),
+   el botón lleva a la ficha o a las coincidencias de subespecies.
+6. Recuerda: la consulta es offline; las coincidencias por entidad provienen de registros
+   públicos de GBIF (apoyo de consulta, no distribución potencial oficial) y el texto del
+   DOF es la referencia legal. Detalle completo en [`MODULO-NOM-059.md`](MODULO-NOM-059.md).
 
 ---
 
@@ -728,7 +759,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.16` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.17` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 
@@ -740,7 +771,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
 - [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
-- [ ] Se consultó la **Guía de especies** (fichas, búsqueda y filtros) y/o el **Identificador guiado** para orientar la identificación en campo, y se usó **Territorio** para coordenadas (DMS/UTM) o especies probables, cuando aplicó; se verificaron los estatus y límites con las fuentes oficiales antes de usarlos en trámites.
+- [ ] Se consultó la **Guía** (fichas, búsqueda y filtros) y/o el **Identificador guiado** para orientar la identificación en campo, y se usó **Territorio** para coordenadas (DMS/UTM) o especies probables, cuando aplicó; se verificaron los estatus y límites con las fuentes oficiales antes de usarlos en trámites.
+- [ ] En **Biodiversidad → NOM-059** se consultó la norma amigable (categorías, MER, texto y bibliografía), se buscaron especies de la Lista 2026, se abrió su ficha (categoría, zonas con registros GBIF y referencias de la NOM) y se revisó el match territorial de la entidad; se contrastó la categoría con el DOF y, si aplica, se registró el avistamiento desde la ficha NOM.
 - [ ] Volumen marcado dentro del cupo.
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.
@@ -789,6 +821,9 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | El identificador guiado no muestra resultados | Se eligió un grupo sin especies compatibles con el ambiente o la evidencia | Pulsa **Atrás** o **Reiniciar** y usa *No estoy seguro* en algún paso, o ajusta grupo/ambiente |
 | La zona UTM calculada no coincide con mi carta o expediente | El acervo sugiere 12N al poniente de 108° W y 13N al oriente (WGS84), pero la zona puede variar según el datum o el proyecto | Revisa el datum y elige manualmente **12N**, **13N** o **automática** en el selector de zona; verifica con tu fuente oficial |
 | Las ANP, cuencas o estatus de una ficha no coinciden con la fuente oficial | El acervo es orientativo y puede haber actualizaciones de la NOM-059, UICN o límites de CONANP | Verifica con la norma vigente, la Lista Roja UICN, CONANP y CONABIO; el dato de la app es solo apoyo |
+| No encuentro la norma NOM-059 ni la Lista 2026 | Está dentro de **Biodiversidad → NOM-059** (cuarta sub-pestaña) | Abre la pestaña Biodiversidad y toca **NOM-059**; no necesitas predios ni internet |
+| Una especie no aparece listada a nivel de especie | La NOM puede listar solo una subespecie o población (p. ej. Carpintero bellotero, Venado bura) | Revisa la caja NOM de la ficha de la guía o busca la especie en **NOM-059 → Especies**; la ficha NOM indica el alcance y la categoría |
+| Las zonas de una especie no coinciden con mi carta | Las coincidencias por entidad provienen de registros públicos GBIF (pueden faltar o tener errores; en subespecies usan el nombre base) | Úsalas como orientación y verifica con SNIB-Enciclovida, CONABIO, CONANP y la autoridad ambiental; no son distribución potencial oficial |
 | `SIN_ACCESO` | No eres miembro del espacio | Pide al administrador que te agregue en **Equipo** |
 | `SIN_PERMISO` | Tu rol es Auxiliar de campo | Pide a un administrador o responsable técnico que haga el cambio |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | **Sincronizar ahora**; elige en la hoja de conflictos si aparece |

@@ -1,5 +1,5 @@
 /* Rodal · service worker — app shell offline + teselas satelitales */
-const CACHE = 'rodal-v64';
+const CACHE = 'rodal-v65';
 const TILE_CACHE = 'rodal-tiles-v1';
 const ASSETS = [
   './',
@@ -11,6 +11,8 @@ const ASSETS = [
   './biodiversidad-especies-mamiferos.js',
   './biodiversidad-especies-reptiles.js',
   './biodiversidad-geo.js',
+  './nom059-2026-norma.js',
+  './nom059-2026-especies.js',
   './app.js',
   './manifest.webmanifest',
   './icon.svg',
