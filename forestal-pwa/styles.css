@@ -2357,3 +2357,271 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 [data-fauna-indicio][hidden] { display: none; }
 
 
+
+/* ---------- Biodiversidad v3.16: fichas, identificador y territorio ---------- */
+.bio-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.bio-tab {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bio-tab.on {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 4px rgba(16, 34, 24, .14);
+}
+.bio-art-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 46px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--ink);
+  overflow: hidden;
+}
+.bio-art-box svg { width: 100%; height: 100%; display: block; }
+.bio-art-box svg .a1 { fill: var(--gold); }
+.bio-art-box svg .a2 { fill: var(--accent); }
+.bio-art-box svg .a3 { fill: var(--surface); }
+.bio-art-box svg .s1 { fill: none; stroke: currentColor; stroke-linecap: round; }
+.bio-art-box.lg {
+  width: 100%;
+  max-width: 230px;
+  height: 150px;
+  margin: 0 auto 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--line);
+}
+.bio-id-kicker {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.bio-id-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+}
+.bio-id-cta-body { flex: 1 1 200px; min-width: 0; }
+.bio-id-cta h3, .bio-geo-card h3, .bio-prob-card h3 { margin: 0 0 4px; font-size: 1rem; letter-spacing: -.01em; }
+.bio-id-cta p, .bio-geo-card > p, .bio-prob-card > p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.bio-id-cta .btn { flex: 1 1 auto; }
+.bio-sp-list { display: flex; flex-direction: column; gap: 8px; }
+.bio-sp-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bio-sp-card:active, .bio-sp-row:active { transform: scale(.99); }
+.bio-sp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bio-sp-name { font-weight: 750; font-size: .95rem; line-height: 1.2; }
+.bio-sp-sci { font-style: italic; font-size: .78rem; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
+.bio-sp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.bio-sp-tags .tag { font-size: .6rem; padding: 2px 6px; }
+.bio-sp-meta { font-size: .72rem; color: var(--muted); line-height: 1.3; }
+.bio-sp-card .chev, .bio-sp-row .chev { flex: none; color: var(--muted); }
+.bio-sp-rows { display: flex; flex-direction: column; gap: 6px; }
+.bio-sp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bio-sp-row .bio-art-box { width: 48px; height: 36px; }
+.bio-sp-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bio-sp-row-body strong { font-size: .86rem; font-weight: 700; }
+.bio-sp-row-body small { font-size: .72rem; font-style: italic; color: var(--muted); overflow-wrap: anywhere; }
+.bio-sp-row-meta { flex: none; font-size: .68rem; color: var(--muted); white-space: nowrap; }
+.bio-indicios, .bio-folds { display: flex; flex-direction: column; gap: 8px; }
+.bio-fold { padding: 0; overflow: hidden; }
+.bio-fold + .bio-fold { margin-top: 0; }
+.bio-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.bio-fold > summary::-webkit-details-marker { display: none; }
+.bio-fold-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bio-fold-title strong { font-size: .88rem; line-height: 1.25; }
+.bio-fold-title small { font-size: .74rem; color: var(--muted); line-height: 1.3; }
+.bio-fold .chev { flex: none; color: var(--muted); transition: transform .18s ease; }
+.bio-fold[open] .chev { transform: rotate(90deg); }
+.bio-fold-body { padding: 0 13px 13px; }
+.bio-fold-body p { margin: 0 0 8px; font-size: .82rem; line-height: 1.5; }
+.bio-fold-body p:last-child { margin-bottom: 0; }
+.bio-piso-nota { color: var(--muted); font-size: .78rem !important; line-height: 1.45 !important; }
+.bio-species-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.bio-sp-chip {
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.bio-sp-chip:active { background: var(--surface); }
+.bio-ficha-hero { margin-bottom: 10px; }
+.bio-ficha-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.bio-ficha-tags .tag { white-space: normal; text-transform: none; letter-spacing: .01em; font-size: .7rem; line-height: 1.3; text-align: left; }
+.bio-ficha-lead { margin: 0 0 12px; font-size: .84rem; color: var(--muted); line-height: 1.45; }
+.bio-ficha-list { margin: 0 0 12px; padding-left: 18px; font-size: .86rem; line-height: 1.5; }
+.bio-ficha-list li { margin-bottom: 5px; }
+.bio-ficha-p { margin: 0 0 10px; font-size: .86rem; line-height: 1.5; }
+.bio-ficha-tip { padding: 9px 11px; border-radius: 10px; background: var(--surface-2); }
+.bio-ficha-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.bio-fact {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.bio-fact span { display: block; font-size: .64rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.bio-fact strong { display: block; font-size: .78rem; line-height: 1.35; overflow-wrap: anywhere; }
+.bio-ficha-nota { margin: 6px 0 10px; font-size: .72rem; color: var(--muted); line-height: 1.45; }
+.bio-id-progress { display: flex; gap: 5px; margin: 0 0 12px; }
+.bio-id-progress i { flex: 1; height: 5px; border-radius: 99px; background: var(--line); }
+.bio-id-progress i.on { background: var(--accent); }
+.bio-id-help { margin: 0 0 12px; font-size: .86rem; color: var(--muted); line-height: 1.45; }
+.bio-id-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.bio-id-opt {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bio-id-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.bio-id-emoji { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--surface-2); font-size: 1.05rem; }
+.bio-id-opt-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bio-id-opt-body strong { font-size: .9rem; }
+.bio-id-opt-body small { font-size: .74rem; color: var(--muted); line-height: 1.3; }
+.bio-id-resumen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.bio-id-results { display: flex; flex-direction: column; gap: 10px; }
+.bio-id-res { padding: 12px; }
+.bio-id-res-head { display: flex; gap: 10px; align-items: flex-start; }
+.bio-id-res-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bio-id-res-title strong { font-size: .95rem; }
+.bio-id-res-title small { font-style: italic; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.bio-id-res-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.bio-id-why { margin: 8px 0 0; font-size: .78rem; color: var(--muted); line-height: 1.4; }
+.bio-id-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.bio-id-actions .btn { flex: 1; }
+.bio-geo-card, .bio-prob-card { margin-top: 10px; }
+.bio-geo-card { display: flex; flex-direction: column; gap: 4px; }
+.bio-geo-card .field-row { margin-top: 6px; }
+.bio-geo-btns { margin-top: 2px; }
+.bio-geo-out {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.bio-geo-out > .hint-text { margin: 0; }
+.bio-geo-line {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bio-geo-line:last-of-type { border-bottom: 0; }
+.bio-geo-line span { font-size: .66rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.bio-geo-line strong { font-size: .84rem; line-height: 1.35; overflow-wrap: anywhere; }
+.bio-geo-line.pref strong { color: var(--accent-strong); }
+.bio-geo-line em { font-style: normal; color: var(--accent); font-size: .6rem; }
+.bio-geo-err { padding: 4px 0; color: var(--danger); font-size: .82rem; font-weight: 650; line-height: 1.4; }
+.bio-estados { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 4px; }
+.bio-estado {
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.bio-estado strong { display: block; font-size: .86rem; margin-bottom: 3px; }
+.bio-estado strong small { font-weight: 700; color: var(--accent); font-size: .66rem; letter-spacing: .05em; }
+.bio-estado span { display: block; font-size: .74rem; color: var(--muted); line-height: 1.4; }
+.bio-prob-card .bio-list-head { margin-top: 12px; }
+.bio-prob-card .hint-text { margin: 4px 0 10px; }
+.bio-prob-card .field-row { margin-bottom: 4px; }
+@media (min-width: 560px) { .bio-estados { grid-template-columns: 1fr 1fr 1fr; } }
+@media (max-width: 420px) {
+  .bio-tab { font-size: .74rem; }
+  .bio-ficha-facts { grid-template-columns: 1fr; }
+  .bio-tools { flex-wrap: wrap; }
+  .bio-tools input { flex: 1 1 180px; }
+  .bio-id-cta .btn { width: 100%; }
+  .bio-sp-row .bio-art-box { width: 42px; height: 32px; }
+  .sheet-actions { flex-wrap: wrap; }
+  .sheet-actions .btn { flex: 1 1 44%; }
+}
+@media (max-width: 380px) { .bio-sp-row-meta { display: none; } }

@@ -2,7 +2,7 @@
 
 **Fecha del análisis:** 24 de diciembre de 2026  
 **Estado:** propuesta técnica y operativa para revisión. **No implementada aún.**  
-**App base:** `forestal-pwa` versión 3.15 · formato de datos v5 · caché `rodal-v63`  
+**App base:** `forestal-pwa` versión 3.16 · formato de datos v5 · caché `rodal-v64`  
 **Fuente analizada:** `forestal-pwa/Samples/Cuadros 3 y 6 de la NOM.xlsx`  
 **Fuente geográfica de muestra:** `forestal-pwa/Samples/pmf_rodal_utm` (`.shp` + `.dbf` + `.prj`)
 
@@ -35,11 +35,11 @@ La propuesta es incorporar esa información **sin romper el modelo actual** de l
 4. **Importador asistido** con vista previa y conciliación (sin tocar geometrías), más una
    **visualización en campo** en popup del mapa, ficha del rodal (pestaña NOM), captura,
    resumen, informe y exportaciones.
-5. **Fases:** v3.16 modelo y carga; v3.17 visualización en campo; v3.18 Supabase/informe y
-   documentación; v3.19 filtros y alertas. Cada fase con pruebas automáticas y publicación
-   según el proceso vigente. (La versión 3.14 incorporó el módulo SiBiFor y la 3.15 el
-   módulo Biodiversidad, por lo que las fases de este procedimiento se renumeran a partir
-   de v3.16.)
+5. **Fases:** v3.17 modelo y carga; v3.18 visualización en campo; v3.19 Supabase/informe y
+   documentación; v3.20 filtros y alertas. Cada fase con pruebas automáticas y publicación
+   según el proceso vigente. (La versión 3.14 incorporó el módulo SiBiFor, la 3.15 el
+   módulo Biodiversidad y la 3.16 el acervo de fichas y territorio de Biodiversidad, por
+   lo que las fases de este procedimiento se renumeran a partir de v3.17.)
 
 > **Hallazgo importante:** el archivo contiene **dos desalineaciones de columnas** (20 UMM
 > con el encino del Cuadro 3 corrido y 6 rodales con el encino del SHP corrido) y una
@@ -801,7 +801,7 @@ Diferencias menores de *Pinus* del SHP (solo informativas, no bloquean): 579 (�
 
 ### Anexo E. Referencias de código para la implementación
 
-| Punto | Archivo / función (v3.15) | Cambio previsto |
+| Punto | Archivo / función (v3.16) | Cambio previsto |
 |---|---|---|
 | Modelo del rodal | `forestal-pwa/app.js` · `normalize()` (≈451) | Aceptar `nom`, subir versión a 6 |
 | Parsers | `app.js` · `normalizeGeoFeatures()` (≈7103), `parseShpBuffers()` (≈7222) | Mantener SHP; agregar parser XLSX y conciliación |

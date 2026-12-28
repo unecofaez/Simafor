@@ -99,9 +99,9 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v63` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.15` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
-- [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre el tablero con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal.
+- [ ] El service worker queda registrado y la caché `rodal-v64` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.16` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía de especies** y **Territorio**.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
 
 ---
@@ -495,15 +495,20 @@ Controles disponibles:
 
 ---
 
-## 10-A. Módulo Biodiversidad (fauna e indicios por rodal)
+## 10-A. Módulo Biodiversidad (fauna, fichas de especies y territorio)
 
 La pestaña **Biodiversidad** de la barra principal permite registrar avistamientos e
-indicios de fauna por rodal y consultar métricas de riqueza de especies. El detalle
-técnico está en [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+indicios de fauna por rodal, consultar métricas de riqueza de especies y usar el acervo
+de consulta (**Guía de especies** y **Territorio**). El detalle técnico está en
+[`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
 
-1. Abre **Biodiversidad** en la barra inferior. Verás el aviso de que el **rodal** es la
-   unidad mínima de manejo, la referencia de muestreo anual (1/10, 1/5 o 1/12 de la
-   superficie aprovechable) y el apoyo a auditorías técnicas preventivas y certificación.
+### Registros (sub-pestaña por defecto)
+
+1. Abre **Biodiversidad** en la barra inferior. Verás las sub-pestañas **Registros**,
+   **Guía de especies** y **Territorio**. En **Registros** aparece el aviso de que el
+   **rodal** es la unidad mínima de manejo, la referencia de muestreo anual (1/10, 1/5 o
+   1/12 de la superficie aprovechable) y el apoyo a auditorías técnicas preventivas y
+   certificación.
 2. Revisa el tablero: **Registros**, **Riqueza de especies**, **Avistamientos** e
    **Indicios**; riqueza por grupo (aves, mamíferos, reptiles), **Shannon (H′)**,
    **equidad de Pielou (J′)** y especies más registradas. Los registros de ejemplo
@@ -530,12 +535,61 @@ técnico está en [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
    cumplen los filtros activos.
 7. Todos los roles, incluido **Auxiliar de campo**, pueden capturar, editar y eliminar
    registros de biodiversidad.
+8. Si un registro tiene una especie conocida, la fila muestra el botón **Ficha** para
+   abrir su ficha técnica. En cualquiera de las tres sub-pestañas el botón flotante **+**
+   captura un registro nuevo.
+
+### Guía de especies e identificador guiado
+
+1. Toca la sub-pestaña **Guía de especies**. Se muestran 26 fichas técnicas offline
+   (8 aves, 12 mamíferos y 6 reptiles) con contador `26 de 26`.
+2. Busca por nombre común, nombre científico, rasgo o hábitat (sin importar acentos ni
+   mayúsculas), o filtra con los chips de **grupo** (Aves, Mamíferos, Reptiles) y de
+   **ambiente** (templado, encinar, seco, matorral, ripario, abierto); **Limpiar**
+   restablece la lista.
+3. Toca una tarjeta para abrir la ficha: ilustración, nombre científico, etiquetas
+   NOM-059 / UICN orientativas, claves de identificación, huellas e indicios, ambiente,
+   altitud, actividad, dieta, especies similares y notas de campo.
+4. Desde la ficha pulsa **Registrar esta especie** (avistamiento) o **Registrar indicio**
+   (muestra el tipo de indicio): el formulario compartido se abre con grupo, tipo y
+   especie precargados; completa predio, rodal y lo demás y guarda.
+5. Si no sabes qué especie es, pulsa **Iniciar identificación** en la tarjeta del
+   **Identificador guiado** y responde los 5 pasos: grupo, tamaño, ambiente, actividad y
+   evidencia. Puedes elegir *No estoy seguro* en cualquiera. Al terminar se muestran
+   hasta 8 especies probables con su coincidencia y confianza; cada una ofrece **Ver
+   ficha** y **Registrar**. **Atrás** regresa al paso anterior y **Reiniciar** vuelve al
+   inicio.
+6. En **Lectura rápida de indicios** despliega los 5 acordeones (huella, rasgo, heces,
+   restos, piel) con qué mirar y un tip de campo.
+
+### Territorio y acervo geográfico
+
+1. Toca la sub-pestaña **Territorio**. La **Guía de especies** y **Territorio** se
+   pueden consultar aunque todavía no haya predios ni rodales.
+2. En **Coordenadas, DMS y UTM** escribe latitud y longitud decimales (negativos para
+   oeste y sur) o pulsa **Usar GPS**; pulsa **Convertir**. Verás grados decimales,
+   grados-minutos-segundos, UTM automática, UTM 12N y UTM 13N (con la zona preferida
+   resaltada; el selector permite fijar 12N, 13N o automática), la zona sugerida según
+   el meridiano 108° W (poniente 12N, oriente 13N), los estados posibles por recuadro
+   aproximado y la nota del datum WGS84. **Limpiar** borra la captura.
+3. En **Especies probables por ambiente y altitud** elige ambiente (templado por
+   defecto) y escribe la altitud en m s.n.m. (2200 por defecto); la lista muestra las
+   fichas compatibles y cada fila abre la ficha técnica.
+4. Revisa los acordeones de **Estados de referencia** (Chihuahua, Durango y Sinaloa con
+   recuadros aproximados), **Pisos altitudinales** (6, de 0–600 a más de 3,200 m;
+   pino-encino 1,800–2,500 abierto por defecto), **Regiones y áreas naturales
+   protegidas** (9 de referencia) y **Cuencas hidrográficas** (9). Los chips de especies
+   abren su ficha.
 
 > Los campos nuevos (`subtipo`, `cantidad`, `sexo`, `edad`, `hora`, `lat`, `lng`, `acc`)
 > viajan en `r.fauna[]`, el respaldo JSON y la sincronización. Los registros antiguos se
 > migran automáticamente con cantidad 1 y los demás campos vacíos. En Supabase hay que
 > volver a ejecutar `supabase/schema.sql` para ampliar `rodal_fauna`. Los índices
-> Shannon/Pielou usan frecuencia de registros y son descriptivos.
+> Shannon/Pielou usan frecuencia de registros y son descriptivos. El acervo de fichas y
+> territorio es estático y local (`biodiversidad-arte.js`, `biodiversidad-especies*.js`,
+> `biodiversidad-geo.js`), no requiere internet ni modifica Supabase; los estatus
+> NOM-059/UICN, límites de ANP y rangos de especies son orientativos y deben verificarse
+> con la norma vigente, CONANP y CONABIO antes de usarse en trámites.
 
 ---
 
@@ -674,7 +728,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.15` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.16` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 
@@ -686,6 +740,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
 - [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
+- [ ] Se consultó la **Guía de especies** (fichas, búsqueda y filtros) y/o el **Identificador guiado** para orientar la identificación en campo, y se usó **Territorio** para coordenadas (DMS/UTM) o especies probables, cuando aplicó; se verificaron los estatus y límites con las fuentes oficiales antes de usarlos en trámites.
 - [ ] Volumen marcado dentro del cupo.
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.
@@ -729,6 +784,11 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | SiBiFor rechaza la UMAFOR | La clave no tiene 4 dígitos o no inicia con el código del estado | Corrige la clave (p. ej. `1003` en Durango) o el estado seleccionado |
 | No se puede guardar un registro de biodiversidad con GPS | Solo se capturó latitud o longitud, la coordenada está fuera de rango o no hay contexto seguro | Captura ambas coordenadas o pulsa **Quitar** para guardar sin GPS; usa HTTPS o `localhost` para el GPS del dispositivo |
 | La biodiversidad no aparece en la nube | El esquema Supabase es anterior a la versión 3.15 | Vuelve a ejecutar `supabase/schema.sql` en **SQL Editor** y sincroniza |
+| No encuentro las fichas de especies o el identificador | Están dentro de **Biodiversidad → Guía de especies** (sub-pestaña) | Abre la pestaña Biodiversidad y toca la sub-pestaña **Guía de especies**; no necesitas predios ni internet |
+| La búsqueda de la guía no encuentra una especie | El acervo cubre 26 especies comunes de la Sierra Madre Occidental | Prueba con nombre común, científico o rasgo; el identificador guiado y la ficha son orientativos, no un catálogo exhaustivo |
+| El identificador guiado no muestra resultados | Se eligió un grupo sin especies compatibles con el ambiente o la evidencia | Pulsa **Atrás** o **Reiniciar** y usa *No estoy seguro* en algún paso, o ajusta grupo/ambiente |
+| La zona UTM calculada no coincide con mi carta o expediente | El acervo sugiere 12N al poniente de 108° W y 13N al oriente (WGS84), pero la zona puede variar según el datum o el proyecto | Revisa el datum y elige manualmente **12N**, **13N** o **automática** en el selector de zona; verifica con tu fuente oficial |
+| Las ANP, cuencas o estatus de una ficha no coinciden con la fuente oficial | El acervo es orientativo y puede haber actualizaciones de la NOM-059, UICN o límites de CONANP | Verifica con la norma vigente, la Lista Roja UICN, CONANP y CONABIO; el dato de la app es solo apoyo |
 | `SIN_ACCESO` | No eres miembro del espacio | Pide al administrador que te agregue en **Equipo** |
 | `SIN_PERMISO` | Tu rol es Auxiliar de campo | Pide a un administrador o responsable técnico que haga el cambio |
 | `CONFLICTO_REVISION` | Otro usuario publicó antes | **Sincronizar ahora**; elige en la hoja de conflictos si aparece |

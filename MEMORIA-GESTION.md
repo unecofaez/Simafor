@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.29 · 26 de diciembre de 2026  
+**Versión del documento:** 1.30 · 27 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -27,7 +27,7 @@ Estructura principal:
 ├─ .github/workflows/pages.yml    # publicación en GitHub Pages
 ├─ README.md                      # presentación y inicio rápido
 ├─ ANEXO-CAMPOS-IMPORTACION.md    # alias de campos KML/SHP/GeoJSON
-├─ MODULO-BIODIVERSIDAD.md        # módulo Biodiversidad: fauna e indicios por rodal, métricas y límites
+├─ MODULO-BIODIVERSIDAD.md        # módulo Biodiversidad: fauna por rodal, fichas de especies, identificador y territorio
 ├─ MODULO-SIBIFOR.md              # módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas y límites
 ├─ PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md # propuesta de incorporación de Cuadros 3 y 6
 ├─ MEMORIA-GESTION.md             # este documento
@@ -76,6 +76,23 @@ módulo principal de fauna e indicios por rodal (unidad mínima de manejo), con 
 riqueza de especies, Shannon, equidad de Pielou, filtros, listado agrupado, edición,
 eliminación, GPS opcional y CSV filtrado. **SiBiFor** se abre únicamente desde la
 tarjeta de **Ajustes**, con botón volver y la barra marcando Ajustes. El detalle está en
+[`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.16** mejora el **módulo Biodiversidad** con información de consulta para
+el personal de campo: una sub-pestaña **Guía de especies** con **26 fichas técnicas
+offline** (8 aves, 12 mamíferos y 6 reptiles de la Sierra Madre Occidental, con
+ilustración SVG propia, claves de identificación, huellas e indicios, ambiente,
+altitud, actividad, dieta, especies similares, notas y estatus orientativo NOM-059 /
+UICN), búsqueda sin acentos, filtros por grupo y ambiente, lectura rápida de 5 tipos de
+indicio y un **identificador guiado** de 5 pasos (grupo, tamaño, ambiente, actividad y
+evidencia) que propone hasta 8 especies probables y permite registrar avistamientos o
+indicios con la especie precargada. La sub-pestaña **Territorio** reúne una herramienta
+de coordenadas (grados decimales, DMS y UTM 12N/13N, WGS84, zona sugerida según el
+meridiano 108° W, estados posibles por recuadro), especies probables por ambiente y
+altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de referencia y
+9 cuencas hidrográficas, con enlaces a las fichas. Todo el acervo se carga sin conexión
+como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
+sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
 
 ---
@@ -459,6 +476,53 @@ límites está en [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
   la superficie aprovechable, apoyo a auditorías técnicas preventivas y certificación
   (transcripción SiMarFor, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]`,
   `[111:23]`).
+
+### 5.8.1 Acervo de consulta de Biodiversidad (v3.16)
+
+La versión 3.16 agrega tres sub-pestañas en **Biodiversidad** (`ui.bioTab`: `registros`
+por defecto, `guia` y `territorio`) y datos curados locales cargados antes de `app.js`:
+
+- **Archivos de datos:** `biodiversidad-arte.js` (`BIO_ARTE`, 21 ilustraciones SVG
+  propias), `biodiversidad-especies.js` (`BIO_AMBIENTES` y 8 aves en `BIO_ESPECIES`),
+  `biodiversidad-especies-mamiferos.js` (12 mamíferos añadidos a `BIO_ESPECIES`),
+  `biodiversidad-especies-reptiles.js` (6 reptiles añadidos y `BIO_INDICIOS`),
+  `biodiversidad-geo.js` (`BIO_ESTADOS`, `BIO_PISOS`, `BIO_CUENCAS`, `BIO_REGIONES` y
+  `BIO_UTM_NOTA`).
+- **Guía de especies:** 26 fichas (aves 8, mamíferos 12, reptiles 6) con campos
+  `nombre`, `cientifico`, `grupo`, `arte`, `alias`, `tamanoClase`, `tamano`,
+  `ambientes`, `altMin/altMax`, `altitud`, `actividad`, `actividadClase`, `dieta`,
+  `estatusNom`, `estatusUicn`, `rasgos`, `huellas`, `rasgosCampo`, `similares` y
+  `notas`; búsqueda normalizada sin acentos (`normKey`) sobre nombre, científico, alias,
+  rasgos, huellas, hábitat y notas; chips de grupo con conteo y de ambiente (6
+  ambientes); contador `N de 26`; 5 acordeones de lectura rápida de indicios; ficha en
+  hoja inferior con estatus orientativo y botones **Registrar indicio** y **Registrar
+  esta especie** que abren el formulario compartido con `prefill` (grupo, tipo,
+  especie). Las filas de registro con especie conocida muestran el botón **Ficha**; el
+  datalist de especie incluye nombres comunes y científicos.
+- **Identificador guiado:** 5 pasos (`BIO_ID_PASOS`: grupo, tamaño, ambiente,
+  actividad y evidencia), cada uno con opción *No estoy seguro* (no cuenta como
+  criterio); el grupo funciona como filtro duro; `bioIdMatch` puntúa coincidencias y
+  `bioIdResultadosHTML` muestra hasta 8 especies ordenadas por coincidencia, con
+  confianza Alta (≥ 75 %), Media (≥ 50 %), Baja u Orientativa (sin criterios), motivo
+  (`Coincide en N de N criterios`), y botones **Ver ficha** y **Registrar**; **Atrás**
+  y **Reiniciar**.
+- **Territorio:** herramienta de coordenadas con latitud/longitud decimal, DMS, UTM
+  automática y UTM 12N/13N (WGS84; preferida y sugerida según el meridiano 108° W:
+  poniente 12N, oriente 13N), estados posibles por recuadros aproximados
+  (`BIO_ESTADOS`), validaciones de rango y campos vacíos, **Usar GPS** (`Rodal.gps`) y
+  **Limpiar**; especies probables por ambiente y altitud (`bioProbablesList`, ambiente
+  templado y 2200 m por defecto); 6 pisos altitudinales (1,800–2,500 m abierto por
+  defecto), 9 regiones o áreas naturales protegidas de referencia y 9 cuencas
+  hidrográficas, con chips que abren la ficha de la especie.
+- **Sin cambios de esquema:** el acervo es estático; no modifica `db`, respaldo JSON,
+  sincronización ni Supabase. La caché del service worker pasa a `rodal-v64` con los 5
+  archivos nuevos en `ASSETS`.
+- **Pruebas:** `biodiversidad-guia-test.mjs` (Playwright/Edge, móvil 412 × 915) valida
+  el acervo completo, búsqueda, filtros, ficha, registro precargado, identificador,
+  coordenadas/DMS/UTM, GPS, especies probables, acordeones, consulta sin rodales,
+  ausencia de desbordes y errores JS; `biodiversidad-test.mjs`, `net-test.mjs`,
+  `sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` siguen en
+  verde (versión `3.16` en Ajustes).
 
 ---
 
@@ -884,6 +948,7 @@ Para el oficio de ejemplo:
 | Sin Vercel ni Edge Function desplegada | Aviso claro en español sin mencionar Vercel ni `/api/descargar-resolutivo`; se ofrecen **Abrir PDF oficial** e **Ir a la pestaña PDF** y se conservan PDF manual y Texto; un error real del servidor oficial (PDF no encontrado) no se oculta |
 | Resumen de libreta de campo | Al abrir el marqueo de un rodal programado se elige **Árbol por árbol** o **Resumen de libreta**; el resumen usa una matriz editable **Ø × altura** con pestañas por grupo, conteos por celda y totales por diámetro, altura, grupo y generales; cada celda con conteo se guarda como fila (grupo, Ø, altura, árboles) y nota, calcula el volumen con `(π/4)·(D/100)²·H·f·árboles`, integra los totales a `stats()`, panel, grupos, matriz Ø × altura y exportaciones, conserva las marcas individuales sin duplicarlas y permite editar el resumen desde la pestaña Resumen, desde **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos) y desde el informe (`informe.html`, mismo editor de matriz), con persistencia en `localStorage`; en rodal no programado no hay modos ni edición forzada |
 | Módulo Biodiversidad | Barra principal de 5 accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y SiBiFor fuera de la barra; aviso con rodal como unidad mínima y muestreo de referencia 1/10, 1/5 o 1/12; tablero inicial 3 registros / 3 especies / 2 avistamientos / 1 indicio, riqueza Aves 1, Mamíferos 2 y Reptiles 0, Shannon 1.10 y Pielou 1.00; migración de fauna antigua con valores por defecto; filtros combinados por grupo/tipo/predio/rodal/año y búsqueda sin perder foco; alta de indicio de Puma con huella, cantidad 2, hembra, adulto, fecha, hora 06:45 y GPS de prueba 29.1, -108.2 (±6 m); persistencia de todos los campos tras recargar; CSV con BOM, encabezado completo, 4 filas y respeto a filtros; edición con precarga, cambio de tipo, movimiento de rodal conservando `id`; edición de registro antiguo; pestaña Fauna del rodal con el mismo formulario; eliminación con confirmación; rol Auxiliar de campo captura, edita y elimina; móvil 412×915 sin desbordes ni errores JS |
+| Acervo Biodiversidad (v3.16) | Sub-pestañas `Registros` / `Guía de especies` / `Territorio`; 26 fichas (8 aves, 12 mamíferos, 6 reptiles) con arte SVG propio y ficha completa; 5 indicios; 6 ambientes; búsqueda sin acentos (`trogon`, `ursus`) sin perder foco; filtros de grupo (8/12/6) y ambiente (templado 22); ficha con etiquetas NOM-059/UICN, claves, huellas, similares y notas; `Registrar indicio` y `Registrar esta especie` precargan y guardan desde la ficha; botón `Ficha` en filas de registro; datalist con nombres comunes y científicos; identificador guiado de 5 pasos (Oso negro con 5 de 5 y confianza alta; opciones *No estoy seguro*; Atrás y Reiniciar); coordenadas `29.241144, -108.173278` con decimales, DMS, UTM automática, 12N preferida y 13N, estados posibles con Chihuahua; validaciones de vacío y rango; GPS simulado `25.8, -108.9` muestra Sinaloa; especies probables `seco` + `400 m` y estado vacío con `5000 m`; 6 pisos (1,800–2,500 abierto por defecto), 9 regiones, 9 cuencas y chips a fichas; Guía y Territorio consultables sin rodales; sin desbordes horizontales ni errores JS |
 | Módulo SiBiFor | Tarjeta en **Ajustes** (sin pestaña en la barra principal); al abrirse la barra marca `Ajustes` y la barra superior ofrece volver; 3 ejemplos semilla de la UMAFOR 0801 etiquetados `ejemplo del manual` y `piloto`; chips `Todos 3 / Chihuahua 3 / Durango 0 / Sinaloa 0`; aviso del CD-ROM anexo no incluido; búsqueda por especie; calculadora de volumen (2.1981 / 0.1408 / 2.3389 / 1.7499 m³ y bloqueo de `d = 7 cm`), ahusamiento (`di = 14.01 cm`, `disc = 12.38 cm`, `V = 1.614`, `vi = 1.596`, `q = 0.833` y bloqueo de `hi > h`) e índice de sitio (`28.86 m`, `25.00 m`, `30.28 m`); alta en Durango con rechazo de UMAFOR `0801` por prefijo, nombre vacío para `1003`, validación de parámetros y `R²`; alta de sitio en Sinaloa con `b1 ≠ 0`, `b0` negativo y `t_ref`; persistencia de 5 registros tras recargar; edición sin duplicar; eliminación con confirmación y recarga de ejemplos sin duplicar; rol Auxiliar de campo solo lectura y cálculo con alta forzada bloqueada; móvil 412×915 sin desbordes |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
@@ -915,6 +980,12 @@ Para el oficio de ejemplo:
     muestreo 1/10, 1/5 o 1/12 es una referencia y no se impone, y la coordenada GPS es
     opcional según señal y contexto seguro. En bases Supabase existentes hay que volver a
     ejecutar `supabase/schema.sql` para persistir los campos nuevos en `rodal_fauna`.
+11. El acervo de consulta de **Biodiversidad** (fichas de 26 especies, identificador
+    guiado, especies probables, pisos, regiones/ANP, cuencas y recuadros estatales) es
+    contenido curado de apoyo: los estatus NOM-059/UICN, límites de áreas protegidas y
+    rangos de especies deben verificarse con la norma vigente, CONANP y CONABIO antes de
+    usarse en trámites; las ilustraciones son siluetas esquemáticas propias y la
+    conversión UTM usa WGS84 (zonas 12N/13N, meridiano 108° W).
 
 ---
 
@@ -933,7 +1004,11 @@ Para el oficio de ejemplo:
 | Existencias reales | Volumen del inventario en pie |
 | Volumen autorizado | Cupo de corta de la anualidad |
 | Poligonal autorizada | Límite del área del oficio |
-| Biodiversidad | Módulo principal de la app (v3.15) para registrar avistamientos e indicios de fauna por rodal |
+| Biodiversidad | Módulo principal de la app (v3.15–v3.16) para registrar avistamientos e indicios de fauna por rodal y consultar fichas de especies y territorio |
+| Ficha técnica | Hoja de consulta offline de una especie con ilustración, rasgos, huellas, ambiente, altitud, actividad, dieta, estatus y similares |
+| Identificador guiado | Asistente de 5 preguntas (grupo, tamaño, ambiente, actividad y evidencia) que propone especies probables |
+| DMS | Grados, minutos y segundos; notación sexagesimal de una coordenada geográfica |
+| UTM | Proyección Universal Transversa de Mercator; el acervo usa WGS84 con zonas 12N y 13N |
 | Riqueza de especies | Número de especies distintas en un conjunto de registros (métrica sencilla de biodiversidad) |
 | Shannon (H′) | Índice de diversidad `H′ = −Σ pᵢ·ln(pᵢ)` con la proporción de registros por especie |
 | Equidad de Pielou (J′) | `J′ = H′ / ln(S)`, con `S` = riqueza; mide la uniformidad entre especies |
@@ -962,7 +1037,12 @@ Para el oficio de ejemplo:
 | Archivo | Contenido |
 | --- | --- |
 | `forestal-pwa/app.js` | Lógica de importación, validación, modelo y UI (incluye módulos Biodiversidad y SiBiFor) |
-| `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: campos, vistas, métricas, CSV, permisos y límites |
+| `forestal-pwa/biodiversidad-arte.js` | `BIO_ARTE`: 21 ilustraciones SVG esquemáticas propias para las fichas |
+| `forestal-pwa/biodiversidad-especies.js` | `BIO_AMBIENTES` (6) y `BIO_ESPECIES` (8 aves) |
+| `forestal-pwa/biodiversidad-especies-mamiferos.js` | `BIO_ESPECIES_MAMIFEROS` (12 mamíferos añadidos a `BIO_ESPECIES`) |
+| `forestal-pwa/biodiversidad-especies-reptiles.js` | `BIO_ESPECIES_REPTILES` (6 reptiles añadidos) y `BIO_INDICIOS` (5) |
+| `forestal-pwa/biodiversidad-geo.js` | `BIO_ESTADOS`, `BIO_PISOS`, `BIO_CUENCAS`, `BIO_REGIONES` y `BIO_UTM_NOTA` |
+| `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: campos, vistas, métricas, CSV, guía, identificador, territorio, permisos y límites |
 | `MODULO-SIBIFOR.md` | Módulo SiBiFor: campos, fórmulas, validaciones, ejemplos y límites |
 | `forestal-pwa/informe.html` | Informe MRV imprimible |
 | `forestal-pwa/styles.css` | Estilos de la vista previa y etiquetas de validación |
@@ -979,6 +1059,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.30 | 27 dic 2026 | Mejora del módulo **Biodiversidad** (v3.16) con tres sub-pestañas (**Registros**, **Guía de especies**, **Territorio**): 26 fichas técnicas offline de aves (8), mamíferos (12) y reptiles (6) con ilustraciones SVG propias, rasgos, huellas, hábitat, estatus orientativo NOM-059/UICN, búsqueda sin acentos, filtros por grupo y ambiente, 5 indicios, registro precargado desde la ficha y botón Ficha en los registros; identificador guiado de 5 pasos con especies probables y confianza; Territorio con conversión decimal/DMS/UTM 12N/13N (WGS84, meridiano 108° W), estados por recuadro, especies probables por ambiente y altitud, 6 pisos altitudinales, 9 regiones/ANP y 9 cuencas; datos locales en `biodiversidad-*.js`, caché `rodal-v64`; sin cambios de esquema; versión 3.16 |
 | 1.29 | 26 dic 2026 | Módulo **Biodiversidad** como tercera pestaña principal (barra de 5: Predios, Mapa, Biodiversidad, Guía, Ajustes) con el rodal como unidad mínima de manejo; tablero de registros, riqueza de especies, avistamientos e indicios; riqueza por grupo, Shannon H′ y equidad de Pielou J′ por frecuencia de registros y especies más registradas; captura de avistamientos e indicios de aves, mamíferos y reptiles con subtipo (huella, rasgo, restos, piel, heces, otro), cantidad, sexo, edad, fecha, hora, nota y coordenada GPS opcional; filtros por búsqueda, grupo, tipo, predio, rodal y año; listado agrupado por predio y rodal con edición, eliminación y CSV filtrado (`biodiversidad_registros.csv`); formulario compartido con la pestaña Fauna del rodal; migración de fauna antigua; captura abierta a todos los roles; **SiBiFor** se mueve a **Ajustes** (sin pestaña en la barra, con botón volver y la barra marcando Ajustes); Supabase `rodal_fauna` y RPC `rodal_sync` ampliados; documentación en `MODULO-BIODIVERSIDAD.md`; versión 3.15, caché `rodal-v63` |
 | 1.28 | 26 dic 2026 | Módulo **SiBiFor**: nueva pestaña **SiBiFor** (quinta en la barra inferior) y tarjeta de acceso en Ajustes; captura y edición de parámetros biométricos por UMAFOR y especie con **Chihuahua, Durango y Sinaloa** como estados piloto; modelos de volumen Schumacher-Hall (`vrtacc`, `vramascc`, `vtacc`, `vrtasc`), ahusamiento-volumen Fang et al. 2000 (`di`, `disc`, `V`, `vi`) e índice de sitio GADA Chapman-Richards (`IS`, `H2`); calculadora en vivo con validaciones (`d > 7.5 cm`, `0 < p1 < p2 < 1`, `b1 ≠ 0`, `t_ref > 0`, `0 ≤ R² ≤ 1`); clave de UMAFOR de 4 dígitos que inicia con el código del estado; 3 ejemplos del manual de la UMAFOR 0801 Casas Grandes etiquetados como demostrativos y advertencia de que las 6,414 ecuaciones oficiales están en el CD-ROM anexo no incluido; permisos de captura para Admin y Responsable Técnico y solo consulta/cálculo para Auxiliar de campo; persistencia en `db.config.sibifor.parametros[]`; documentación en `MODULO-SIBIFOR.md`; versión 3.14, caché `rodal-v62` |
 | 1.27 | 25 dic 2026 | Edición del resumen de libreta en **matriz Ø × altura** por grupo de especie: pestañas de grupo, conteos por celda, totales en vivo por fila (diámetro), columna (altura), grupo y generales, volumen por grupo y nota; al guardar cada celda con conteo se emite como fila de `resumen.filas` (compatibilidad con el modelo, exportaciones e informe) y las celdas vacías no generan fila. La matriz está disponible en **Rodal → Marqueo** (modo resumen), **Resumen → Editar resumen de libreta**, **Marqueos → Editar** (en modo árbol solo cambia a resumen si se modifican conteos y exige al menos un árbol al editar un resumen) y en el modal del informe, que valida y persiste en `localStorage`; ejemplo verificado Ø15/H5, Ø20/H5, Ø30/H15, Ø35/H20 y Ø35/H25 con totales por fila 1, 1, 1 y 2; versión 3.13, caché `rodal-v61` |

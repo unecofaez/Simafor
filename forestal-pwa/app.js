@@ -138,7 +138,7 @@ const FAUNA_ESPECIES = [
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null } };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -4605,7 +4605,7 @@ function topbarSimple(title, sub) {
 }
 function topbarBiodiversidad() {
   return '<div class="brand-mark">' + ICON.paw + '</div>' +
-    '<div class="titles"><h1>Biodiversidad</h1><p>Fauna e indicios por rodal · ' + netStatusMarkup() + '</p></div>';
+    '<div class="titles"><h1>Biodiversidad</h1><p>Registros, fichas y territorio · ' + netStatusMarkup() + '</p></div>';
 }
 function topbarSibifor() {
   return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver a Ajustes">' + ICON.back + '</button>' +
@@ -5701,6 +5701,7 @@ function faunaRowHTML(f, mode) {
     : '';
   const editAction = mode === 'bio' ? 'bio-edit' : 'edit-fauna';
   const delAction = mode === 'bio' ? 'bio-del' : 'del-fauna';
+  const sp = bioEspecieByNombre(f.especie);
   return '<div class="fauna-row" data-fauna-id="' + esc(f.id) + '">' +
     '<span class="fauna-ico ' + g + '" aria-hidden="true">' + (FAUNA_GRUPO_ICON[g] || '🐾') + '</span>' +
     '<span class="fauna-body">' +
@@ -5710,6 +5711,7 @@ function faunaRowHTML(f, mode) {
       (gps ? '<span class="fauna-meta">' + esc(gps) + '</span>' : '') +
     '</span>' +
     '<span class="fauna-actions">' +
+      (sp ? '<button class="icon-btn ghost sm" data-action="bio-ficha" data-id="' + esc(sp.id) + '" aria-label="Ver ficha técnica de ' + esc(sp.nombre) + '" title="Ver ficha técnica">' + ICON.book + '</button>' : '') +
       '<button class="icon-btn ghost sm" data-action="' + editAction + '" data-id="' + esc(f.id) + '" aria-label="Editar registro">' + ICON.edit + '</button>' +
       '<button class="icon-btn ghost sm" data-action="' + delAction + '" data-id="' + esc(f.id) + '" aria-label="Eliminar registro">' + ICON.trash + '</button>' +
     '</span>' +
@@ -5885,17 +5887,21 @@ function bioResultsHTML() {
     listHTML;
 }
 
-function viewBiodiversidad() {
-  const hasRodales = (db.predios || []).some((p) => (p.rodales || []).length);
-  if (!hasRodales) {
-    return '<div class="empty" style="margin-top:28px">' +
-      '<div class="empty-ico">' + ICON.paw + '</div>' +
-      '<h3>Sin rodales para muestrear</h3>' +
-      '<p>El módulo de biodiversidad registra avistamientos e indicios de fauna por rodal, que es la unidad mínima de manejo. Primero agrega un predio con sus rodales.</p>' +
-      (canManageData() ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>' : '') +
-    '</div>';
-  }
+const BIO_TABS = [
+  { id: 'registros', label: 'Registros' },
+  { id: 'guia', label: 'Guía de especies' },
+  { id: 'territorio', label: 'Territorio' }
+];
 
+function bioTabsHTML(active) {
+  return '<div class="bio-tabs" role="tablist" aria-label="Secciones de biodiversidad">' +
+    BIO_TABS.map((t) =>
+      '<button type="button" role="tab" id="bio-tab-' + t.id + '" aria-selected="' + (active === t.id ? 'true' : 'false') + '" aria-controls="bio-tabpanel" class="bio-tab' + (active === t.id ? ' on' : '') + '" data-action="bio-tab" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
+    ).join('') +
+  '</div>';
+}
+
+function bioRegistrosHTML() {
   const all = faunaAllRecords();
   const gCount = { ave: 0, mamifero: 0, reptil: 0 };
   const tCount = { avistamiento: 0, indicio: 0 };
@@ -5954,6 +5960,27 @@ function viewBiodiversidad() {
     '<p class="micro-help">Los registros se comparten con la pestaña Fauna de cada rodal, el respaldo JSON y la sincronización. Coordenada GPS opcional; sin señal, captura solo fecha y hora.</p>';
 }
 
+function viewBiodiversidad() {
+  const tab = BIO_TABS.some((t) => t.id === ui.bioTab) ? ui.bioTab : 'registros';
+  const hasRodales = (db.predios || []).some((p) => (p.rodales || []).length);
+  let body = '';
+  if (tab === 'guia') {
+    body = bioGuiaHTML();
+  } else if (tab === 'territorio') {
+    body = bioTerritorioHTML();
+  } else if (!hasRodales) {
+    body = '<div class="empty" style="margin-top:28px">' +
+      '<div class="empty-ico">' + ICON.paw + '</div>' +
+      '<h3>Sin rodales para muestrear</h3>' +
+      '<p>El módulo de biodiversidad registra avistamientos e indicios de fauna por rodal, que es la unidad mínima de manejo. Primero agrega un predio con sus rodales. Mientras tanto puedes consultar la guía de especies y el acervo de territorio.</p>' +
+      (canManageData() ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>' : '') +
+    '</div>';
+  } else {
+    body = bioRegistrosHTML();
+  }
+  return bioTabsHTML(tab) + '<div id="bio-tabpanel" role="tabpanel" aria-labelledby="bio-tab-' + tab + '">' + body + '</div>';
+}
+
 function updateBiodiversidad() {
   const box = $('#bio-results');
   if (box) box.innerHTML = bioResultsHTML();
@@ -5980,6 +6007,617 @@ function bioExportCsv() {
     });
   download('biodiversidad_registros.csv', head + rows.join('\n'), 'text/csv;charset=utf-8');
   toast(recs.length + ' registro(s) de biodiversidad exportados');
+}
+
+/* ---------------- biodiversidad · consulta de campo ---------------- */
+function bioEspecieById(id) {
+  return BIO_ESPECIES.find((sp) => sp.id === id) || null;
+}
+
+function bioEspecieByNombre(nombre) {
+  const k = normKey(nombre);
+  if (!k) return null;
+  return BIO_ESPECIES.find((sp) =>
+    normKey(sp.nombre) === k ||
+    normKey(sp.cientifico) === k ||
+    (sp.alias || []).some((a) => normKey(a) === k)
+  ) || null;
+}
+
+function bioEspecieAmbientes(sp) {
+  return (sp.ambientes || []).map((k) => (BIO_AMBIENTES[k] || {}).label || k);
+}
+
+function bioArteHTML(arte, large) {
+  const inner = BIO_ARTE[arte] || BIO_ARTE.guajolote;
+  return '<span class="bio-art-box' + (large ? ' lg' : '') + '" aria-hidden="true">' +
+    '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" focusable="false">' + inner + '</svg></span>';
+}
+
+function bioEstatusClass(text) {
+  const k = normKey(text);
+  if (/peligro|amenaz/.test(k)) return 'bad';
+  if (/proteccion|vulnerable|casi amenaz/.test(k)) return 'warn';
+  if (/preocupacion menor/.test(k)) return 'ok';
+  return 'muted';
+}
+
+function bioEstatusShort(text) {
+  const k = normKey(text);
+  if (/exotica/.test(k)) return 'Exótica';
+  if (/peligro/.test(k)) return 'Peligro';
+  if (/amenaz/.test(k)) return 'Amenaza';
+  if (/proteccion/.test(k)) return 'Protección';
+  return '';
+}
+
+function bioDatalistHTML() {
+  const seen = new Set();
+  const out = [];
+  for (const n of FAUNA_ESPECIES) {
+    const k = normKey(n);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    const sp = bioEspecieByNombre(n);
+    out.push('<option value="' + esc(n) + '">' + esc(sp ? sp.cientifico : '') + '</option>');
+  }
+  for (const sp of BIO_ESPECIES) {
+    const k = normKey(sp.nombre);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push('<option value="' + esc(sp.nombre) + '">' + esc(sp.cientifico) + '</option>');
+  }
+  return out.join('');
+}
+
+function bioEspecieEvidencias(sp) {
+  const set = new Set(['avistamiento']);
+  if (sp.grupo === 'ave') { set.add('sonido'); set.add('restos'); }
+  if (sp.grupo === 'mamifero') { set.add('huella'); set.add('heces'); set.add('restos'); }
+  if (sp.grupo === 'reptil') { set.add('piel'); set.add('restos'); }
+  if (sp.id === 'vibora-cascabel') set.add('sonido');
+  if (sp.id === 'coyote' || sp.id === 'lobo-mexicano') set.add('sonido');
+  if (sp.id === 'guajolote-silvestre') { set.add('huella'); set.add('heces'); }
+  if (sp.id === 'jabali' || sp.id === 'oso-negro' || sp.id === 'venado-cola-blanca' || sp.id === 'venado-bura' || sp.id === 'coati') set.add('heces');
+  return set;
+}
+
+function bioGuiaFiltered() {
+  const q = normKey(ui.bioGuiaQuery);
+  return BIO_ESPECIES.filter((sp) => {
+    if (ui.bioGuiaGrupo && sp.grupo !== ui.bioGuiaGrupo) return false;
+    if (ui.bioGuiaAmbiente && !(sp.ambientes || []).includes(ui.bioGuiaAmbiente)) return false;
+    if (!q) return true;
+    const campos = [
+      sp.nombre, sp.cientifico, sp.tamano, sp.altitud, sp.actividad, sp.dieta,
+      sp.estatusNom, sp.estatusUicn, sp.huellas, sp.rasgosCampo, sp.notas, sp.similares,
+      ...(sp.alias || []), ...(sp.rasgos || []), ...bioEspecieAmbientes(sp)
+    ];
+    return campos.some((x) => normKey(x).includes(q));
+  });
+}
+
+function bioSpCardHTML(sp) {
+  const short = bioEstatusShort(sp.estatusNom);
+  const amb = bioEspecieAmbientes(sp).slice(0, 2).join(', ');
+  return '<button type="button" class="bio-sp-card" data-action="bio-ficha" data-id="' + esc(sp.id) + '">' +
+    bioArteHTML(sp.arte) +
+    '<span class="bio-sp-main">' +
+      '<span class="bio-sp-name">' + esc(sp.nombre) + '</span>' +
+      '<span class="bio-sp-sci">' + esc(sp.cientifico) + '</span>' +
+      '<span class="bio-sp-tags">' +
+        '<span class="tag muted">' + esc(FAUNA_GRUPOS[sp.grupo] || sp.grupo) + '</span>' +
+        (short ? '<span class="tag ' + bioEstatusClass(sp.estatusNom) + '">NOM: ' + esc(short) + '</span>' : '') +
+      '</span>' +
+      '<span class="bio-sp-meta">' + esc(sp.altitud) + ' · ' + esc(amb) + '</span>' +
+    '</span>' +
+    '<span class="chev" aria-hidden="true">' + ICON.chev + '</span>' +
+  '</button>';
+}
+
+function bioSpRowHTML(sp) {
+  return '<button type="button" class="bio-sp-row" data-action="bio-ficha" data-id="' + esc(sp.id) + '">' +
+    bioArteHTML(sp.arte) +
+    '<span class="bio-sp-row-body"><strong>' + esc(sp.nombre) + '</strong><small>' + esc(sp.cientifico) + '</small></span>' +
+    '<span class="bio-sp-row-meta">' + esc(sp.altitud) + '</span>' +
+    '<span class="chev" aria-hidden="true">' + ICON.chev + '</span>' +
+  '</button>';
+}
+
+function bioGuiaListHTML() {
+  const list = bioGuiaFiltered();
+  if (!list.length) {
+    return '<div class="empty">' +
+      '<div class="empty-ico">' + ICON.book + '</div>' +
+      '<h3>Sin fichas con esos filtros</h3>' +
+      '<p>Prueba con otro nombre común, nombre científico, rasgo o ambiente.</p>' +
+      '<button type="button" class="btn" data-action="bio-guia-limpiar">Limpiar filtros</button>' +
+    '</div>';
+  }
+  return '<div class="bio-sp-list">' + list.map(bioSpCardHTML).join('') + '</div>';
+}
+
+function updateBioGuiaList() {
+  const box = $('#bio-guia-list');
+  if (box) box.innerHTML = bioGuiaListHTML();
+  const count = $('#bio-guia-count');
+  if (count) count.textContent = bioGuiaFiltered().length + ' de ' + BIO_ESPECIES.length;
+}
+
+function bioGuiaHTML() {
+  const counts = { ave: 0, mamifero: 0, reptil: 0 };
+  BIO_ESPECIES.forEach((sp) => { counts[sp.grupo] = (counts[sp.grupo] || 0) + 1; });
+  const hasFilter = !!(ui.bioGuiaQuery || ui.bioGuiaGrupo || ui.bioGuiaAmbiente);
+  const chipG = (value, label, n, on) =>
+    '<button type="button" class="chip' + (on ? ' on' : '') + '" data-action="bio-guia-grupo" data-grupo="' + value + '">' + label + ' <b>' + n + '</b></button>';
+  const chipA = (value, label, on) =>
+    '<button type="button" class="chip' + (on ? ' on' : '') + '" data-action="bio-guia-ambiente" data-ambiente="' + value + '">' + label + '</button>';
+
+  return '' +
+    '<div class="notice-card bio-notice">' +
+      '<div><strong>Guía de campo sin conexión.</strong> ' +
+      'Fichas técnicas de ' + BIO_ESPECIES.length + ' especies comunes de la Sierra Madre Occidental (Chihuahua, Durango y Sinaloa), con rasgos diagnósticos, huellas e indicios, hábitat y estatus de conservación orientativo. ' +
+      'Úsala para orientar la identificación en campo y registra siempre la evidencia observada.</div>' +
+    '</div>' +
+    '<div class="card bio-id-cta">' +
+      '<div class="bio-id-cta-body">' +
+        '<span class="bio-id-kicker">Herramienta de campo</span>' +
+        '<h3>Identificador guiado</h3>' +
+        '<p>Responde 5 preguntas sobre grupo, tamaño, ambiente, actividad y evidencia. La app propone especies probables y abre su ficha.</p>' +
+      '</div>' +
+      '<button type="button" class="btn primary" data-action="bio-id-open">' + ICON.target + ' Iniciar identificación</button>' +
+    '</div>' +
+    '<div class="bio-tools">' +
+      '<input id="bio-guide-search" type="search" placeholder="Buscar especie, rasgo o hábitat" value="' + esc(ui.bioGuiaQuery) + '" aria-label="Buscar en la guía de especies">' +
+      (hasFilter ? '<button type="button" class="btn small" data-action="bio-guia-limpiar">Limpiar</button>' : '') +
+    '</div>' +
+    '<div class="chips bio-chips">' +
+      chipG('', 'Todos', BIO_ESPECIES.length, !ui.bioGuiaGrupo) +
+      chipG('ave', 'Aves', counts.ave, ui.bioGuiaGrupo === 'ave') +
+      chipG('mamifero', 'Mamíferos', counts.mamifero, ui.bioGuiaGrupo === 'mamifero') +
+      chipG('reptil', 'Reptiles', counts.reptil, ui.bioGuiaGrupo === 'reptil') +
+    '</div>' +
+    '<div class="chips bio-chips bio-chips-tipo">' +
+      chipA('', 'Todos los ambientes', !ui.bioGuiaAmbiente) +
+      Object.keys(BIO_AMBIENTES).map((k) => chipA(k, BIO_AMBIENTES[k].label, ui.bioGuiaAmbiente === k)).join('') +
+    '</div>' +
+    '<div class="section-head bio-list-head"><h2>Fichas de especies</h2><span class="hint" id="bio-guia-count">' + bioGuiaFiltered().length + ' de ' + BIO_ESPECIES.length + '</span></div>' +
+    '<div id="bio-guia-list">' + bioGuiaListHTML() + '</div>' +
+    '<div class="section-head bio-list-head"><h2>Lectura rápida de indicios</h2><span class="hint">huella · rasgo · heces · restos · piel</span></div>' +
+    '<div class="bio-indicios">' +
+      BIO_INDICIOS.map((it, i) =>
+        '<details class="card bio-fold bio-indicio"' + (i === 0 ? ' open' : '') + '>' +
+          '<summary><span class="bio-fold-title"><strong>' + it.icono + ' ' + esc(it.titulo) + '</strong><small>Qué mirar y cómo registrarlo</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+          '<div class="bio-fold-body"><p>' + esc(it.claves) + '</p><p class="bio-piso-nota"><b>Tip de campo:</b> ' + esc(it.tip) + '</p></div>' +
+        '</details>'
+      ).join('') +
+    '</div>' +
+    '<p class="micro-help">Contenido de consulta offline. Los estatus de conservación son orientativos: verifica la NOM-059-SEMARNAT vigente y la Lista Roja UICN antes de usarlos en trámites.</p>';
+}
+
+function bioFichaHTML(sp) {
+  const grupo = FAUNA_GRUPOS[sp.grupo] || sp.grupo || 'Fauna';
+  const amb = bioEspecieAmbientes(sp).join(' · ');
+  return '' +
+    sheetHead(sp.nombre, sp.cientifico + ' · ' + grupo) +
+    '<div class="bio-ficha-hero">' +
+      bioArteHTML(sp.arte, true) +
+      '<div class="bio-ficha-tags">' +
+        '<span class="tag muted">' + esc(grupo) + '</span>' +
+        '<span class="tag ' + bioEstatusClass(sp.estatusNom) + '">NOM-059: ' + esc(sp.estatusNom) + '</span>' +
+        '<span class="tag ' + bioEstatusClass(sp.estatusUicn) + '">UICN: ' + esc(sp.estatusUicn) + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<p class="bio-ficha-lead">' + esc(sp.tamano) + ' · ' + esc(sp.altitud) + '</p>' +
+    '<div class="form-sub">Claves de identificación</div>' +
+    '<ul class="bio-ficha-list">' + (sp.rasgos || []).map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+    '<div class="form-sub">Huellas e indicios</div>' +
+    '<p class="bio-ficha-p">' + esc(sp.huellas) + '</p>' +
+    (sp.rasgosCampo ? '<p class="bio-ficha-p bio-ficha-tip"><b>En campo:</b> ' + esc(sp.rasgosCampo) + '</p>' : '') +
+    '<div class="bio-ficha-facts">' +
+      '<div class="bio-fact"><span>Ambiente</span><strong>' + esc(amb || 'General') + '</strong></div>' +
+      '<div class="bio-fact"><span>Altitud</span><strong>' + esc(sp.altitud) + '</strong></div>' +
+      '<div class="bio-fact"><span>Actividad</span><strong>' + esc(sp.actividad) + '</strong></div>' +
+      '<div class="bio-fact"><span>Dieta</span><strong>' + esc(sp.dieta) + '</strong></div>' +
+    '</div>' +
+    '<div class="form-sub">Especies similares</div>' +
+    '<p class="bio-ficha-p">' + esc(sp.similares) + '</p>' +
+    '<div class="form-sub">Notas de campo</div>' +
+    '<p class="bio-ficha-p">' + esc(sp.notas) + '</p>' +
+    '<p class="bio-ficha-nota">Estatus de conservación orientativo (NOM-059-SEMARNAT y Lista Roja UICN; pueden existir actualizaciones). Verifica la normatividad vigente antes de usarlo en trámites. Silueta esquemática propia; la identificación definitiva puede requerir una guía especializada.</p>' +
+    '<div class="sheet-actions">' +
+      '<button type="button" class="btn" data-action="close-sheet">Cerrar</button>' +
+      '<button type="button" class="btn" data-action="bio-registrar-especie" data-id="' + esc(sp.id) + '" data-tipo="indicio">Registrar indicio</button>' +
+      '<button type="button" class="btn primary" data-action="bio-registrar-especie" data-id="' + esc(sp.id) + '" data-tipo="avistamiento">' + ICON.paw + ' Registrar esta especie</button>' +
+    '</div>';
+}
+
+function openBioFicha(sp) {
+  if (!sp) { toast('Ficha no encontrada'); return; }
+  openSheet(bioFichaHTML(sp));
+}
+
+/* ---------------- biodiversidad · identificador guiado ---------------- */
+const BIO_ID_PASOS = [
+  {
+    key: 'grupo', titulo: '¿Qué grupo observaste?', ayuda: 'Elige el grupo principal. Si solo encontraste un rastro sin ver al animal, usa “No estoy seguro”.',
+    opciones: [
+      { v: 'ave', l: 'Ave', d: 'Plumas, alas, pico, canto', icon: '🐦' },
+      { v: 'mamifero', l: 'Mamífero', d: 'Pelaje, huellas, heces, aullidos', icon: '🦌' },
+      { v: 'reptil', l: 'Reptil', d: 'Escamas, piel mudada, cuerpo alargado', icon: '🦎' },
+      { v: '', l: 'No estoy seguro', d: 'Solo vi un rastro o no pude distinguir el grupo', icon: '❓' }
+    ]
+  },
+  {
+    key: 'tamano', titulo: '¿Qué tamaño tenía?', ayuda: 'Usa el tamaño del animal o, si es huella, su largo aproximado.',
+    opciones: [
+      { v: 'pequeno', l: 'Pequeño', d: 'Menos de 30 cm, o huella menor de 5 cm' },
+      { v: 'mediano', l: 'Mediano', d: 'Entre 30 y 100 cm, o huella de 5 a 10 cm' },
+      { v: 'grande', l: 'Grande', d: 'Más de 1 m, o huella mayor de 10 cm' },
+      { v: '', l: 'No estoy seguro', d: 'No pude estimar el tamaño' }
+    ]
+  },
+  {
+    key: 'ambiente', titulo: '¿En qué ambiente estaba?', ayuda: 'Piensa en la vegetación y el lugar donde encontraste la evidencia.',
+    opciones: Object.keys(BIO_AMBIENTES).map((k) => ({ v: k, l: BIO_AMBIENTES[k].label, d: BIO_AMBIENTES[k].desc }))
+      .concat([{ v: '', l: 'No estoy seguro', d: 'No reconozco el ambiente o estaba en un ecotono' }])
+  },
+  {
+    key: 'actividad', titulo: '¿A qué hora lo viste o encontraste el rastro?', ayuda: 'La actividad ayuda a separar especies diurnas, crepusculares y nocturnas.',
+    opciones: [
+      { v: 'diurna', l: 'De día', d: 'Entre el amanecer y el atardecer' },
+      { v: 'crepuscular', l: 'Al amanecer o atardecer', d: 'Con luz tenue, al inicio o final del día' },
+      { v: 'nocturna', l: 'De noche', d: 'Con poca luz o después de oscurecer' },
+      { v: '', l: 'No estoy seguro', d: 'No recuerdo la hora o el rastro es viejo' }
+    ]
+  },
+  {
+    key: 'evidencia', titulo: '¿Qué evidencia tienes?', ayuda: 'Elige la evidencia principal que observaste o recolectaste.',
+    opciones: [
+      { v: 'avistamiento', l: 'Avistamiento', d: 'Vi al animal, vivo o muerto' },
+      { v: 'huella', l: 'Huella o pisada', d: 'Marcas en barro, arena o polvo' },
+      { v: 'heces', l: 'Heces', d: 'Excrementos frescos o secos' },
+      { v: 'restos', l: 'Restos', d: 'Huesos, plumas, restos de comida' },
+      { v: 'piel', l: 'Piel o exuvia', d: 'Piel mudada de serpiente o lagartija' },
+      { v: 'sonido', l: 'Sonido', d: 'Canto, aullido, cascabeleo u otro llamado' },
+      { v: '', l: 'No estoy seguro', d: 'Solo sé que había algún rastro' }
+    ]
+  }
+];
+
+function bioIdReset() {
+  ui.bioId = { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null };
+  return ui.bioId;
+}
+
+function bioIdValorLabel(key, val) {
+  if (!val) return '';
+  if (key === 'grupo') return FAUNA_GRUPOS[val] || val;
+  if (key === 'tamano') return { pequeno: 'Pequeño', mediano: 'Mediano', grande: 'Grande' }[val] || val;
+  if (key === 'ambiente') return (BIO_AMBIENTES[val] || {}).label || val;
+  if (key === 'actividad') return { diurna: 'Diurna', crepuscular: 'Crepuscular', nocturna: 'Nocturna' }[val] || val;
+  if (key === 'evidencia') return { avistamiento: 'Avistamiento', huella: 'Huella', heces: 'Heces', restos: 'Restos', piel: 'Piel o exuvia', sonido: 'Sonido' }[val] || val;
+  return val;
+}
+
+function bioIdMatch(sp) {
+  const sel = ui.bioId || {};
+  if (sel.grupo && sp.grupo !== sel.grupo) return null;
+  let asked = 0, matched = 0;
+  const hits = [];
+  if (sel.grupo) { asked++; if (sp.grupo === sel.grupo) { matched++; hits.push('Grupo'); } }
+  if (sel.tamano) { asked++; if (sp.tamanoClase === sel.tamano) { matched++; hits.push('Tamaño'); } }
+  if (sel.ambiente) { asked++; if ((sp.ambientes || []).includes(sel.ambiente)) { matched++; hits.push('Ambiente'); } }
+  if (sel.actividad) { asked++; if ((sp.actividadClase || []).includes(sel.actividad)) { matched++; hits.push('Actividad'); } }
+  if (sel.evidencia) { asked++; if (bioEspecieEvidencias(sp).has(sel.evidencia)) { matched++; hits.push('Evidencia'); } }
+  return { sp, asked, matched, pct: asked ? Math.round(matched / asked * 100) : 0, hits };
+}
+
+function bioIdPasoHTML(paso) {
+  const step = BIO_ID_PASOS[paso - 1];
+  const cur = ui.bioId || {};
+  const bars = '<div class="bio-id-progress" aria-hidden="true">' +
+    [1, 2, 3, 4, 5].map((n) => '<i class="' + (n <= paso ? 'on' : '') + '"></i>').join('') + '</div>';
+  const opts = step.opciones.map((o) =>
+    '<button type="button" class="bio-id-opt' + (cur[step.key] === o.v && cur[step.key] !== undefined && (o.v !== '' || cur[step.key] === '') ? ' on' : '') + '" data-action="bio-id-pick" data-key="' + step.key + '" data-value="' + esc(o.v) + '">' +
+      (o.icon ? '<span class="bio-id-emoji" aria-hidden="true">' + o.icon + '</span>' : '') +
+      '<span class="bio-id-opt-body"><strong>' + esc(o.l) + '</strong>' + (o.d ? '<small>' + esc(o.d) + '</small>' : '') + '</span>' +
+    '</button>'
+  ).join('');
+  const actions = paso > 1
+    ? '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="bio-id-back">Atrás</button>' +
+        '<button type="button" class="btn" data-action="bio-id-reset">Reiniciar</button>' +
+        '<button type="button" class="btn" data-action="close-sheet">Cerrar</button>' +
+      '</div>'
+    : '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button></div>';
+  return bars +
+    '<p class="bio-id-help">' + esc(step.ayuda || '') + '</p>' +
+    '<div class="bio-id-opts">' + opts + '</div>' +
+    actions;
+}
+
+function bioIdResultadosHTML() {
+  const sel = ui.bioId || {};
+  const all = BIO_ESPECIES.map(bioIdMatch).filter(Boolean).sort((a, b) =>
+    b.matched - a.matched || b.pct - a.pct || a.sp.nombre.localeCompare(b.sp.nombre, 'es')
+  );
+  const top = all.slice(0, 8);
+  const chips = ['grupo', 'tamano', 'ambiente', 'actividad', 'evidencia']
+    .map((k) => sel[k] ? '<span class="tag muted">' + esc(bioIdValorLabel(k, sel[k])) + '</span>' : '').join('');
+  const resumen = '<div class="bio-id-resumen">' + (chips || '<span class="hint-text">Sin criterios seleccionados</span>') + '</div>';
+
+  if (!top.length) {
+    return resumen +
+      '<div class="empty" style="margin-top:12px"><p>No hay especies en la guía que coincidan con esos criterios. Vuelve atrás y ajusta el grupo o el ambiente.</p></div>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="bio-id-back">Atrás</button>' +
+        '<button type="button" class="btn" data-action="bio-id-reset">Reiniciar</button>' +
+      '</div>';
+  }
+
+  const cards = top.map((r) => {
+    const sp = r.sp;
+    const label = r.asked === 0 ? 'Orientativa' : r.pct >= 75 ? 'Alta' : r.pct >= 50 ? 'Media' : 'Baja';
+    const cls = r.asked > 0 && r.pct >= 75 ? 'ok' : r.asked > 0 && r.pct >= 50 ? 'warn' : 'muted';
+    const reason = r.asked === 0
+      ? 'Sin criterios seleccionados; vuelve atrás y elige al menos un grupo o rasgo.'
+      : 'Coincide en ' + r.matched + ' de ' + r.asked + ' criterio' + (r.asked === 1 ? '' : 's') + (r.hits.length ? ' · ' + r.hits.join(', ') : '');
+    return '<div class="card bio-id-res" data-especie="' + esc(sp.id) + '">' +
+      '<div class="bio-id-res-head">' + bioArteHTML(sp.arte) +
+        '<div class="bio-id-res-title">' +
+          '<strong>' + esc(sp.nombre) + '</strong>' +
+          '<small>' + esc(sp.cientifico) + '</small>' +
+          '<span class="bio-id-res-tags"><span class="tag ' + cls + '">' + label + '</span><span class="tag muted">' + esc(sp.altitud) + '</span></span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="bio-id-why">' + esc(reason) + '</p>' +
+      '<div class="row-actions bio-id-actions">' +
+        '<button type="button" class="btn small" data-action="bio-ficha" data-id="' + esc(sp.id) + '">' + ICON.book + ' Ver ficha</button>' +
+        '<button type="button" class="btn small primary" data-action="bio-registrar-especie" data-id="' + esc(sp.id) + '" data-tipo="avistamiento">' + ICON.paw + ' Registrar</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  return resumen +
+    '<div class="bio-id-results">' + cards + '</div>' +
+    (all.length > top.length ? '<p class="micro-help">Se muestran ' + top.length + ' de ' + all.length + ' especies compatibles. Afina las respuestas para acotar la lista.</p>' : '') +
+    '<div class="sheet-actions">' +
+      '<button type="button" class="btn" data-action="bio-id-back">Atrás</button>' +
+      '<button type="button" class="btn" data-action="bio-id-reset">Reiniciar</button>' +
+      '<button type="button" class="btn" data-action="close-sheet">Cerrar</button>' +
+    '</div>';
+}
+
+function openBioIdSheet() {
+  const id = ui.bioId || bioIdReset();
+  const paso = Math.max(1, Math.min(6, Number(id.paso) || 1));
+  id.paso = paso;
+  if (paso <= 5) {
+    const step = BIO_ID_PASOS[paso - 1];
+    openSheet(sheetHead('Identificador guiado', 'Paso ' + paso + ' de 5 · ' + step.titulo) + bioIdPasoHTML(paso));
+  } else {
+    openSheet(sheetHead('Especies probables', 'Resultados según tus respuestas. Abre una ficha o registra el hallazgo.') + bioIdResultadosHTML());
+  }
+}
+
+/* ---------------- biodiversidad · herramientas geográficas ---------------- */
+function bioDms(val, hemiPos, hemiNeg) {
+  const n = num(val);
+  const abs = Math.abs(n);
+  const total = Math.round(abs * 3600);
+  const deg = Math.floor(total / 3600);
+  const min = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return deg + '°' + String(min).padStart(2, '0') + "'" + String(sec).padStart(2, '0') + '"' + (n >= 0 ? hemiPos : hemiNeg);
+}
+
+function bioGeoEstadoList(lat, lng) {
+  return BIO_ESTADOS.filter((e) => lat >= e.latMin && lat <= e.latMax && lng >= e.lngMin && lng <= e.lngMax);
+}
+
+function bioGeoAltValue() {
+  const raw = String(ui.bioGeoAlt == null ? '' : ui.bioGeoAlt).trim();
+  if (raw === '') return null;
+  const n = num(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function bioProbablesList(ambiente, alt) {
+  return BIO_ESPECIES.filter((sp) => {
+    if (ambiente && !(sp.ambientes || []).includes(ambiente)) return false;
+    if (alt != null) return alt >= sp.altMin && alt <= sp.altMax;
+    return true;
+  });
+}
+
+function bioGeoOutHTML() {
+  if (ui.geoError) return '<div class="bio-geo-err">' + esc(ui.geoError) + '</div>';
+  if (!ui.geoShow) return '<p class="hint-text">Captura latitud y longitud y pulsa Convertir, o usa el GPS. Acepta signo negativo para oeste y sur.</p>';
+  const lat = num(ui.geoLat), lng = num(ui.geoLng);
+  const uAuto = latLngToUtm(lat, lng);
+  const u12 = latLngToUtm(lat, lng, 12);
+  const u13 = latLngToUtm(lat, lng, 13);
+  const pref = ui.geoZone === '12' ? 12 : ui.geoZone === '13' ? 13 : (lng < -108 ? 12 : 13);
+  const estado = bioGeoEstadoList(lat, lng);
+  const utmLine = (label, u, key) =>
+    '<div class="bio-geo-line' + (key === pref ? ' pref' : '') + '">' +
+      '<span>' + esc(label) + (key === pref ? ' <em>preferida</em>' : '') + '</span>' +
+      '<strong>' + esc(u ? (u.label + ' · E ' + fmt(u.easting, 0) + ' m · N ' + fmt(u.northing, 0) + ' m') : '—') + '</strong>' +
+    '</div>';
+  return '' +
+    '<div class="bio-geo-line"><span>Grados decimales</span><strong>' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</strong></div>' +
+    '<div class="bio-geo-line"><span>Grados, minutos y segundos</span><strong>' + esc(bioDms(lat, 'N', 'S') + ' ' + bioDms(lng, 'E', 'W')) + '</strong></div>' +
+    utmLine('UTM automática', uAuto, 0) +
+    utmLine('UTM 12N', u12, 12) +
+    utmLine('UTM 13N', u13, 13) +
+    '<div class="bio-geo-line"><span>Zona sugerida (108° W)</span><strong>' + (lng < -108 ? '12N · poniente de 108° W' : '13N · oriente de 108° W') + '</strong></div>' +
+    '<div class="bio-geo-line"><span>Estados posibles</span><strong>' + (estado.length ? esc(estado.map((e) => e.nombre).join(', ')) : 'Fuera de los recuadros de Chihuahua, Durango y Sinaloa') + '</strong></div>' +
+    (estado.length ? '<p class="micro-help">Recuadros estatales aproximados: el límite real no es rectangular. Confirma en campo.</p>' : '');
+}
+
+function updateGeoToolUI() {
+  const latEl = $('#geo-lat'), lngEl = $('#geo-lng');
+  if (latEl && document.activeElement !== latEl) latEl.value = ui.geoLat || '';
+  if (lngEl && document.activeElement !== lngEl) lngEl.value = ui.geoLng || '';
+  const out = $('#geo-out');
+  if (out) out.innerHTML = bioGeoOutHTML();
+}
+
+function geoConvertFromInputs() {
+  const latEl = $('#geo-lat'), lngEl = $('#geo-lng');
+  const rawLat = latEl ? latEl.value.trim() : String(ui.geoLat || '').trim();
+  const rawLng = lngEl ? lngEl.value.trim() : String(ui.geoLng || '').trim();
+  ui.geoLat = rawLat; ui.geoLng = rawLng;
+  const lat = num(rawLat), lng = num(rawLng);
+  if (rawLat === '' || rawLng === '' || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    ui.geoShow = false;
+    ui.geoError = 'Escribe latitud y longitud numéricas. Ejemplo: 29.241144 y -108.173278.';
+  } else if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    ui.geoShow = false;
+    ui.geoError = 'Latitud fuera de -90 a 90 o longitud fuera de -180 a 180.';
+  } else {
+    ui.geoError = ''; ui.geoShow = true;
+  }
+  updateGeoToolUI();
+}
+
+function geoApplyPos(pos) {
+  if (!pos || !Number.isFinite(Number(pos.lat)) || !Number.isFinite(Number(pos.lng))) {
+    toast('Sin señal GPS disponible');
+    return;
+  }
+  ui.geoLat = Number(pos.lat).toFixed(6);
+  ui.geoLng = Number(pos.lng).toFixed(6);
+  ui.geoShow = true; ui.geoError = '';
+  updateGeoToolUI();
+  toast('Ubicación GPS convertida');
+}
+
+function bioGeoHerramientaHTML() {
+  return '' +
+    '<div class="card bio-geo-card">' +
+      '<span class="bio-id-kicker">Herramienta de campo</span>' +
+      '<h3>Coordenadas, DMS y UTM</h3>' +
+      '<p class="hint-text">Convierte latitud/longitud a grados decimales, grados-minutos-segundos y UTM (WGS84). Funciona sin conexión.</p>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Latitud (°)</span><input id="geo-lat" type="number" step="any" inputmode="decimal" placeholder="29.241144" value="' + esc(ui.geoLat || '') + '"></label>' +
+        '<label class="field"><span>Longitud (°)</span><input id="geo-lng" type="number" step="any" inputmode="decimal" placeholder="-108.173278" value="' + esc(ui.geoLng || '') + '"></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Zona UTM preferida</span><select id="geo-zone" aria-label="Zona UTM preferida">' +
+          '<option value="auto"' + ((ui.geoZone || 'auto') === 'auto' ? ' selected' : '') + '>Automática</option>' +
+          '<option value="12"' + (ui.geoZone === '12' ? ' selected' : '') + '>12N</option>' +
+          '<option value="13"' + (ui.geoZone === '13' ? ' selected' : '') + '>13N</option>' +
+        '</select></label>' +
+      '</div>' +
+      '<div class="bio-gps-row bio-geo-btns">' +
+        '<button type="button" class="btn primary" data-action="geo-convert">' + ICON.calc + ' Convertir</button>' +
+        '<button type="button" class="btn" data-action="geo-use-gps">' + ICON.target + ' Usar GPS</button>' +
+        '<button type="button" class="btn" data-action="geo-clear">Limpiar</button>' +
+      '</div>' +
+      '<div id="geo-out" class="bio-geo-out" aria-live="polite">' + bioGeoOutHTML() + '</div>' +
+      '<p class="micro-help">' + esc(BIO_UTM_NOTA) + '</p>' +
+    '</div>';
+}
+
+function bioGeoProbablesHTML() {
+  const list = bioProbablesList(ui.bioGeoAmbiente || '', bioGeoAltValue());
+  if (!list.length) {
+    return '<div class="empty-cell" style="padding:18px">Sin especies de la guía para ese ambiente y altitud. Prueba con otro ambiente o rango.</div>';
+  }
+  return list.map(bioSpRowHTML).join('');
+}
+
+function updateGeoProbables() {
+  const box = $('#geo-prob-list');
+  if (box) box.innerHTML = bioGeoProbablesHTML();
+  const cnt = $('#geo-prob-count');
+  if (cnt) cnt.textContent = bioProbablesList(ui.bioGeoAmbiente || '', bioGeoAltValue()).length + ' de ' + BIO_ESPECIES.length;
+}
+
+function bioTerritorioHTML() {
+  const spLink = (id) => {
+    const sp = bioEspecieById(id);
+    return sp ? '<button type="button" class="bio-sp-chip" data-action="bio-ficha" data-id="' + esc(sp.id) + '">' + esc(sp.nombre) + '</button>' : '';
+  };
+  const ambOptions = Object.keys(BIO_AMBIENTES).map((k) =>
+    '<option value="' + esc(k) + '"' + (ui.bioGeoAmbiente === k ? ' selected' : '') + '>' + esc(BIO_AMBIENTES[k].label) + '</option>'
+  ).join('');
+  const altVal = ui.bioGeoAlt == null ? '' : String(ui.bioGeoAlt);
+  const probCount = bioProbablesList(ui.bioGeoAmbiente || '', bioGeoAltValue()).length;
+
+  const estadosHTML = '<div class="bio-estados">' + BIO_ESTADOS.map((e) =>
+    '<div class="bio-estado"><strong>' + esc(e.nombre) + ' <small>' + esc(e.abbr) + '</small></strong><span>' + esc(e.region) + '</span></div>'
+  ).join('') + '</div>';
+
+  const pisosHTML = BIO_PISOS.map((p, i) => {
+    const sps = (p.especies || []).map(bioEspecieById).filter(Boolean);
+    return '<details class="card bio-fold bio-piso"' + (i === 3 ? ' open' : '') + '>' +
+      '<summary><span class="bio-fold-title"><strong>' + esc(p.rango) + ' · ' + esc(p.titulo) + '</strong><small>' + esc(p.estados) + '</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+      '<div class="bio-fold-body">' +
+        '<p>' + esc(p.vegetacion) + '</p>' +
+        '<div class="bio-species-chips">' + sps.map((sp) => spLink(sp.id)).join('') + '</div>' +
+        '<p class="bio-piso-nota"><b>Ambientes:</b> ' + esc((p.ambientes || []).map((k) => (BIO_AMBIENTES[k] || {}).label || k).join(' · ')) + '</p>' +
+        (p.nota ? '<p class="bio-piso-nota">' + esc(p.nota) + '</p>' : '') +
+      '</div>' +
+    '</details>';
+  }).join('');
+
+  const regionesHTML = BIO_REGIONES.map((rg) => {
+    const sps = (rg.especies || []).map(bioEspecieById).filter(Boolean);
+    return '<details class="card bio-fold bio-region">' +
+      '<summary><span class="bio-fold-title"><strong>' + esc(rg.nombre) + '</strong><small>' + esc(rg.tipo) + ' · ' + esc(rg.estado) + ' · ' + esc(rg.altitud) + '</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+      '<div class="bio-fold-body">' +
+        '<p>' + esc(rg.desc) + '</p>' +
+        '<div class="bio-ficha-facts">' +
+          '<div class="bio-fact"><span>Municipios y zona</span><strong>' + esc(rg.municipios) + '</strong></div>' +
+          '<div class="bio-fact"><span>Altitud</span><strong>' + esc(rg.altitud) + '</strong></div>' +
+          '<div class="bio-fact"><span>Ambientes</span><strong>' + esc((rg.ambientes || []).map((k) => (BIO_AMBIENTES[k] || {}).label || k).join(' · ')) + '</strong></div>' +
+        '</div>' +
+        '<div class="bio-species-chips">' + sps.map((sp) => spLink(sp.id)).join('') + '</div>' +
+        (rg.nota ? '<p class="bio-piso-nota"><b>Nota:</b> ' + esc(rg.nota) + '</p>' : '') +
+      '</div>' +
+    '</details>';
+  }).join('');
+
+  const cuencasHTML = BIO_CUENCAS.map((cu) =>
+    '<details class="card bio-fold bio-cuenca">' +
+      '<summary><span class="bio-fold-title"><strong>' + esc(cu.nombre) + '</strong><small>' + esc(cu.estados) + ' · ' + esc(cu.desembocadura) + '</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+      '<div class="bio-fold-body">' +
+        '<p>' + esc(cu.desc) + '</p>' +
+        '<p class="bio-piso-nota"><b>Región:</b> ' + esc(cu.region) + '</p>' +
+      '</div>' +
+    '</details>'
+  ).join('');
+
+  return '' +
+    '<div class="notice-card bio-notice">' +
+      '<div><strong>Territorio y paisaje de la Sierra Madre Occidental.</strong> ' +
+      'Consulta coordenadas, pisos altitudinales, regiones y áreas naturales protegidas de referencia, cuencas hidrográficas y especies probables por ambiente y altitud en Chihuahua, Durango y Sinaloa. ' +
+      'La delimitación de las áreas protegidas y los rangos de especies son orientativos: confirma con CONANP, CONABIO y las autoridades ambientales.</div>' +
+    '</div>' +
+    bioGeoHerramientaHTML() +
+    '<div class="card bio-prob-card">' +
+      '<span class="bio-id-kicker">Consulta rápida</span>' +
+      '<h3>Especies probables por ambiente y altitud</h3>' +
+      '<p class="hint-text">Elige el ambiente y escribe una altitud (m s.n.m.) para filtrar las fichas compatibles.</p>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Ambiente</span><select id="geo-ambiente" aria-label="Ambiente para especies probables">' + ambOptions + '</select></label>' +
+        '<label class="field"><span>Altitud (m)</span><input id="geo-alt" type="number" step="50" inputmode="numeric" min="0" max="4500" placeholder="2200" value="' + esc(altVal) + '"></label>' +
+      '</div>' +
+      '<div class="section-head bio-list-head"><h2>Coincidencias</h2><span class="hint" id="geo-prob-count">' + probCount + ' de ' + BIO_ESPECIES.length + '</span></div>' +
+      '<div id="geo-prob-list" class="bio-sp-rows">' + bioGeoProbablesHTML() + '</div>' +
+    '</div>' +
+    '<div class="section-head bio-list-head"><h2>Estados de referencia</h2><span class="hint">recuadros aproximados</span></div>' +
+    estadosHTML +
+    '<div class="section-head bio-list-head"><h2>Pisos altitudinales</h2><span class="hint">' + BIO_PISOS.length + ' pisos · 0 a más de 3,200 m</span></div>' +
+    '<div class="bio-folds">' + pisosHTML + '</div>' +
+    '<div class="section-head bio-list-head"><h2>Regiones y áreas naturales protegidas</h2><span class="hint">' + BIO_REGIONES.length + ' de referencia</span></div>' +
+    '<div class="bio-folds">' + regionesHTML + '</div>' +
+    '<div class="section-head bio-list-head"><h2>Cuencas hidrográficas</h2><span class="hint">' + BIO_CUENCAS.length + ' cuencas</span></div>' +
+    '<div class="bio-folds">' + cuencasHTML + '</div>' +
+    '<p class="micro-help">Acervo geográfico curado sin conexión. Las categorías de las áreas naturales protegidas y sus límites pueden cambiar: verifica con CONANP y las gacetas ecológicas oficiales antes de usarlos en trámites.</p>';
 }
 
 /* ---------------- guía ---------------- */
@@ -6464,7 +7102,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.15</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.16</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -7004,8 +7642,9 @@ function fillFaunaGps(pos) {
   toast('Ubicación GPS agregada al registro');
 }
 
-function faunaForm(p, r, f) {
+function faunaForm(p, r, f, prefill) {
   const rec = f ? normalizeFauna(f) : null;
+  const pre = (!rec && prefill) ? prefill : {};
   const withRodales = (db.predios || []).filter((x) => (x.rodales || []).length);
   if (!withRodales.length) { toast('Primero crea un predio con rodales'); return; }
   let curPredio = p && (p.rodales || []).length ? p : null;
@@ -7022,10 +7661,12 @@ function faunaForm(p, r, f) {
   if (!curPredio || !curRodal) { toast('Primero crea un predio con rodales'); return; }
 
   const isEdit = !!rec;
-  const grupo = rec ? rec.grupo : (FAUNA_GRUPOS[ui.bioGrupo] ? ui.bioGrupo : 'ave');
+  const grupoPref = pre.grupo && FAUNA_GRUPOS[pre.grupo] ? pre.grupo : '';
+  const grupo = rec ? rec.grupo : (grupoPref || (FAUNA_GRUPOS[ui.bioGrupo] ? ui.bioGrupo : 'ave'));
   const tipoDefault = ui.bioTipo === 'indicio' ? 'indicio' : (ui.bioTipo === 'avistamiento' ? 'avistamiento' : 'avistamiento');
-  const tipo = rec ? rec.tipo : tipoDefault;
-  const subtipo = rec ? rec.subtipo : '';
+  const tipoPref = pre.tipo === 'indicio' ? 'indicio' : (pre.tipo === 'avistamiento' ? 'avistamiento' : '');
+  const tipo = rec ? rec.tipo : (tipoPref || tipoDefault);
+  const subtipo = rec ? rec.subtipo : (pre.subtipo || '');
   const sexo = rec ? rec.sexo : '';
   const edad = rec ? rec.edad : '';
   const now = new Date();
@@ -7047,7 +7688,7 @@ function faunaForm(p, r, f) {
   const opt = (map, cur) => '<option value="">Sin especificar</option>' + Object.keys(map).map((k) =>
     '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(map[k]) + '</option>'
   ).join('');
-  const datalist = FAUNA_ESPECIES.map((s) => '<option>' + esc(s) + '</option>').join('');
+  const datalist = bioDatalistHTML();
   const gpsInfo = latVal !== '' && lngVal !== ''
     ? 'Precisión ±' + fmt(Math.round(num(accVal)), 0) + ' m'
     : 'La coordenada es opcional; usa el GPS del dispositivo o escríbela.';
@@ -7075,7 +7716,7 @@ function faunaForm(p, r, f) {
         '<label class="field"><span>Tipo de indicio</span><select name="subtipo">' + opt(FAUNA_SUBTIPOS, subtipo) + '</select></label>' +
         '<p class="hint-text">Huella; rasgo y signo (rasguños, marcas, madrigueras); restos; piel o exuvia; heces u otro.</p>' +
       '</div>' +
-      '<label class="field"><span>Especie o descripción</span><input name="especie" required maxlength="80" placeholder="Ej. Guajolote silvestre" list="fauna-list" value="' + esc(rec ? rec.especie : '') + '"></label>' +
+      '<label class="field"><span>Especie o descripción</span><input name="especie" required maxlength="80" placeholder="Ej. Guajolote silvestre" list="fauna-list" value="' + esc(rec ? rec.especie : (pre.especie || '')) + '"></label>' +
       '<datalist id="fauna-list">' + datalist + '</datalist>' +
       '<div class="field-row three">' +
         '<label class="field"><span>Cantidad</span><input name="cantidad" type="number" min="1" step="1" inputmode="numeric" value="' + esc(cantidadVal) + '"></label>' +
@@ -7086,7 +7727,7 @@ function faunaForm(p, r, f) {
         '<label class="field"><span>Fecha</span><input name="fauna_fecha" type="date" value="' + esc(fechaVal) + '"></label>' +
         '<label class="field"><span>Hora</span><input name="fauna_hora" type="time" value="' + esc(horaVal) + '"></label>' +
       '</div>' +
-      '<label class="field"><span>Nota (opcional)</span><input name="nota" maxlength="240" placeholder="Ej. Parvada de 6 individuos" value="' + esc(rec ? rec.nota : '') + '"></label>' +
+      '<label class="field"><span>Nota (opcional)</span><input name="nota" maxlength="240" placeholder="Ej. Parvada de 6 individuos" value="' + esc(rec ? rec.nota : (pre.nota || '')) + '"></label>' +
       '<div class="form-sub">GPS del avistamiento <span class="bio-opt">(opcional)</span></div>' +
       '<div class="field-row">' +
         '<label class="field"><span>Latitud</span><input name="fauna_lat" inputmode="decimal" type="number" step="any" placeholder="29.241144" value="' + esc(latVal) + '"></label>' +
@@ -9533,6 +10174,56 @@ function onAction(action, el) {
       break;
     }
     case 'bio-export-csv': bioExportCsv(); break;
+    case 'bio-tab': ui.bioTab = el.dataset.tab || 'registros'; render(); break;
+    case 'bio-guia-grupo': ui.bioGuiaGrupo = el.dataset.grupo || ''; render(); break;
+    case 'bio-guia-ambiente': ui.bioGuiaAmbiente = el.dataset.ambiente || ''; render(); break;
+    case 'bio-guia-limpiar': ui.bioGuiaQuery = ''; ui.bioGuiaGrupo = ''; ui.bioGuiaAmbiente = ''; render(); break;
+    case 'bio-ficha': openBioFicha(bioEspecieById(id)); break;
+    case 'bio-registrar-especie': {
+      const sp = bioEspecieById(id);
+      if (!sp) break;
+      faunaForm(null, null, null, {
+        grupo: sp.grupo,
+        tipo: el.dataset.tipo === 'indicio' ? 'indicio' : 'avistamiento',
+        subtipo: '',
+        especie: sp.nombre,
+        nota: ''
+      });
+      break;
+    }
+    case 'bio-id-open': bioIdReset(); openBioIdSheet(); break;
+    case 'bio-id-pick': {
+      const cur = ui.bioId || bioIdReset();
+      const key = el.dataset.key || '';
+      if (key) cur[key] = el.dataset.value || '';
+      cur.paso = Math.min(6, (Number(cur.paso) || 1) + 1);
+      openBioIdSheet();
+      break;
+    }
+    case 'bio-id-back': {
+      const cur = ui.bioId || bioIdReset();
+      cur.paso = Math.max(1, (Number(cur.paso) || 1) - 1);
+      openBioIdSheet();
+      break;
+    }
+    case 'bio-id-reset': bioIdReset(); openBioIdSheet(); break;
+    case 'geo-convert': geoConvertFromInputs(); break;
+    case 'geo-use-gps': {
+      if (gps.pos && Number.isFinite(Number(gps.pos.lat)) && Number.isFinite(Number(gps.pos.lng))) {
+        geoApplyPos(gps.pos);
+        break;
+      }
+      if (!navigator.geolocation) { toast('Este dispositivo no ofrece GPS al navegador'); break; }
+      if (!window.isSecureContext) { toast('El GPS requiere HTTPS o localhost'); break; }
+      toast('Buscando señal GPS…');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => geoApplyPos({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 }),
+        () => toast('No se pudo obtener la ubicación GPS'),
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+      );
+      break;
+    }
+    case 'geo-clear': ui.geoLat = ''; ui.geoLng = ''; ui.geoShow = false; ui.geoError = ''; updateGeoToolUI(); break;
     case 'sibifor-estado': ui.sibiforEstado = el.dataset.estado || ''; render(); break;
     case 'add-sibifor': openSibiforSheet(null); break;
     case 'edit-sibifor': openSibiforSheet(sibiforById(id)); break;
@@ -10967,6 +11658,14 @@ document.addEventListener('input', (e) => {
     updateBiodiversidad();
     return;
   }
+  if (t.id === 'bio-guide-search') {
+    ui.bioGuiaQuery = t.value;
+    updateBioGuiaList();
+    return;
+  }
+  if (t.id === 'geo-lat') { ui.geoLat = t.value; return; }
+  if (t.id === 'geo-lng') { ui.geoLng = t.value; return; }
+  if (t.id === 'geo-alt') { ui.bioGeoAlt = t.value; updateGeoProbables(); return; }
   if (t.closest('[data-res-editor]')) {
     const scope = t.closest('form') || t.closest('[data-res-editor]');
     if (scope) resumenEditorTotals(scope);
@@ -11013,6 +11712,16 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
 
+  if (t.id === 'geo-ambiente') {
+    ui.bioGeoAmbiente = t.value || '';
+    updateGeoProbables();
+    return;
+  }
+  if (t.id === 'geo-zone') {
+    ui.geoZone = t.value || 'auto';
+    if (ui.geoShow) updateGeoToolUI();
+    return;
+  }
   if (t.id === 'bio-predio') {
     ui.bioPredio = t.value || '';
     ui.bioRodal = '';
