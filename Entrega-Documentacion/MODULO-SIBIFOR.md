@@ -1,7 +1,7 @@
 # Módulo SiBiFor · parámetros biométricos por UMAFOR
 
 **Fecha de incorporación:** 26 de diciembre de 2026  
-**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la versión **3.15** y vigente en la versión **3.23** de `forestal-pwa` (caché `rodal-v71`)  
+**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la versión **3.15** y vigente en la versión **3.24** de `forestal-pwa` (caché `rodal-v72`)  
 **Fuente técnica:** *SiBiFor: Sistema Biométrico para la Planeación del Manejo Forestal Sostenible de los Bosques de México* (Vargas-Larreta et al., 2018; CONAFOR–CONACYT; 100 páginas)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -324,7 +324,7 @@ Resultados verificados con la app y con un script independiente de Node (toleran
 ## 8. Pruebas realizadas en la versión 3.14 y actualización 3.15
 
 Prueba Playwright `sibifor-test.mjs` (Edge en modo headless, vista 412×915), actualizada
-y ejecutada en verde en las versiones 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22 y 3.23:
+y ejecutada en verde en las versiones 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22, 3.23 y 3.24:
 
 1. Fórmulas puras contra los ejemplos del manual (volumen, Fang y sitio en los cinco
    casos de la sección 6) y validaciones (`d = 7.5`, `0 < p1 < p2 < 1`, `t_ref`).
@@ -345,7 +345,7 @@ y ejecutada en verde en las versiones 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 
 8. Calculadora de sitio: `IS = 28.86 m` y `H2 = 28.78–30.28 m` en los casos b y c.
 9. Persistencia de los 5 registros tras recargar; edición sin duplicar; eliminación con
    confirmación y recarga de ejemplos sin duplicar los existentes.
-10. Ajustes: versión **3.23**, tarjeta de acceso a SiBiFor, navegación al módulo y botón
+10. Ajustes: versión **3.24**, tarjeta de acceso a SiBiFor, navegación al módulo y botón
     volver a Ajustes.
 11. Rol **Auxiliar de campo**: solo lectura y calculadora, sin alta/edición/eliminación;
     intento forzado de apertura y envío bloqueado.

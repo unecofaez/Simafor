@@ -2159,14 +2159,54 @@ let qrStartSeq = 0;
 
 function ensureScript(src) {
   const abs = new URL(src, document.baseURI).href;
+  const wantsJsQr = /jsQR\.js(\?|$)/i.test(src);
   if (qrScriptPromises[abs]) return qrScriptPromises[abs];
-  const found = Array.from(document.scripts).find((s) => s.src === abs);
-  if (found) { qrScriptPromises[abs] = Promise.resolve(); return qrScriptPromises[abs]; }
+  if (wantsJsQr && window.jsQR) return Promise.resolve();
+  const found = Array.from(document.scripts).find((s) => {
+    try {
+      const raw = s.getAttribute('src') || s.src || '';
+      return s.src === abs || new URL(raw, document.baseURI).href === abs;
+    } catch (e) { return false; }
+  });
+  if (found) {
+    qrScriptPromises[abs] = new Promise((resolve, reject) => {
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (ok) { resolve(); return; }
+        delete qrScriptPromises[abs];
+        reject(new Error('No se pudo cargar ' + src));
+      };
+      const timer = setTimeout(() => finish(false), 15000);
+      if (wantsJsQr && window.jsQR) { finish(true); return; }
+      found.addEventListener('load', () => finish(!wantsJsQr || !!window.jsQR), { once: true });
+      found.addEventListener('error', () => finish(false), { once: true });
+    });
+    return qrScriptPromises[abs];
+  }
   qrScriptPromises[abs] = new Promise((resolve, reject) => {
     const s = document.createElement('script');
+    let done = false;
+    const fail = (msg) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      delete qrScriptPromises[abs];
+      try { s.remove(); } catch (e) {}
+      reject(new Error(msg || ('No se pudo cargar ' + src)));
+    };
+    const timer = setTimeout(() => fail('Tiempo agotado al cargar ' + src), 15000);
     s.src = abs;
-    s.onload = () => resolve();
-    s.onerror = () => { delete qrScriptPromises[abs]; try { s.remove(); } catch (e) {} reject(new Error('No se pudo cargar ' + src)); };
+    s.onload = () => {
+      if (done) return;
+      if (wantsJsQr && !window.jsQR) { fail('Lector de QR vacío'); return; }
+      done = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    s.onerror = () => fail('No se pudo cargar ' + src);
     document.head.appendChild(s);
   });
   return qrScriptPromises[abs];
@@ -2260,6 +2300,60 @@ function qrCameraErrorInfo(e) {
   return { status: 'No se pudo abrir la cámara.', help: 'Revisa los permisos de cámara del navegador o usa Imagen, PDF o Texto.', toast: 'No se pudo abrir la cámara. Revisa los permisos o usa una imagen o el PDF.' };
 }
 
+function qrGet2d(canvas) {
+  if (!canvas) return null;
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx) return ctx;
+  } catch (e) {}
+  try { return canvas.getContext('2d'); } catch (e) { return null; }
+}
+
+function qrDecodeCanvas(canvas, ctx, inversion) {
+  if (!window.jsQR || !ctx || !canvas.width || !canvas.height) return null;
+  try {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return window.jsQR(img.data, img.width, img.height, { inversionAttempts: inversion || 'attemptBoth' });
+  } catch (e) {
+    return null;
+  }
+}
+
+/* Las fotos de iPhone pueden medir 12, 48 MP o más: dibujarlas en un canvas a
+   tamaño completo excede el límite de canvas de iOS Safari y getImageData falla.
+   Se prueban varias escalas seguras (sin pasar de 2400 px de lado mayor) y se
+   rellena el fondo de blanco para QR con transparencia. jsQR ya reconoce el QR
+   en cualquier rotación. */
+function qrFindCodeInImage(img) {
+  if (!img || !window.jsQR) return null;
+  const iw = img.naturalWidth || img.width || 0;
+  const ih = img.naturalHeight || img.height || 0;
+  if (!iw || !ih) return null;
+  const canvas = document.createElement('canvas');
+  const ctx = qrGet2d(canvas);
+  if (!ctx) return null;
+  const maxSide = Math.max(iw, ih);
+  const seen = new Set();
+  for (const target of [1600, 2400, 900, 640]) {
+    const scale = Math.min(1, target / maxSide);
+    const dw = Math.max(1, Math.round(iw * scale));
+    const dh = Math.max(1, Math.round(ih * scale));
+    const key = dw + 'x' + dh;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    try {
+      canvas.width = dw;
+      canvas.height = dh;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, dw, dh);
+      ctx.drawImage(img, 0, 0, dw, dh);
+    } catch (e) { continue; }
+    const code = qrDecodeCanvas(canvas, ctx, 'attemptBoth');
+    if (code && code.data) return code;
+  }
+  return null;
+}
+
 async function qrOpenStream() {
   const attempts = [
     { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
@@ -2314,8 +2408,8 @@ function qrSheet(mode, predioId, opts) {
       '<p class="micro-help" style="text-align:left">La cámara solo se usa para leer el QR; no se graba ni se sube nada. Si no abre, revisa el permiso de cámara del sitio o usa <b>Imagen</b>, <b>PDF</b> o <b>Texto</b>.</p>' +
     '</div>' +
     '<div id="qr-panel-image" class="qr-panel" hidden>' +
-      '<label class="field"><span>Foto o captura del QR</span><input id="qr-image" type="file" accept="image/*" capture="environment"></label>' +
-      '<p class="micro-help" style="text-align:left">Elige una imagen donde se vea completo el código QR del oficio.</p>' +
+      '<label class="field"><span>Foto o captura del QR</span><input id="qr-image" type="file" accept="image/*"></label>' +
+      '<p class="micro-help" style="text-align:left">Toma una foto, elige una captura de pantalla o una imagen donde se vea completo el código QR del oficio.</p>' +
     '</div>' +
     '<div id="qr-panel-pdf" class="qr-panel" hidden>' +
       '<label class="field"><span>PDF del oficio</span><input id="qr-pdf" type="file" accept="application/pdf,.pdf"></label>' +
@@ -2366,29 +2460,44 @@ async function qrStartCamera() {
       return;
     }
     qrStream = stream;
+    /* La vista previa se conecta enseguida, antes de esperar a jsQR, para
+       conservar la activación del gesto en iOS Safari y mostrar la cámara sin
+       demora aunque el lector tarde en cargar. */
+    setQrCameraStatus('Preparando la vista previa…');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('autoplay', '');
+    video.setAttribute('muted', '');
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
+    try { video.playsInline = true; } catch (e) {}
+    video.srcObject = qrStream;
+    const tryPlay = () => {
+      try {
+        const p = video.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    };
+    tryPlay();
+    /* En iOS Safari la promesa de play() puede rechazarse o quedar pendiente
+       aunque el video sí muestre frames (playsinline + muted + autoplay). Por
+       eso esperamos a que lleguen frames reales en lugar de exigir play(). */
+    let framesReady = false;
+    for (let i = 0; i < 24 && !framesReady; i++) {
+      if (seq !== qrStartSeq || !qrStream) return;
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        framesReady = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 250));
+      if (i === 3 || i === 11) tryPlay();
+    }
+    if (!framesReady) { const err = new Error('No se pudo reproducir el video'); err.name = 'PlaybackError'; throw err; }
     setQrCameraStatus('Preparando el lector de QR…');
     await scriptPromise;
     if (seq !== qrStartSeq || !qrStream) return;
     if (!window.jsQR) { const err = new Error('jsQR no disponible'); err.name = 'QrScriptError'; throw err; }
-    video.setAttribute('playsinline', '');
-    video.setAttribute('autoplay', '');
-    video.muted = true;
-    video.autoplay = true;
-    try { video.playsInline = true; } catch (e) {}
-    video.srcObject = qrStream;
-    let played = false;
-    for (let attempt = 0; attempt < 2 && !played; attempt++) {
-      try {
-        await Promise.race([
-          video.play(),
-          new Promise((_, reject) => setTimeout(() => { const err = new Error('video play timeout'); err.name = 'PlaybackError'; reject(err); }, 4000))
-        ]);
-        played = true;
-      } catch (e) {
-        await new Promise((r) => setTimeout(r, 250));
-      }
-    }
-    if (!played) { const err = new Error('No se pudo reproducir el video'); err.name = 'PlaybackError'; throw err; }
     setQrCameraStatus('Cámara activa · buscando el QR…');
     refreshQrCameraHelp();
     const track = qrStream.getVideoTracks ? qrStream.getVideoTracks()[0] : null;
@@ -2400,23 +2509,32 @@ async function qrStartCamera() {
       });
     }
     const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const tick = () => {
+    const ctx = qrGet2d(canvas);
+    if (!ctx) { const err = new Error('Canvas no disponible'); err.name = 'PlaybackError'; throw err; }
+    let lastScan = 0;
+    const tick = (ts) => {
       if (!qrStream) return;
-      if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        let code = null;
-        try {
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          code = window.jsQR ? window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' }) : null;
-        } catch (e) {}
-        if (code && code.data) {
-          stopQrCamera();
-          setQrCameraStatus('QR detectado.');
-          handleQrPayload(code.data, 'qr');
-          return;
+      /* readyState 2 (HAVE_CURRENT_DATA) o mayor: en iOS Safari el stream de
+         cámara suele quedarse en 2/3 y no llegar a HAVE_ENOUGH_DATA (4). */
+      if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+        const now = typeof ts === 'number' ? ts : Date.now();
+        if (!lastScan || now - lastScan >= 90) {
+          lastScan = now;
+          const vw = video.videoWidth, vh = video.videoHeight;
+          const scale = Math.min(1, 800 / Math.max(vw, vh));
+          const cw = Math.max(1, Math.round(vw * scale));
+          const ch = Math.max(1, Math.round(vh * scale));
+          if (canvas.width !== cw) canvas.width = cw;
+          if (canvas.height !== ch) canvas.height = ch;
+          let drew = false;
+          try { ctx.drawImage(video, 0, 0, cw, ch); drew = true; } catch (e) {}
+          const code = drew ? qrDecodeCanvas(canvas, ctx, 'dontInvert') : null;
+          if (code && code.data) {
+            stopQrCamera();
+            setQrCameraStatus('QR detectado.');
+            handleQrPayload(code.data, 'qr');
+            return;
+          }
         }
       }
       qrRAF = requestAnimationFrame(tick);
@@ -2437,32 +2555,46 @@ async function qrFromImage(file) {
   if (!file) return;
   const status = $('#qr-status');
   if (status) status.textContent = 'Leyendo la imagen…';
+  let url = '';
   try {
-    await ensureScript('./vendor/jsqr/jsQR.js');
-    const url = URL.createObjectURL(file);
+    try {
+      await ensureScript('./vendor/jsqr/jsQR.js');
+    } catch (e) {
+      const err = new Error('jsQR no disponible');
+      err.name = 'QrScriptError';
+      throw err;
+    }
+    if (!window.jsQR) {
+      const err = new Error('jsQR no disponible');
+      err.name = 'QrScriptError';
+      throw err;
+    }
+    url = URL.createObjectURL(file);
     const img = new Image();
+    try { img.decoding = 'async'; } catch (e) {}
     await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = reject;
+      const timer = setTimeout(() => reject(new Error('Tiempo agotado al abrir la imagen')), 20000);
+      img.onload = () => { clearTimeout(timer); resolve(); };
+      img.onerror = () => { clearTimeout(timer); reject(new Error('No se pudo abrir la imagen')); };
       img.src = url;
     });
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0);
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(url);
-    const code = window.jsQR ? window.jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' }) : null;
+    const code = qrFindCodeInImage(img);
     if (status) status.textContent = code ? 'QR detectado.' : '';
     if (!code || !code.data) {
-      toast('No se encontró un QR legible en la imagen');
+      if (status) status.textContent = '';
+      toast('No se encontró un QR legible en la imagen. Acerca o recorta la foto al código e inténtalo de nuevo.');
       return;
     }
     handleQrPayload(code.data, 'qr');
   } catch (e) {
     if (status) status.textContent = '';
-    toast('No se pudo leer la imagen');
+    if (e && e.name === 'QrScriptError') {
+      toast('No se pudo cargar el lector de QR. Revisa tu conexión o recarga la app.');
+    } else {
+      toast('No se pudo abrir la imagen. Prueba con una captura de pantalla o en formato JPG/PNG.');
+    }
+  } finally {
+    if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
   }
 }
 
@@ -7729,7 +7861,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.23</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.24</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -9232,23 +9364,34 @@ function mapRodalLabel(r) {
   return 'Rodal ' + r.numero + (r.nombre ? ' · ' + r.nombre : '') + (num(r.anualidad) > 0 ? ' · ' + r.anualidad : '');
 }
 
-function mapRodalOptionsHTML(pid, selectedRid) {
-  const opts = ['<option value="">' + (pid ? 'Todos los rodales del predio' : 'Todos los rodales') + '</option>'];
+function mapRodalOptionsHTML(pid, selectedRid, year) {
+  const y = num(year);
+  const inYear = (p) => mapRodalesOfPredio(p).filter((r) => !y || num(r.anualidad) === y);
+  const opts = ['<option value="">' + (pid ? 'Todos los rodales del predio' + (y ? ' · ' + y : '') : 'Todos los rodales' + (y ? ' · ' + y : '')) + '</option>'];
   if (pid) {
     const p = getPredio(pid);
-    const list = mapRodalesOfPredio(p);
+    const list = inYear(p);
     for (const r of list) opts.push('<option value="' + esc(r.id) + '"' + (r.id === selectedRid ? ' selected' : '') + '>' + esc(mapRodalLabel(r)) + '</option>');
-    if (!list.length) opts.push('<option value="" disabled>Sin rodales georreferenciados</option>');
+    if (!list.length) opts.push('<option value="" disabled>' + (y ? 'Sin rodales en la anualidad ' + y : 'Sin rodales georreferenciados') + '</option>');
     return opts.join('');
   }
   for (const p of db.predios || []) {
-    const list = mapRodalesOfPredio(p);
+    const list = inYear(p);
     if (!list.length) continue;
     opts.push('<optgroup label="' + esc(p.nombre) + '">');
     for (const r of list) opts.push('<option value="' + esc(r.id) + '"' + (r.id === selectedRid ? ' selected' : '') + '>' + esc(mapRodalLabel(r)) + '</option>');
     opts.push('</optgroup>');
   }
   return opts.join('');
+}
+
+function mapVisibleRodales() {
+  const all = collectRodales(route.predioId);
+  const mf = mapFilterContext();
+  const visible = all.filter(({ p, r }) =>
+    (!mf.pid || p.id === mf.pid) && (!mf.rid || r.id === mf.rid) && rodalMatchesFilters(r)
+  );
+  return { all, visible, mf };
 }
 
 function mapRodalOwner(rodalId) {
@@ -9333,15 +9476,15 @@ function viewMapa() {
           '<label class="field compact"><span>Predio</span><select id="map-predio-filter"' + (mf.fixed ? ' disabled' : '') + '>' +
             mapPredioOptionsHTML(mf.fixed, mf.pid) +
           '</select></label>' +
-          '<label class="field compact"><span>Rodal</span><select id="map-rodal-filter">' +
-            mapRodalOptionsHTML(mf.pid, mf.rid) +
-          '</select></label>' +
-        '</div>' +
-        '<div class="map-filter-row">' +
           '<label class="field compact"><span>Anualidad</span><select id="map-rodal-year">' +
             '<option value="">Todas</option>' +
             uniqYears.map((y) => '<option value="' + y + '"' + (String(ui.rodalYear) === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') +
           '</select></label>' +
+          '<label class="field compact"><span>Rodal</span><select id="map-rodal-filter">' +
+            mapRodalOptionsHTML(mf.pid, mf.rid, ui.rodalYear) +
+          '</select></label>' +
+        '</div>' +
+        '<div class="map-filter-row one">' +
           '<label class="field compact"><span>Estado</span><select id="map-rodal-status">' +
             '<option value="all"' + (ui.rodalStatus === 'all' ? ' selected' : '') + '>Todos</option>' +
             '<option value="con"' + (ui.rodalStatus === 'con' ? ' selected' : '') + '>Con marcas</option>' +
@@ -9561,11 +9704,7 @@ function renderRodalLayers() {
     try { mapState.map.removeLayer(item.layer); } catch (e) {}
   }
   mapState.rodalLayers.clear();
-  const all = collectRodales(route.predioId);
-  const mf = mapFilterContext();
-  const visible = all.filter(({ p, r }) =>
-    (!mf.pid || p.id === mf.pid) && (!mf.rid || r.id === mf.rid) && rodalMatchesFilters(r)
-  );
+  const { all, visible, mf } = mapVisibleRodales();
   /* Los rodales no programados se dibujan primero para que los programados
      queden encima cuando dos polígonos se solapan en el mapa. Así un clic
      sobre el traslape abre el rodal programado y no el no programado. */
@@ -9736,7 +9875,10 @@ function renderPredioLimitLayer() {
 }
 
 function fitMap() {
-  if (!mapState) return;
+  if (!mapState || !mapState.map) return;
+  /* Si el usuario cambia de filtro mientras el mapa aún se está animando,
+     detenemos la animación anterior para que el nuevo encuadre sí se aplique. */
+  try { if (mapState.map.stop) mapState.map.stop(); } catch (e) {}
   if (route.authId) {
     const a = autorizacionById(route.authId);
     const geom = authGeometry(a);
@@ -9765,22 +9907,24 @@ function fitMap() {
       return;
     }
   }
-  const items = collectRodales(route.predioId).filter(({ r }) => rodalMatchesFilters(r));
+  const { visible: items } = mapVisibleRodales();
   const bounds = L.latLngBounds([]);
   const pFit = route.predioId ? getPredio(route.predioId) : null;
-  if (pFit && pFit.geometria && !items.length) {
-    for (const ring of geomLatLngs(pFit.geometria)) for (const ll of ring) bounds.extend(ll);
-  }
   for (const { r } of items) {
     for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) bounds.extend(ll);
   }
   if (bounds.isValid()) {
-    mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 16 });
+    mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: items.length === 1 ? 17 : 16 });
     mapState.fitDone = true;
-  } else if (gps.pos) {
-    mapState.map.setView([gps.pos.lat, gps.pos.lng], 16);
-  } else {
-    mapState.map.setView([28.6, -106.5], 6);
+  } else if (pFit && pFit.geometria) {
+    for (const ring of geomLatLngs(pFit.geometria)) for (const ll of ring) bounds.extend(ll);
+    if (bounds.isValid()) {
+      mapState.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 16 });
+      mapState.fitDone = true;
+    }
+  } else if (!mapState.fitDone) {
+    if (gps.pos) mapState.map.setView([gps.pos.lat, gps.pos.lng], 16);
+    else mapState.map.setView([28.6, -106.5], 6);
   }
   if (route.rodalId) {
     const item = mapState.rodalLayers.get(route.rodalId);
@@ -11911,7 +12055,7 @@ function onAction(action, el) {
       const y = $('#map-rodal-year'); if (y) y.value = '';
       const st = $('#map-rodal-status'); if (st) st.value = 'all';
       const pf = $('#map-predio-filter'); if (pf && !pf.disabled) pf.value = '';
-      const rf = $('#map-rodal-filter'); if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '');
+      const rf = $('#map-rodal-filter'); if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '', '');
       refreshMapFilters();
       break;
     }
@@ -13376,7 +13520,7 @@ document.addEventListener('change', (e) => {
     ui.mapRodal = '';
     if (route.rodalId) delete route.rodalId;
     const rf = $('#map-rodal-filter');
-    if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '');
+    if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '', ui.rodalYear);
     refreshMapFilters();
     return;
   }
@@ -13388,7 +13532,10 @@ document.addEventListener('change', (e) => {
   }
   if (t.id === 'map-rodal-year') {
     ui.rodalYear = t.value;
+    ui.mapRodal = '';
     if (route.rodalId) delete route.rodalId;
+    const rf = $('#map-rodal-filter');
+    if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '', ui.rodalYear);
     refreshMapFilters();
     return;
   }
@@ -13401,7 +13548,10 @@ document.addEventListener('change', (e) => {
 
   if (t.id === 'qr-image') {
     const f = t.files && t.files[0];
-    if (f) qrFromImage(f);
+    /* Limpia el input al terminar para poder volver a elegir la misma foto
+       (iOS no dispara change si el valor no cambia), sin soltar el archivo
+       antes de que termine de leerse. */
+    if (f) qrFromImage(f).finally(() => { try { t.value = ''; } catch (e) {} });
     return;
   }
   if (t.id === 'qr-pdf') {

@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.37 · 29 de diciembre de 2026  
+**Versión del documento:** 1.38 · 29 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -96,7 +96,9 @@ como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
 
-La versión **3.23** mejora el filtro del mapa principal: el panel **Filtros** muestra primero **Predio** y después **Rodal** con los rodales de ese predio (con «Todos los predios», Rodal los agrupa por predio). Al cambiar de predio se limpia el rodal y el mapa muestra solo los rodales del predio; en el mapa de un predio el Predio es fijo y Rodal solo lista los suyos. Caché `rodal-v71`; sin cambios de esquema. El detalle está en la sección 5.11.
+La versión **3.24** ajusta el filtro del mapa principal al orden **Predio → Anualidad → Rodal**: al elegir un predio, el selector Rodal se llena solo con sus rodales y, al elegir una anualidad, se limita a los de ese año; con «Todos los predios» y «Todas» los rodales se agrupan por predio. Cada vez que se aplica un filtro (Predio, Anualidad, Rodal, Estado o búsqueda) el mapa hace **zoom automático** a los rodales visibles, y si los filtros cambian durante una animación se detiene la anterior para aplicar el nuevo encuadre. Además refuerza la lectura del QR en iPhone (cámara e imagen): la vista previa se conecta antes de esperar a jsQR, se esperan frames reales con `readyState ≥ 2` sin depender de `play()`, el cuadro se reduce a 800 px y la imagen se lee por escalas seguras con fondo blanco, sin `capture` forzado y limpiando el input. Caché `rodal-v72`; sin cambios de esquema. El detalle está en las secciones 5.11 y 5.12.
+
+La versión **3.23** incorporó la jerarquía del filtro del mapa principal: el panel **Filtros** muestra primero **Predio** y después **Rodal** con los rodales de ese predio (con «Todos los predios», Rodal los agrupa por predio). Al cambiar de predio se limpia el rodal y el mapa muestra solo los rodales del predio; en el mapa de un predio el Predio es fijo y Rodal solo lista los suyos. Caché `rodal-v71`; sin cambios de esquema. El detalle está en la sección 5.11.
 
 La versión **3.22** refuerza la entrega y el diagnóstico de la cámara: el estado y la ayuda de permisos se muestran arriba del video, se avisa si la app está dentro de un marco (con enlace para abrirla en pestaña nueva), se verifica la reproducción real del video (`PlaybackError`) y `index.html` carga `app.js?v=3.22`; el service worker (`rodal-v70`) precachea esa URL y sirve `app.js`/`styles.css` primero por red para que las correcciones lleguen aunque el dispositivo conserve un service worker anterior. Caché `rodal-v70`; sin cambios de esquema.
 
@@ -788,37 +790,79 @@ oficio:
   video, el estado visible en el panel, `PlaybackError` y que `index.html` carga
   `app.js?v=3.22` con el service worker en `rodal-v70`.
 
-### 5.11 Filtro del mapa por Predio → Rodal (v3.23)
+### 5.11 Filtro del mapa por Predio → Anualidad → Rodal y zoom (v3.23–v3.24)
 
-El panel **Filtros** del mapa (botón compacto sobre el mapa) incorpora una jerarquía
-Predio → Rodal:
+El panel **Filtros** del mapa (botón compacto sobre el mapa) incorpora la jerarquía
+Predio → Anualidad → Rodal:
 
 - **Estado y helpers:** `ui.mapPredio` y `ui.mapRodal` guardan la selección del mapa
   principal; `mapFilterContext()` resuelve el predio fijo (`route.predioId`), el predio
   seleccionado y valida que el rodal pertenezca a ese predio. `mapPredioOptionsHTML()` lista
   «Todos los predios» y cada predio con su número de rodales georreferenciados (o «sin
-  rodales en el mapa»); `mapRodalOptionsHTML()` llena el selector Rodal con los rodales del
-  predio elegido (o con optgroups por predio si es «Todos los predios»).
-- **Orden del panel:** Predio → Rodal → Anualidad/Estado → búsqueda por número → detalle y
-  acciones (Limpiar/Listo). El CSS agrega `.map-filter-stack` y separación al bloque de
-  filtros; `styles.css?v=3.23` y `app.js?v=3.23` evitan caché anterior.
+  rodales en el mapa»); `mapRodalOptionsHTML(pid, selectedRid, year)` llena el selector Rodal
+  con los rodales del predio elegido y, si hay una anualidad activa, solo los de ese año (o
+  con optgroups por predio si es «Todos los predios»). `mapVisibleRodales()` comparte el
+  conjunto visible entre capas, contador y encuadre del mapa.
+- **Orden del panel (v3.24):** Predio → Anualidad → Rodal → Estado → búsqueda por número →
+  detalle y acciones (Limpiar/Listo). El CSS agrega `.map-filter-stack`, separación al
+  bloque de filtros y `.map-filter-row.one` para Estado; `styles.css?v=3.24` y
+  `app.js?v=3.24` evitan caché anterior.
 - **Comportamiento:** al elegir un predio en el mapa principal se limpia el rodal y el mapa
-  muestra solo los rodales del predio; al elegir un rodal queda solo ese rodal; al cambiar de
-  predio se reconstruyen las opciones de Rodal; **Limpiar** restablece Predio, Rodal,
-  Anualidad, Estado y búsqueda; Predio y Rodal se combinan con Anualidad, Estado y búsqueda.
-  En el mapa abierto desde un predio (`route.predioId`), el select Predio se muestra fijo
-  (deshabilitado con el predio) y Rodal solo lista los rodales de ese predio. «Ver en mapa»
-  (`locate-rodal`) limpia `ui.mapRodal` y conserva la anualidad del rodal.
+  muestra solo los rodales del predio; al elegir una anualidad se limpia el rodal, las
+  opciones de Rodal se limitan a esa anualidad y el mapa se encuadra a los rodales
+  resultantes; al elegir un rodal queda solo ese rodal; al cambiar de predio se reconstruyen
+  las opciones de Rodal; **Limpiar** restablece Predio, Anualidad, Rodal, Estado y búsqueda;
+  Predio, Anualidad y Rodal se combinan con Estado y búsqueda. En el mapa abierto desde un
+  predio (`route.predioId`), el select Predio se muestra fijo (deshabilitado con el predio) y
+  Rodal solo lista los rodales de ese predio. «Ver en mapa» (`locate-rodal`) limpia
+  `ui.mapRodal` y conserva la anualidad del rodal.
+- **Zoom al filtrar (v3.24):** `refreshMapFilters()` vuelve a dibujar las capas y llama a
+  `fitMap()`, que calcula los límites de los rodales visibles (`mapVisibleRodales()`) y hace
+  `fitBounds` con `maxZoom` 17 cuando queda un solo rodal (16 para varios). Antes de
+  encuadrar llama a `map.stop()` para detener una animación en curso, de modo que un cambio
+  rápido de filtros (por ejemplo Predio y luego Anualidad) siempre aplica el encuadre más
+  reciente. Si no hay rodales visibles y el mapa viene de un predio, encuadra el límite de
+  ese predio.
 - **Conteo y detalle:** el contador usa «N de M rodales» y el detalle indica el predio, el
   rodal (con su predio), la anualidad, el estado y la búsqueda activos; el botón Filtros se
   marca activo cuando hay filtro de Predio (mapa principal), Rodal, anualidad, estado o
   búsqueda.
 - **Validación:** `mapa-filtro-predio-rodal-test.mjs` (Edge/Playwright, 412 × 915) verifica
-  orden y opciones de Predio/Rodal, agrupación por predio, dependencia Predio → Rodal,
-  conteos y capas del mapa, cambio de predio, Limpiar, combinación con Anualidad y búsqueda,
-  mapa de predio fijo y «Ver en mapa». Regresión de mapas (`mapa-rodal-popup-gps-test.mjs`,
-  `mapa-solape-programado-test.mjs`, `no-programado-test.mjs`, `shp-real-import-test.mjs`) y
-  suite completa en verde.
+  orden Predio → Anualidad → Rodal, opciones y agrupación por predio, dependencia
+  Predio → Anualidad → Rodal, conteos y capas del mapa, zoom al elegir Predio (11 → 12.5),
+  al elegir Rodal (12.5 → 14.5) y al elegir Anualidad 2027 (11 → 14.5), cambio de predio,
+  Limpiar, combinación con búsqueda, mapa de predio fijo y «Ver en mapa». Regresión de mapas
+  (`mapa-rodal-popup-gps-test.mjs`, `mapa-solape-programado-test.mjs`,
+  `no-programado-test.mjs`, `shp-real-import-test.mjs`) y suite completa en verde.
+
+### 5.12 QR por cámara e imagen en iPhone (v3.24)
+
+La lectura del QR se reforzó para iPhone (Safari/WebKit), donde la cámara y la imagen
+podían fallar aunque en escritorio funcionaran:
+
+- **Cámara:** `getUserMedia` se invoca primero (conserva el gesto del usuario); en cuanto
+  responde se conecta `video.srcObject` y se intenta `play()` sin esperar a jsQR. La vista
+  previa se considera lista cuando llegan frames reales (`readyState ≥ 2`, `videoWidth` y
+  `videoHeight` > 0), no cuando se resuelve la promesa de `play()` —que en iOS puede
+  rechazarse o quedar pendiente—. El `tick` acepta `readyState` 2, 3 o 4, escanea como
+  máximo cada 90 ms, reduce el cuadro a 800 px de lado mayor y usa jsQR con
+  `inversionAttempts: 'dontInvert'`. Se añaden `playsinline`, `webkit-playsinline`, `muted`
+  (`defaultMuted`) y `autoplay`; si no llegan frames en 6 s se reporta `PlaybackError`.
+- **Imagen:** `#qr-image` usa `accept="image/*"` sin `capture="environment"`, de modo que
+  iPhone ofrece tomar foto, elegir de la fototeca o una captura. `qrFindCodeInImage()`
+  dibuja la imagen con fondo blanco (PNG transparentes) en escalas seguras de 1600, 2400,
+  900 y 640 px de lado mayor —sin crear canvas del tamaño de fotos de 12/48 MP— y prueba
+  jsQR con `attemptBoth` en cada escala; jsQR reconoce el QR en cualquier rotación. El
+  input se limpia en `finally` para poder elegir la misma foto otra vez; si el archivo no
+  abre se avisa «No se pudo abrir la imagen…» y si el lector no carga se avisa de jsQR.
+- **Carga de jsQR:** `ensureScript` acepta la librería ya cargada (`window.jsQR`), detecta
+  scripts existentes comparando URL absoluta o relativa, espera su `load` si aún está
+  cargando, borra la promesa fallida para reintentar y aplica un tiempo máximo de 15 s.
+- **Validación:** `camara-permisos-test.mjs`, `qr-iphone-camera-test.mjs` (cámara simulada
+  con `play()` rechazado y sin `navigator.permissions`, vista previa con frames, lectura del
+  QR y apagado de la pista) y `qr-iphone-test.mjs` (input sin `capture`, foto de
+  4032×3024 con QR pequeño, PNG transparente y archivo no válido) en verde, junto con la
+  suite completa.
 
 ---
 
@@ -1246,6 +1290,8 @@ Para el oficio de ejemplo:
 | Módulo Biodiversidad | Barra principal de 5 accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y SiBiFor fuera de la barra; aviso con rodal como unidad mínima y muestreo de referencia 1/10, 1/5 o 1/12; tablero inicial 3 registros / 3 especies / 2 avistamientos / 1 indicio, riqueza Aves 1, Mamíferos 2 y Reptiles 0, Shannon 1.10 y Pielou 1.00; migración de fauna antigua con valores por defecto; filtros combinados por grupo/tipo/predio/rodal/año y búsqueda sin perder foco; alta de indicio de Puma con huella, cantidad 2, hembra, adulto, fecha, hora 06:45 y GPS de prueba 29.1, -108.2 (±6 m); persistencia de todos los campos tras recargar; CSV con BOM, encabezado completo, 4 filas y respeto a filtros; edición con precarga, cambio de tipo, movimiento de rodal conservando `id`; edición de registro antiguo; pestaña Fauna del rodal con el mismo formulario; eliminación con confirmación; rol Auxiliar de campo captura, edita y elimina; móvil 412×915 sin desbordes ni errores JS |
 | Acervo Biodiversidad (v3.16) | Sub-pestañas `Registros` / `Guía de especies` / `Territorio`; 26 fichas (8 aves, 12 mamíferos, 6 reptiles) con arte SVG propio y ficha completa; 5 indicios; 6 ambientes; búsqueda sin acentos (`trogon`, `ursus`) sin perder foco; filtros de grupo (8/12/6) y ambiente (templado 22); ficha con etiquetas NOM-059/UICN, claves, huellas, similares y notas; `Registrar indicio` y `Registrar esta especie` precargan y guardan desde la ficha; botón `Ficha` en filas de registro; datalist con nombres comunes y científicos; identificador guiado de 5 pasos (Oso negro con 5 de 5 y confianza alta; opciones *No estoy seguro*; Atrás y Reiniciar); coordenadas `29.241144, -108.173278` con decimales, DMS, UTM automática, 12N preferida y 13N, estados posibles con Chihuahua; validaciones de vacío y rango; GPS simulado `25.8, -108.9` muestra Sinaloa; especies probables `seco` + `400 m` y estado vacío con `5000 m`; 6 pisos (1,800–2,500 abierto por defecto), 9 regiones, 9 cuencas y chips a fichas; Guía y Territorio consultables sin rodales; sin desbordes horizontales ni errores JS |
 | NOM-059-SEMARNAT-2026 (v3.17) | 4 sub-pestañas de Biodiversidad (`Registros`, `Guía`, `Territorio`, `NOM-059`); NOM sin predios; hero 2,759 taxa / 4 categorías / 362 referencias; categorías 47 E, 599 P, 943 A, 1,170 Pr, 1,620 endémicas; 12 apartados y bibliografía de 362 referencias en 20 en 20 con búsqueda y estado vacío; acordeón P con definición y MER; filtros Plantas 1,067, Plantas+E 8, solo endémicas 1,620; búsqueda `oso negro` → Oso negro primero; ficha NOM de Oso negro (P, ficha regional ampliada, estados SMO, referencias, alta precargada mamífero/avistamiento); Zonas Chihuahua 368, Durango 366, Sinaloa 364 especies con fichas y regiones por entidad, búsqueda `jaguar` → Jaguar y ficha con Sinaloa; Guía: Oso negro P de especie, Carpintero bellotero solo subsp. *angustifrons* Pr, Puma no listada; sin desbordes ni errores JS |
+| QR por cámara e imagen en iPhone (v3.24) | Cámara simulada con `play()` rechazado y sin API `permissions`: la vista previa muestra frames, el QR se lee y la pista se apaga; input de imagen sin `capture`; foto de 4032×3024 con QR pequeño y PNG transparente leídos con jsQR por escalas; archivo no válido con aviso claro; sin errores JS |
+| Filtro del mapa por Predio → Anualidad → Rodal con zoom (v3.24) | Panel Filtros en orden Predio → Anualidad → Rodal; al elegir Predio Alfa el selector Rodal muestra sus 2 rodales y el mapa hace zoom 11 → 12.5; al elegir Rodal 2 queda 1 rodal y zoom 12.5 → 14.5; cambiar a Predio Beta limpia Rodal y muestra sus 2; Limpiar restaura 4 rodales; al elegir Anualidad 2027 el selector Rodal se limita a `Rodal 2 · 2027` y el mapa hace zoom 11 → 14.5; búsqueda por número dentro del predio; mapa de predio con Predio fijo; Ver en mapa limpia Rodal y conserva anualidad; sin errores JS |
 | Filtro del mapa por Predio → Rodal (v3.23) | Panel Filtros con Predio primero y Rodal después (antes de Anualidad); Predio lista «Todos los predios» y cada predio con conteo de rodales; con todos los predios Rodal agrupa por predio; al elegir Predio Alfa solo se listan sus 2 rodales y el mapa muestra `2 de 4 rodales`; al elegir Rodal 2 queda 1 rodal (`1 de 4`); cambiar a Predio Beta limpia Rodal y muestra sus 2; Limpiar restaura 4 rodales; Predio + Anualidad 2027 y búsqueda por número se combinan; mapa de predio con Predio fijo y Rodal solo de ese predio; Ver en mapa limpia Rodal y conserva anualidad; sin errores JS |
 | Cámara del QR: estado visible y actualización sin caché vieja (v3.22) | Estado y ayuda de cámara arriba del video; `#qr-camera-status` visible en éxito y alerta; aviso de iframe con enlace a pestaña nueva; `PlaybackError` con mensaje específico; `index.html` referencia `app.js?v=3.22`; `sw.js` con `rodal-v70`, `./app.js?v=3.22` en `ASSETS` y red primero para `app.js`/`styles.css`; `camara-permisos-test.mjs` en verde |
 | Cámara del QR y permisos (v3.21) | Cámara simulada por canvas: Iniciar cámara pide `getUserMedia` una vez con cámara trasera y muestra vista previa; QR dibujado en el video es leído y muestra el resolutivo `Resolutivo202610121017531962SNGF10RLOS` (2026-10-12) y apaga la cámara; Detener y cerrar la hoja apagan la pista (`ended`) y liberan `srcObject`; reabrir funciona; reintento tras `OverconstrainedError`; permiso denegado muestra instrucciones Chrome/Edge y Safari y conserva Imagen/PDF/Texto; cámara ocupada y sin cámara con mensajes específicos; jsQR cargado una sola vez; sin errores JS |
@@ -1372,6 +1418,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.38 | 29 dic 2026 | Filtro del mapa en orden **Predio → Anualidad → Rodal** con zoom automático y **QR en iPhone** (v3.24, caché `rodal-v72`): selector Rodal dependiente de Predio y Anualidad; al aplicar filtros el mapa encuadra los rodales visibles y detiene animaciones previas; cámara QR espera frames reales (`readyState ≥ 2`) sin depender de `play()`, escanea a 800 px y carga jsQR en paralelo; imagen sin `capture`, escalas seguras (1600/2400/900/640), fondo blanco para PNG transparentes e input reutilizable; `ensureScript` tolerante a scripts existentes/tiempos de espera; pruebas `mapa-filtro-predio-rodal-test.mjs`, `qr-iphone-camera-test.mjs`, `qr-iphone-test.mjs` y `camara-permisos-test.mjs` en verde; sin cambios de esquema |
 | 1.37 | 29 dic 2026 | Filtro del mapa por **Predio → Rodal** (v3.23, caché `rodal-v71`): panel de filtros del mapa principal con selector Predio primero y Rodal dependiente de ese predio; agrupación por predio con «Todos los predios»; mapa limitado al predio/rodal; Limpiar restablece todo; Predio fijo en mapa de un predio; conserva Anualidad, Estado y búsqueda; `app.js?v=3.23` y `styles.css?v=3.23`; prueba `mapa-filtro-predio-rodal-test.mjs` en verde; sin cambios de esquema |
 | 1.36 | 29 dic 2026 | Cámara del QR: estado y ayuda arriba del video, aviso de iframe, `PlaybackError`, `app.js?v=3.22` y service worker `rodal-v70` con red primero para `app.js`/`styles.css` (v3.22): asegura que la corrección de cámara llegue a dispositivos con caché anterior; prueba de cámara ampliada en verde; sin cambios de esquema |
 | 1.35 | 28 dic 2026 | Cámara del QR y permisos (v3.21, caché `rodal-v69`): liberar cámara al cerrar la hoja/cambiar pestaña (corrige cámara ocupada al reabrir); `getUserMedia` antes de cargar jsQR para conservar el gesto del usuario; reintentos de configuración de cámara; `ensureScript` sin scripts duplicados; consulta y ayuda de permisos de cámara (concedido/prompt/bloqueado) con instrucciones Chrome/Edge y Safari, aviso HTTPS/iframe, mensajes para cámara ocupada, sin cámara y jsQR; prueba `camara-permisos-test.mjs` en verde; sin cambios de esquema |

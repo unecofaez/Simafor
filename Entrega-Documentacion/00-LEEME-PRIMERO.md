@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.23 · formato de datos v5 · caché `rodal-v71`)  
+**Aplicación:** `forestal-pwa/` (versión 3.24 · formato de datos v5 · caché `rodal-v72`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.23) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.24) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -34,14 +34,26 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
-> **Novedades de la versión 3.23:** el panel **Filtros** del mapa principal ahora muestra
-> primero **Predio** y después **Rodal** con los rodales de ese predio. Con «Todos los
-> predios» el selector Rodal agrupa los rodales por predio; al elegir un predio solo se
-> listan sus rodales en el mapa; al cambiar de predio se limpia el rodal; **Limpiar**
-> restablece todos los filtros. En el mapa abierto desde un predio, el Predio aparece fijo
-> y Rodal solo lista los de ese predio. Se conservan Anualidad, Estado y búsqueda por número.
-> Caché `rodal-v71`; sin cambios de esquema.
+> **Novedades de la versión 3.24:** el panel **Filtros** del mapa principal queda ordenado
+> **Predio → Anualidad → Rodal** (después Estado y búsqueda). Al elegir un predio, el selector
+> Rodal muestra solo sus rodales y, al elegir una anualidad, se limita a los de ese año;
+> con «Todos los predios» y «Todas» el selector Rodal agrupa los rodales por predio. Cada vez
+> que se aplica un filtro (Predio, Anualidad, Rodal, Estado o búsqueda) el mapa hace **zoom
+> automático** a los rodales visibles; si los filtros cambian mientras el mapa se anima, se
+> detiene la animación anterior y se aplica el nuevo encuadre. **Limpiar** restablece todos
+> los filtros. En el mapa abierto desde un predio, el Predio aparece fijo y Rodal solo lista
+> los de ese predio. También se reforzó la **lectura del QR en iPhone**: la cámara muestra
+> la vista previa en cuanto obtiene el permiso, espera frames reales (sin depender de la
+> promesa `play()`), escanea cuadros reducidos y carga jsQR en paralelo; la pestaña **Imagen**
+> permite foto, galería o captura (sin forzar solo la cámara), reduce fotos grandes antes de
+> leer el QR, soporta PNG transparentes y permite volver a elegir la misma imagen. Caché
+> `rodal-v72`; sin cambios de esquema.
 >
+> **Novedades de la versión 3.23:** el panel **Filtros** del mapa principal incorporó la
+> jerarquía **Predio → Rodal**: primero se elige el predio (o «Todos los predios») y luego
+> un rodal de ese predio. Con «Todos los predios» el selector Rodal agrupa los rodales por
+> predio; al cambiar de predio se limpia el rodal; **Limpiar** restablece todos los filtros.
+> Caché `rodal-v71`; sin cambios de esquema.
 > **Novedades de la versión 3.22:** si la cámara seguía fallando en un dispositivo con la app
 > instalada o abierta antes, la corrección ahora sí llega: `index.html` referencia
 > `app.js?v=3.22`, el service worker precachea esa URL y sirve el código primero por red
@@ -285,7 +297,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.23).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.24).
 
 ---
 

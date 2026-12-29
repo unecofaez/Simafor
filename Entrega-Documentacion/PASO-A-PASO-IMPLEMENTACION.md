@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v71` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.23` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v72` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.24` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
@@ -252,8 +252,8 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 1. Abre la app. La portada muestra solo el **listado de predios**.
 2. Pulsa **+** → elige **Desde oficio SEMARNAT** (recomendado) o **Captura manual**.
 3. Si elegiste el oficio, elige una vía:
-   - **Cámara:** escanea el QR del oficio (jsQR, local). Al tocar **Iniciar cámara** el navegador pedirá permiso de cámara; elige Permitir. Si el permiso está bloqueado, la app muestra cómo habilitarlo en Chrome/Edge (candado → Permisos del sitio → Cámara) o Safari/iPhone (aA → Configuración del sitio web → Cámara). La cámara requiere HTTPS o localhost; al cerrar la hoja o cambiar de pestaña se libera el dispositivo. El estado y la ayuda se muestran arriba del video; si la app está dentro de un marco se avisa y se ofrece abrirla en pestaña nueva; si el video no se reproduce se muestra `PlaybackError`. Si no está disponible, usa **Imagen**, **PDF** o **Texto**. Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` en GitHub Pages o con `/api/descargar-resolutivo` en Vercel (con respaldo en la Edge Function) y prellenar la ficha sin salir de la app (sección B.6.1 de la guía de despliegue). Si no hay función disponible, la app ofrece **Abrir PDF oficial** e **Ir a la pestaña PDF**.
-   - **Imagen:** carga una foto del QR.
+   - **Cámara:** escanea el QR del oficio (jsQR, local). Al tocar **Iniciar cámara** el navegador pedirá permiso de cámara; elige Permitir. Si el permiso está bloqueado, la app muestra cómo habilitarlo en Chrome/Edge (candado → Permisos del sitio → Cámara) o Safari/iPhone (aA → Configuración del sitio web → Cámara). La cámara requiere HTTPS o localhost; al cerrar la hoja o cambiar de pestaña se libera el dispositivo. El estado y la ayuda se muestran arriba del video; si la app está dentro de un marco se avisa y se ofrece abrirla en pestaña nueva; si el video no se reproduce se muestra `PlaybackError`. En iPhone la vista previa se conecta en cuanto se concede el permiso, se esperan frames reales (`readyState ≥ 2`) sin depender de la promesa `play()`, el cuadro se reduce a 800 px para jsQR y el lector se carga en paralelo. Si no está disponible, usa **Imagen**, **PDF** o **Texto**. Con sesión en Supabase e internet, pulsa **Descargar e importar PDF** para bajar el oficio directo con la Edge Function `descargar-resolutivo` en GitHub Pages o con `/api/descargar-resolutivo` en Vercel (con respaldo en la Edge Function) y prellenar la ficha sin salir de la app (sección B.6.1 de la guía de despliegue). Si no hay función disponible, la app ofrece **Abrir PDF oficial** e **Ir a la pestaña PDF**.
+   - **Imagen:** toma una foto, elige una captura o una imagen del QR (sin forzar solo la cámara en iPhone). Las fotos grandes se reducen antes de leer el QR y también se admiten PNG con fondo transparente.
    - **PDF:** pega la liga del oficio para descargarlo directo, o carga un PDF ya descargado (pdf.js extrae el texto de ambos).
    - **Texto:** pega el contenido si el PDF es un escaneo sin texto.
    Si elegiste **Captura manual**, la ficha se abre vacía y puedes llenarla a mano.
@@ -437,7 +437,7 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
 
 ### Listado de rodales vinculado al mapa
 
-En el **mapa principal**, el botón **Filtros** abre primero el selector **Predio** y después el selector **Rodal** con los rodales de ese predio; con «Todos los predios» los rodales se agrupan por predio. Elige un predio para limitar el mapa a sus rodales, luego un rodal si quieres aislarlo; **Limpiar** restablece Predio, Rodal, Anualidad, Estado y búsqueda. En el mapa abierto desde un predio, el Predio aparece fijo y Rodal solo lista los de ese predio.
+En el **mapa principal**, el botón **Filtros** ordena los selectores **Predio → Anualidad → Rodal**. Elige un predio para limitar el mapa a sus rodales; al elegir una anualidad, el selector Rodal se limita a los rodales de ese año y, si quieres aislar uno, elige el rodal. Cada vez que aplicas un filtro (Predio, Anualidad, Rodal, Estado o búsqueda) el mapa hace **zoom automático** a los rodales visibles; **Limpiar** restablece todos los filtros. Con «Todos los predios» y «Todas» los rodales se agrupan por predio en el selector Rodal. En el mapa abierto desde un predio, el Predio aparece fijo y Rodal solo lista los de ese predio.
 
 - El listado del predio filtra por **anualidad**, **estado** y **búsqueda**.
 - Cada fila tiene **Ver en mapa**: abre el mapa con los mismos filtros, encuadra el rodal,
@@ -768,7 +768,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.23` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.24` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 
@@ -805,7 +805,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | No abre el GPS | HTTP o archivo local | Usa `localhost` o HTTPS |
-| No se lee el QR | Foto borrosa o QR pequeño | Usa Imagen o carga el PDF |
+| No se lee el QR | Foto borrosa, QR pequeño o reflejo | Acerca la cámara, evita reflejos, prueba **Imagen** con una captura nítida o recorta la foto; también puedes cargar el PDF |
 | La descarga directa del PDF falla | Sin sesión, sin internet o sin función de descarga desplegada (Edge Function en GitHub Pages; `/api/descargar-resolutivo` en Vercel) | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); la app ofrece **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |

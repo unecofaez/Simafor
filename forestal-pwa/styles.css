@@ -1530,6 +1530,7 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
   gap: 6px;
   margin-bottom: 8px;
 }
+.map-filter-row.one { grid-template-columns: 1fr; }
 .map-filter-row .field { margin: 0; gap: 2px; }
 .map-filter-row .field > span { font-size: .62rem; margin-bottom: 2px; }
 .map-filter-row select { min-height: 36px; padding: 5px 7px; font-size: .8rem; }
