@@ -1182,7 +1182,8 @@ function render(p, r, mq){
     ['Control de volumen marcado vs. autorizado', s.vol<=s.aut?'Sí':'No', fmt(s.pct*100,1)+' % de avance'],
     ['Distribución por producto', 'Sí', 'Ver sección 2'],
     ['Especies y tratamiento silvícola declarados', 'Sí', groups.map(function(g){return g.nombre;}).join(', ')],
-    ['Registro de fauna (cuando aplique)', (r.fauna&&r.fauna.length)?'Sí':'N/A', (r.fauna&&r.fauna.length)?r.fauna.length+' registros':'No reportado'],
+    ['Registro de fauna (cuando aplique)', (r.fauna&&r.fauna.length)?'Sí':'N/A', (r.fauna&&r.fauna.length)?r.fauna.length+' registros · '+r.fauna.filter(function(f){return !!f.foto;}).length+' con fotografía':'No reportado'],
+    ['Monitoreo de sanidad forestal (CONAFOR)', (r.sanidad&&r.sanidad.length)?'Sí':'N/A', (r.sanidad&&r.sanidad.length)?r.sanidad.length+' fichas de plagas y enfermedades':'No reportado'],
     ['Firmas de responsable técnico y propietario','Pendiente','Al cierre del informe'],
     ['Cadena de custodia e integridad digital', 'Sí', 'Huella del conjunto calculada']
   ].map(function(x,i){
@@ -1232,6 +1233,38 @@ function render(p, r, mq){
     '<div class="note">Este croquis es ilustrativo y no sustituye el plano topográfico oficial del programa de manejo.</div>'+
   '</section>';
 
+  /* ---------- sanidad forestal ---------- */
+  var SAN_MET = { dirigido:'Muestreo dirigido (árboles con síntomas)', sistematico:'Muestreo sistemático (red o transecto)', transecto:'Transecto lineal', parcelas:'Parcelas circulares', diagnostico:'Diagnóstico visual rápido' };
+  var SAN_SEV = { leve:'Leve', moderada:'Moderada', severa:'Severa', muy_severa:'Muy severa' };
+  var SAN_ACC = { monitoreo:'Continuar monitoreo', saneamiento:'Saneamiento sanitario', corta_sanitaria:'Corta sanitaria', poda:'Poda fitosanitaria', control_biologico:'Control biológico', control_quimico:'Control químico', trampas:'Trampas o cebos', ninguna:'Sin acción por ahora', otra:'Otra acción' };
+  var sanList = (r.sanidad || []).slice().sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
+  var sanRows = sanList.map(function(s){
+    var fecha = s.fecha ? new Date(s.fecha) : null;
+    var ftxt = fecha && !isNaN(fecha) ? fecha.toLocaleDateString('es-MX') + (s.hora ? ' ' + s.hora : '') : '—';
+    var metodo = SAN_MET[s.metodologia] || s.metodologia || '—';
+    var sev = SAN_SEV[s.severidad] || s.severidad || '—';
+    var accion = SAN_ACC[s.accion] || s.accion || '—';
+    return '<tr>'+
+      '<td>'+esc(ftxt)+'</td>'+
+      '<td>'+esc(s.nombreAgente || s.agente || '—')+'<br><small>'+esc(s.categoria || '')+'</small></td>'+
+      '<td>'+esc(s.especieAfectada || '—')+'<br><small>'+esc(s.estrato || '')+'</small></td>'+
+      '<td>'+esc(metodo)+'</td>'+
+      '<td class="num">'+(s.incidenciaPct!=null?fmt(s.incidenciaPct,1)+' %':'—')+'<br><small>'+(s.arbolesAfectados!=null?s.arbolesAfectados:'—')+'/'+(s.arbolesEvaluados!=null?s.arbolesEvaluados:'—')+' árb.</small></td>'+
+      '<td>'+esc(sev)+'<br><small>'+(s.defoliacionPct!=null?fmt(s.defoliacionPct,0)+' % defol.':'')+'</small></td>'+
+      '<td>'+esc(accion)+(s.recomendaciones?'<br><small>'+esc(s.recomendaciones)+'</small>':'')+'</td>'+
+      '<td>'+(s.foto?'<img src="'+s.foto+'" alt="Evidencia de sanidad" style="max-width:90px;max-height:64px;border-radius:4px">':'—')+'</td>'+
+    '</tr>';
+  }).join('');
+  var sanidadSheet = sanRows
+    ? '<section class="sheet">'+
+        shead('SANIDAD FORESTAL · CONAFOR', 'Fichas de plagas y enfermedades forestales del rodal '+esc(r.numero))+
+        '<div class="bar"></div>'+
+        '<div class="note">Registro de campo alineado a las metodologías de muestreo y registro de plagas y enfermedades forestales de la CONAFOR (muestreo dirigido, sistemático, transecto lineal, parcelas circulares y diagnóstico visual).</div>'+
+        '<table><thead><tr><th>Fecha</th><th>Agente</th><th>Hospedante</th><th>Metodología</th><th class="num">Incidencia</th><th>Severidad</th><th>Acción</th><th>Fotografía</th></tr></thead><tbody>'+sanRows+'</tbody></table>'+
+        '<div class="note">Las fichas completas, firmas de técnico y fotografías de mayor resolución se conservan en la aplicación Rodal.</div>'+
+      '</section>'
+    : '';
+
   /* ---------- 7 anexos ---------- */
   var anexos =
   '<section class="sheet">'+
@@ -1271,7 +1304,7 @@ function render(p, r, mq){
     '<div class="disclaimer" style="margin-top:16px">Anexo fotográfico: insertar aquí las fotografías de campo (inicio, árbol marcado, martillo y cierre), con fecha y coordenadas cuando estén disponibles.</div>'+
   '</section>';
 
-  document.getElementById('report').innerHTML = portada + datos + autorizado + matriz + graficas + mrv + croquis + (auth?authSheet(auth,'7',r.anualidad||p.anualidad):'') + anexos;
+  document.getElementById('report').innerHTML = portada + datos + autorizado + matriz + graficas + mrv + croquis + sanidadSheet + (auth?authSheet(auth,'7',r.anualidad||p.anualidad):'') + anexos;
 
   /* hash async */
   calcHash(marks, 'hash-val', resRows);

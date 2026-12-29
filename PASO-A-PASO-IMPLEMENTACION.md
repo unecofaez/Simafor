@@ -99,9 +99,9 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v72` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.24` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
-- [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
+- [ ] El service worker queda registrado y la caché `rodal-v73` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.25` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
 
@@ -272,6 +272,7 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 ### Verificar la poligonal y el límite
 
 - [ ] La ficha muestra la superficie calculada (ej. 14,046.79 ha con 9 vértices en `ResolutivoQC.pdf`; 32,229.99 ha con 14 vértices en `ResolutivoMesa.pdf`) y el estado indica «Polígono del oficio SEMARNAT · N vértices».
+- [ ] En el **resumen del predio**, inmediatamente después de la tarjeta de autorización SEMARNAT, se muestran **Polígono autorizado** (superficie del polígono, superficie oficial, vértices, datum/zona y botones **Ver en el mapa**, **Descargar KML**, **Mapas del área**) y **Origen y trazabilidad** (origen, resolutivo, fecha de carga y vértices).
 - [ ] Las anualidades conservan su campo **Especie** y la autorización muestra la etiqueta «Campo Especie (anualidades)» con todas las Especies (p. ej. 5 en `ResolutivoMesa.pdf`: Juniperus spp., Otras hojosas, Pinus muerto, Pinus spp., Quercus spp.).
 - [ ] **Ver en el mapa** dibuja la poligonal con vértices numerados.
 - [ ] El mapa muestra también el **Límite del predio** con su leyenda; si ya hay rodales cargados, el límite es solo referencia visual y al tocar se abre el popup del rodal con su información y el botón **Abrir marqueo**, que se habilita únicamente cuando el GPS está dentro de ese rodal. Sin rodales cargados, el popup del límite solo muestra nombre, superficie y fuente (sin botón **Editar límite**).
@@ -435,6 +436,17 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
 2. O corrige el archivo de origen y reproyecta a WGS84.
 3. O confirma **Importar de todos modos** bajo tu responsabilidad.
 
+### Menú principal Marqueo y ruta GPS
+
+El menú **Marqueo** de la barra principal vincula el **predio**, la **anualidad** y los **rodales autorizados** (programados) de esa anualidad:
+
+1. Abre **Marqueo**. La app intenta activar el GPS; si no lo estaba, pulsa **Activar GPS** o permite el permiso de ubicación (requiere HTTPS o localhost).
+2. Elige **Predio** y **Anualidad**; revisa el volumen y la superficie del oficio, las especies y la lista de rodales autorizados con su avance. El botón **Información del predio** abre su ficha y **Ver autorización** el oficio.
+3. Con el GPS activo, la tarjeta **Ruta al rodal** muestra el **rodal más cercano**, la **distancia** y el **rumbo** (por ejemplo `4.91 km · 90° E`). Puedes elegir otro rodal en la lista (**Elegir ruta**) o volver con **Usar rodal más cercano**.
+4. Pulsa **Ver ruta en el mapa** (o **Mapa** en un rodal) para abrir el mapa con la ruta trazada: línea directa al punto más cercano del rodal, etiqueta de distancia y rumbo, y tarjeta de ruta con **Iniciar marqueo**, **Volver a Marqueo**, **Centrar GPS** y **Activar/Detener GPS**.
+5. **Iniciar marqueo** solo se habilita cuando el GPS está **dentro del rodal** (la misma condición del popup del mapa). Si estás fuera, el botón permanece deshabilitado y se indica que debes ubicarte dentro del polígono.
+6. La ruta es una línea directa geométrica (sin ruteo por caminos); funciona sin conexión una vez cargados los mapas y la app.
+
 ### Listado de rodales vinculado al mapa
 
 En el **mapa principal**, el botón **Filtros** ordena los selectores **Predio → Anualidad → Rodal**. Elige un predio para limitar el mapa a sus rodales; al elegir una anualidad, el selector Rodal se limita a los rodales de ese año y, si quieres aislar uno, elige el rodal. Cada vez que aplicas un filtro (Predio, Anualidad, Rodal, Estado o búsqueda) el mapa hace **zoom automático** a los rodales visibles; **Limpiar** restablece todos los filtros. Con «Todos los predios» y «Todas» los rodales se agrupan por predio en el selector Rodal. En el mapa abierto desde un predio, el Predio aparece fijo y Rodal solo lista los de ese predio.
@@ -538,12 +550,17 @@ de consulta (**Guía**, **Territorio** y **NOM-059**). El detalle técnico está
    - la **coordenada GPS es opcional**: pulsa **Usar mi ubicación** (requiere HTTPS o
      localhost) o escribe latitud y longitud; **Quitar** la borra. Deben capturarse
      ambas coordenadas;
+   - **Fotografía de evidencia (opcional):** pulsa **Tomar fotografía**, captura o elige
+     la imagen, revisa la vista previa y usa **Quitar foto** si deseas cambiarla. La foto
+     se comprime a JPEG y se guarda dentro del registro (`foto`); en la lista se muestra
+     una miniatura que abre la fotografía en grande;
    - guarda. El registro aparece en su grupo de predio y rodal y también en **Rodal →
      Fauna**.
 5. Usa los botones de la fila para **Editar** (puedes mover el registro a otro predio o
    rodal) o **Eliminar** (pide confirmación).
 6. Pulsa **CSV** para descargar `biodiversidad_registros.csv` con los registros que
-   cumplen los filtros activos.
+   cumplen los filtros activos; la última columna `foto_evidencia` indica `sí` cuando
+   el registro tiene fotografía de evidencia.
 7. Todos los roles, incluido **Auxiliar de campo**, pueden capturar, editar y eliminar
    registros de biodiversidad.
 8. Si un registro tiene una especie conocida, la fila muestra el botón **Ficha** para
@@ -630,6 +647,37 @@ de consulta (**Guía**, **Territorio** y **NOM-059**). El detalle técnico está
 6. Recuerda: la consulta es offline; las coincidencias por entidad provienen de registros
    públicos de GBIF (apoyo de consulta, no distribución potencial oficial) y el texto del
    DOF es la referencia legal. Detalle completo en [`MODULO-NOM-059.md`](MODULO-NOM-059.md).
+
+---
+
+### Sanidad forestal dentro del marqueo (CONAFOR)
+
+La ficha del rodal tiene la pestaña **Sanidad** (además de **Marqueo**, **Resumen**,
+**Marqueos** y **Fauna**); desde la pestaña **Marqueo** también hay una tarjeta de acceso
+rápido **Sanidad forestal**.
+
+1. Abre el rodal y toca **Sanidad** o **Abrir** en la tarjeta **Sanidad forestal**.
+2. Pulsa **Nueva ficha de sanidad**.
+3. Captura fecha, hora y técnico/brigada; usa **Usar mi ubicación** para latitud,
+   longitud, altitud y precisión, o escríbelas.
+4. Elige **Categoría** y **Agente** (al elegir el agente se deriva la categoría:
+   defoliador/descortezador/barrenador/chupador/muérdago → plaga; roya/marchitez/
+   pudrición/cancro/mancha → enfermedad; abiótico → daño abiótico). Escribe el nombre
+   común o científico, el hospedante, el estrato y la distribución.
+5. Elige la **Metodología de muestreo CONAFOR** (dirigido, sistemático, transecto,
+   parcelas circulares o diagnóstico visual), el número de sitios, tipo y radio; captura
+   **árboles evaluados** y **afectados** (la incidencia se calcula sola: afectados /
+   evaluados × 100), superficie afectada, severidad y defoliación.
+6. Marca los **signos y síntomas**, la evidencia del agente, la colecta de espécimen, la
+   acción recomendada, recomendaciones, observaciones y, si quieres, una **fotografía de
+   evidencia**.
+7. Guarda. La ficha aparece en la lista con severidad, incidencia, acción y miniatura;
+   puedes editarla, eliminarla, abrir su foto o exportar **CSV**
+   (`sanidad_forestal_rodal_<n>.csv`). El informe del rodal incluye la sección
+   **SANIDAD FORESTAL · CONAFOR**.
+8. La ficha es una adaptación práctica a las metodologías de plagas y enfermedades
+   forestales de CONAFOR; no sustituye formatos oficiales. Detalle de campos en
+   [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
 
 ---
 
@@ -768,7 +816,9 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.24` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.25` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
+- [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 
@@ -779,7 +829,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] GPS probado.
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
-- [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
+- [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se agregó **fotografía de evidencia** cuando aplicó, se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
+- [ ] En **Rodal → Sanidad** se capturaron las fichas de **sanidad forestal CONAFOR** (agente, hospedante, metodología, árboles evaluados/afectados, incidencia, severidad, síntomas, acción, GPS y foto opcional) y se exportó el CSV o se revisó el informe.
 - [ ] En el marqueo se eligieron las Especies del oficio (campo Especie de la anualidad) y en el **Control de la clave** del año que corresponda y en el **Resumen por anualidad** se revisó la tabla de Especies del oficio con Oficio, Asignado, Marcado, Falta, Árboles, Avance y Estado.
 - [ ] Se consultó la **Guía** (fichas, búsqueda y filtros) y/o el **Identificador guiado** para orientar la identificación en campo, y se usó **Territorio** para coordenadas (DMS/UTM) o especies probables, cuando aplicó; se verificaron los estatus y límites con las fuentes oficiales antes de usarlos en trámites.
 - [ ] En **Biodiversidad → NOM-059** se consultó la norma amigable (categorías, MER, texto y bibliografía), se buscaron especies de la Lista 2026, se abrió su ficha (categoría, zonas con registros GBIF y referencias de la NOM) y se revisó el match territorial de la entidad; se contrastó la categoría con el DOF y, si aplica, se registró el avistamiento desde la ficha NOM.
@@ -806,6 +857,10 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 |---|---|---|
 | No abre el GPS | HTTP o archivo local | Usa `localhost` o HTTPS |
 | No se lee el QR | Foto borrosa, QR pequeño o reflejo | Acerca la cámara, evita reflejos, prueba **Imagen** con una captura nítida o recorta la foto; también puedes cargar el PDF |
+| No aparece la ruta al rodal | GPS desactivado, sin permiso o sin señal | En **Marqueo** pulsa **Activar GPS**, permite la ubicación y usa HTTPS o localhost; verifica que la anualidad tenga rodales autorizados con geometría |
+| **Iniciar marqueo** está deshabilitado | El GPS está fuera del rodal | Camina hasta que la tarjeta indique **Dentro del rodal** (0 m); la condición es la misma del popup del mapa |
+| No se guarda la foto de fauna o sanidad | La fotografía aún se estaba procesando o el archivo no es una imagen válida | Espera a que el estado diga «lista para guardar» y el botón de guardar se reactive; usa una foto JPG/PNG o captura de pantalla |
+| La sincronización falla con campos nuevos | El esquema Supabase es anterior a la versión 3.25 | Vuelve a ejecutar `supabase/schema.sql` (crea `rodal_fauna.foto` y `rodal_sanidad`) y sincroniza |
 | La descarga directa del PDF falla | Sin sesión, sin internet o sin función de descarga desplegada (Edge Function en GitHub Pages; `/api/descargar-resolutivo` en Vercel) | Inicia sesión y despliega `descargar-resolutivo` (B.6.1); la app ofrece **Abrir PDF oficial** e **Ir a la pestaña PDF** para cargar el archivo manualmente |
 | El PDF no llena la ficha | Escaneo sin texto | Pega el texto en la pestaña Texto |
 | Rodales fuera de lugar | SHP sin `.prj` o otra proyección | Incluye `.prj` o reproyecta a WGS84 |

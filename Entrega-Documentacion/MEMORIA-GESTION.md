@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.38 · 29 de diciembre de 2026  
+**Versión del documento:** 1.39 · 29 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.25** integra el resumen del predio con el **polígono autorizado** y el **origen y trazabilidad** después de la tarjeta de autorización; agrega el menú principal **Marqueo** (seis accesos en la barra) con predio, anualidad, rodales autorizados y ruta GPS al rodal más cercano con distancia y rumbo en pantalla y en el mapa; **Iniciar marqueo** solo se habilita dentro del rodal. También añade **fotografía de evidencia** en fauna (`foto`) y la pestaña **Sanidad** con ficha de campo CONAFOR (`r.sanidad`), además de `rodal_sanidad` y `rodal_fauna.foto` en Supabase. Caché `rodal-v73`; el detalle está en las secciones 5.13 a 5.16 y en `MODULO-MARQUEO-SANIDAD.md`.
 
 La versión **3.24** ajusta el filtro del mapa principal al orden **Predio → Anualidad → Rodal**: al elegir un predio, el selector Rodal se llena solo con sus rodales y, al elegir una anualidad, se limita a los de ese año; con «Todos los predios» y «Todas» los rodales se agrupan por predio. Cada vez que se aplica un filtro (Predio, Anualidad, Rodal, Estado o búsqueda) el mapa hace **zoom automático** a los rodales visibles, y si los filtros cambian durante una animación se detiene la anterior para aplicar el nuevo encuadre. Además refuerza la lectura del QR en iPhone (cámara e imagen): la vista previa se conecta antes de esperar a jsQR, se esperan frames reales con `readyState ≥ 2` sin depender de `play()`, el cuadro se reduce a 800 px y la imagen se lee por escalas seguras con fondo blanco, sin `capture` forzado y limpiando el input. Caché `rodal-v72`; sin cambios de esquema. El detalle está en las secciones 5.11 y 5.12.
 
@@ -864,6 +866,104 @@ podían fallar aunque en escritorio funcionaran:
   4032×3024 con QR pequeño, PNG transparente y archivo no válido) en verde, junto con la
   suite completa.
 
+### 5.13 Resumen del predio: polígono autorizado y trazabilidad (v3.25)
+
+La ficha del predio inserta, justo después de la tarjeta de autorización SEMARNAT
+(`predioAuthCard`), dos secciones generadas por `predioAuthPolygonTraceHTML(p, auth)`:
+
+- **Polígono autorizado** (`#predio-poligono-autorizado`): `Superficie del polígono`
+  calculada sobre los vértices convertidos a WGS84, `Superficie oficial` del oficio,
+  `Vértices` y `Datum / zona`; botones **Ver en el mapa** (`auth-map`), **Descargar
+  KML** (`auth-kml`) y **Mapas del área** (`auth-tiles`).
+- **Origen y trazabilidad** (`#predio-origen-trazabilidad`): `Origen` (QR del oficio,
+  PDF del oficio, texto pegado o captura manual), `Resolutivo`, `Fecha de carga` y
+  `Vértices`, con observaciones si existen.
+
+La vista de autorización conserva la misma información. El resumen del predio mantiene
+después su tabla de anualidades, control de la clave, listado de rodales y acciones.
+
+### 5.14 Menú principal Marqueo, ruta GPS y distancia/rumbo (v3.25)
+
+- **Barra principal:** seis accesos (`Predios`, `Marqueo`, `Mapa`, `Biodiversidad`,
+  `Guía`, `Ajustes`); `nav-marqueo` abre `route.name = 'marqueo'` y, si no había GPS,
+  llama a `toggleGps()` para iniciar la ubicación.
+- **Vinculación:** `viewMarqueo()` y `marqueoContext()` ligan predio, autorización,
+  anualidad y rodales autorizados (`rodalProgramado(r)` de la anualidad). Muestra
+  información del predio (municipio, superficie, oficio, resolutivo, vigencia, turno y
+  ciclo), selector de anualidad con volumen/superficie/especies del oficio y lista de
+  rodales con superficie, autorizado, marcado y avance.
+- **Destino y ruta:** con GPS activo se calcula el punto más cercano de cada polígono
+  autorizado (`geometryClosestPoint`) y se elige el de menor distancia haversina
+  (`haversineMeters`); si el GPS está dentro de un rodal la distancia es 0. El rumbo
+  inicial se calcula con `bearingDeg` y se muestra con `rumboTexto` (grados y N/NE/E/
+  SE/S/SO/O/NO). `distanciaTexto` usa metros o kilómetros. El usuario puede elegir otro
+  rodal como destino (`ui.marqueoRodalId`) o volver al más cercano.
+- **Iniciar marqueo:** el botón usa `data-action="open-rodal"` y
+  `data-require-gps="1"`; está deshabilitado salvo que `gpsInsideRodal(target)` sea
+  verdadero. La misma condición se aplica en el botón de la tarjeta de ruta del mapa y
+  en el popup del rodal.
+- **Ruta en el mapa:** `marqueo-route-map` abre
+  `{name:'mapa', predioId, rutaRodalId}`. `renderMapRoute()` dibuja la polilínea
+  discontinua ámbar desde `gps.pos` al punto más cercano, el marcador de llegada y una
+  etiqueta permanente con rodal, distancia y rumbo; `fitMap()` encuadra GPS + rodal;
+  `updateGpsCard()` reemplaza la tarjeta GPS por `mapRoutePanelHTML()` con distancia,
+  rumbo, **Iniciar marqueo**, **Volver a Marqueo**, **Centrar GPS** y **Activar/Detener
+  GPS**. En `onGps`, `onGpsError` y `toggleGps` se actualizan la ruta, la tarjeta y
+  `updateMarqueoLive()`. La ruta es una línea directa (sin ruteo por caminos).
+- **Limitación:** el GPS requiere HTTPS o localhost; la exactitud depende de la señal y
+  del dispositivo.
+
+### 5.15 Fotografía de evidencia en fauna (v3.25)
+
+- **Formulario compartido de fauna:** además de los campos existentes, incluye
+  `evidencePhotoFieldHTML('fauna', ...)`: botón **Tomar fotografía** con
+  `accept="image/*" capture="environment"`, botón **Quitar foto**, vista previa y estado.
+  `handleEvidenceInput()` deshabilita temporalmente el envío mientras procesa y llama a
+  `imageFileToDataUrl()`, que reduce al lado mayor de 1280 px, pinta fondo blanco y
+  convierte a JPEG (calidad 0.72).
+- **Campo nuevo:** `normalizeFauna()` agrega `foto` (data URL JPEG o cadena vacía);
+  el registro se guarda en `r.fauna[]`. En listados se muestra una miniatura
+  (`.fauna-thumb`) y al tocarla `openEvidenceSheet()` abre el visor.
+- **Exportación y respaldo:** el CSV de biodiversidad agrega la columna final
+  `foto_evidencia` (`sí`/vacío). El respaldo JSON/IndexedDB y la sincronización
+  conservan la foto; en Supabase se añadió `rodal_fauna.foto text` y el RPC
+  `rodal_sync` la inserta/actualiza.
+- **Validación:** `nuevas-funciones-test.mjs` verifica captura, vista previa, guardado
+  JPEG, miniatura y visor.
+
+### 5.16 Sanidad forestal dentro del marqueo (CONAFOR, v3.25)
+
+- **Ubicación:** la vista del rodal tiene cinco pestañas (`Marqueo`, `Resumen`,
+  `Marqueos`, `Fauna`, `Sanidad`); en `tabMarqueo` se añade una tarjeta de acceso
+  rápido con el número de fichas. `tabSanidad()` muestra métricas (fichas, superficie
+  afectada, severas/muy severas), explicación de la metodología CONAFOR, lista de fichas
+  con agente, fecha, metodología, incidencia, severidad, acción y miniatura, y botones
+  **Nueva ficha de sanidad** y **Exportar CSV**.
+- **Ficha de campo:** `sanidadForm()` captura fecha/hora/técnico; ubicación (latitud,
+  longitud, altitud, precisión, GPS y UTM calculada); categoría y agente (catálogos
+  `SANIDAD_CATEGORIAS`/`SANIDAD_AGENTES`, con `SANIDAD_AGENTE_CATEGORIA` para derivar
+  la categoría al elegir agente); nombre del agente con sugerencias; hospedante, estrato
+  y distribución; metodología CONAFOR (dirigido, sistemático, transecto, parcelas,
+  diagnóstico visual), sitios, tipo y radio; árboles evaluados/afectados con incidencia
+  calculada en vivo; superficie afectada, severidad y defoliación; signos/síntomas;
+  evidencia, espécimen, acción, recomendaciones, observaciones y foto opcional
+  (`evidencePhotoFieldHTML('sanidad', ...)`).
+- **Modelo:** `normalizeSanidad()` valida catálogos, números, incidencia (calculada si
+  falta), coordenadas, síntomas y foto; se guarda en `r.sanidad[]`. Catálogos:
+  `SANIDAD_CATEGORIAS`, `SANIDAD_AGENTES`, `SANIDAD_AGENTE_CATEGORIA`,
+  `SANIDAD_METODOLOGIAS`, `SANIDAD_SITIO_TIPOS`, `SANIDAD_ESTRATOS`,
+  `SANIDAD_SEVERIDADES`, `SANIDAD_DISTRIBUCIONES`, `SANIDAD_SINTOMAS`,
+  `SANIDAD_EVIDENCIA`, `SANIDAD_ESPECIMEN` y `SANIDAD_ACCIONES`.
+- **CSV e informe:** `sanidadExportCsv()` descarga `sanidad_forestal_rodal_<n>.csv`;
+  `informe.html` agrega la sección **SANIDAD FORESTAL · CONAFOR** con tabla y
+  miniaturas, y la lista MRV menciona la fauna con fotografía y las fichas de sanidad.
+- **Sincronización y Supabase:** `buildManifest`, `collectState`, `manifestsEqual` y
+  `mergeStates` incluyen la colección `sanidad`; `supabase/schema.sql` agrega
+  `rodal_sanidad` (campos, índices, RLS, trigger, permisos) y el RPC `rodal_sync` la
+  inserta/actualiza/elimina y devuelve el conteo. Es un esquema aditivo e idempotente.
+- **Carácter:** la ficha es una adaptación práctica alineada a las metodologías de
+  plagas y enfermedades forestales de CONAFOR; no sustituye formatos oficiales.
+
 ---
 
 ## 6. Modelo de datos
@@ -897,7 +997,12 @@ podían fallar aunque en escritorio funcionaran:
   "marqueos": [],
   "activoMarqueo": null,
   "marcas": [],
-  "fauna": []
+  "fauna": [
+    { "id": "…", "grupo": "ave", "tipo": "avistamiento", "especie": "…", "foto": "data:image/jpeg;base64,…" }
+  ],
+  "sanidad": [
+    { "id": "…", "fecha": "…", "agente": "descortezador", "categoria": "plaga", "metodologia": "dirigido", "arbolesEvaluados": 50, "arbolesAfectados": 12, "incidenciaPct": 24 }
+  ]
 }
 ```
 
@@ -952,11 +1057,19 @@ podían fallar aunque en escritorio funcionaran:
   de `config` (hash del snapshot) y del respaldo JSON.
 - **Biodiversidad:** `db.predios[].rodales[].fauna[]` guarda los registros ampliados
   (`id`, `grupo`, `tipo`, `subtipo`, `especie`, `cantidad`, `sexo`, `edad`, `nota`,
-  `fecha`, `hora`, `lat`, `lng`, `acc`). Viaja dentro del snapshot JSONB, el manifiesto
+  `fecha`, `hora`, `lat`, `lng`, `acc`, `foto`). Viaja dentro del snapshot JSONB, el manifiesto
   (`fauna`) y la mezcla de tres vías; en Supabase la tabla `rodal_fauna` añade
-  `subtipo`, `cantidad`, `sexo`, `edad`, `hora`, `lat`, `lng` y `precision_m`, y el RPC
+  `subtipo`, `cantidad`, `sexo`, `edad`, `hora`, `lat`, `lng`, `precision_m` y `foto`, y el RPC
   `rodal_sync` las inserta y actualiza. `supabase/schema.sql` incluye `alter table ...
   add column if not exists` para bases existentes.
+- **Sanidad forestal:** `db.predios[].rodales[].sanidad[]` guarda fichas CONAFOR
+  (`id`, `fecha`, `hora`, `tecnico`, `categoria`, `agente`, `nombreAgente`,
+  `especieAfectada`, `estrato`, `metodologia`, `sitios`, `sitioTipo`, `sitioRadioM`,
+  `arbolesEvaluados`, `arbolesAfectados`, `incidenciaPct`, `superficieAfectadaHa`,
+  `severidad`, `defoliacionPct`, `distribucion`, `sintomas`, `evidencia`, `especimen`,
+  `accion`, `recomendaciones`, `observaciones`, `lat`, `lng`, `acc`, `altitud`, `foto`).
+  Viaja en el snapshot, el manifiesto (`sanidad`) y la mezcla; en Supabase la tabla
+  `rodal_sanidad` y el RPC `rodal_sync` la persisten.
 - **Respaldo:** el JSON exportado conserva todos los campos anteriores y los nuevos de
   biodiversidad.
 
@@ -972,7 +1085,7 @@ compartido** con control de concurrencia.
 | Propietario del espacio | Administrador absoluto; no se puede quitar ni degradar |
 | Admin (`admin`) | Control total: predios, autorizaciones, configuración, importación/respaldo, usuarios y equipo, y todo lo de campo |
 | Responsable Técnico (`tecnico`) | Datos técnicos: predios, autorizaciones, rodales, importación de geometrías, configuración y todo lo de campo; no administra usuarios ni reemplaza la nube |
-| Auxiliar de campo (`campo`) | Rodales existentes, marqueos, marcas, **biodiversidad (captura, edición y eliminación de fauna e indicios)**, geometría de rodales, mapas, reportes y consulta/cálculo de SiBiFor |
+| Auxiliar de campo (`campo`) | Rodales existentes, marqueos, marcas, **biodiversidad (captura, edición y eliminación de fauna e indicios, incluida fotografía de evidencia)**, **sanidad forestal (fichas CONAFOR)**, geometría de rodales, mapas, reportes y consulta/cálculo de SiBiFor |
 
 - La pertenencia vive en `rodal_miembros (owner_id, workspace, user_id, email, rol, activo)`.
 - `rodal_rol(owner, workspace)` resuelve el rol: propietario → `admin`; miembro activo → su
@@ -1290,6 +1403,9 @@ Para el oficio de ejemplo:
 | Módulo Biodiversidad | Barra principal de 5 accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y SiBiFor fuera de la barra; aviso con rodal como unidad mínima y muestreo de referencia 1/10, 1/5 o 1/12; tablero inicial 3 registros / 3 especies / 2 avistamientos / 1 indicio, riqueza Aves 1, Mamíferos 2 y Reptiles 0, Shannon 1.10 y Pielou 1.00; migración de fauna antigua con valores por defecto; filtros combinados por grupo/tipo/predio/rodal/año y búsqueda sin perder foco; alta de indicio de Puma con huella, cantidad 2, hembra, adulto, fecha, hora 06:45 y GPS de prueba 29.1, -108.2 (±6 m); persistencia de todos los campos tras recargar; CSV con BOM, encabezado completo, 4 filas y respeto a filtros; edición con precarga, cambio de tipo, movimiento de rodal conservando `id`; edición de registro antiguo; pestaña Fauna del rodal con el mismo formulario; eliminación con confirmación; rol Auxiliar de campo captura, edita y elimina; móvil 412×915 sin desbordes ni errores JS |
 | Acervo Biodiversidad (v3.16) | Sub-pestañas `Registros` / `Guía de especies` / `Territorio`; 26 fichas (8 aves, 12 mamíferos, 6 reptiles) con arte SVG propio y ficha completa; 5 indicios; 6 ambientes; búsqueda sin acentos (`trogon`, `ursus`) sin perder foco; filtros de grupo (8/12/6) y ambiente (templado 22); ficha con etiquetas NOM-059/UICN, claves, huellas, similares y notas; `Registrar indicio` y `Registrar esta especie` precargan y guardan desde la ficha; botón `Ficha` en filas de registro; datalist con nombres comunes y científicos; identificador guiado de 5 pasos (Oso negro con 5 de 5 y confianza alta; opciones *No estoy seguro*; Atrás y Reiniciar); coordenadas `29.241144, -108.173278` con decimales, DMS, UTM automática, 12N preferida y 13N, estados posibles con Chihuahua; validaciones de vacío y rango; GPS simulado `25.8, -108.9` muestra Sinaloa; especies probables `seco` + `400 m` y estado vacío con `5000 m`; 6 pisos (1,800–2,500 abierto por defecto), 9 regiones, 9 cuencas y chips a fichas; Guía y Territorio consultables sin rodales; sin desbordes horizontales ni errores JS |
 | NOM-059-SEMARNAT-2026 (v3.17) | 4 sub-pestañas de Biodiversidad (`Registros`, `Guía`, `Territorio`, `NOM-059`); NOM sin predios; hero 2,759 taxa / 4 categorías / 362 referencias; categorías 47 E, 599 P, 943 A, 1,170 Pr, 1,620 endémicas; 12 apartados y bibliografía de 362 referencias en 20 en 20 con búsqueda y estado vacío; acordeón P con definición y MER; filtros Plantas 1,067, Plantas+E 8, solo endémicas 1,620; búsqueda `oso negro` → Oso negro primero; ficha NOM de Oso negro (P, ficha regional ampliada, estados SMO, referencias, alta precargada mamífero/avistamiento); Zonas Chihuahua 368, Durango 366, Sinaloa 364 especies con fichas y regiones por entidad, búsqueda `jaguar` → Jaguar y ficha con Sinaloa; Guía: Oso negro P de especie, Carpintero bellotero solo subsp. *angustifrons* Pr, Puma no listada; sin desbordes ni errores JS |
+| Resumen del predio con polígono y trazabilidad (v3.25) | Después de la tarjeta de autorización aparecen `#predio-poligono-autorizado` (superficie del polígono, superficie oficial, vértices, datum/zona y botones Ver en el mapa/Descargar KML/Mapas del área) y `#predio-origen-trazabilidad` (Origen PDF del oficio, resolutivo, fecha de carga y vértices); orden verificado |
+| Menú Marqueo, ruta GPS y distancia/rumbo (v3.25) | Barra con 6 accesos (Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes); Marqueo muestra predio, anualidad 2026, 2 rodales autorizados y con GPS fuera (27.91, -106.25) calcula 4.91 km · 90° E; Iniciar marqueo deshabilitado; con GPS dentro (27.91, -106.19) muestra Dentro, 0 m y botón habilitado; el mapa abre `route.rutaRodalId`, dibuja la ruta con etiqueta de distancia/rumbo y tarjeta de seguimiento con el botón bloqueado fuera; sin errores JS |
+| Foto de evidencia en fauna y sanidad forestal CONAFOR (v3.25) | Formulario de fauna con captura de foto, vista previa JPEG (`foto`), miniatura en listado y visor; pestaña Sanidad con ficha CONAFOR (agente descortezador → categoría plaga, 50 evaluados / 12 afectados = 24 %, metodología dirigida, síntoma galerías, severidad moderada), guardado en `r.sanidad` y listado; CSV/informe y esquema SQL (`rodal_fauna.foto`, `rodal_sanidad`) |
 | QR por cámara e imagen en iPhone (v3.24) | Cámara simulada con `play()` rechazado y sin API `permissions`: la vista previa muestra frames, el QR se lee y la pista se apaga; input de imagen sin `capture`; foto de 4032×3024 con QR pequeño y PNG transparente leídos con jsQR por escalas; archivo no válido con aviso claro; sin errores JS |
 | Filtro del mapa por Predio → Anualidad → Rodal con zoom (v3.24) | Panel Filtros en orden Predio → Anualidad → Rodal; al elegir Predio Alfa el selector Rodal muestra sus 2 rodales y el mapa hace zoom 11 → 12.5; al elegir Rodal 2 queda 1 rodal y zoom 12.5 → 14.5; cambiar a Predio Beta limpia Rodal y muestra sus 2; Limpiar restaura 4 rodales; al elegir Anualidad 2027 el selector Rodal se limita a `Rodal 2 · 2027` y el mapa hace zoom 11 → 14.5; búsqueda por número dentro del predio; mapa de predio con Predio fijo; Ver en mapa limpia Rodal y conserva anualidad; sin errores JS |
 | Filtro del mapa por Predio → Rodal (v3.23) | Panel Filtros con Predio primero y Rodal después (antes de Anualidad); Predio lista «Todos los predios» y cada predio con conteo de rodales; con todos los predios Rodal agrupa por predio; al elegir Predio Alfa solo se listan sus 2 rodales y el mapa muestra `2 de 4 rodales`; al elegir Rodal 2 queda 1 rodal (`1 de 4`); cambiar a Predio Beta limpia Rodal y muestra sus 2; Limpiar restaura 4 rodales; Predio + Anualidad 2027 y búsqueda por número se combinan; mapa de predio con Predio fijo y Rodal solo de ese predio; Ver en mapa limpia Rodal y conserva anualidad; sin errores JS |
@@ -1328,7 +1444,8 @@ Para el oficio de ejemplo:
     frecuencia de registros (no abundancia corregida por detectabilidad), la fracción de
     muestreo 1/10, 1/5 o 1/12 es una referencia y no se impone, y la coordenada GPS es
     opcional según señal y contexto seguro. En bases Supabase existentes hay que volver a
-    ejecutar `supabase/schema.sql` para persistir los campos nuevos en `rodal_fauna`.
+    ejecutar `supabase/schema.sql` para persistir los campos nuevos en `rodal_fauna`,
+    la columna `foto` y la tabla `rodal_sanidad` (v3.25).
 11. El acervo de consulta de **Biodiversidad** (fichas de 26 especies, identificador
     guiado, especies probables, pisos, regiones/ANP, cuencas y recuadros estatales) es
     contenido curado de apoyo: los estatus NOM-059/UICN, límites de áreas protegidas y
@@ -1418,6 +1535,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.39 | 29 dic 2026 | **Resumen del predio** con polígono autorizado y trazabilidad; **menú principal Marqueo** (6 accesos) con predio/anualidad/rodales autorizados, ruta GPS al más cercano con distancia y rumbo en pantalla y mapa, **Iniciar marqueo** solo dentro del rodal; **foto de evidencia** en fauna (`foto`, CSV `foto_evidencia`, `rodal_fauna.foto`); **sanidad forestal CONAFOR** en el marqueo (`r.sanidad`, ficha completa, CSV, informe, `rodal_sanidad`, RPC); v3.25, caché `rodal-v73`, pruebas `nuevas-funciones-test.mjs`, suite y esquema SQL en verde |
 | 1.38 | 29 dic 2026 | Filtro del mapa en orden **Predio → Anualidad → Rodal** con zoom automático y **QR en iPhone** (v3.24, caché `rodal-v72`): selector Rodal dependiente de Predio y Anualidad; al aplicar filtros el mapa encuadra los rodales visibles y detiene animaciones previas; cámara QR espera frames reales (`readyState ≥ 2`) sin depender de `play()`, escanea a 800 px y carga jsQR en paralelo; imagen sin `capture`, escalas seguras (1600/2400/900/640), fondo blanco para PNG transparentes e input reutilizable; `ensureScript` tolerante a scripts existentes/tiempos de espera; pruebas `mapa-filtro-predio-rodal-test.mjs`, `qr-iphone-camera-test.mjs`, `qr-iphone-test.mjs` y `camara-permisos-test.mjs` en verde; sin cambios de esquema |
 | 1.37 | 29 dic 2026 | Filtro del mapa por **Predio → Rodal** (v3.23, caché `rodal-v71`): panel de filtros del mapa principal con selector Predio primero y Rodal dependiente de ese predio; agrupación por predio con «Todos los predios»; mapa limitado al predio/rodal; Limpiar restablece todo; Predio fijo en mapa de un predio; conserva Anualidad, Estado y búsqueda; `app.js?v=3.23` y `styles.css?v=3.23`; prueba `mapa-filtro-predio-rodal-test.mjs` en verde; sin cambios de esquema |
 | 1.36 | 29 dic 2026 | Cámara del QR: estado y ayuda arriba del video, aviso de iframe, `PlaybackError`, `app.js?v=3.22` y service worker `rodal-v70` con red primero para `app.js`/`styles.css` (v3.22): asegura que la corrección de cámara llegue a dispositivos con caché anterior; prueba de cámara ampliada en verde; sin cambios de esquema |

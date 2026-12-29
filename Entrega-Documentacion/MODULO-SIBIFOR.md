@@ -1,7 +1,7 @@
 # Módulo SiBiFor · parámetros biométricos por UMAFOR
 
 **Fecha de incorporación:** 26 de diciembre de 2026  
-**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la versión **3.15** y vigente en la versión **3.24** de `forestal-pwa` (caché `rodal-v72`)  
+**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la versión **3.15** y vigente en la versión **3.25** de `forestal-pwa` (caché `rodal-v73`)  
 **Fuente técnica:** *SiBiFor: Sistema Biométrico para la Planeación del Manejo Forestal Sostenible de los Bosques de México* (Vargas-Larreta et al., 2018; CONAFOR–CONACYT; 100 páginas)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -12,7 +12,7 @@
 La versión 3.14 agregó en la app una **quinta pestaña**, **SiBiFor**, para capturar,
 revisar y aplicar a modo de calculadora los **parámetros biométricos por UMAFOR y
 especie** (volumen, ahusamiento-volumen e índice de sitio). Desde la versión **3.15**,
-**SiBiFor** ya no ocupa la barra principal: la quinta pestaña la ocupa **Biodiversidad**
+**SiBiFor** ya no ocupa la barra principal: desde la v3.25 la barra tiene seis accesos y **Biodiversidad** es la cuarta pestaña
 y SiBiFor se abre **únicamente desde Ajustes** (tarjeta **SiBiFor · parámetros por
 UMAFOR**), con la barra marcando **Ajustes** y un botón volver en la barra superior. El
 módulo trabaja con
@@ -61,8 +61,8 @@ pilotos aparecen como chips de filtro y con la etiqueta `piloto` en las tarjetas
 
 - **Ajustes (único acceso):** tarjeta **SiBiFor · parámetros por UMAFOR** con el resumen
   de cuántos parámetros hay y cuántos de los estados piloto, y botón (`nav-sibifor`) para
-  abrir el módulo. La barra inferior queda con **Predios, Mapa, Biodiversidad, Guía y
-  Ajustes**; al estar en SiBiFor, la pestaña **Ajustes** se marca como activa y la barra
+  abrir el módulo. La barra inferior queda con **Predios, Marqueo, Mapa, Biodiversidad,
+  Guía y Ajustes** (seis accesos desde la v3.25); al estar en SiBiFor, la pestaña **Ajustes** se marca como activa y la barra
   superior muestra el botón volver a Ajustes (`nav-ajustes`).
 - **Roles:**
   - **Admin** y **Responsable Técnico:** consultan, capturan, editan, eliminan, cargan
@@ -324,14 +324,14 @@ Resultados verificados con la app y con un script independiente de Node (toleran
 ## 8. Pruebas realizadas en la versión 3.14 y actualización 3.15
 
 Prueba Playwright `sibifor-test.mjs` (Edge en modo headless, vista 412×915), actualizada
-y ejecutada en verde en las versiones 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22, 3.23 y 3.24:
+y ejecutada en verde en las versiones 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24 y 3.25:
 
 1. Fórmulas puras contra los ejemplos del manual (volumen, Fang y sitio en los cinco
    casos de la sección 6) y validaciones (`d = 7.5`, `0 < p1 < p2 < 1`, `t_ref`).
 2. SiBiFor abierto desde **Ajustes**: 3 ejemplos semilla con etiquetas `piloto` y
    `ejemplo del manual`, advertencia del CD-ROM, conteos de chips (`Todos 3`,
    `Chihuahua 3`, `Durango 0`, `Sinaloa 0`), barra marcando **Ajustes**, botón volver y
-   barra principal sin SiBiFor (`Predios, Mapa, Biodiversidad, Guía, Ajustes`).
+   barra principal sin SiBiFor (`Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes`, seis accesos).
 3. Filtros por estado, restauración con **Todos** y búsqueda por especie.
 4. Calculadora de volumen en la UI: `2.1981 / 0.1408 / 2.3389 / 1.7499 m³` y bloqueo de
    `d = 7 cm`.
@@ -345,11 +345,11 @@ y ejecutada en verde en las versiones 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 
 8. Calculadora de sitio: `IS = 28.86 m` y `H2 = 28.78–30.28 m` en los casos b y c.
 9. Persistencia de los 5 registros tras recargar; edición sin duplicar; eliminación con
    confirmación y recarga de ejemplos sin duplicar los existentes.
-10. Ajustes: versión **3.24**, tarjeta de acceso a SiBiFor, navegación al módulo y botón
+10. Ajustes: versión **3.25**, tarjeta de acceso a SiBiFor, navegación al módulo y botón
     volver a Ajustes.
 11. Rol **Auxiliar de campo**: solo lectura y calculadora, sin alta/edición/eliminación;
     intento forzado de apertura y envío bloqueado.
-12. Vista móvil sin desbordes horizontales y barra inferior con 5 accesos, con
+12. Vista móvil sin desbordes horizontales y barra inferior con 6 accesos, con
     **Biodiversidad** en lugar de SiBiFor.
 
 Regresiones ejecutadas en verde: `predio-flow`, `no-programado`, `mapa-rodal-popup-gps`,

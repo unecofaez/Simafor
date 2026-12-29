@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
 **Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.24** (caché `rodal-v72`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.25** (caché `rodal-v73`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -9,7 +9,7 @@
 
 ## 1. Propósito y alcance
 
-La versión **3.15** incorpora **Biodiversidad** como una de las cinco pestañas
+La versión **3.15** incorpora **Biodiversidad** como una de las seis pestañas
 principales de la app, en sustitución de SiBiFor, que desde esta versión se abre
 únicamente desde **Ajustes**. El módulo registra **avistamientos e indicios de fauna**
 durante el recorrido del marqueo y los organiza por **rodal**, que es la **unidad mínima
@@ -68,12 +68,13 @@ ni sustituye los requisitos de la autoridad o del certificador.
 
 ### 2.1 Barra principal y navegación
 
-La barra inferior queda con cinco accesos:
+La barra inferior queda con seis accesos (v3.25):
 
-**Predios · Mapa · Biodiversidad · Guía · Ajustes**
+**Predios · Marqueo · Mapa · Biodiversidad · Guía · Ajustes**
 
-- **Biodiversidad** es la tercera pestaña (`data-action="nav-biodiversidad"`,
+- **Biodiversidad** es la cuarta pestaña (`data-action="nav-biodiversidad"`,
   `route.name = 'biodiversidad'`, icono de huella).
+- **Marqueo** (`nav-marqueo`) es el nuevo menú principal de predio, anualidad, rodales autorizados y ruta GPS (ver `MODULO-MARQUEO-SANIDAD.md`).
 - El botón flotante **+** abre el alta de un registro de biodiversidad
   (`data-action="bio-add"`) para **todos los roles**, incluido Auxiliar de campo, en
   Registros, Guía y Territorio; en **NOM-059** se oculta porque es una sección de consulta.
@@ -332,6 +333,7 @@ Cada registro se guarda dentro de `r.fauna[]` en el rodal seleccionado:
 | `lat` | número entre −90 y 90 | Opcional; debe venir junto con `lng` |
 | `lng` | número entre −180 y 180 | Opcional; debe venir junto con `lat` |
 | `acc` | número ≥ 0 (precisión en metros) | Opcional; se guarda solo si hay coordenada válida |
+| `foto` | data URL `data:image/jpeg;base64,…` o vacío | **Fotografía de evidencia (v3.25)**: se toma con la cámara o se elige; se comprime a JPEG (lado mayor 1280 px, calidad 0.72) y se guarda dentro del registro. Se muestra como miniatura y en visor |
 
 Reglas de interfaz:
 
@@ -340,6 +342,10 @@ Reglas de interfaz:
 - Al cambiar el **Predio** del formulario se recargan los rodales de ese predio; al
   editar y cambiar de predio y rodal, el registro se **mueve** al rodal destino y conserva
   su `id`.
+- **Fotografía de evidencia (v3.25):** el formulario compartido incluye **Tomar fotografía**
+  (`accept="image/*" capture="environment"`), vista previa, **Quitar foto** y estado de
+  procesamiento; mientras se procesa la imagen el botón de guardar se deshabilita. La
+  miniatura del listado abre la foto en un visor (`openEvidenceSheet`).
 - **GPS opcional:** el botón **Usar mi ubicación** toma la posición disponible (en una
   prueba o con GPS activo), llena latitud, longitud y precisión, y muestra
   `Precisión ±N m`. **Quitar** limpia la coordenada. También se puede escribir la
@@ -364,7 +370,9 @@ Reglas de interfaz:
   coordenada está incompleta o es inválida, `lat` y `lng` quedan en `null`.
 - Los registros de versiones anteriores (solo `id`, `grupo`, `tipo`, `especie`,
   `nota`, `fecha`) se migran automáticamente a `subtipo = ''`, `cantidad = 1`,
-  `sexo = ''`, `edad = ''`, `hora = ''`, `lat = null`, `lng = null`, `acc = null`.
+  `sexo = ''`, `edad = ''`, `hora = ''`, `lat = null`, `lng = null`, `acc = null`,
+  `foto = ''`.
+- `foto` solo se conserva si es una data URL `data:image/...`; en otro caso queda vacío.
 
 No hay cambio de formato de almacenamiento ni de protocolo de sincronización: los
 registros siguen viajando en `r.fauna[]` dentro de `db.predios[]`.
@@ -381,9 +389,9 @@ registros siguen viajando en `r.fauna[]` dentro de `db.predios[]`.
   hashes y mezcla; los campos nuevos se comparan y fusionan como parte del objeto del
   registro.
 - **Supabase:** tabla `rodal_fauna` ampliada con `subtipo`, `cantidad` (entero, por
-  defecto 1), `sexo`, `edad`, `hora`, `lat`, `lng` y `precision_m`; el RPC `rodal_sync`
+  defecto 1), `sexo`, `edad`, `hora`, `lat`, `lng`, `precision_m` y `foto` (texto, v3.25); el RPC `rodal_sync`
   inserta y actualiza esos campos leyendo `subtipo`, `cantidad`, `sexo`, `edad`, `hora`,
-  `lat`, `lng` y `acc` (como `precision_m`) del JSON de cada registro. El script
+  `lat`, `lng`, `acc` (como `precision_m`) y `foto` del JSON de cada registro. El script
   `supabase/schema.sql` incluye `create table` actualizado y `alter table ... add column
   if not exists` para bases existentes.
 - **RPC y políticas:** no se modifican roles, conteos ni borrado; las políticas de solo
@@ -402,7 +410,7 @@ registros siguen viajando en `r.fauna[]` dentro de `db.predios[]`.
 cumplen los filtros activos (o todos si no hay filtros):
 
 ```text
-predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,lat,lng,precision_m,nota
+predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,lat,lng,precision_m,nota,foto_evidencia
 ```
 
 - Codificación UTF-8 con BOM (para Excel en español) y comillas dobles en textos.
@@ -412,6 +420,7 @@ predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,
 - `fecha` se exporta en ISO 8601; `hora` en `HH:MM` si existe.
 - `anualidad` usa la del rodal o, si falta, la del predio.
 - Los campos opcionales vacíos se exportan vacíos.
+- `foto_evidencia` (v3.25) vale `sí` si el registro tiene fotografía y vacío si no; la imagen no se incrusta en el CSV.
 
 ---
 
@@ -440,7 +449,7 @@ mismo permiso abierto de captura de fauna.
 
 Los datos curados se cargan como scripts clásicos **antes de `app.js`** (sin red, sin
 dependencias externas, sin CDN) y se incluyen en la caché del service worker
-(`rodal-v72`; los datos entraron en `rodal-v65`):
+(`rodal-v73`; los datos entraron en `rodal-v65`):
 
 | Archivo | Variable global | Contenido |
 |---|---|---|
@@ -499,8 +508,9 @@ dependencias externas, sin CDN) y se incluyen en la caché del service worker
 La entrega 3.15 se validó con pruebas automatizadas en navegador (Edge/Playwright,
 móvil 412 × 915 y `serviceWorkers: 'block'`) y comprobaciones de sintaxis/SQL:
 
-- Barra con cinco accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y
-  Biodiversidad activa; SiBiFor ausente de la barra y presente en Ajustes.
+- Barra con seis accesos (`Predios`, `Marqueo`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`),
+  Biodiversidad activa y Marqueo en el segundo lugar; SiBiFor ausente de la barra y
+  presente en Ajustes.
 - Vista inicial: aviso con rodal/unidad mínima y muestreo 1/10, 1/5, 1/12; 4 métricas;
   riqueza por grupo; Shannon `1.10` y Pielou `1.00` con 3 especies; listado agrupado por
   predio y rodal; chips con conteos; migración de los 3 registros de ejemplo iniciales.
@@ -571,9 +581,9 @@ Guía (Oso negro especie P, Carpintero bellotero solo subsp. *angustifrons* Pr, 
 listada); sin desbordes ni errores JS. Regresiones `biodiversidad-test.mjs`,
 `biodiversidad-guia-test.mjs` (actualizado a 4 sub-pestañas y NOM 2026), `net-test.mjs`,
 `sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` en verde con la
-versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23 y 3.24 (caché `rodal-v72`) se mantienen en verde,
+versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24 y 3.25 (caché `rodal-v73`) se mantienen en verde,
 junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-test.mjs`,
-`camara-permisos-test.mjs` y `mapa-filtro-predio-rodal-test.mjs`.
+`camara-permisos-test.mjs`, `mapa-filtro-predio-rodal-test.mjs` y `nuevas-funciones-test.mjs` (foto de evidencia de fauna).
 
 ---
 
@@ -625,16 +635,16 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Navegación | `render()`, `topbarBiodiversidad()`, `renderTabbar()`, `syncFab()` |
 | Sub-pestañas | `BIO_TABS`, `bioTabsHTML()`, `viewBiodiversidad()`, `bioRegistrosHTML()`, `updateBiodiversidad()` |
 | Vista y métricas | `bioFilteredRecords()`, `biodiversidadStats()`, `bioResultsHTML()` |
-| Listado y formulario | `faunaRowHTML()`, `tabFauna()`, `faunaForm(p, r, f, prefill)`, `syncFaunaForm()`, `fillFaunaGps()`, `bioDatalistHTML()` |
+| Listado y formulario | `faunaRowHTML()`, `tabFauna()`, `faunaForm(p, r, f, prefill)`, `syncFaunaForm()`, `fillFaunaGps()`, `bioDatalistHTML()`, `evidencePhotoFieldHTML()`, `handleEvidenceInput()`, `clearEvidencePhoto()`, `imageFileToDataUrl()`, `openEvidenceSheet()` |
 | Guía y fichas | `bioGuiaFiltered()`, `bioGuiaHTML()`, `bioGuiaListHTML()`, `bioSpCardHTML()`, `bioSpRowHTML()`, `bioFichaHTML()`, `openBioFicha()`, `bioEspecieById()`, `bioEspecieByNombre()`, `bioArteHTML()`, `bioEstatusClass()` |
 | Identificador | `BIO_ID_PASOS`, `bioIdReset()`, `bioIdMatch()`, `bioIdPasoHTML()`, `bioIdResultadosHTML()`, `openBioIdSheet()` |
 | Territorio | `bioDms()`, `bioGeoEstadoList()`, `bioGeoAltValue()`, `bioProbablesList()`, `bioGeoOutHTML()`, `bioGeoHerramientaHTML()`, `bioTerritorioHTML()`, `updateGeoToolUI()`, `geoConvertFromInputs()`, `geoApplyPos()`, `updateGeoProbables()`, `latLngToUtm()` |
 | Datos curados | `biodiversidad-arte.js`, `biodiversidad-especies.js`, `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`, `biodiversidad-geo.js` |
 | NOM-059 (v3.17) | `nom059-2026-norma.js`, `nom059-2026-especies.js`; en `app.js`: `BIO_TABS`, `bioNomHTML()`, `nomNormaHTML()`, `nomEspeciesHTML()`, `nomZonasHTML()`, `nomFichaHTML()`, `nomGuiaInfo()`, `nomGuiaBoxHTML()`, `nomRefsFor()`; acciones `nom-*` |
-| Acciones | `onAction` (`nav-biodiversidad`, `bio-add`, `bio-edit`, `bio-del`, `confirm-del-bio`, `bio-grupo`, `bio-tipo`, `bio-clear-filters`, `bio-export-csv`, `fauna-use-gps`, `fauna-clear-gps`, `add-fauna`, `edit-fauna`, `del-fauna`, `bio-tab`, `bio-guia-grupo`, `bio-guia-ambiente`, `bio-guia-limpiar`, `bio-ficha`, `bio-registrar-especie`, `bio-id-open`, `bio-id-pick`, `bio-id-back`, `bio-id-reset`, `geo-convert`, `geo-use-gps`, `geo-clear`) |
+| Acciones | `onAction` (`nav-biodiversidad`, `fauna-foto`, `fauna-foto-clear`, `bio-add`, `bio-edit`, `bio-del`, `confirm-del-bio`, `bio-grupo`, `bio-tipo`, `bio-clear-filters`, `bio-export-csv`, `fauna-use-gps`, `fauna-clear-gps`, `add-fauna`, `edit-fauna`, `del-fauna`, `bio-tab`, `bio-guia-grupo`, `bio-guia-ambiente`, `bio-guia-limpiar`, `bio-ficha`, `bio-registrar-especie`, `bio-id-open`, `bio-id-pick`, `bio-id-back`, `bio-id-reset`, `geo-convert`, `geo-use-gps`, `geo-clear`) |
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v72'` y los 7 archivos de datos en `ASSETS` |
-| Supabase | `supabase/schema.sql` · `rodal_fauna` y RPC `rodal_sync` (sin cambios en v3.16–v3.17) |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v73'` y los 7 archivos de datos en `ASSETS` |
+| Supabase | `supabase/schema.sql` · `rodal_fauna` (incluye `foto` desde v3.25), `rodal_sanidad` y RPC `rodal_sync` |
 | Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

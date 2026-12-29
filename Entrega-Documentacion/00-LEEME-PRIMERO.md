@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.24 · formato de datos v5 · caché `rodal-v72`)  
+**Aplicación:** `forestal-pwa/` (versión 3.25 · formato de datos v5 · caché `rodal-v73`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.24) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.25) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -22,6 +22,7 @@
 | `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos, sincronización y límites |
 | `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable (categorías, MER, texto íntegro y 362 referencias), Lista de 2,759 taxa, ficha NOM, match territorial GBIF, 21 fichas regionales y cruce con la Guía |
 | `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Ajustes): campos por UMAFOR, fórmulas de volumen/ahusamiento/índice de sitio, validaciones, ejemplos del manual, cita y límites |
+| `MODULO-MARQUEO-SANIDAD.md` | Menú Marqueo (predio, anualidad, rodales autorizados, ruta GPS con distancia y rumbo), fotografía de evidencia de fauna y ficha de sanidad forestal CONAFOR |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
 | `plantilla_rodales_shp.zip` | Plantilla shapefile real con 3 rodales de ejemplo en WGS84 para estandarizar la importación |
@@ -34,6 +35,24 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.25:** el **resumen del predio** muestra, después de la tarjeta
+> de autorización, el **Polígono autorizado** (superficie del polígono, superficie oficial,
+> vértices, datum/zona, botones **Ver en el mapa**, **Descargar KML** y **Mapas del área**)
+> y **Origen y trazabilidad** (origen, resolutivo, fecha de carga y vértices). La barra
+> principal agrega el menú **Marqueo** (seis accesos: Predios, Marqueo, Mapa,
+> Biodiversidad, Guía, Ajustes), que vincula predio, anualidad y rodales autorizados;
+> activa el GPS, calcula el **rodal más cercano** y muestra **distancia y rumbo**, con
+> ruta trazada en el mapa (línea directa al punto más cercano, etiqueta y tarjeta de
+> seguimiento). **Iniciar marqueo** solo se habilita con el GPS dentro del rodal. La fauna
+> incorpora **fotografía de evidencia** (captura, vista previa, miniatura, visor; campo
+> `foto`, columna `foto_evidencia` en CSV y `rodal_fauna.foto` en Supabase). Dentro del
+> marqueo se agrega la pestaña **Sanidad** con fichas de campo alineadas a las
+> metodologías de plagas y enfermedades forestales de CONAFOR (agente, hospedante,
+> metodología, sitios, árboles evaluados/afectados, incidencia calculada, severidad,
+> defoliación, síntomas, evidencia, acción, GPS y foto opcional; `r.sanidad`, CSV,
+> informe y tabla `rodal_sanidad`). Caché `rodal-v73`; sin cambios de esquema para los
+> datos existentes (solo adiciones).
+>
 > **Novedades de la versión 3.24:** el panel **Filtros** del mapa principal queda ordenado
 > **Predio → Anualidad → Rodal** (después Estado y búsqueda). Al elegir un predio, el selector
 > Rodal muestra solo sus rodales y, al elegir una anualidad, se limita a los de ese año;
@@ -297,7 +316,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.24).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.25).
 
 ---
 

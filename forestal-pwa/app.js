@@ -86,6 +86,9 @@ const ICON = {
   layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
   paw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="15.6" rx="4.2" ry="3.4"/><circle cx="6.6" cy="10.4" r="1.7"/><circle cx="10.2" cy="7.8" r="1.6"/><circle cx="14.2" cy="7.8" r="1.6"/><circle cx="17.5" cy="10.5" r="1.6"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h10.5l-2.2 3.6 2.2 3.6H6"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.5-2h7l1.5 2h3v10H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg>',
+  health: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5.5 5.7v5.5c0 4.3 2.8 7.5 6.5 9.3 3.7-1.8 6.5-5 6.5-9.3V5.7L12 3Z"/><path d="M9 12.3h6M12 9.3v6"/></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4.4 6 2.1 5-2.1v13.2l-5 2.1-6-2.1-5 2.1V6.5l5-2.1Z"/><path d="M9 4.4v13.2M15 6.5v13.2"/></svg>',
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>',
   upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>',
@@ -135,10 +138,124 @@ const FAUNA_ESPECIES = [
   'Búho', 'Correcaminos', 'Paloma', 'Trogón', 'Quetzal'
 ];
 
+/* =========================================================================
+   Sanidad forestal · ficha de campo para plagas y enfermedades forestales
+   -------------------------------------------------------------------------
+   Estructura alineada a las metodologías de muestreo y registro de plagas y
+   enfermedades forestales de CONAFOR: datos del sitio, agente, hospedante,
+   metodología (dirigido, sistemático, transecto, parcelas), árboles evaluados
+   y afectados, incidencia, severidad, defoliación, signos/síntomas, evidencia,
+   acción recomendada y fotografía. Los registros se guardan en r.sanidad de
+   cada rodal y se respaldan/sincronizan con el resto del estado.
+   ========================================================================= */
+const SANIDAD_CATEGORIAS = {
+  plaga: 'Plaga',
+  enfermedad: 'Enfermedad',
+  abiotico: 'Daño abiótico',
+  no_determinado: 'No determinado'
+};
+const SANIDAD_AGENTES = {
+  defoliador: 'Insecto defoliador',
+  descortezador: 'Insecto descortezador',
+  barrenador: 'Insecto barrenador',
+  chupador: 'Insecto chupador',
+  roya: 'Hongo · roya',
+  marchitez: 'Hongo · marchitez vascular',
+  pudricion: 'Hongo · pudrición',
+  cancro: 'Hongo · cancro',
+  mancha: 'Hongo · mancha foliar',
+  muerdago: 'Muérdago / planta parásita',
+  abiotico: 'Daño abiótico (sequía, viento, fuego)',
+  otro: 'Otro agente'
+};
+const SANIDAD_AGENTE_CATEGORIA = {
+  defoliador: 'plaga', descortezador: 'plaga', barrenador: 'plaga', chupador: 'plaga',
+  muerdago: 'plaga', roya: 'enfermedad', marchitez: 'enfermedad', pudricion: 'enfermedad',
+  cancro: 'enfermedad', mancha: 'enfermedad', abiotico: 'abiotico', otro: 'no_determinado'
+};
+const SANIDAD_AGENTES_SUGERIDOS = [
+  'Dendroctonus spp. (descortezador del pino)',
+  'Ips spp. (descortezador del pino)',
+  'Neodiprion spp. (defoliador del pino)',
+  'Zadiprion spp. (defoliador del pino)',
+  'Pikonema spp. (defoliador)',
+  'Melanophila spp. (barrenador)',
+  'Arceuthobium spp. (muérdago enano)',
+  'Cronartium spp. (roya del pino)',
+  'Fusarium spp. (marchitez)',
+  'Armillaria spp. (pudrición de raíz)',
+  'Hypoxylon spp. (cancro)',
+  'Dothistroma spp. (mancha foliar)'
+];
+const SANIDAD_METODOLOGIAS = {
+  dirigido: 'Muestreo dirigido (árboles con síntomas)',
+  sistematico: 'Muestreo sistemático (red o transecto)',
+  transecto: 'Transecto lineal',
+  parcelas: 'Parcelas circulares',
+  diagnostico: 'Diagnóstico visual rápido'
+};
+const SANIDAD_SITIO_TIPOS = {
+  circular: 'Parcela circular',
+  cuadrada: 'Parcela cuadrada',
+  transecto: 'Transecto lineal',
+  no_aplica: 'No aplica'
+};
+const SANIDAD_ESTRATOS = {
+  regeneracion: 'Regeneración / brinzal',
+  latizal: 'Latizal',
+  fustal: 'Fustal',
+  mixto: 'Mixto'
+};
+const SANIDAD_SEVERIDADES = {
+  leve: 'Leve',
+  moderada: 'Moderada',
+  severa: 'Severa',
+  muy_severa: 'Muy severa'
+};
+const SANIDAD_DISTRIBUCIONES = {
+  focal: 'Focal',
+  grupal: 'Grupal',
+  dispersa: 'Dispersa',
+  generalizada: 'Generalizada'
+};
+const SANIDAD_SINTOMAS = {
+  defoliacion: 'Defoliación',
+  clorosis: 'Clorosis',
+  necrosis: 'Necrosis',
+  cancro: 'Cancros',
+  exudado: 'Exudados o resina',
+  galerias: 'Galerías o perforaciones',
+  muerte_apical: 'Muerte apical',
+  pudricion: 'Pudrición',
+  muerdago: 'Muérdago visible',
+  esporulacion: 'Esporulación / signos',
+  otro: 'Otros signos o síntomas'
+};
+const SANIDAD_EVIDENCIA = {
+  si: 'Sí, presencia visible',
+  no: 'No se observó',
+  no_determinado: 'No determinado'
+};
+const SANIDAD_ESPECIMEN = {
+  si: 'Sí, se colectó muestra',
+  no: 'No se colectó'
+};
+const SANIDAD_ACCIONES = {
+  monitoreo: 'Continuar monitoreo',
+  saneamiento: 'Saneamiento sanitario',
+  corta_sanitaria: 'Corta sanitaria',
+  poda: 'Poda fitosanitaria',
+  control_biologico: 'Control biológico',
+  control_quimico: 'Control químico',
+  trampas: 'Trampas o cebos',
+  ninguna: 'Sin acción por ahora',
+  otra: 'Otra acción'
+};
+
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -432,6 +549,51 @@ function distanceToGeometry(lat, lng, geom) {
   }
   return Number.isFinite(min) ? min : null;
 }
+/* Punto más cercano del polígono a una posición GPS (proyección local). */
+function geometryClosestPoint(lat, lng, geom) {
+  const mPerLat = 111320;
+  const mPerLng = 111320 * Math.cos(lat * Math.PI / 180);
+  let best = null;
+  for (const { ring } of geometryRings(geom)) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      const ax = (a[0] - lng) * mPerLng, ay = (a[1] - lat) * mPerLat;
+      const bx = (b[0] - lng) * mPerLng, by = (b[1] - lat) * mPerLat;
+      const dx = bx - ax, dy = by - ay;
+      const len = dx * dx + dy * dy;
+      let t = len ? -(ax * dx + ay * dy) / len : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = ax + t * dx, py = ay + t * dy;
+      const d = Math.hypot(px, py);
+      if (!best || d < best.dist) {
+        best = { lat: lat + py / mPerLat, lng: lng + px / mPerLng, dist: d };
+      }
+    }
+  }
+  return best;
+}
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (d) => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+function bearingDeg(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => d * Math.PI / 180;
+  const y = Math.sin(toRad(lng2 - lng1)) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng2 - lng1));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+function rumboTexto(deg) {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const b = ((num(deg) % 360) + 360) % 360;
+  return fmt(b, 0) + '° ' + dirs[Math.round(b / 45) % 8];
+}
+function distanciaTexto(m) {
+  const d = Math.max(0, num(m));
+  return d >= 1000 ? fmt(d / 1000, 2) + ' km' : fmt(d, 0) + ' m';
+}
 function geomLatLngs(geom) {
   return geometryRings(geom).map(({ ring }) => ring.map((p) => [p[1], p[0]]));
 }
@@ -538,6 +700,7 @@ function normalizeFauna(f, fallbackId) {
   const lng = coordsOk ? lngRaw : null;
   const accRaw = f.acc == null || f.acc === '' ? NaN : num(f.acc);
   const acc = Number.isFinite(accRaw) && accRaw >= 0 ? accRaw : null;
+  const foto = typeof f.foto === 'string' && /^data:image\//i.test(f.foto) ? f.foto : '';
   return {
     id: String(f.id || fallbackId || uid()),
     grupo, tipo, subtipo,
@@ -545,8 +708,120 @@ function normalizeFauna(f, fallbackId) {
     cantidad, sexo, edad,
     nota: String(f.nota || ''),
     fecha: f.fecha || nowISO(),
-    hora, lat, lng, acc
+    hora, lat, lng, acc,
+    foto
   };
+}
+
+/* Normaliza una ficha de sanidad forestal (CONAFOR · plagas y enfermedades). */
+function normalizeSanidad(s, fallbackId) {
+  s = s && typeof s === 'object' ? s : {};
+  const pick = (map, v) => (Object.prototype.hasOwnProperty.call(map, v) ? v : '');
+  const foto = typeof s.foto === 'string' && /^data:image\//i.test(s.foto) ? s.foto : '';
+  const intVal = (v, min, max) => {
+    if (v == null || v === '') return null;
+    const n = Math.round(num(v));
+    if (!Number.isFinite(n)) return null;
+    const c = Math.max(min, Math.min(max, n));
+    return c;
+  };
+  const decVal = (v, min, max) => {
+    if (v == null || v === '') return null;
+    const n = num(v);
+    if (!Number.isFinite(n)) return null;
+    return round(Math.max(min, Math.min(max, n)), 2);
+  };
+  const evaluados = intVal(s.arbolesEvaluados, 0, 1000000);
+  const afectados = intVal(s.arbolesAfectados, 0, 1000000);
+  let incidencia = decVal(s.incidenciaPct, 0, 100);
+  if (incidencia == null && evaluados > 0 && afectados != null) incidencia = round(Math.min(100, (afectados / evaluados) * 100), 2);
+  const agente = pick(SANIDAD_AGENTES, s.agente);
+  const categoria = pick(SANIDAD_CATEGORIAS, s.categoria) || SANIDAD_AGENTE_CATEGORIA[agente] || '';
+  const horaRaw = String(s.hora || '').trim().slice(0, 5);
+  const hora = /^\d{2}:\d{2}$/.test(horaRaw) ? horaRaw : '';
+  const latRaw = s.lat == null || s.lat === '' ? NaN : num(s.lat);
+  const lngRaw = s.lng == null || s.lng === '' ? NaN : num(s.lng);
+  const coordsOk = Number.isFinite(latRaw) && Number.isFinite(lngRaw) && Math.abs(latRaw) <= 90 && Math.abs(lngRaw) <= 180;
+  const accRaw = s.acc == null || s.acc === '' ? NaN : num(s.acc);
+  const altRaw = s.altitud == null || s.altitud === '' ? NaN : num(s.altitud);
+  const sintomas = Array.from(new Set((Array.isArray(s.sintomas) ? s.sintomas : []).filter((x) => SANIDAD_SINTOMAS[x])));
+  return {
+    id: String(s.id || fallbackId || uid()),
+    fecha: s.fecha || nowISO(),
+    hora,
+    tecnico: String(s.tecnico || ''),
+    categoria,
+    agente,
+    nombreAgente: String(s.nombreAgente || ''),
+    especieAfectada: String(s.especieAfectada || ''),
+    estrato: pick(SANIDAD_ESTRATOS, s.estrato),
+    metodologia: pick(SANIDAD_METODOLOGIAS, s.metodologia),
+    sitios: intVal(s.sitios, 0, 100000),
+    sitioTipo: pick(SANIDAD_SITIO_TIPOS, s.sitioTipo),
+    sitioRadioM: decVal(s.sitioRadioM, 0, 10000),
+    arbolesEvaluados: evaluados,
+    arbolesAfectados: afectados,
+    incidenciaPct: incidencia,
+    superficieAfectadaHa: decVal(s.superficieAfectadaHa, 0, 1000000),
+    severidad: pick(SANIDAD_SEVERIDADES, s.severidad),
+    defoliacionPct: decVal(s.defoliacionPct, 0, 100),
+    distribucion: pick(SANIDAD_DISTRIBUCIONES, s.distribucion),
+    sintomas,
+    evidencia: pick(SANIDAD_EVIDENCIA, s.evidencia),
+    especimen: pick(SANIDAD_ESPECIMEN, s.especimen),
+    accion: pick(SANIDAD_ACCIONES, s.accion),
+    recomendaciones: String(s.recomendaciones || ''),
+    observaciones: String(s.observaciones || ''),
+    lat: coordsOk ? latRaw : null,
+    lng: coordsOk ? lngRaw : null,
+    acc: Number.isFinite(accRaw) && accRaw >= 0 ? round(accRaw, 1) : null,
+    altitud: Number.isFinite(altRaw) && altRaw >= -500 && altRaw <= 9000 ? round(altRaw, 1) : null,
+    foto
+  };
+}
+
+/* Convierte una foto de campo (cámara o galería) en JPEG comprimido para
+   guardarla como evidencia sin agotar el almacenamiento del dispositivo. */
+function imageFileToDataUrl(file, maxSide = 1280, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    if (!file) { reject(new Error('Sin archivo de imagen')); return; }
+    let url = '';
+    try { url = URL.createObjectURL(file); } catch (e) { reject(e); return; }
+    const img = new Image();
+    let done = false;
+    const finish = (ok, val) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      if (ok) resolve(val); else reject(val);
+    };
+    const timer = setTimeout(() => finish(false, new Error('Tiempo agotado al abrir la fotografía')), 20000);
+    img.onload = () => {
+      try {
+        const iw = img.naturalWidth || img.width || 0;
+        const ih = img.naturalHeight || img.height || 0;
+        if (!iw || !ih) { finish(false, new Error('Fotografía vacía')); return; }
+        const scale = Math.min(1, maxSide / Math.max(iw, ih));
+        const w = Math.max(1, Math.round(iw * scale));
+        const h = Math.max(1, Math.round(ih * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = qrGet2d(canvas);
+        if (!ctx) { finish(false, new Error('No se pudo procesar la fotografía')); return; }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (!/^data:image\/jpeg/i.test(dataUrl)) { finish(false, new Error('No se pudo convertir la fotografía')); return; }
+        finish(true, dataUrl);
+      } catch (e) { finish(false, e); }
+    };
+    img.onerror = () => finish(false, new Error('No se pudo abrir la fotografía'));
+    try { img.decoding = 'async'; } catch (e) {}
+    img.src = url;
+  });
 }
 
 /* =========================================================================
@@ -920,7 +1195,8 @@ function normalize(d) {
         marqueos,
         activoMarqueo: activo,
         marcas,
-        fauna: (r.fauna || []).map((f) => normalizeFauna(f))
+        fauna: (r.fauna || []).map((f) => normalizeFauna(f)),
+        sanidad: Array.isArray(r.sanidad) ? r.sanidad.map((s) => normalizeSanidad(s)) : []
       };
     });
     return predio;
@@ -3425,7 +3701,7 @@ function hv(v) { return hashStr(stableStringify(v)); }
 function cloneData(v) { return JSON.parse(JSON.stringify(v)); }
 
 function emptyManifest() {
-  return { predios: {}, rodales: {}, marqueos: {}, marcas: {}, fauna: {}, autorizaciones: {}, config: {} };
+  return { predios: {}, rodales: {}, marqueos: {}, marcas: {}, fauna: {}, sanidad: {}, autorizaciones: {}, config: {} };
 }
 function buildManifest(d) {
   d = d || {};
@@ -3455,13 +3731,14 @@ function buildManifest(d) {
       for (const q of r.marqueos || []) m.marqueos[q.id] = { p: p.id, r: r.id, h: hv(q) };
       for (const x of r.marcas || []) m.marcas[x.id] = { p: p.id, r: r.id, h: hv(x) };
       for (const f of r.fauna || []) m.fauna[f.id] = { p: p.id, r: r.id, h: hv(f) };
+      for (const s of r.sanidad || []) m.sanidad[s.id] = { p: p.id, r: r.id, h: hv(s) };
     }
   }
   return m;
 }
 function manifestsEqual(a, b) {
   if (!a || !b) return false;
-  for (const kind of ['predios', 'rodales', 'marqueos', 'marcas', 'fauna', 'autorizaciones', 'config']) {
+  for (const kind of ['predios', 'rodales', 'marqueos', 'marcas', 'fauna', 'sanidad', 'autorizaciones', 'config']) {
     const ma = a[kind] || {}, mb = b[kind] || {};
     const ka = Object.keys(ma), kb = Object.keys(mb);
     if (ka.length !== kb.length) return false;
@@ -3472,7 +3749,7 @@ function manifestsEqual(a, b) {
   return true;
 }
 function collectState(d) {
-  const out = { predios: new Map(), rodales: new Map(), marqueos: new Map(), marcas: new Map(), fauna: new Map(), autorizaciones: new Map() };
+  const out = { predios: new Map(), rodales: new Map(), marqueos: new Map(), marcas: new Map(), fauna: new Map(), sanidad: new Map(), autorizaciones: new Map() };
   for (const a of d.autorizaciones || []) out.autorizaciones.set(a.id, a);
   for (const p of d.predios || []) {
     out.predios.set(p.id, p);
@@ -3481,6 +3758,7 @@ function collectState(d) {
       for (const q of r.marqueos || []) out.marqueos.set(q.id, { p: p.id, r: r.id, obj: q });
       for (const x of r.marcas || []) out.marcas.set(x.id, { p: p.id, r: r.id, obj: x });
       for (const f of r.fauna || []) out.fauna.set(f.id, { p: p.id, r: r.id, obj: f });
+      for (const s of r.sanidad || []) out.sanidad.set(s.id, { p: p.id, r: r.id, obj: s });
     }
   }
   return out;
@@ -3552,8 +3830,8 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
   }
 
   /* Índice de hijos por rodal (orden local y luego extras de la nube). */
-  const childrenByRodal = { marqueos: {}, marcas: {}, fauna: {} };
-  for (const kind of ['marqueos', 'marcas', 'fauna']) {
+  const childrenByRodal = { marqueos: {}, marcas: {}, fauna: {}, sanidad: {} };
+  for (const kind of ['marqueos', 'marcas', 'fauna', 'sanidad']) {
     for (const [id, ref] of L[kind]) (childrenByRodal[kind][ref.r] = childrenByRodal[kind][ref.r] || []).push(id);
     for (const [id, ref] of R[kind]) {
       const arr = childrenByRodal[kind][ref.r] = childrenByRodal[kind][ref.r] || [];
@@ -3581,7 +3859,7 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
       const keep = lref ? 'local' : (rref ? 'remote' : null);
       const workM = keep === 'local' ? localM : remoteM;
       let work = false;
-      for (const kind of ['marqueos', 'marcas', 'fauna']) {
+      for (const kind of ['marqueos', 'marcas', 'fauna', 'sanidad']) {
         for (const cid of childrenByRodal[kind][rid] || []) {
           if (mh(workM, kind, cid) !== mh(base, kind, cid)) { work = true; break; }
         }
@@ -3612,12 +3890,14 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
     obj.marqueos = [];
     obj.marcas = [];
     obj.fauna = [];
-    for (const kind of ['marqueos', 'marcas', 'fauna']) {
+    obj.sanidad = [];
+    for (const kind of ['marqueos', 'marcas', 'fauna', 'sanidad']) {
       for (const cid of childrenByRodal[kind][rid] || []) {
         const lc = L[kind].get(cid), rc = R[kind].get(cid);
         let lab;
         if (kind === 'marqueos') lab = 'Marqueo “' + ((lc && lc.obj.nombre) || (rc && rc.obj.nombre) || '') + '” · rodal ' + numR;
         else if (kind === 'marcas') lab = 'Marca ' + String(cid).slice(-4) + ' · rodal ' + numR;
+        else if (kind === 'sanidad') lab = 'Ficha de sanidad ' + String(cid).slice(-4) + ' · rodal ' + numR;
         else lab = 'Registro de fauna ' + String(cid).slice(-4) + ' · rodal ' + numR;
         const cs = pick(kind, cid, lab);
         if (cs === 'local' && lc) obj[kind].push(cloneData(lc.obj));
@@ -5176,6 +5456,9 @@ function render() {
   } else if (route.name === 'predios') {
     top.innerHTML = topbarPredios();
     view.innerHTML = viewPredios();
+  } else if (route.name === 'marqueo') {
+    top.innerHTML = topbarMarqueo();
+    view.innerHTML = viewMarqueo();
   } else if (route.name === 'predio') {
     const p = getPredio(route.id);
     if (!p) { route = { name: 'predios' }; return render(); }
@@ -5315,6 +5598,10 @@ function topbarBiodiversidad() {
   return '<div class="brand-mark">' + ICON.paw + '</div>' +
     '<div class="titles"><h1>Biodiversidad</h1><p>Registros, fichas y territorio · NOM-059 · ' + netStatusMarkup() + '</p></div>';
 }
+function topbarMarqueo() {
+  return '<div class="brand-mark">' + ICON.flag + '</div>' +
+    '<div class="titles"><h1>Marqueo</h1><p>Predio, anualidad y rodales autorizados · ' + netStatusMarkup() + '</p></div>';
+}
 function topbarSibifor() {
   return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver a Ajustes">' + ICON.back + '</button>' +
     '<div class="titles"><h1>SiBiFor</h1><p>Parámetros por UMAFOR · Chihuahua, Durango y Sinaloa</p></div>';
@@ -5331,12 +5618,14 @@ function renderTabbar() {
     : route.name === 'guia' ? 'guia'
     : route.name === 'biodiversidad' ? 'biodiversidad'
     : route.name === 'mapa' ? 'mapa'
+    : route.name === 'marqueo' ? 'marqueo'
     : 'predios';
   const item = (id, icon, label) =>
     '<button data-action="nav-' + id + '"' + (active === id ? ' aria-current="page"' : '') + '>' +
     icon + '<span>' + label + '</span></button>';
   $('#tabbar').innerHTML =
     item('predios', ICON.tree, 'Predios') +
+    item('marqueo', ICON.flag, 'Marqueo') +
     item('mapa', ICON.map, 'Mapa') +
     item('biodiversidad', ICON.paw, 'Biodiversidad') +
     item('guia', ICON.book, 'Guía') +
@@ -5436,6 +5725,265 @@ function authModuleHTML() {
     '</section>';
 }
 
+/* ---------------- Marqueo: predio, anualidad, rodales autorizados y ruta ---------------- */
+function marqueoPredios() {
+  return (db.predios || []).filter((p) => (p.rodales || []).length);
+}
+
+function marqueoYearsFor(p, auth) {
+  const set = new Set();
+  if (p) for (const y of predioYearKeys(p)) if (num(y) > 0) set.add(num(y));
+  if (auth) for (const y of authYears(auth)) if (num(y) > 0) set.add(num(y));
+  for (const r of (p && p.rodales) || []) if (num(r.anualidad) > 0) set.add(num(r.anualidad));
+  return Array.from(set).filter(Boolean).sort((a, b) => b - a);
+}
+
+function rutaRodalInfo(p, r) {
+  if (!r || !r.geometria || !gps.pos || !gps.active) return null;
+  const inside = pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria);
+  const closest = geometryClosestPoint(gps.pos.lat, gps.pos.lng, r.geometria);
+  if (!closest) return null;
+  if (inside) {
+    const c = geometryCenter(r.geometria) || { lat: gps.pos.lat, lng: gps.pos.lng };
+    return {
+      inside: true, dist: 0,
+      bearing: bearingDeg(gps.pos.lat, gps.pos.lng, c.lat, c.lng),
+      dest: c, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng
+    };
+  }
+  return {
+    inside: false,
+    dist: haversineMeters(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng),
+    bearing: bearingDeg(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng),
+    dest: closest, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng
+  };
+}
+
+function marqueoContext() {
+  const list = marqueoPredios();
+  let p = getPredio(ui.marqueoPredio);
+  if (!p || !(p.rodales || []).length) {
+    p = list[0] || null;
+    ui.marqueoPredio = p ? p.id : '';
+  }
+  if (!p) return { p: null, auth: null, years: [], year: '', rodales: [], selected: null, nearest: null, target: null, targetInfo: null, hasGps: !!(gps.active && gps.pos) };
+  const auth = authForPredio(p);
+  const years = marqueoYearsFor(p, auth);
+  if (ui.marqueoAnualidad && !years.some((y) => String(y) === String(ui.marqueoAnualidad))) ui.marqueoAnualidad = '';
+  if (!ui.marqueoAnualidad) {
+    const cur = auth ? authCurrentYear(auth) : p.anualidad;
+    const pick = years.find((y) => String(y) === String(cur)) || years[0] || '';
+    ui.marqueoAnualidad = pick ? String(pick) : '';
+  }
+  const year = ui.marqueoAnualidad;
+  const rodales = (p.rodales || [])
+    .filter((r) => rodalProgramado(r) && String(r.anualidad) === String(year))
+    .sort((a, b) => String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true }));
+  let selected = ui.marqueoRodalId ? rodales.find((r) => r.id === ui.marqueoRodalId) : null;
+  if (!selected && ui.marqueoRodalId) ui.marqueoRodalId = '';
+  let nearest = null;
+  if (gps.active && gps.pos) {
+    for (const r of rodales) {
+      if (!r.geometria) continue;
+      const info = rutaRodalInfo(p, r);
+      if (!info) continue;
+      if (!nearest || info.dist < nearest.info.dist) nearest = { r, info };
+    }
+  }
+  const target = selected || (nearest ? nearest.r : null);
+  const targetInfo = target ? rutaRodalInfo(p, target) : null;
+  return { p, auth, years, year, rodales, selected, nearest, target, targetInfo, hasGps: !!(gps.active && gps.pos) };
+}
+
+function marqueoLiveHTML(ctx) {
+  if (!ctx || !ctx.p) return '';
+  const p = ctx.p;
+  const target = ctx.target;
+  const info = ctx.targetInfo;
+  const inside = !!(target && info && info.inside);
+  const targetInList = target ? ctx.rodales.some((r) => r.id === target.id) : false;
+  let html = '';
+  if (!ctx.rodales.length) {
+    html += '<section class="card marqueo-route-card" id="marqueo-route-card">' +
+      '<div class="section-head"><h2>Ruta al rodal</h2></div>' +
+      '<p class="hint-text" style="text-align:left">No hay rodales autorizados para la anualidad ' + esc(ctx.year) + '. Importa o edita los rodales de esta anualidad para poder trazar la ruta.</p>' +
+      '<div class="row-actions" style="margin-top:8px"><button class="btn small" data-action="nav-predio" data-id="' + esc(p.id) + '">' + ICON.tree + ' Abrir predio</button></div>' +
+      '</section>';
+    return html;
+  }
+  html += '<section class="card marqueo-route-card' + (inside ? ' inside' : '') + '" id="marqueo-route-card">' +
+    '<div class="section-head"><h2>' + (target ? (inside ? 'Dentro del rodal' : 'Ruta al rodal') : 'Ubicación y ruta') + '</h2>' +
+      '<span class="hint">' + (target ? (ctx.selected ? 'rodal seleccionado' : 'rodal más cercano') : 'GPS') + '</span></div>';
+  if (!gps.active || !gps.pos) {
+    html += '<p class="hint-text" style="text-align:left;margin:0 0 8px">' +
+      (gps.active ? 'Buscando señal GPS…' : 'Activa el GPS para calcular el rodal más cercano, la distancia y el rumbo de llegada.') +
+      '</p>';
+  }
+  if (target) {
+    const s = stats(target);
+    html += '<div class="marqueo-target">' +
+      '<div class="marqueo-target-main"><span class="plot-badge">' + esc(target.numero) + '</span>' +
+        '<div><b>Rodal ' + esc(target.numero) + (target.nombre ? ' · ' + esc(target.nombre) : '') + '</b>' +
+        '<span>' + esc(p.nombre) + ' · anualidad ' + esc(target.anualidad) + ' · ' + fmt(target.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ autorizados</span></div>' +
+      '</div>';
+    if (info) {
+      html += '<div class="marqueo-route-metrics">' +
+        '<div><span>Distancia</span><b>' + (inside ? '0 m' : distanciaTexto(info.dist)) + '</b></div>' +
+        '<div><span>Rumbo</span><b>' + (inside ? 'Dentro' : rumboTexto(info.bearing)) + '</b></div>' +
+        '<div><span>Llegada</span><b>' + (inside ? 'Rodal alcanzado' : 'Punto más cercano') + '</b></div>' +
+      '</div>' +
+      '<p class="micro-help" style="text-align:left;margin:6px 0 0">' + (inside
+        ? 'GPS dentro del rodal: el marqueo está habilitado.'
+        : 'Ruta directa en línea recta al punto más cercano del rodal (sin ruteo por caminos).') + '</p>';
+    } else {
+      html += '<p class="micro-help" style="text-align:left;margin:6px 0 0">' +
+        (!target.geometria ? 'El rodal no tiene geometría: no es posible trazar la ruta ni validar la entrada con GPS.' : 'Activa el GPS para calcular la distancia y el rumbo.') + '</p>';
+    }
+    html += '<div class="row-actions" style="margin-top:10px">' +
+      (target.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Ver ruta en el mapa</button>' : '') +
+      (ctx.selected && ctx.nearest && ctx.nearest.r.id !== target.id ? '<button class="btn small" data-action="marqueo-nearest">' + ICON.target + ' Usar rodal más cercano</button>' : '') +
+    '</div>' +
+    '<button class="btn primary block marqueo-start" style="margin-top:10px" data-action="open-rodal" data-require-gps="1" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '"' + (inside ? '' : ' disabled aria-disabled="true"') + '>' + ICON.check + ' Iniciar marqueo</button>' +
+    '<p class="pop-gps-help' + (inside ? ' ok' : '') + '" style="margin:6px 0 0">' + (inside
+      ? 'GPS dentro del rodal: marqueo habilitado.'
+      : 'El marqueo se habilita únicamente cuando el GPS está dentro del rodal.') + '</p>' +
+    '</div>';
+  } else {
+    html += '<p class="hint-text" style="text-align:left;margin:0">' +
+      (ctx.hasGps ? 'No hay rodales autorizados con geometría para calcular la ruta.' : 'Sin señal GPS todavía. Activa el GPS para ubicar el rodal más cercano.') +
+      '</p>' +
+      '<button class="btn primary block marqueo-start" style="margin-top:10px" disabled aria-disabled="true">' + ICON.check + ' Iniciar marqueo</button>' +
+      '<p class="pop-gps-help" style="margin:6px 0 0">El marqueo se habilita únicamente cuando el GPS está dentro del rodal.</p>';
+  }
+  html += '<div class="marqueo-gps-row">' +
+    '<span class="marqueo-gps-state' + (ctx.hasGps ? ' ok' : '') + '">' + (ctx.hasGps
+      ? 'GPS activo · ±' + fmt(gps.pos.accuracy || 0, 0) + ' m'
+      : (gps.active ? 'Buscando señal GPS…' : 'GPS desactivado')) + '</span>' +
+    (gps.active
+      ? '<button class="btn small" data-action="gps-toggle">Detener GPS</button>'
+      : '<button class="btn small primary" data-action="gps-toggle">' + ICON.target + ' Activar GPS</button>') +
+  '</div></section>';
+
+  html += '<div class="section-head" style="margin-top:18px"><h2>Rodales autorizados</h2>' +
+    '<span class="hint">' + ctx.rodales.length + ' en anualidad ' + esc(ctx.year) + '</span></div>' +
+    '<div class="marqueo-rodal-list">';
+  for (const r of ctx.rodales) {
+    const s = stats(r);
+    const inf = rutaRodalInfo(p, r);
+    const isTarget = target && target.id === r.id;
+    const rInside = inf && inf.inside;
+    const distTxt = inf ? (inf.inside ? 'Dentro del rodal' : distanciaTexto(inf.dist) + ' · ' + rumboTexto(inf.bearing)) : '';
+    html += '<div class="marqueo-rodal-item' + (isTarget ? ' on' : '') + (rInside ? ' inside' : '') + '">' +
+      '<div class="marqueo-rodal-main">' +
+        '<span class="plot-badge">' + esc(r.numero) + '</span>' +
+        '<span class="marqueo-rodal-body">' +
+          '<b>Rodal ' + esc(r.numero) + (r.nombre ? ' · ' + esc(r.nombre) : '') + '</b>' +
+          '<span>' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³ aut. · ' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%)</span>' +
+          (distTxt ? '<span class="marqueo-dist' + (rInside ? ' ok' : '') + '">' + (rInside ? '● ' : '') + esc(distTxt) + '</span>' : '') +
+        '</span>' +
+      '</div>' +
+      '<div class="marqueo-rodal-actions">' +
+        '<button class="btn small' + (isTarget ? ' primary' : '') + '" data-action="marqueo-select" data-id="' + esc(r.id) + '">' + (isTarget ? 'Destino' : 'Elegir ruta') + '</button>' +
+        (r.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Mapa</button>' : '<span class="tag muted">Sin geometría</span>') +
+      '</div>' +
+    '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function viewMarqueo() {
+  const ctx = marqueoContext();
+  if (!ctx.p) {
+    return '<div class="empty" style="margin-top:28px">' +
+      '<div class="empty-ico">' + ICON.flag + '</div>' +
+      '<h3>Sin rodales para marcar</h3>' +
+      '<p>Primero crea un predio con sus rodales autorizados y su anualidad. Aquí verás la ruta al rodal más cercano y podrás iniciar el marqueo.</p>' +
+      (canManageData() ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>' : '') +
+    '</div>';
+  }
+  const p = ctx.p;
+  const auth = ctx.auth;
+  const years = ctx.years;
+  const predioList = marqueoPredios();
+  const predioOptions = predioList.map((x) =>
+    '<option value="' + esc(x.id) + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.nombre) + ' · ' + (x.municipio || 'Sin municipio') + '</option>'
+  ).join('');
+  const yearOptions = years.length
+    ? years.map((y) => '<option value="' + y + '"' + (String(y) === String(ctx.year) ? ' selected' : '') + '>' + y + '</option>').join('')
+    : '<option value="">Sin anualidades</option>';
+  const authY = auth ? authYear(auth, ctx.year) : null;
+  const autRodales = ctx.rodales.length;
+  const autTotal = sum(ctx.rodales, (r) => stats(r).aut);
+  const marcadoTotal = sum(ctx.rodales, (r) => stats(r).vol);
+  const predioInfo =
+    '<section class="card marqueo-predio-card">' +
+      '<div class="auth-mini-row">' +
+        '<span class="auth-seal' + (auth ? '' : ' muted') + '">' + (auth ? 'SEMARNAT' : 'PREDIO') + '</span>' +
+        '<div class="auth-mini-body">' +
+          '<strong>' + esc(p.nombre) + '</strong>' +
+          '<span>' + esc(p.municipio || 'Sin municipio') + (p.estado ? ', ' + esc(p.estado) : '') + ' · ' + fmt(p.superficieHa, 1) + ' ha · anualidad base ' + esc(p.anualidad) + '</span>' +
+          (auth
+            ? '<span class="auth-res">Resolutivo ' + esc(auth.resolutivoId || auth.oficio || '—') + '</span>' +
+              '<span>Vigencia ' + esc(auth.vigencia || '—') + ' · Turno ' + fmt(auth.turno) + ' años · Ciclo ' + fmt(auth.cicloCorta) + ' años</span>'
+            : '<span>Sin autorización SEMARNAT vinculada; se muestran los rodales programados del predio.</span>') +
+        '</div>' +
+      '</div>' +
+      '<div class="row-actions" style="margin-top:10px">' +
+        '<button class="btn small" data-action="nav-predio" data-id="' + esc(p.id) + '">' + ICON.tree + ' Información del predio</button>' +
+        (auth ? '<button class="btn small" data-action="open-autorizacion" data-id="' + esc(auth.id) + '">' + ICON.doc + ' Ver autorización</button>' : '') +
+      '</div>' +
+    '</section>';
+  const anualidadInfo =
+    '<div class="section-head" style="margin-top:18px"><h2>Anualidad y rodales autorizados</h2>' +
+      '<span class="hint">' + esc(ctx.year || '—') + (authY && authY.inicio ? ' · ' + esc(authY.inicio) + ' – ' + esc(authY.fin) : '') + '</span></div>' +
+    '<section class="card marqueo-anualidad-card">' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Predio</span><select id="marqueo-predio">' + predioOptions + '</select></label>' +
+        '<label class="field"><span>Anualidad</span><select id="marqueo-anualidad">' + yearOptions + '</select></label>' +
+      '</div>' +
+      (authY
+        ? '<div class="marqueo-anualidad-summary">' +
+            '<div><span>Oficio de la anualidad</span><b>' + fmt(authY.total, 0) + ' m³</b></div>' +
+            '<div><span>Superficie autorizada</span><b>' + (authY.superficieHa ? fmt(authY.superficieHa, 2) + ' ha' : '—') + '</b></div>' +
+            '<div><span>Rodales autorizados</span><b>' + autRodales + '</b></div>' +
+            '<div><span>Volumen en rodales</span><b>' + fmt(autTotal, 0) + ' m³</b></div>' +
+          '</div>' +
+          (authY.especies && authY.especies.length
+            ? '<div class="auth-groups" style="margin-top:8px">' + authY.especies.map((sp) =>
+                '<span class="auth-group">' + esc(sp.nombre) + ' <b>' + fmt(sp.volumenM3, 0) + '</b> m³</span>'
+              ).join('') + '</div>'
+            : '')
+        : '<p class="micro-help" style="text-align:left;margin:8px 0 0">' +
+            (auth ? 'La anualidad seleccionada no tiene cupo capturado en el oficio.' : 'Sin oficio vinculado: se listan los rodales programados de la anualidad.') + '</p>') +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + autRodales + ' rodal' + (autRodales === 1 ? '' : 'es') + ' autorizado' + (autRodales === 1 ? '' : 's') +
+        ' · ' + fmt(marcadoTotal, 1) + ' m³ marcados en esta anualidad.</p>' +
+    '</section>';
+  return predioInfo + anualidadInfo + '<div id="marqueo-live">' + marqueoLiveHTML(ctx) + '</div>' +
+    '<p class="micro-help" style="text-align:left;margin:10px 2px 0">La ruta se calcula con la ubicación GPS actual y se muestra como línea directa al punto más cercano del rodal. El botón <b>Iniciar marqueo</b> se habilita únicamente con el GPS dentro del rodal, igual que en el mapa.</p>';
+}
+
+function updateMarqueoLive() {
+  if (route.name !== 'marqueo') return;
+  const box = $('#marqueo-live');
+  if (!box) return;
+  box.innerHTML = marqueoLiveHTML(marqueoContext());
+}
+
+function openMarqueoRouteMap(predioId, rodalId) {
+  const p = getPredio(predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === rodalId);
+  if (!p || !r) return;
+  if (!r.geometria) { toast('El rodal no tiene geometría para mostrar en el mapa'); return; }
+  ui.rodalYear = r.anualidad ? String(r.anualidad) : '';
+  ui.rodalStatus = 'all';
+  ui.rodalQuery = '';
+  ui.mapRodal = '';
+  ui.mapPredio = '';
+  if (sheetOpen) closeSheet();
+  go({ name: 'mapa', predioId: p.id, rutaRodalId: r.id });
+}
+
 function viewPredio(p) {
   const ps = predioStats(p);
   const rodales = p.rodales || [];
@@ -5462,6 +6010,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Árboles marcados</span><strong>' + fmt(ps.n) + '</strong></div>' +
     '</section>' +
     predioAuthCard(p, auth, reportYear, authY) +
+    predioAuthPolygonTraceHTML(p, auth) +
     predioAnualidadesHTML(p) +
     predioControlCard(p, auth, reportYear, control) +
     '<div class="row-actions" style="margin-top:10px">' +
@@ -5625,6 +6174,45 @@ function predioAuthCard(p, auth, reportYear, authY) {
       '<button class="btn small" data-action="download-auth-sql" data-id="' + auth.id + '">' + ICON.down + ' SQL</button>' +
     '</div>' +
   '</section>';
+}
+
+/* Polígono autorizado y origen/trazabilidad del oficio dentro del resumen del
+   predio, inmediatamente después de la tarjeta de autorización. */
+function predioAuthPolygonTraceHTML(p, auth) {
+  if (!auth) return '';
+  const geom = authGeometry(auth);
+  const geoHa = geom ? authAreaHa(auth) : 0;
+  const kvRow = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v || '—') + '</b></div>';
+  const origen = auth.origen === 'qr' ? 'QR del oficio'
+    : auth.origen === 'pdf' ? 'PDF del oficio'
+    : auth.origen === 'texto' ? 'Texto pegado' : 'Captura manual';
+  return '<div class="section-head" style="margin-top:18px"><h2>Polígono autorizado</h2>' +
+      '<span class="hint">' + (geom ? 'UTM ' + esc(auth.zonaUtm || 13) + 'N → WGS84' : 'sin vértices') + '</span></div>' +
+    (geom
+      ? '<section class="card" id="predio-poligono-autorizado">' +
+          '<div class="auth-kv-grid">' +
+            kvRow('Superficie del polígono', fmt(geoHa, 2) + ' ha') +
+            kvRow('Superficie oficial', auth.superficieTotalHa ? fmt(auth.superficieTotalHa, 2) + ' ha' : '—') +
+            kvRow('Vértices', String((auth.vertices || []).length)) +
+            kvRow('Datum / zona', (auth.datum || 'WGS84') + ' · UTM ' + (auth.zonaUtm || 13) + 'N') +
+          '</div>' +
+          '<div class="row-actions" style="margin-top:10px">' +
+            '<button class="btn primary" data-action="auth-map" data-id="' + auth.id + '">' + ICON.map + ' Ver en el mapa</button>' +
+            '<button class="btn" data-action="auth-kml" data-id="' + auth.id + '">' + ICON.down + ' Descargar KML</button>' +
+            '<button class="btn" data-action="auth-tiles" data-id="' + auth.id + '">' + ICON.sat + ' Mapas del área</button>' +
+          '</div>' +
+        '</section>'
+      : '<section class="card" id="predio-poligono-autorizado"><p class="hint-text">El oficio no contiene vértices legibles. Puedes capturarlos al editar la autorización o importar el polígono como rodal.</p></section>') +
+    '<div class="section-head" style="margin-top:18px"><h2>Origen y trazabilidad</h2></div>' +
+    '<section class="card" id="predio-origen-trazabilidad">' +
+      '<div class="auth-kv-grid">' +
+        kvRow('Origen', origen) +
+        kvRow('Resolutivo', auth.resolutivoId) +
+        kvRow('Fecha de carga', auth.fechaCarga || auth.creado) +
+        kvRow('Vértices', String((auth.vertices || []).length)) +
+      '</div>' +
+      (auth.observaciones ? '<p class="hint-text" style="margin:10px 0 0">' + esc(auth.observaciones) + '</p>' : '') +
+    '</section>';
 }
 
 /* Control de volumen de la clave seleccionada en la ficha del predio:
@@ -5985,7 +6573,8 @@ function viewRodal(p, r) {
     ['marqueo', 'Marqueo'],
     ['resumen', 'Resumen'],
     ['marqueos', 'Marqueos'],
-    ['fauna', 'Fauna']
+    ['fauna', 'Fauna'],
+    ['sanidad', 'Sanidad']
   ].map(([id, label]) =>
     '<button role="tab" data-action="tab" data-tab="' + id + '" aria-selected="' + (ui.tab === id) + '">' + label + '</button>'
   ).join('');
@@ -5994,9 +6583,10 @@ function viewRodal(p, r) {
   if (ui.tab === 'marqueo') body = tabMarqueo(p, r, s);
   else if (ui.tab === 'resumen') body = tabResumen(p, r, s);
   else if (ui.tab === 'marqueos') body = tabMarqueos(p, r);
+  else if (ui.tab === 'sanidad') body = tabSanidad(p, r, s);
   else body = tabFauna(p, r, s);
 
-  return '<div class="segmented four" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) +
+  return '<div class="segmented five" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) +
     (noprog ? noprogBanner(r) : '') +
     (r.observaciones ? '<div class="auth-note" style="margin-bottom:10px"><b>Observación:</b> ' + esc(r.observaciones).replace(/\n/g, '<br>') + '</div>' : '') +
     body;
@@ -6062,6 +6652,17 @@ function tabMarqueo(p, r, s) {
       '</span>' +
       '<button class="btn small" data-action="map-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.map + (r.geometria ? ' Mapa' : ' Ubicar') + '</button>' +
     '</div>';
+  const sanidadCount = (r.sanidad || []).length;
+  const sanidadEntry =
+    '<section class="card sanidad-entry" style="margin-top:12px">' +
+      '<div class="sanidad-entry-row">' +
+        '<span class="sanidad-ico">' + ICON.health + '</span>' +
+        '<span class="sanidad-entry-body"><b>Sanidad forestal</b>' +
+          '<span>' + (sanidadCount ? sanidadCount + ' ficha' + (sanidadCount === 1 ? '' : 's') + ' de plagas y enfermedades' : 'Monitoreo de plagas y enfermedades · metodología CONAFOR') + '</span>' +
+        '</span>' +
+        '<button class="btn small" data-action="tab" data-tab="sanidad">' + (sanidadCount ? 'Ver fichas' : 'Abrir') + '</button>' +
+      '</div>' +
+    '</section>';
 
   if (!rodalProgramado(r)) {
     return '<section class="card noprog-summary">' +
@@ -6069,7 +6670,7 @@ function tabMarqueo(p, r, s) {
         '<div class="kv"><span>Anualidad</span><strong>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</strong></div>' +
         '<div class="kv"><span>Existencias reales</span><strong>' + fmt(s.exist, 0) + ' m³</strong></div>' +
         '<p class="micro-help" style="text-align:left;margin:8px 0 0">Solo visualización. Para habilitar el marqueo, edita el rodal y asigna volumen autorizado y anualidad.</p>' +
-      '</section>' + geoHTML;
+      '</section>' + geoHTML + sanidadEntry;
   }
 
   const modeHTML =
@@ -6152,7 +6753,7 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return modeHTML + panel + geoHTML + resumenBody;
+    return modeHTML + panel + geoHTML + sanidadEntry + resumenBody;
   }
 
   const spHint = useSp
@@ -6186,7 +6787,7 @@ function tabMarqueo(p, r, s) {
       ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
       : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
-  return modeHTML + panel + geoHTML + treeBody;
+  return modeHTML + panel + geoHTML + sanidadEntry + treeBody;
 }
 
 /* ---------------- resumen ---------------- */
@@ -6464,7 +7065,9 @@ function faunaRowHTML(f, mode) {
       '<span class="fauna-meta">' + esc(meta) + '</span>' +
       (f.nota ? '<span class="fauna-meta">' + esc(f.nota) + '</span>' : '') +
       (gps ? '<span class="fauna-meta">' + esc(gps) + '</span>' : '') +
+      (f.foto ? '<span class="fauna-meta evidence-ok">Fotografía de evidencia</span>' : '') +
     '</span>' +
+    (f.foto ? '<button type="button" class="fauna-thumb" data-action="fauna-foto" data-id="' + esc(f.id) + '" aria-label="Ver fotografía de evidencia"><img src="' + esc(f.foto) + '" alt="Evidencia fotográfica"></button>' : '') +
     '<span class="fauna-actions">' +
       (sp ? '<button class="icon-btn ghost sm" data-action="bio-ficha" data-id="' + esc(sp.id) + '" aria-label="Ver ficha técnica de ' + esc(sp.nombre) + '" title="Ver ficha técnica">' + ICON.book + '</button>' : '') +
       '<button class="icon-btn ghost sm" data-action="' + editAction + '" data-id="' + esc(f.id) + '" aria-label="Editar registro">' + ICON.edit + '</button>' +
@@ -6747,7 +7350,7 @@ function updateBiodiversidad() {
 function bioExportCsv() {
   const recs = bioFilteredRecords();
   if (!recs.length) { toast('No hay registros para exportar'); return; }
-  const head = 'predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,lat,lng,precision_m,nota\n';
+  const head = 'predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,lat,lng,precision_m,nota,foto_evidencia\n';
   const rows = recs.slice()
     .sort((a, b) => new Date(b.f.fecha) - new Date(a.f.fecha))
     .map(({ f, p, r }) => {
@@ -6760,7 +7363,7 @@ function bioExportCsv() {
         f.sexo ? (FAUNA_SEXOS[f.sexo] || f.sexo) : '', f.edad ? (FAUNA_EDADES[f.edad] || f.edad) : '',
         isNaN(d) ? '' : d.toISOString(), f.hora || '',
         f.lat != null ? f.lat : '', f.lng != null ? f.lng : '', f.acc != null ? f.acc : '',
-        q(f.nota)
+        q(f.nota), f.foto ? 'sí' : ''
       ].join(',');
     });
   download('biodiversidad_registros.csv', head + rows.join('\n'), 'text/csv;charset=utf-8');
@@ -7861,7 +8464,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.24</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.25</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -9226,12 +9829,309 @@ function faunaForm(p, r, f, prefill) {
         '<button type="button" class="btn small" data-action="fauna-clear-gps">Quitar</button>' +
       '</div>' +
       '<p class="hint-text bio-gps-info" id="fauna-gps-info">' + esc(gpsInfo) + '</p>' +
+      evidencePhotoFieldHTML('fauna', 'Fotografía de evidencia', rec ? rec.foto : '', 'Toma una fotografía del avistamiento o indicio; se guarda como evidencia dentro del registro.') +
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
         '<button type="submit" class="btn primary">' + (isEdit ? 'Guardar cambios' : 'Guardar registro') + '</button>' +
       '</div>' +
     '</form>'
   );
+}
+
+/* Fotografía de evidencia reutilizable para fauna y sanidad forestal. */
+function evidencePhotoFieldHTML(prefix, label, foto, hint) {
+  const has = !!(foto && /^data:image\//i.test(foto));
+  return '<div class="form-sub">' + esc(label) + ' <span class="bio-opt">(opcional)</span></div>' +
+    '<div class="evidence-field">' +
+      '<input type="hidden" name="' + prefix + '_foto" id="' + prefix + '-foto-data" value="' + esc(has ? foto : '') + '">' +
+      '<div class="evidence-actions">' +
+        '<label class="btn small evidence-pick">' + ICON.camera + ' Tomar fotografía' +
+          '<input type="file" id="' + prefix + '-foto-input" accept="image/*" capture="environment">' +
+        '</label>' +
+        '<button type="button" class="btn small" data-action="' + prefix + '-foto-clear"' + (has ? '' : ' hidden') + '>Quitar foto</button>' +
+      '</div>' +
+      '<div class="evidence-preview" id="' + prefix + '-foto-preview"' + (has ? '' : ' hidden') + '>' +
+        '<img id="' + prefix + '-foto-preview-img" src="' + esc(has ? foto : '') + '" alt="Fotografía de evidencia">' +
+      '</div>' +
+      '<p class="hint-text" id="' + prefix + '-foto-status">' + (has ? 'Fotografía guardada como evidencia.' : esc(hint || 'La fotografía se guarda como evidencia dentro del registro.')) + '</p>' +
+    '</div>';
+}
+
+async function handleEvidenceInput(input, prefix) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const status = $('#' + prefix + '-foto-status');
+  const form = input.closest ? input.closest('form') : null;
+  const submit = form ? form.querySelector('button[type="submit"]') : null;
+  if (status) status.textContent = 'Preparando fotografía…';
+  if (submit) submit.disabled = true;
+  try {
+    const dataUrl = await imageFileToDataUrl(file);
+    const hidden = $('#' + prefix + '-foto-data');
+    const img = $('#' + prefix + '-foto-preview-img');
+    const prev = $('#' + prefix + '-foto-preview');
+    if (hidden) hidden.value = dataUrl;
+    if (img) img.src = dataUrl;
+    if (prev) prev.hidden = false;
+    const clear = document.querySelector('[data-action="' + prefix + '-foto-clear"]');
+    if (clear) clear.hidden = false;
+    if (status) status.textContent = 'Fotografía lista para guardar como evidencia.';
+  } catch (e) {
+    if (status) status.textContent = 'No se pudo procesar la fotografía. Inténtalo de nuevo.';
+    toast('No se pudo procesar la fotografía');
+  } finally {
+    try { input.value = ''; } catch (e) {}
+    if (submit) submit.disabled = false;
+  }
+}
+
+function clearEvidencePhoto(prefix) {
+  const hidden = $('#' + prefix + '-foto-data');
+  const img = $('#' + prefix + '-foto-preview-img');
+  const prev = $('#' + prefix + '-foto-preview');
+  const clear = document.querySelector('[data-action="' + prefix + '-foto-clear"]');
+  const status = $('#' + prefix + '-foto-status');
+  if (hidden) hidden.value = '';
+  if (img) img.removeAttribute('src');
+  if (prev) prev.hidden = true;
+  if (clear) clear.hidden = true;
+  if (status) status.textContent = 'Sin fotografía de evidencia.';
+}
+
+function openEvidenceSheet(foto, title, meta) {
+  if (!foto) { toast('Sin fotografía de evidencia'); return; }
+  openSheet(
+    sheetHead(title || 'Fotografía de evidencia', meta || '') +
+    '<div class="evidence-full"><img src="' + esc(foto) + '" alt="Fotografía de evidencia"></div>' +
+    '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cerrar</button></div>'
+  );
+}
+
+/* ---------------- sanidad forestal (CONAFOR · plagas y enfermedades) ---------------- */
+function findSanidadById(sid) {
+  if (!sid) return null;
+  for (const p of db.predios || []) {
+    for (const r of p.rodales || []) {
+      const s = (r.sanidad || []).find((x) => x.id === sid);
+      if (s) return { s, p, r };
+    }
+  }
+  return null;
+}
+
+function sanidadRowHTML(s) {
+  const sev = SANIDAD_SEVERIDADES[s.severidad] || 'Sin severidad';
+  const sevCls = s.severidad === 'muy_severa' || s.severidad === 'severa' ? 'bad'
+    : s.severidad === 'moderada' ? 'warn' : s.severidad === 'leve' ? 'ok' : 'muted';
+  const agente = s.nombreAgente || SANIDAD_AGENTES[s.agente] || 'Agente no especificado';
+  const meta = [
+    s.categoria ? SANIDAD_CATEGORIAS[s.categoria] : '',
+    s.fecha ? fechaCorta(s.fecha) + (s.hora ? ' ' + s.hora : '') : '',
+    s.metodologia ? SANIDAD_METODOLOGIAS[s.metodologia] : ''
+  ].filter(Boolean).join(' · ');
+  const datos = [
+    s.incidenciaPct != null ? 'Incidencia ' + fmt(s.incidenciaPct, 1) + ' %' : '',
+    s.superficieAfectadaHa != null ? fmt(s.superficieAfectadaHa, 2) + ' ha afectadas' : '',
+    s.arbolesEvaluados != null ? fmt(s.arbolesAfectados || 0) + '/' + fmt(s.arbolesEvaluados) + ' árboles' : '',
+    s.defoliacionPct != null ? 'Defoliación ' + fmt(s.defoliacionPct, 0) + ' %' : ''
+  ].filter(Boolean).join(' · ');
+  return '<div class="sanidad-row" data-sanidad-id="' + esc(s.id) + '">' +
+    '<span class="sanidad-ico" aria-hidden="true">' + ICON.health + '</span>' +
+    '<span class="fauna-body">' +
+      '<span class="fauna-name">' + esc(agente) + '</span>' +
+      '<span class="fauna-meta">' + esc(meta || 'Sin fecha') + '</span>' +
+      (datos ? '<span class="fauna-meta">' + esc(datos) + '</span>' : '') +
+      (s.especieAfectada ? '<span class="fauna-meta">Hospedante: ' + esc(s.especieAfectada) + (s.estrato ? ' · ' + esc(SANIDAD_ESTRATOS[s.estrato] || s.estrato) : '') + '</span>' : '') +
+      '<span class="sanidad-tags"><span class="tag ' + sevCls + '">' + esc(sev) + '</span>' +
+        (s.accion ? '<span class="tag muted">' + esc(SANIDAD_ACCIONES[s.accion] || s.accion) + '</span>' : '') +
+        (s.foto ? '<span class="tag ok">Fotografía</span>' : '') + '</span>' +
+    '</span>' +
+    (s.foto ? '<button type="button" class="fauna-thumb" data-action="sanidad-foto" data-id="' + esc(s.id) + '" aria-label="Ver fotografía de evidencia"><img src="' + esc(s.foto) + '" alt="Evidencia fotográfica"></button>' : '') +
+    '<span class="fauna-actions">' +
+      '<button class="icon-btn ghost sm" data-action="edit-sanidad" data-id="' + esc(s.id) + '" aria-label="Editar ficha de sanidad">' + ICON.edit + '</button>' +
+      '<button class="icon-btn ghost sm" data-action="del-sanidad" data-id="' + esc(s.id) + '" aria-label="Eliminar ficha de sanidad">' + ICON.trash + '</button>' +
+    '</span>' +
+  '</div>';
+}
+
+function tabSanidad(p, r) {
+  const lista = (r.sanidad || []).slice().sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  const supAfectada = sum(lista, (s) => num(s.superficieAfectadaHa));
+  const severas = lista.filter((s) => s.severidad === 'severa' || s.severidad === 'muy_severa').length;
+  const items = lista.map((s) => sanidadRowHTML(s)).join('') ||
+    '<div class="empty-cell" style="padding:22px">Aún no hay fichas de sanidad forestal en este rodal.</div>';
+  return '<div class="metric-grid three">' +
+      '<div class="metric"><div class="label">Fichas de sanidad</div><div class="value">' + lista.length + '</div></div>' +
+      '<div class="metric"><div class="label">Superficie afectada</div><div class="value">' + fmt(supAfectada, 2) + '<small>ha</small></div></div>' +
+      '<div class="metric"><div class="label">Severas / muy severas</div><div class="value">' + severas + '</div></div>' +
+    '</div>' +
+    '<section class="card sanidad-intro" style="margin-top:12px">' +
+      '<div class="section-head"><h2>Monitoreo de sanidad forestal</h2><span class="hint">CONAFOR · plagas y enfermedades</span></div>' +
+      '<p class="micro-help" style="text-align:left;margin:0 0 8px">Ficha de campo alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR: muestreo dirigido, sistemático, transecto lineal o parcelas circulares; registra agente, hospedante, daños, incidencia, severidad, defoliación, evidencia y acción recomendada.</p>' +
+      '<div class="row-actions">' +
+        '<button class="btn primary" data-action="add-sanidad">' + ICON.plus + ' Nueva ficha de sanidad</button>' +
+        (lista.length ? '<button class="btn" data-action="sanidad-export-csv" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' + ICON.down + ' Exportar CSV</button>' : '') +
+      '</div>' +
+    '</section>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Fichas de registro</h2><span class="hint">' + lista.length + ' registro' + (lista.length === 1 ? '' : 's') + '</span></div>' +
+    '<div class="card flush">' + items + '</div>' +
+    '<p class="micro-help">Cada ficha queda asociada al rodal, la anualidad y la evidencia fotográfica opcional. La captura funciona sin conexión y se incluye en el respaldo y la sincronización.</p>';
+}
+
+function updateSanidadFormCalc(form) {
+  if (!form) return;
+  const ev = num((form.querySelector('[name="san_arboles_evaluados"]') || {}).value);
+  const af = num((form.querySelector('[name="san_arboles_afectados"]') || {}).value);
+  const el = document.querySelector('#san-incidencia');
+  if (el) el.textContent = ev > 0 ? fmt(Math.min(100, (af / ev) * 100), 1) + ' %' : '—';
+  const info = document.querySelector('#san-gps-info');
+  if (info) {
+    const lat = num((form.querySelector('[name="san_lat"]') || {}).value);
+    const lng = num((form.querySelector('[name="san_lng"]') || {}).value);
+    const accRaw = String((form.querySelector('[name="san_acc"]') || {}).value || '');
+    const parts = [];
+    if (accRaw !== '') parts.push('Precisión ±' + fmt(Math.round(num(accRaw)), 0) + ' m');
+    if (lat && lng) {
+      const zone = Math.max(1, Math.min(60, Math.floor((lng + 180) / 6) + 1));
+      parts.push(utmCoordsText(lat, lng, zone));
+    }
+    info.textContent = parts.length ? parts.join(' · ') : 'La coordenada es opcional; usa el GPS del dispositivo o escríbela.';
+  }
+}
+
+function fillSanidadGps(pos) {
+  const form = $('#sheet form[data-form="sanidad"]');
+  if (!form) return;
+  if (!pos || !Number.isFinite(Number(pos.lat)) || !Number.isFinite(Number(pos.lng))) {
+    toast('Sin señal GPS disponible');
+    return;
+  }
+  const set = (name, val) => { const el = form.querySelector('[name="' + name + '"]'); if (el) el.value = val; };
+  set('san_lat', Number(pos.lat).toFixed(6));
+  set('san_lng', Number(pos.lng).toFixed(6));
+  set('san_acc', pos.accuracy != null && Number.isFinite(Number(pos.accuracy)) ? String(Math.round(Number(pos.accuracy))) : '');
+  if (pos.altitude != null && Number.isFinite(Number(pos.altitude))) set('san_altitud', String(Math.round(Number(pos.altitude))));
+  updateSanidadFormCalc(form);
+  toast('Ubicación GPS agregada a la ficha de sanidad');
+}
+
+function sanidadForm(p, r, s) {
+  const rec = s ? normalizeSanidad(s) : null;
+  const edit = !!rec;
+  const now = new Date();
+  const fechaVal = rec ? localDateInput(new Date(rec.fecha)) : localDateInput(now);
+  const horaVal = rec ? rec.hora : localTimeInput(now);
+  const sintomas = rec ? rec.sintomas : [];
+  const opt = (map, cur, placeholder) =>
+    '<option value="">' + esc(placeholder || 'Selecciona…') + '</option>' +
+    Object.keys(map).map((k) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(map[k]) + '</option>').join('');
+  const check = (key, label) =>
+    '<label class="san-check"><input type="checkbox" name="san_sintomas" value="' + key + '"' + (sintomas.includes(key) ? ' checked' : '') + '><span>' + esc(label) + '</span></label>';
+  const hospedantes = ["Pino", "Pinus spp.", "Pinus arizonica", "Quercus spp.", "Encino", "Otras hojosas", "Juniperus spp.", "Otras coníferas"];
+  const extraHosp = authEspecieNames(p ? authForPredio(p) : null);
+  const datalistHosp = Array.from(new Set([...hospedantes, ...extraHosp])).map((x) => '<option value="' + esc(x) + '"></option>').join('');
+  const datalistAgentes = SANIDAD_AGENTES_SUGERIDOS.map((x) => '<option value="' + esc(x) + '"></option>').join('');
+  openSheet(
+    sheetHead(edit ? 'Editar ficha de sanidad forestal' : 'Nueva ficha de sanidad forestal',
+      'Rodal ' + r.numero + ' · ' + p.nombre + ' · anualidad ' + (r.anualidad || p.anualidad) + '. Metodología de plagas y enfermedades forestales CONAFOR.') +
+    '<form data-form="sanidad" data-edit="' + (edit ? esc(rec.id) : '') + '" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Fecha</span><input name="san_fecha" type="date" value="' + esc(fechaVal) + '" required></label>' +
+        '<label class="field"><span>Hora</span><input name="san_hora" type="time" value="' + esc(horaVal) + '"></label>' +
+        '<label class="field"><span>Técnico / brigada</span><input name="san_tecnico" maxlength="100" placeholder="Nombre o brigada" value="' + esc(rec ? rec.tecnico : '') + '"></label>' +
+      '</div>' +
+      '<div class="form-sub">Ubicación del sitio</div>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Latitud</span><input name="san_lat" inputmode="decimal" type="number" step="any" placeholder="29.241144" value="' + esc(rec && rec.lat != null ? rec.lat : '') + '"></label>' +
+        '<label class="field"><span>Longitud</span><input name="san_lng" inputmode="decimal" type="number" step="any" placeholder="-108.173278" value="' + esc(rec && rec.lng != null ? rec.lng : '') + '"></label>' +
+        '<label class="field"><span>Altitud (m)</span><input name="san_altitud" inputmode="decimal" type="number" step="any" placeholder="2200" value="' + esc(rec && rec.altitud != null ? rec.altitud : '') + '"></label>' +
+      '</div>' +
+      '<input type="hidden" name="san_acc" value="' + esc(rec && rec.acc != null ? rec.acc : '') + '">' +
+      '<div class="bio-gps-row">' +
+        '<button type="button" class="btn small" data-action="sanidad-use-gps">' + ICON.target + ' Usar mi ubicación</button>' +
+        '<button type="button" class="btn small" data-action="sanidad-clear-gps">Quitar</button>' +
+      '</div>' +
+      '<p class="hint-text bio-gps-info" id="san-gps-info">La coordenada es opcional; usa el GPS del dispositivo o escríbela.</p>' +
+      '<div class="form-sub">Agente, hospedante y daño</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Categoría</span><select name="san_categoria" id="san-categoria">' + opt(SANIDAD_CATEGORIAS, rec ? rec.categoria : '', 'Según el agente') + '</select></label>' +
+        '<label class="field"><span>Agente</span><select name="san_agente" id="san-agente">' + opt(SANIDAD_AGENTES, rec ? rec.agente : '', 'Selecciona el agente') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Nombre común o científico del agente</span><input name="san_nombre_agente" maxlength="120" list="san-agentes-list" placeholder="Ej. Dendroctonus spp. (descortezador del pino)" value="' + esc(rec ? rec.nombreAgente : '') + '"></label>' +
+      '<datalist id="san-agentes-list">' + datalistAgentes + '</datalist>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Especie afectada (hospedante)</span><input name="san_especie_afectada" maxlength="80" list="san-hospedantes-list" placeholder="Ej. Pinus spp." value="' + esc(rec ? rec.especieAfectada : '') + '"></label>' +
+        '<label class="field"><span>Estrato</span><select name="san_estrato">' + opt(SANIDAD_ESTRATOS, rec ? rec.estrato : '', 'Selecciona…') + '</select></label>' +
+        '<label class="field"><span>Distribución del daño</span><select name="san_distribucion">' + opt(SANIDAD_DISTRIBUCIONES, rec ? rec.distribucion : '', 'Selecciona…') + '</select></label>' +
+      '</div>' +
+      '<datalist id="san-hospedantes-list">' + datalistHosp + '</datalist>' +
+      '<div class="form-sub">Metodología de muestreo CONAFOR</div>' +
+      '<label class="field"><span>Metodología aplicada</span><select name="san_metodologia">' + opt(SANIDAD_METODOLOGIAS, rec ? rec.metodologia : '', 'Selecciona la metodología') + '</select></label>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Sitios / parcelas</span><input name="san_sitios" type="number" min="0" step="1" inputmode="numeric" value="' + esc(rec && rec.sitios != null ? rec.sitios : '') + '"></label>' +
+        '<label class="field"><span>Tipo de sitio</span><select name="san_sitio_tipo">' + opt(SANIDAD_SITIO_TIPOS, rec ? rec.sitioTipo : '', 'Selecciona…') + '</select></label>' +
+        '<label class="field"><span>Radio / tamaño (m)</span><input name="san_sitio_radio_m" type="number" min="0" step="0.1" inputmode="decimal" value="' + esc(rec && rec.sitioRadioM != null ? rec.sitioRadioM : '') + '"></label>' +
+      '</div>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Árboles evaluados</span><input name="san_arboles_evaluados" type="number" min="0" step="1" inputmode="numeric" value="' + esc(rec && rec.arbolesEvaluados != null ? rec.arbolesEvaluados : '') + '"></label>' +
+        '<label class="field"><span>Árboles afectados</span><input name="san_arboles_afectados" type="number" min="0" step="1" inputmode="numeric" value="' + esc(rec && rec.arbolesAfectados != null ? rec.arbolesAfectados : '') + '"></label>' +
+        '<div class="field"><span>Incidencia calculada</span><strong class="san-incidencia" id="san-incidencia">' + (rec && rec.incidenciaPct != null ? fmt(rec.incidenciaPct, 1) + ' %' : '—') + '</strong></div>' +
+      '</div>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Superficie afectada (ha)</span><input name="san_superficie_afectada_ha" type="number" min="0" step="0.01" inputmode="decimal" value="' + esc(rec && rec.superficieAfectadaHa != null ? rec.superficieAfectadaHa : '') + '"></label>' +
+        '<label class="field"><span>Severidad</span><select name="san_severidad">' + opt(SANIDAD_SEVERIDADES, rec ? rec.severidad : '', 'Selecciona…') + '</select></label>' +
+        '<label class="field"><span>Defoliación (%)</span><input name="san_defoliacion_pct" type="number" min="0" max="100" step="1" inputmode="numeric" value="' + esc(rec && rec.defoliacionPct != null ? rec.defoliacionPct : '') + '"></label>' +
+      '</div>' +
+      '<div class="form-sub">Signos y síntomas observados</div>' +
+      '<div class="san-checks">' + Object.keys(SANIDAD_SINTOMAS).map((k) => check(k, SANIDAD_SINTOMAS[k])).join('') + '</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Evidencia del agente</span><select name="san_evidencia">' + opt(SANIDAD_EVIDENCIA, rec ? rec.evidencia : '', 'Selecciona…') + '</select></label>' +
+        '<label class="field"><span>Colecta de espécimen</span><select name="san_especimen">' + opt(SANIDAD_ESPECIMEN, rec ? rec.especimen : '', 'Selecciona…') + '</select></label>' +
+      '</div>' +
+      '<div class="form-sub">Acción recomendada y notas</div>' +
+      '<label class="field"><span>Acción principal</span><select name="san_accion">' + opt(SANIDAD_ACCIONES, rec ? rec.accion : '', 'Selecciona…') + '</select></label>' +
+      '<label class="field"><span>Recomendaciones (opcional)</span><textarea name="san_recomendaciones" rows="2" placeholder="Prácticas de saneamiento, monitoreo o control sugeridas">' + esc(rec ? rec.recomendaciones : '') + '</textarea></label>' +
+      '<label class="field"><span>Observaciones (opcional)</span><textarea name="san_observaciones" rows="2" placeholder="Notas del sitio, rodal o condiciones del daño">' + esc(rec ? rec.observaciones : '') + '</textarea></label>' +
+      evidencePhotoFieldHTML('sanidad', 'Fotografía de evidencia', rec ? rec.foto : '', 'Adjunta una fotografía del daño, signos o síntomas observados en campo.') +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + (edit ? 'Guardar cambios' : 'Guardar ficha') + '</button>' +
+      '</div>' +
+    '</form>'
+  );
+  const form = $('#sheet form[data-form="sanidad"]');
+  if (form) updateSanidadFormCalc(form);
+}
+
+function sanidadExportCsv(predioId, rodalId) {
+  const p = getPredio(predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === rodalId);
+  if (!p || !r) return;
+  const list = (r.sanidad || []).slice().sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  if (!list.length) { toast('No hay fichas de sanidad para exportar'); return; }
+  const head = 'predio,rodal,anualidad,fecha,hora,tecnico,categoria,agente,nombre_agente,especie_afectada,estrato,metodologia,sitios,sitio_tipo,sitio_radio_m,arboles_evaluados,arboles_afectados,incidencia_pct,superficie_afectada_ha,severidad,defoliacion_pct,distribucion,sintomas,evidencia,especimen,accion,recomendaciones,observaciones,lat,lng,precision_m,altitud,foto_evidencia\n';
+  const rows = list.map((s) => {
+    const d = new Date(s.fecha);
+    return [
+      q(p.nombre), q(r.numero), r.anualidad || p.anualidad || '',
+      isNaN(d) ? '' : d.toISOString(), s.hora || '', q(s.tecnico),
+      q(SANIDAD_CATEGORIAS[s.categoria] || s.categoria || ''), q(SANIDAD_AGENTES[s.agente] || s.agente || ''), q(s.nombreAgente),
+      q(s.especieAfectada), q(SANIDAD_ESTRATOS[s.estrato] || s.estrato || ''),
+      q(SANIDAD_METODOLOGIAS[s.metodologia] || s.metodologia || ''),
+      s.sitios != null ? s.sitios : '', q(SANIDAD_SITIO_TIPOS[s.sitioTipo] || s.sitioTipo || ''), s.sitioRadioM != null ? s.sitioRadioM : '',
+      s.arbolesEvaluados != null ? s.arbolesEvaluados : '', s.arbolesAfectados != null ? s.arbolesAfectados : '',
+      s.incidenciaPct != null ? s.incidenciaPct : '', s.superficieAfectadaHa != null ? s.superficieAfectadaHa : '',
+      q(SANIDAD_SEVERIDADES[s.severidad] || s.severidad || ''), s.defoliacionPct != null ? s.defoliacionPct : '',
+      q(SANIDAD_DISTRIBUCIONES[s.distribucion] || s.distribucion || ''),
+      q((s.sintomas || []).map((k) => SANIDAD_SINTOMAS[k] || k).join('; ')),
+      q(SANIDAD_EVIDENCIA[s.evidencia] || s.evidencia || ''), q(SANIDAD_ESPECIMEN[s.especimen] || s.especimen || ''),
+      q(SANIDAD_ACCIONES[s.accion] || s.accion || ''), q(s.recomendaciones), q(s.observaciones),
+      s.lat != null ? s.lat : '', s.lng != null ? s.lng : '', s.acc != null ? s.acc : '', s.altitud != null ? s.altitud : '',
+      s.foto ? 'sí' : ''
+    ].join(',');
+  });
+  download('sanidad_forestal_rodal_' + r.numero + '.csv', head + rows.join('\n'), 'text/csv;charset=utf-8');
+  toast(list.length + ' ficha(s) de sanidad exportadas');
 }
 
 function revertSheet(p, r, s) {
@@ -9580,6 +10480,7 @@ function mountMap() {
   renderPredioLimitLayer();
   renderTreeMarkers();
   restoreGps();
+  renderMapRoute();
   bindDraw();
   if (route.draw && route.rodalId) {
     drawState = { predioId: route.predioId, rodalId: route.rodalId, points: [] };
@@ -9714,7 +10615,7 @@ function renderRodalLayers() {
   for (const { p, r } of ordered) {
     if (!r.geometria) continue;
     const layer = L.geoJSON(r.geometria, {
-      style: () => styleFor(r, r.id === route.rodalId),
+      style: () => styleFor(r, r.id === route.rodalId || r.id === route.rutaRodalId),
       bubblingMouseEvents: false
     });
     layer.bindTooltip('Rodal ' + esc(r.numero) + (rodalProgramado(r) ? '' : ' · No programado para aprovechamiento'), { sticky: true, direction: 'top', className: 'rodal-tip' });
@@ -9892,6 +10793,20 @@ function fitMap() {
       return;
     }
   }
+  if (route.rutaRodalId) {
+    const r = getRodal(route.predioId, route.rutaRodalId);
+    if (r && r.geometria) {
+      const b = L.latLngBounds([]);
+      for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) b.extend(ll);
+      if (gps.active && gps.pos) b.extend([gps.pos.lat, gps.pos.lng]);
+      if (b.isValid()) {
+        mapState.map.fitBounds(b, { padding: [48, 48], maxZoom: 17 });
+        mapState.fitDone = true;
+      }
+      highlightRodal(route.rutaRodalId);
+      return;
+    }
+  }
   if (route.rodalId) {
     const r = getRodal(route.predioId, route.rodalId);
     if (r && r.geometria) {
@@ -9990,9 +10905,11 @@ function toggleGps() {
     gps.insideId = null;
     gps.centered = false;
     removeGpsMarker();
+    renderMapRoute();
     updateGpsUi();
     updateGpsCard();
     refreshRodalGpsGates();
+    updateMarqueoLive();
     toast('GPS desactivado');
     return;
   }
@@ -10004,6 +10921,7 @@ function toggleGps() {
   gps.insideId = null;
   updateGpsUi();
   updateGpsCard();
+  updateMarqueoLive();
   try {
     gps.watchId = navigator.geolocation.watchPosition(onGps, onGpsError, {
       enableHighAccuracy: true, maximumAge: 2000, timeout: 20000
@@ -10012,6 +10930,8 @@ function toggleGps() {
   } catch (e) {
     gps.active = false;
     toast('No se pudo activar el GPS');
+    updateGpsCard();
+    updateMarqueoLive();
   }
 }
 
@@ -10028,12 +10948,18 @@ function onGps(pos) {
   gps.active = true;
   gps.error = null;
   updateGpsMarker();
+  renderMapRoute();
   updateGpsCard();
   updateGpsUi();
   refreshRodalGpsGates();
+  updateMarqueoLive();
   if (!gps.centered && mapState) {
     try {
-      mapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(mapState.map.getZoom(), 16));
+      if (route.rutaRodalId) {
+        fitMap();
+      } else {
+        mapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(mapState.map.getZoom(), 16));
+      }
       gps.centered = true;
     } catch (e) {}
   }
@@ -10051,9 +10977,11 @@ function onGpsError(err) {
     : err && err.code === 3
       ? 'La señal GPS tardó demasiado. Sal a un espacio abierto.'
       : 'No se pudo obtener la ubicación.';
+  renderMapRoute();
   updateGpsUi();
   updateGpsCard();
   refreshRodalGpsGates();
+  updateMarqueoLive();
   toast(gps.error);
 }
 
@@ -10074,11 +11002,94 @@ function gpsCoordsHTML(lat, lng) {
   '</div>';
 }
 
+function mapRouteContext() {
+  if (!route || route.name !== 'mapa' || !route.rutaRodalId) return null;
+  const p = getPredio(route.predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === route.rutaRodalId);
+  if (!p || !r) return null;
+  return { p, r, info: rutaRodalInfo(p, r) };
+}
+
+function mapRoutePanelHTML() {
+  const ctx = mapRouteContext();
+  if (!ctx) return '';
+  const { p, r, info } = ctx;
+  const inside = !!(info && info.inside);
+  const activeGps = !!(gps.active && gps.pos);
+  let html = '<div class="gps-route-head"><span class="pop-kicker">Ruta de marqueo</span>' +
+    '<b>Rodal ' + esc(r.numero) + (r.nombre ? ' · ' + esc(r.nombre) : '') + '</b>' +
+    '<span>' + esc(p.nombre) + ' · anualidad ' + esc(r.anualidad) + '</span></div>';
+  if (info) {
+    html += '<div class="gps-metrics gps-route-metrics">' +
+      '<div><b>' + (inside ? '0 m' : distanciaTexto(info.dist)) + '</b><span>distancia</span></div>' +
+      '<div><b>' + (inside ? 'Dentro' : rumboTexto(info.bearing)) + '</b><span>rumbo</span></div>' +
+      '<div><b>' + (inside ? 'Rodal alcanzado' : 'Punto más cercano') + '</b><span>llegada</span></div>' +
+    '</div>' +
+    '<div class="gps-sub">' + (inside
+      ? 'GPS dentro del rodal: marqueo habilitado.'
+      : 'Línea directa al punto más cercano del rodal. Distancia y rumbo se actualizan con tu ubicación.') + '</div>';
+  } else {
+    html += '<div class="gps-sub">' + (activeGps
+      ? 'No se pudo calcular la ruta: el rodal no tiene geometría.'
+      : (gps.active ? 'Buscando señal GPS…' : 'Activa el GPS para calcular la distancia y el rumbo al rodal.')) + '</div>';
+  }
+  html += '<div class="gps-actions">' +
+    '<button class="btn small primary" data-action="open-rodal" data-require-gps="1" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '"' + (inside ? '' : ' disabled aria-disabled="true"') + '>' + ICON.check + ' Iniciar marqueo</button>' +
+    '<button class="btn small" data-action="nav-marqueo">' + ICON.flag + ' Volver a Marqueo</button>' +
+  '</div>' +
+  '<div class="gps-actions">' +
+    (gps.active
+      ? '<button class="btn small" data-action="gps-center">' + ICON.target + ' Centrar GPS</button>' +
+        '<button class="btn small" data-action="gps-toggle">Detener GPS</button>'
+      : '<button class="btn small primary" data-action="gps-toggle">' + ICON.target + ' Activar GPS</button>') +
+  '</div>' +
+  '<p class="pop-gps-help' + (inside ? ' ok' : '') + '" style="margin:6px 0 0">' + (inside
+    ? 'GPS dentro del rodal: marqueo habilitado.'
+    : 'El marqueo se habilita únicamente con el GPS dentro del rodal.') + '</p>';
+  return html;
+}
+
+function renderMapRoute() {
+  if (!mapState || !mapState.map) return;
+  if (mapState.routeLayer) {
+    try { mapState.map.removeLayer(mapState.routeLayer); } catch (e) {}
+    mapState.routeLayer = null;
+  }
+  const ctx = mapRouteContext();
+  if (!ctx || !ctx.info || !gps.pos) return;
+  const { p, r, info } = ctx;
+  const group = L.layerGroup();
+  const start = [gps.pos.lat, gps.pos.lng];
+  if (info.inside) {
+    L.circleMarker(start, {
+      radius: 6, color: '#ffffff', weight: 2, fillColor: '#2f7d4f', fillOpacity: 1
+    }).bindTooltip('Dentro del rodal ' + esc(r.numero) + ' · 0 m · marqueo habilitado', {
+      permanent: true, direction: 'top', offset: [0, -8], className: 'rodal-tip route-tip'
+    }).addTo(group);
+  } else if (info.dest) {
+    const end = [info.dest.lat, info.dest.lng];
+    L.polyline([start, end], {
+      color: '#f59e0b', weight: 5, opacity: 0.95, dashArray: '10 7', lineCap: 'round'
+    }).bindTooltip('Rodal ' + esc(r.numero) + ' · ' + distanciaTexto(info.dist) + ' · rumbo ' + rumboTexto(info.bearing), {
+      permanent: true, direction: 'top', className: 'rodal-tip route-tip'
+    }).addTo(group);
+    L.circleMarker(end, {
+      radius: 6, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1
+    }).bindTooltip('Llegada · Rodal ' + esc(r.numero), { direction: 'top', className: 'rodal-tip' }).addTo(group);
+  }
+  group.addTo(mapState.map);
+  mapState.routeLayer = group;
+}
+
 function updateGpsCard() {
   const card = $('#gps-card');
   if (!card) return;
   if (drawState) { card.hidden = true; return; }
   card.hidden = false;
+  if (route.rutaRodalId) {
+    card.innerHTML = mapRoutePanelHTML();
+    return;
+  }
 
   if (!gps.active && !gps.pos) {
     card.innerHTML =
@@ -11757,7 +12768,18 @@ function onAction(action, el) {
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
     case 'nav-usuarios': go({ name: 'usuarios' }); break;
     case 'nav-biodiversidad': go({ name: 'biodiversidad' }); break;
+    case 'nav-marqueo':
+      go({ name: 'marqueo' });
+      if (gps.watchId == null && marqueoPredios().length) toggleGps();
+      break;
     case 'nav-sibifor': go({ name: 'sibifor' }); break;
+    case 'marqueo-select': {
+      const ctx = marqueoContext();
+      if (ctx.rodales.some((r) => r.id === id)) { ui.marqueoRodalId = id; updateMarqueoLive(); }
+      break;
+    }
+    case 'marqueo-nearest': ui.marqueoRodalId = ''; updateMarqueoLive(); break;
+    case 'marqueo-route-map': openMarqueoRouteMap(el.dataset.predio || route.predioId || '', id); break;
     case 'bio-grupo': ui.bioGrupo = el.dataset.grupo || ''; render(); break;
     case 'bio-tipo': ui.bioTipo = el.dataset.tipo || ''; render(); break;
     case 'bio-clear-filters': {
@@ -12358,6 +13380,73 @@ function onAction(action, el) {
       toast('Registro eliminado');
       break;
     }
+    case 'fauna-foto': {
+      const hit = findFaunaById(id);
+      if (hit) openEvidenceSheet(hit.f.foto, 'Evidencia fotográfica · ' + (hit.f.especie || 'Fauna'), 'Rodal ' + hit.r.numero + ' · ' + hit.p.nombre + (hit.f.fecha ? ' · ' + fechaCorta(hit.f.fecha) : ''));
+      break;
+    }
+    case 'fauna-foto-clear': clearEvidencePhoto('fauna'); break;
+    case 'sanidad-foto-clear': clearEvidencePhoto('sanidad'); break;
+    case 'add-sanidad': {
+      const p = getPredio(route.predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === route.id);
+      if (p && r) sanidadForm(p, r);
+      break;
+    }
+    case 'edit-sanidad': {
+      const hit = findSanidadById(id);
+      if (hit) sanidadForm(hit.p, hit.r, hit.s);
+      break;
+    }
+    case 'del-sanidad': {
+      const hit = findSanidadById(id);
+      if (!hit) break;
+      confirmSheet({
+        title: 'Eliminar ficha de sanidad forestal',
+        body: 'Se eliminará la ficha de <strong>' + esc(hit.s.nombreAgente || SANIDAD_AGENTES[hit.s.agente] || 'sanidad') + '</strong> del rodal ' + esc(hit.r.numero) + ' de ' + esc(hit.p.nombre) + '. Esta acción no se puede deshacer.',
+        label: 'Eliminar ficha',
+        action: 'confirm-del-sanidad',
+        id: hit.s.id
+      });
+      break;
+    }
+    case 'confirm-del-sanidad': {
+      const hit = findSanidadById(id);
+      if (!hit) { closeSheet(); break; }
+      hit.r.sanidad = (hit.r.sanidad || []).filter((x) => x.id !== id);
+      save(); closeSheet(); render();
+      toast('Ficha de sanidad eliminada');
+      break;
+    }
+    case 'sanidad-use-gps': {
+      if (gps.pos && Number.isFinite(Number(gps.pos.lat)) && Number.isFinite(Number(gps.pos.lng))) {
+        fillSanidadGps(gps.pos);
+        break;
+      }
+      if (!navigator.geolocation) { toast('Este dispositivo no ofrece GPS al navegador'); break; }
+      if (!window.isSecureContext) { toast('El GPS requiere HTTPS o localhost'); break; }
+      toast('Buscando señal GPS…');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => fillSanidadGps({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0, altitude: pos.coords.altitude }),
+        () => toast('No se pudo obtener la ubicación GPS'),
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+      );
+      break;
+    }
+    case 'sanidad-clear-gps': {
+      const form = $('#sheet form[data-form="sanidad"]');
+      if (form) {
+        ['san_lat', 'san_lng', 'san_acc'].forEach((n) => { const el = form.querySelector('[name="' + n + '"]'); if (el) el.value = ''; });
+        updateSanidadFormCalc(form);
+      }
+      break;
+    }
+    case 'sanidad-export-csv': sanidadExportCsv(el.dataset.predio || route.predioId, id); break;
+    case 'sanidad-foto': {
+      const hit = findSanidadById(id);
+      if (hit) openEvidenceSheet(hit.s.foto, 'Evidencia fotográfica · Sanidad forestal', 'Rodal ' + hit.r.numero + ' · ' + hit.p.nombre + (hit.s.fecha ? ' · ' + fechaCorta(hit.s.fecha) : ''));
+      break;
+    }
     case 'bio-add': {
       const filtP = getPredio(ui.bioPredio);
       const filtR = filtP ? (filtP.rodales || []).find((x) => x.id === ui.bioRodal) : null;
@@ -12437,7 +13526,7 @@ function onAction(action, el) {
     case 'del-rodal': {
       confirmSheet({
         title: 'Eliminar rodal',
-        body: 'Se borrarán las marcas y registros de fauna de este rodal. Esta acción no se puede deshacer.',
+        body: 'Se borrarán las marcas, los registros de fauna y las fichas de sanidad forestal de este rodal. Esta acción no se puede deshacer.',
         label: 'Eliminar rodal',
         action: 'confirm-del-rodal',
         id
@@ -13269,7 +14358,8 @@ function onSubmit(e) {
     const values = {
       grupo, tipo, subtipo, especie, cantidad, sexo, edad,
       nota: String(data.get('nota') || '').trim(),
-      fecha: iso, hora: ftime, lat, lng, acc
+      fecha: iso, hora: ftime, lat, lng, acc,
+      foto: String(data.get('fauna_foto') || '')
     };
     const editId = form.dataset.edit || '';
     const prev = editId ? findFaunaById(editId) : null;
@@ -13288,6 +14378,84 @@ function onSubmit(e) {
       fr.fauna = fr.fauna || [];
       fr.fauna.push(normalizeFauna({ ...values }));
       toast('Registro de biodiversidad guardado');
+    }
+  }
+
+  if (type === 'sanidad') {
+    const sp = getPredio(String(predioId || ''));
+    const sr = sp && (sp.rodales || []).find((x) => x.id === String(id || ''));
+    if (!sp || !sr) { toast('Selecciona un predio y un rodal válidos'); return; }
+    const agente = String(data.get('san_agente') || '');
+    const nombreAgente = String(data.get('san_nombre_agente') || '').trim();
+    if (!agente && !nombreAgente) { toast('Selecciona el agente o escribe su nombre'); return; }
+    const fdate = String(data.get('san_fecha') || '').trim();
+    let ftime = String(data.get('san_hora') || '').trim().slice(0, 5);
+    if (!/^\d{2}:\d{2}$/.test(ftime)) ftime = '';
+    let iso = nowISO();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fdate)) {
+      const parts = fdate.split('-').map(Number);
+      let hh = 12, mm = 0;
+      if (ftime) { hh = Number(ftime.slice(0, 2)); mm = Number(ftime.slice(3, 5)); }
+      const dt = new Date(parts[0], parts[1] - 1, parts[2], hh, mm, 0, 0);
+      if (!isNaN(dt)) iso = dt.toISOString();
+    }
+    const ev = String(data.get('san_arboles_evaluados') || '').trim();
+    const af = String(data.get('san_arboles_afectados') || '').trim();
+    if (ev !== '' && af !== '' && num(af) > num(ev)) { toast('Los árboles afectados no pueden superar a los evaluados'); return; }
+    const latRaw = String(data.get('san_lat') || '').trim();
+    const lngRaw = String(data.get('san_lng') || '').trim();
+    let lat = null, lng = null, acc = null;
+    if (latRaw || lngRaw) {
+      if (!latRaw || !lngRaw) { toast('Escribe latitud y longitud, o deja ambas vacías'); return; }
+      const la = Number(latRaw.replace(',', '.'));
+      const lo = Number(lngRaw.replace(',', '.'));
+      if (!isFinite(la) || !isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) {
+        toast('Coordenadas GPS inválidas');
+        return;
+      }
+      lat = round(la, 7); lng = round(lo, 7);
+      const aRaw = String(data.get('san_acc') || '').trim();
+      const a = Number(aRaw.replace(',', '.'));
+      acc = aRaw !== '' && isFinite(a) && a >= 0 ? round(a, 1) : null;
+    }
+    const values = {
+      fecha: iso, hora: ftime,
+      tecnico: String(data.get('san_tecnico') || '').trim(),
+      categoria: String(data.get('san_categoria') || ''),
+      agente, nombreAgente,
+      especieAfectada: String(data.get('san_especie_afectada') || '').trim(),
+      estrato: String(data.get('san_estrato') || ''),
+      metodologia: String(data.get('san_metodologia') || ''),
+      sitios: data.get('san_sitios'),
+      sitioTipo: String(data.get('san_sitio_tipo') || ''),
+      sitioRadioM: data.get('san_sitio_radio_m'),
+      arbolesEvaluados: data.get('san_arboles_evaluados'),
+      arbolesAfectados: data.get('san_arboles_afectados'),
+      superficieAfectadaHa: data.get('san_superficie_afectada_ha'),
+      severidad: String(data.get('san_severidad') || ''),
+      defoliacionPct: data.get('san_defoliacion_pct'),
+      distribucion: String(data.get('san_distribucion') || ''),
+      sintomas: data.getAll('san_sintomas'),
+      evidencia: String(data.get('san_evidencia') || ''),
+      especimen: String(data.get('san_especimen') || ''),
+      accion: String(data.get('san_accion') || ''),
+      recomendaciones: String(data.get('san_recomendaciones') || '').trim(),
+      observaciones: String(data.get('san_observaciones') || '').trim(),
+      lat, lng, acc,
+      altitud: data.get('san_altitud'),
+      foto: String(data.get('sanidad_foto') || '')
+    };
+    const editSId = form.dataset.edit || '';
+    const prev = editSId ? findSanidadById(editSId) : null;
+    if (prev) {
+      const idx = (prev.r.sanidad || []).findIndex((x) => x.id === editSId);
+      if (idx >= 0) prev.r.sanidad[idx] = normalizeSanidad({ id: editSId, ...values });
+      else { sr.sanidad = sr.sanidad || []; sr.sanidad.push(normalizeSanidad({ id: editSId, ...values })); }
+      toast('Ficha de sanidad actualizada');
+    } else {
+      sr.sanidad = sr.sanidad || [];
+      sr.sanidad.push(normalizeSanidad({ ...values }));
+      toast('Ficha de sanidad guardada');
     }
   }
 
@@ -13312,6 +14480,10 @@ document.addEventListener('submit', onSubmit);
 
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.form && t.form.dataset.form === 'sanidad' && /^san_(lat|lng|acc|altitud|arboles_evaluados|arboles_afectados)$/.test(t.name || '')) {
+    updateSanidadFormCalc(t.form);
+    return;
+  }
   if (t.id === 'bio-search') {
     ui.bioQuery = t.value;
     updateBiodiversidad();
@@ -13389,6 +14561,11 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
 
+  if (t.id === 'san-agente') {
+    const cat = $('#san-categoria');
+    if (cat) cat.value = SANIDAD_AGENTE_CATEGORIA[t.value] || '';
+    return;
+  }
   if (t.id === 'geo-ambiente') {
     ui.bioGeoAmbiente = t.value || '';
     updateGeoProbables();
@@ -13515,6 +14692,19 @@ document.addEventListener('change', (e) => {
     return;
   }
 
+  if (t.id === 'marqueo-predio') {
+    ui.marqueoPredio = t.value || '';
+    ui.marqueoAnualidad = '';
+    ui.marqueoRodalId = '';
+    render();
+    return;
+  }
+  if (t.id === 'marqueo-anualidad') {
+    ui.marqueoAnualidad = t.value || '';
+    ui.marqueoRodalId = '';
+    render();
+    return;
+  }
   if (t.id === 'map-predio-filter') {
     ui.mapPredio = t.value || '';
     ui.mapRodal = '';
@@ -13546,6 +14736,14 @@ document.addEventListener('change', (e) => {
     return;
   }
 
+  if (t.id === 'fauna-foto-input') {
+    handleEvidenceInput(t, 'fauna');
+    return;
+  }
+  if (t.id === 'sanidad-foto-input') {
+    handleEvidenceInput(t, 'sanidad');
+    return;
+  }
   if (t.id === 'qr-image') {
     const f = t.files && t.files[0];
     /* Limpia el input al terminar para poder volver a elegir la misma foto

@@ -6,13 +6,15 @@
 -- Qué hace:
 --   • Guarda una copia exacta del estado (rodal_snapshots) para "Bajar de la nube".
 --   • Desglosa todo en tablas normales (predios, rodales, marqueos parciales,
---     marcas, fauna, config) para consultas y reportes SQL.
+--     marcas, fauna con fotografía de evidencia, sanidad forestal CONAFOR, config)
+--     para consultas y reportes SQL.
 --   • Expone la función RPC public.rodal_sync(...) que la app llama al recuperar
 --     internet: inserta/actualiza lo nuevo y elimina lo que ya no existe.
 --   • Privilegios por espacio de trabajo (rodal_miembros) con tres niveles:
 --     admin (control total, incluido el panel de usuarios), tecnico
 --     (Responsable Técnico: predios, autorizaciones, rodales y configuración)
---     y campo (Auxiliar de campo: rodales, marqueo, fauna, mapas y reportes).
+--     y campo (Auxiliar de campo: rodales, marqueo, fauna con foto, sanidad
+--     forestal, mapas y reportes).
 --   • Sincronización colaborativa con bloqueo optimista por revisión: cada
 --     escritura exige la revisión base y falla con CONFLICTO_REVISION si otro
 --     usuario ya publicó; la app hace mezcla de tres vías y reintenta.
@@ -170,6 +172,7 @@ create table if not exists public.rodal_fauna (
   lat           double precision,
   lng           double precision,
   precision_m   numeric,
+  foto          text,
   updated_at    timestamptz not null default now(),
   primary key (user_id, workspace, id)
 );
@@ -182,6 +185,48 @@ alter table public.rodal_fauna add column if not exists hora text;
 alter table public.rodal_fauna add column if not exists lat double precision;
 alter table public.rodal_fauna add column if not exists lng double precision;
 alter table public.rodal_fauna add column if not exists precision_m numeric;
+-- Fotografía de evidencia (v3.25).
+alter table public.rodal_fauna add column if not exists foto text;
+
+create table if not exists public.rodal_sanidad (
+  user_id               uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  workspace             text        not null default 'principal',
+  id                    text        not null,
+  rodal_id              text        not null,
+  predio_id             text,
+  fecha                 timestamptz,
+  hora                  text,
+  tecnico               text,
+  categoria             text,
+  agente                text,
+  nombre_agente         text,
+  especie_afectada      text,
+  estrato               text,
+  metodologia           text,
+  sitios                integer,
+  sitio_tipo            text,
+  sitio_radio_m         numeric,
+  arboles_evaluados     integer,
+  arboles_afectados     integer,
+  incidencia_pct        numeric,
+  superficie_afectada_ha numeric,
+  severidad             text,
+  defoliacion_pct       numeric,
+  distribucion          text,
+  sintomas              jsonb       not null default '[]'::jsonb,
+  evidencia             text,
+  especimen             text,
+  accion                text,
+  recomendaciones       text,
+  observaciones         text,
+  lat                   double precision,
+  lng                   double precision,
+  precision_m           numeric,
+  altitud               numeric,
+  foto                  text,
+  updated_at            timestamptz not null default now(),
+  primary key (user_id, workspace, id)
+);
 
 create table if not exists public.rodal_config (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -279,6 +324,8 @@ create index if not exists rodal_marcas_marqueo_idx
   on public.rodal_marcas (user_id, workspace, marqueo_id);
 create index if not exists rodal_fauna_rodal_idx
   on public.rodal_fauna (user_id, workspace, rodal_id);
+create index if not exists rodal_sanidad_rodal_idx
+  on public.rodal_sanidad (user_id, workspace, rodal_id);
 create index if not exists rodal_predios_autorizacion_idx
   on public.rodal_predios (user_id, workspace, autorizacion_id);
 create index if not exists rodal_autorizaciones_predio_idx
@@ -363,6 +410,7 @@ alter table public.rodal_rodales    enable row level security;
 alter table public.rodal_marqueos   enable row level security;
 alter table public.rodal_marcas     enable row level security;
 alter table public.rodal_fauna      enable row level security;
+alter table public.rodal_sanidad    enable row level security;
 alter table public.rodal_config     enable row level security;
 alter table public.rodal_autorizaciones            enable row level security;
 alter table public.rodal_autorizacion_anualidades  enable row level security;
@@ -375,6 +423,7 @@ drop policy if exists "rodal_rodales_own" on public.rodal_rodales;
 drop policy if exists "rodal_marqueos_own" on public.rodal_marqueos;
 drop policy if exists "rodal_marcas_own" on public.rodal_marcas;
 drop policy if exists "rodal_fauna_own" on public.rodal_fauna;
+drop policy if exists "rodal_sanidad_own" on public.rodal_sanidad;
 drop policy if exists "rodal_config_own" on public.rodal_config;
 drop policy if exists "rodal_autorizaciones_own" on public.rodal_autorizaciones;
 drop policy if exists "rodal_auto_anualidades_own" on public.rodal_autorizacion_anualidades;
@@ -402,6 +451,10 @@ create policy "rodal_marcas_miembro" on public.rodal_marcas
 
 drop policy if exists "rodal_fauna_miembro" on public.rodal_fauna;
 create policy "rodal_fauna_miembro" on public.rodal_fauna
+  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+
+drop policy if exists "rodal_sanidad_miembro" on public.rodal_sanidad;
+create policy "rodal_sanidad_miembro" on public.rodal_sanidad
   for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
 
 drop policy if exists "rodal_config_miembro" on public.rodal_config;
@@ -434,6 +487,7 @@ revoke all on table public.rodal_rodales                      from public, anon,
 revoke all on table public.rodal_marqueos                     from public, anon, authenticated;
 revoke all on table public.rodal_marcas                       from public, anon, authenticated;
 revoke all on table public.rodal_fauna                        from public, anon, authenticated;
+revoke all on table public.rodal_sanidad                      from public, anon, authenticated;
 revoke all on table public.rodal_config                       from public, anon, authenticated;
 revoke all on table public.rodal_autorizaciones               from public, anon, authenticated;
 revoke all on table public.rodal_autorizacion_anualidades     from public, anon, authenticated;
@@ -446,6 +500,7 @@ grant select on public.rodal_rodales                  to authenticated;
 grant select on public.rodal_marqueos                 to authenticated;
 grant select on public.rodal_marcas                   to authenticated;
 grant select on public.rodal_fauna                    to authenticated;
+grant select on public.rodal_sanidad                  to authenticated;
 grant select on public.rodal_config                   to authenticated;
 grant select on public.rodal_autorizaciones           to authenticated;
 grant select on public.rodal_autorizacion_anualidades to authenticated;
@@ -498,6 +553,11 @@ create trigger rodal_marcas_touch
 drop trigger if exists rodal_fauna_touch on public.rodal_fauna;
 create trigger rodal_fauna_touch
   before update on public.rodal_fauna
+  for each row execute function public.rodal_touch_updated_at();
+
+drop trigger if exists rodal_sanidad_touch on public.rodal_sanidad;
+create trigger rodal_sanidad_touch
+  before update on public.rodal_sanidad
   for each row execute function public.rodal_touch_updated_at();
 
 drop trigger if exists rodal_config_touch on public.rodal_config;
@@ -939,6 +999,7 @@ declare
   v_marqueos integer := 0;
   v_marcas   integer := 0;
   v_fauna    integer := 0;
+  v_sanidad  integer := 0;
   v_autores  integer := 0;
   v_aut_anios integer := 0;
   v_aut_verts integer := 0;
@@ -947,6 +1008,7 @@ declare
   v_marqueo_ids text[] := '{}';
   v_marca_ids  text[] := '{}';
   v_fauna_ids  text[] := '{}';
+  v_sanidad_ids text[] := '{}';
   v_auth_ids   text[] := '{}';
 begin
   if v_uid is null then
@@ -1161,7 +1223,7 @@ begin
   -- 5.4.5 Fauna / biodiversidad ----------------------------------------------
   insert into public.rodal_fauna
     (user_id, workspace, id, rodal_id, predio_id, grupo, tipo, subtipo, especie,
-     cantidad, sexo, edad, nota, fecha, hora, lat, lng, precision_m, updated_at)
+     cantidad, sexo, edad, nota, fecha, hora, lat, lng, precision_m, foto, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(f ->> 'id', ''), md5(f::text)),
@@ -1180,6 +1242,7 @@ begin
     nullif(f ->> 'lat', '')::double precision,
     nullif(f ->> 'lng', '')::double precision,
     nullif(f ->> 'acc', '')::numeric,
+    nullif(f ->> 'foto', ''),
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
   cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
@@ -1200,8 +1263,92 @@ begin
     lat         = excluded.lat,
     lng         = excluded.lng,
     precision_m = excluded.precision_m,
+    foto        = excluded.foto,
     updated_at  = excluded.updated_at;
   get diagnostics v_fauna = row_count;
+
+  -- 5.4.5b Sanidad forestal (plagas y enfermedades CONAFOR) ---------------
+  insert into public.rodal_sanidad
+    (user_id, workspace, id, rodal_id, predio_id, fecha, hora, tecnico, categoria,
+     agente, nombre_agente, especie_afectada, estrato, metodologia, sitios, sitio_tipo,
+     sitio_radio_m, arboles_evaluados, arboles_afectados, incidencia_pct,
+     superficie_afectada_ha, severidad, defoliacion_pct, distribucion, sintomas,
+     evidencia, especimen, accion, recomendaciones, observaciones, lat, lng, precision_m,
+     altitud, foto, updated_at)
+  select
+    v_owner, v_ws,
+    coalesce(nullif(s ->> 'id', ''), md5(s::text)),
+    coalesce(nullif(r ->> 'id', ''), md5(r::text)),
+    coalesce(nullif(p ->> 'id', ''), md5(p::text)),
+    public.rodal_ts(s ->> 'fecha'),
+    nullif(s ->> 'hora', ''),
+    nullif(s ->> 'tecnico', ''),
+    nullif(s ->> 'categoria', ''),
+    nullif(s ->> 'agente', ''),
+    nullif(s ->> 'nombreAgente', ''),
+    nullif(s ->> 'especieAfectada', ''),
+    nullif(s ->> 'estrato', ''),
+    nullif(s ->> 'metodologia', ''),
+    nullif(s ->> 'sitios', '')::integer,
+    nullif(s ->> 'sitioTipo', ''),
+    nullif(s ->> 'sitioRadioM', '')::numeric,
+    nullif(s ->> 'arbolesEvaluados', '')::integer,
+    nullif(s ->> 'arbolesAfectados', '')::integer,
+    nullif(s ->> 'incidenciaPct', '')::numeric,
+    nullif(s ->> 'superficieAfectadaHa', '')::numeric,
+    nullif(s ->> 'severidad', ''),
+    nullif(s ->> 'defoliacionPct', '')::numeric,
+    nullif(s ->> 'distribucion', ''),
+    case when jsonb_typeof(s -> 'sintomas') = 'array' then s -> 'sintomas' else '[]'::jsonb end,
+    nullif(s ->> 'evidencia', ''),
+    nullif(s ->> 'especimen', ''),
+    nullif(s ->> 'accion', ''),
+    nullif(s ->> 'recomendaciones', ''),
+    nullif(s ->> 'observaciones', ''),
+    nullif(s ->> 'lat', '')::double precision,
+    nullif(s ->> 'lng', '')::double precision,
+    nullif(s ->> 'acc', '')::numeric,
+    nullif(s ->> 'altitud', '')::numeric,
+    nullif(s ->> 'foto', ''),
+    v_now
+  from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
+  cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
+  cross join lateral jsonb_array_elements(coalesce(r -> 'sanidad', '[]'::jsonb)) s
+  on conflict (user_id, workspace, id) do update set
+    rodal_id                = excluded.rodal_id,
+    predio_id               = excluded.predio_id,
+    fecha                   = excluded.fecha,
+    hora                    = excluded.hora,
+    tecnico                 = excluded.tecnico,
+    categoria               = excluded.categoria,
+    agente                  = excluded.agente,
+    nombre_agente           = excluded.nombre_agente,
+    especie_afectada        = excluded.especie_afectada,
+    estrato                 = excluded.estrato,
+    metodologia             = excluded.metodologia,
+    sitios                  = excluded.sitios,
+    sitio_tipo              = excluded.sitio_tipo,
+    sitio_radio_m           = excluded.sitio_radio_m,
+    arboles_evaluados       = excluded.arboles_evaluados,
+    arboles_afectados       = excluded.arboles_afectados,
+    incidencia_pct          = excluded.incidencia_pct,
+    superficie_afectada_ha  = excluded.superficie_afectada_ha,
+    severidad               = excluded.severidad,
+    defoliacion_pct         = excluded.defoliacion_pct,
+    distribucion            = excluded.distribucion,
+    sintomas                = excluded.sintomas,
+    evidencia               = excluded.evidencia,
+    especimen               = excluded.especimen,
+    accion                  = excluded.accion,
+    recomendaciones         = excluded.recomendaciones,
+    observaciones           = excluded.observaciones,
+    lat                     = excluded.lat,
+    lng                     = excluded.lng,
+    precision_m             = excluded.precision_m,
+    altitud                 = excluded.altitud,
+    foto                    = excluded.foto,
+    updated_at              = excluded.updated_at;
+  get diagnostics v_sanidad = row_count;
 
   -- 5.4.6 Configuración ------------------------------------------------------
   insert into public.rodal_config (user_id, workspace, config, updated_at)
@@ -1361,6 +1508,12 @@ begin
   cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
   cross join lateral jsonb_array_elements(coalesce(r -> 'fauna', '[]'::jsonb)) f;
 
+  select coalesce(array_agg(distinct coalesce(nullif(s ->> 'id', ''), md5(s::text))), '{}')
+    into v_sanidad_ids
+  from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
+  cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
+  cross join lateral jsonb_array_elements(coalesce(r -> 'sanidad', '[]'::jsonb)) s;
+
   select coalesce(array_agg(distinct coalesce(nullif(a ->> 'id', ''), md5(a::text))), '{}')
     into v_auth_ids
   from jsonb_array_elements(coalesce(v_final -> 'autorizaciones', '[]'::jsonb)) a;
@@ -1368,6 +1521,10 @@ begin
   delete from public.rodal_fauna t
   where t.user_id = v_owner and t.workspace = v_ws
     and not (t.id = any(v_fauna_ids));
+
+  delete from public.rodal_sanidad t
+  where t.user_id = v_owner and t.workspace = v_ws
+    and not (t.id = any(v_sanidad_ids));
 
   delete from public.rodal_marcas t
   where t.user_id = v_owner and t.workspace = v_ws
@@ -1410,6 +1567,7 @@ begin
     'marqueos', v_marqueos,
     'marcas', v_marcas,
     'fauna', v_fauna,
+    'sanidad', v_sanidad,
     'autorizaciones', v_autores,
     'autorizacion_anualidades', v_aut_anios,
     'autorizacion_vertices', v_aut_verts

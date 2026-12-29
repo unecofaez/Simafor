@@ -368,6 +368,26 @@ ofrece abrirla en pestaña nueva; si el video no se reproduce se muestra `Playba
 `app.js`/`styles.css` primero por red con respaldo en caché para que las correcciones no
 queden atrapadas en una caché anterior.
 
+**Resumen del predio, Marqueo, ruta GPS y sanidad (v3.25).** En la ficha del predio,
+después de la tarjeta de autorización, aparecen **Polígono autorizado** (superficie del
+polígono, superficie oficial, vértices, datum/zona; **Ver en el mapa**, **Descargar KML**
+y **Mapas del área**) y **Origen y trazabilidad** (origen, resolutivo, fecha de carga y
+vértices). La barra principal agrega **Marqueo** (`nav-marqueo`, seis accesos:
+Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes). La vista Marqueo vincula predio,
+anualidad y rodales autorizados, activa el GPS y calcula el rodal más cercano con
+**distancia y rumbo** (haversine y rumbo inicial; línea directa al punto más cercano
+del polígono). **Ver ruta en el mapa** abre el mapa con `route.rutaRodalId`, dibuja la
+polilínea y la etiqueta de distancia/rumbo, y reemplaza la tarjeta GPS por la tarjeta de
+ruta. **Iniciar marqueo** solo se habilita con el GPS dentro del rodal, igual que el
+popup del mapa. En fauna se agrega **fotografía de evidencia** (`foto` JPEG máx. 1280 px,
+calidad 0.72), con captura, vista previa, miniatura, visor y columna `foto_evidencia` en
+el CSV. El rodal tiene la pestaña **Sanidad** (fichas CONAFOR de plagas y enfermedades,
+con agente, hospedante, metodología de muestreo, árboles evaluados/afectados,
+incidencia calculada, severidad, defoliación, síntomas, acción, GPS y foto opcional),
+exportable a CSV e incluida en `informe.html`. Supabase agrega `rodal_fauna.foto` y la
+tabla `rodal_sanidad` con RLS y RPC `rodal_sync`. `styles.css?v=3.25` y
+`app.js?v=3.25`; caché `rodal-v73`.
+
 **QR por cámara e imagen en iPhone (v3.24).** La cámara conecta la vista previa en cuanto
 `getUserMedia` responde (antes de esperar a jsQR, para conservar el gesto en Safari/iOS),
 espera frames reales (`readyState ≥ 2` y `videoWidth > 0`) en lugar de depender de la
@@ -570,10 +590,11 @@ el sistema central; aquí el coeficiente cumple ese papel y queda visible y audi
 
 ## Módulo Biodiversidad
 
-La barra principal tiene cinco accesos: **Predios**, **Mapa**, **Biodiversidad**,
-**Guía** y **Ajustes**. **Biodiversidad** (`route.name = 'biodiversidad'`) es la vista
-principal para registrar fauna durante el recorrido del marqueo, con el **rodal** como
-unidad mínima de manejo. El detalle completo está en
+La barra principal tiene seis accesos: **Predios**, **Marqueo**, **Mapa**, **Biodiversidad**,
+**Guía** y **Ajustes**. **Marqueo** (`route.name = 'marqueo'`) integra predio, anualidad,
+rodales autorizados, ruta GPS y el botón **Iniciar marqueo**; **Biodiversidad**
+(`route.name = 'biodiversidad'`) es la vista principal para registrar fauna durante el
+recorrido del marqueo, con el **rodal** como unidad mínima de manejo. El detalle completo está en
 [`../MODULO-BIODIVERSIDAD.md`](../MODULO-BIODIVERSIDAD.md).
 
 - **Sub-pestañas (v3.17):** **Registros** (por defecto, conserva el tablero y los
@@ -624,7 +645,7 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v72` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v73` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30

@@ -673,7 +673,7 @@ textarea { resize: vertical; min-height: 76px; }
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: .68rem;
+  font-size: .64rem;
   font-weight: 620;
   display: flex;
   flex-direction: column;
@@ -681,7 +681,7 @@ textarea { resize: vertical; min-height: 76px; }
   justify-content: center;
   gap: 3px;
   cursor: pointer;
-  padding: 6px 2px;
+  padding: 6px 1px;
   transition: color .15s ease;
 }
 .tabbar button svg { width: 22px; height: 22px; }
@@ -2855,3 +2855,78 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .nom-act-row { display: flex; gap: 8px; }
 .nom-act-row .btn { flex: 1; min-height: 42px; }
 .nom-sheet-actions > .btn { min-height: 44px; }
+
+/* ---------- Marqueo principal, ruta, evidencias y sanidad (v3.25) ---------- */
+.segmented.five button { font-size: .7rem; padding: 8px 2px; }
+.auth-seal.muted { background: var(--surface-2); color: var(--muted); }
+.marqueo-predio-card .auth-mini-row { align-items: flex-start; }
+.marqueo-anualidad-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.marqueo-anualidad-summary > div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.marqueo-anualidad-summary span { font-size: .62rem; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.marqueo-anualidad-summary b { font-size: .9rem; overflow-wrap: anywhere; }
+.marqueo-route-card { margin-top: 14px; }
+.marqueo-route-card.inside { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.marqueo-target-main { display: flex; align-items: center; gap: 10px; }
+.marqueo-target-main > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.marqueo-target-main b { font-size: .95rem; line-height: 1.25; }
+.marqueo-target-main span { font-size: .72rem; color: var(--muted); line-height: 1.35; }
+.marqueo-route-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px; }
+.marqueo-route-metrics > div { background: var(--surface-2); border-radius: 11px; padding: 8px 9px; min-width: 0; }
+.marqueo-route-metrics span { display: block; font-size: .6rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 2px; }
+.marqueo-route-metrics b { display: block; font-size: .84rem; line-height: 1.2; overflow-wrap: anywhere; }
+.marqueo-gps-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.marqueo-gps-state { font-size: .72rem; color: var(--muted); font-weight: 650; }
+.marqueo-gps-state.ok { color: var(--accent); }
+.marqueo-rodal-list { display: flex; flex-direction: column; gap: 8px; }
+.marqueo-rodal-item { border: 1px solid var(--line); border-radius: 14px; padding: 10px 11px; background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.marqueo-rodal-item.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.marqueo-rodal-item.inside { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+.marqueo-rodal-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marqueo-rodal-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.marqueo-rodal-body b { font-size: .9rem; line-height: 1.25; }
+.marqueo-rodal-body > span { font-size: .72rem; color: var(--muted); line-height: 1.35; }
+.marqueo-rodal-body .marqueo-dist { color: var(--ink); font-weight: 650; }
+.marqueo-rodal-body .marqueo-dist.ok { color: var(--accent); }
+.marqueo-rodal-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.marqueo-rodal-actions .btn { flex: 0 1 auto; }
+.evidence-field { margin: 6px 0 12px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.evidence-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.evidence-pick { position: relative; overflow: hidden; cursor: pointer; margin: 0; }
+.evidence-pick input { position: absolute; inset: 0; opacity: 0; width: 1%; height: 1%; cursor: pointer; }
+.evidence-preview { margin-top: 10px; border-radius: 10px; overflow: hidden; background: #0e1511; max-width: 100%; }
+.evidence-preview[hidden] { display: none; }
+.evidence-preview img { display: block; width: 100%; max-height: 260px; object-fit: contain; }
+.evidence-full { border-radius: 12px; overflow: hidden; background: #0e1511; }
+.evidence-full img { display: block; width: 100%; max-height: 70dvh; object-fit: contain; }
+.fauna-thumb { flex: none; width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--line); padding: 0; overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.fauna-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.evidence-ok { color: var(--accent) !important; font-weight: 650; }
+.sanidad-entry-row { display: flex; align-items: center; gap: 10px; }
+.sanidad-entry-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sanidad-entry-body b { font-size: .88rem; }
+.sanidad-entry-body span { font-size: .72rem; color: var(--muted); line-height: 1.35; }
+.sanidad-ico { width: 38px; height: 38px; flex: none; border-radius: 11px; background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); color: var(--accent); display: grid; place-items: center; }
+.sanidad-ico svg { width: 20px; height: 20px; }
+.sanidad-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-bottom: 1px solid var(--line); }
+.sanidad-row:last-child { border-bottom: 0; }
+.sanidad-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.san-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 12px; }
+.san-check { display: flex; align-items: center; gap: 7px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); font-size: .76rem; line-height: 1.25; }
+.san-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.san-incidencia { display: block; padding: 9px 10px; border-radius: 10px; background: var(--surface-2); font-size: .9rem; color: var(--accent-strong); }
+.gps-route-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.gps-route-head b { font-size: .92rem; }
+.gps-route-head span:last-child { font-size: .7rem; color: #a9c6b4; }
+.gps-route-metrics { margin-top: 0; }
+.gps-card .pop-gps-help { color: #a9c6b4; text-align: left; }
+.gps-card .pop-gps-help.ok { color: #93d9ab; }
+.leaflet-tooltip.route-tip { font-weight: 700; white-space: normal; max-width: 220px; }
+@media (max-width: 420px) {
+  .tabbar button { font-size: .59rem; padding: 6px 0; }
+  .tabbar button svg { width: 21px; height: 21px; }
+  .segmented.five button { font-size: .66rem; padding: 8px 1px; }
+}
+@media (min-width: 760px) {
+  .segmented.five button { font-size: .88rem; padding: 8px 6px; }
+}
+
