@@ -1006,6 +1006,9 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   conserva el predio y borra rodal, grupo, tipo, año y búsqueda. Al seleccionar de nuevo
   «Selecciona un predio…» se ocultan los registros. `bioExportCsv()` pide seleccionar predio
   si falta; al guardar fauna desde el módulo, `ui.bioPredio` queda con el predio guardado.
+- **Foco en hojas (v3.27):** `openSheet()` solo enfoca el primer campo a los 120 ms si la
+  hoja sigue abierta y el foco continúa fuera de ella; si el usuario ya está capturando en
+  un campo, no le roba el foco (evita perder valores al escribir rápido).
 - **Validación:** `nuevas-funciones-test.mjs` verifica el gate de Marqueo, el orden tras
   seleccionar predio, las pestañas/contenidos de Guía, las **figuras de apoyo** (1 en
   general, 4 en fauna y 5 en sanidad: SVG visibles, ancho completo y sin desborde) y el

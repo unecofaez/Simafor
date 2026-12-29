@@ -9434,7 +9434,13 @@ function openSheet(html) {
   });
   sheetOpen = true;
   const first = sheet.querySelector('form input:not([type=hidden]):not([type=file]), form select, form textarea, .sheet > input:not([type=hidden]):not([type=file]), .sheet > select, .sheet > textarea');
-  if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 120);
+  if (first) setTimeout(() => {
+    if (!sheetOpen || !sheet.contains(first)) return;
+    /* No robar el foco si el usuario (o una prueba) ya está capturando en el formulario. */
+    const active = document.activeElement;
+    if (active && active !== document.body && sheet.contains(active)) return;
+    try { first.focus({ preventScroll: true }); } catch (e) {}
+  }, 120);
 }
 
 function closeSheet() {
