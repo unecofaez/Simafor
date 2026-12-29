@@ -262,6 +262,73 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){retu
 function slug(s){ return String(s||'x').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toUpperCase(); }
 function round(n,d){ var p=Math.pow(10,d||3); return Math.round(num(n)*p)/p; }
 
+/* Especies del campo Especie de las anualidades del oficio. */
+function authEspecieKey(nombre){
+  var n=String(nombre||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_|_$/g,'').toLowerCase();
+  return 'esp-'+(n||'sin_nombre');
+}
+function authSpeciesGroup(especie){
+  var s=String(especie||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[._]+/g,' ').replace(/\s+/g,' ').trim();
+  if(/^pinus\b/.test(s) || /\bpino(s)?\b/.test(s)) return 'pino';
+  if(/hojos|latifoli|quercus|encino/.test(s)) return 'hojosa';
+  return 'oconif';
+}
+function authEspecieNames(a){
+  var out=[], seen={};
+  function push(n){ n=String(n||'').trim(); if(!n) return; var k=authEspecieKey(n); if(seen[k]) return; seen[k]=1; out.push(n); }
+  ((a&&a.anualidades)||[]).forEach(function(r){ push(r&&r.especie); });
+  ((a&&a.especiesAnualidad)||[]).forEach(push);
+  return out;
+}
+function baseGroupMeta(id){
+  var list=(db && db.config && db.config.grupos) || [];
+  return list.filter(function(x){return x.id===id;})[0] || list[0] || { id:'pino', nombre:'Pino', color:'#2f7d4f', coef:0.5 };
+}
+function authEspecieGroups(a){
+  return authEspecieNames(a).map(function(n){
+    var gr=authSpeciesGroup(n), bm=baseGroupMeta(gr);
+    return { id:authEspecieKey(n), nombre:n, especie:n, grupo:gr, color:bm.color, coef:bm.coef };
+  });
+}
+function authAnualidadEspecies(a, clave){
+  var rows=((a&&a.anualidades)||[]).filter(function(r){return authClaveDe(r)===num(clave);});
+  var by={};
+  rows.forEach(function(r){
+    var n=String(r.especie||'').trim(); if(!n) return;
+    var id=authEspecieKey(n);
+    if(!by[id]) by[id]={ id:id, nombre:n, grupo:authSpeciesGroup(n), volumenM3:0, superficieHa:0 };
+    by[id].volumenM3 += num(r.volumenM3);
+    by[id].superficieHa = Math.max(by[id].superficieHa, num(r.superficieHa));
+  });
+  return authEspecieGroups(a).map(function(g){
+    var hit=by[g.id];
+    return { id:g.id, nombre:g.nombre, grupo:g.grupo, volumenM3:hit?hit.volumenM3:0, superficieHa:hit?hit.superficieHa:0 };
+  });
+}
+function authSpeciesBadge(a, m){
+  if(!(a > 0)) return m > 0 ? pill('warn','Sin cupo') : pill('na','Sin cupo en la anualidad');
+  if(volOver(m, a)) return pill('bad','Marcado excedido');
+  if(!(m > 0)) return pill('warn','Sin marcar');
+  if(volMissing(a, m) > 0) return pill('warn','Faltan '+fmt(a-m,0)+' m³');
+  return pill('ok','Completo');
+}
+function speciesControlTableHTML(species, byEspecie, year, heading){
+  if(!species || !species.length) return '';
+  var rows='', tA=0, tM=0;
+  species.forEach(function(sp){
+    var a=num(sp.volumenM3), b=byEspecie && byEspecie[sp.id];
+    var m=typeof b==='object' ? num(b && b.vol) : num(b);
+    var bm=baseGroupMeta(sp.grupo);
+    tA += a; tM += m;
+    rows += '<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+bm.color+';margin-right:5px;vertical-align:0"></i>'+esc(sp.nombre)+'</td>'+
+      '<td>'+esc(bm.nombre)+'</td><td class="num">'+fmt(a,2)+'</td><td class="num">'+fmt(m,2)+'</td>'+
+      '<td class="num">'+(a>0?fmt(Math.min(999,m/a*100),1)+' %':'—')+'</td><td class="c">'+authSpeciesBadge(a,m)+'</td></tr>';
+  });
+  return '<h3 class="sec">'+esc(heading || 'ESPECIES DEL OFICIO (CAMPO ESPECIE)')+(year?' · ANUALIDAD '+esc(year):'')+'</h3>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th>Especie</th><th>Grupo base</th><th class="num">Oficio (m³)</th><th class="num">Marcado (m³)</th><th class="num">Avance</th><th class="c">Estado</th></tr></thead><tbody>'+rows+
+    '<tr class="total"><td colspan="2">TOTAL</td><td class="num">'+fmt(tA,2)+'</td><td class="num">'+fmt(tM,2)+'</td><td class="num">'+(tA>0?fmt(tM/tA*100,1)+' %':'—')+'</td><td></td></tr></tbody></table></div>';
+}
+
 function areaHa(geom){
   if(!geom) return 0;
   var polys = geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
@@ -302,12 +369,13 @@ function resumenRows(mq){
   var res = mq && mq.resumen;
   return res && Array.isArray(res.filas) ? res.filas : [];
 }
-function resumenRowVol(f){
+function resumenRowVol(f, coef){
   var cfg = (db && db.config) || {};
   var grupos = cfg.grupos || [];
   var g = grupos.filter(function(x){return x.id === (f && f.grupo);})[0] || grupos[0] || { coef: 0.45 };
   var d = num(f && f.diametro), h = num(f && f.altura);
-  return Math.max(0, Math.round(num(f && f.arboles))) * (Math.PI / 4) * Math.pow(d / 100, 2) * h * num(g.coef);
+  var c = coef != null ? num(coef) : num(g.coef);
+  return Math.max(0, Math.round(num(f && f.arboles))) * (Math.PI / 4) * Math.pow(d / 100, 2) * h * c;
 }
 function resumenRowsTotals(filas){
   var n = 0, vol = 0;
@@ -354,7 +422,7 @@ function stats(r, marqueoId){
   var sumMqs = marqueos.filter(function(m){
     return marqueoModo(m) === 'resumen' && (!marqueoId || m.id === marqueoId);
   });
-  var byGrupo={}, byDiam={}, byAlt={}, byCell={}, byCellVol={}, byProd={};
+  var byGrupo={}, byDiam={}, byAlt={}, byCell={}, byCellVol={}, byProd={}, byEspecie={};
   grupos.forEach(function(g){ byGrupo[g.id]={n:0,vol:0,aut:num((r.autorizado||{})[g.id]),exi:num((r.existencias||{})[g.id])}; });
   (cfg.productos||[]).forEach(function(p){ byProd[p.nombre]={n:0,vol:0}; });
   (cfg.diametros||[]).forEach(function(d){ byDiam[d]={n:0,vol:0}; });
@@ -365,6 +433,7 @@ function stats(r, marqueoId){
     var d=num(m.diametro), h=num(m.altura), v=num(m.vol);
     vol+=v; ab+=(Math.PI/4)*Math.pow(d/100,2);
     if(byGrupo[m.grupo]){ byGrupo[m.grupo].n++; byGrupo[m.grupo].vol+=v; }
+    if(m.especie){ var sk=authEspecieKey(m.especie); if(!byEspecie[sk]) byEspecie[sk]={n:0,vol:0}; byEspecie[sk].n++; byEspecie[sk].vol+=v; }
     if(byDiam[d]){ byDiam[d].n++; byDiam[d].vol+=v; }
     if(byAlt[h]){ byAlt[h].n++; byAlt[h].vol+=v; }
     var key=d+'|'+h; byCell[key]=(byCell[key]||0)+1; byCellVol[key]=(byCellVol[key]||0)+v;
@@ -386,6 +455,7 @@ function stats(r, marqueoId){
       var v = cnt * (Math.PI / 4) * Math.pow(d / 100, 2) * h * num(g.coef);
       nResumen += cnt; vol += v; ab += (Math.PI / 4) * Math.pow(d / 100, 2) * cnt;
       if(byGrupo[g.id]){ byGrupo[g.id].n += cnt; byGrupo[g.id].vol += v; }
+      if(f.especie){ var sk2=authEspecieKey(f.especie); if(!byEspecie[sk2]) byEspecie[sk2]={n:0,vol:0}; byEspecie[sk2].n += cnt; byEspecie[sk2].vol += v; }
       if(byDiam[d]){ byDiam[d].n += cnt; byDiam[d].vol += v; }
       if(byAlt[h]){ byAlt[h].n += cnt; byAlt[h].vol += v; }
       var key = d + '|' + h;
@@ -404,7 +474,7 @@ function stats(r, marqueoId){
     abHa:sup>0?ab/sup:0, nHa:sup>0?n/sup:0,
     nMarcas:marks.length, nResumen:nResumen,
     resumenOnly:nResumen>0 && marks.length===0, resumenActualizado:resumenActualizado,
-    byGrupo:byGrupo,byDiam:byDiam,byAlt:byAlt,byCell:byCell,byCellVol:byCellVol,byProd:byProd,
+    byGrupo:byGrupo,byDiam:byDiam,byAlt:byAlt,byCell:byCell,byCellVol:byCellVol,byProd:byProd,byEspecie:byEspecie,
     gps:gps, accAvg:accN?accSum/accN:null, dup:dup,
     sobrepasado:aut>0&&vol>aut};
 }
@@ -531,12 +601,12 @@ function authAnualidadData(a, clave){
   var byGroup={};
   ((db&&db.config&&db.config.grupos)||[]).forEach(function(g){byGroup[g.id]=0;});
   rows.forEach(function(r){
-    var sp=String(r.especie||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    var gid=/^pinus/.test(sp)?'pino':(/^quercus/.test(sp)?'hojosa':'oconif');
+    var gid=authSpeciesGroup(r.especie);
     byGroup[gid]=(byGroup[gid]||0)+num(r.volumenM3);
   });
   return {
     year:num(clave), clave:num(clave), rows:rows, byGroup:byGroup,
+    especies:authAnualidadEspecies(a, clave),
     total:sum(rows,function(r){return r.volumenM3;}),
     superficieHa:Math.max.apply(null,rows.map(function(r){return num(r.superficieHa);}).concat([0])),
     inicio:rows[0].inicio||'', fin:rows[0].fin||''
@@ -578,8 +648,9 @@ function claveControlHTML(authY, s, groups, year){
   else if(volMissing(tA,tAs) > 0) note='<div class="note">Faltan '+fmt(tA-tAs,0)+' m³ por asignar en la clave '+esc(year)+'. La captura puede continuar mientras no se exceda el volumen autorizado del periodo.</div>';
   else if(tA > 0) note='<div class="note">El volumen asignado a los rodales coincide con el autorizado para la clave '+esc(year)+'.</div>';
   if(volOver(tM,tA)) note += '<div class="note">El volumen marcado supera el autorizado del periodo en '+fmt(tM-tA,0)+' m³.</div>';
+  var spTable = speciesControlTableHTML(authY.especies, s.byEspecie, year, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)');
   return '<h3 class="sec">CONTROL DE LA CLAVE DE ANUALIDAD '+esc(year)+'</h3>'+
-    '<div style="overflow-x:auto"><table><thead><tr><th>Grupo</th><th class="num">Autorizado (m³)</th><th class="num">Asignado en rodales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+note;
+    '<div style="overflow-x:auto"><table><thead><tr><th>Grupo</th><th class="num">Autorizado (m³)</th><th class="num">Asignado en rodales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+note+spTable;
 }
 function authFicha(a){
   var f=function(s){ return s==null||s===''?'—':String(s); };
@@ -760,7 +831,7 @@ function render(p, r, mq){
     resumenRows(x).forEach(function(f){
       var cnt = Math.max(0, Math.round(num(f.arboles)));
       if(!cnt) return;
-      resRows.push({ id:f.id, marqueo:x.nombre, grupo:f.grupo, diametro:num(f.diametro), altura:num(f.altura), arboles:cnt, vol:resumenRowVol(f) });
+      resRows.push({ id:f.id, marqueo:x.nombre, grupo:f.grupo, especie:f.especie || '', diametro:num(f.diametro), altura:num(f.altura), arboles:cnt, vol:resumenRowVol(f) });
     });
   });
   var resumenUpdated = s.resumenActualizado || '';
@@ -909,6 +980,7 @@ function render(p, r, mq){
     '</div>'+
     '<h3 class="sec">C. DISTRIBUCIÓN POR GRUPO DE ESPECIE</h3>'+
     grupoTable(groups, s)+
+    (authY ? speciesControlTableHTML(authY.especies, s.byEspecie, authNum, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)') : '')+
     '<div class="note">El volumen autorizado corresponde a la anualidad y al grupo de especie. Los grupos y coeficientes mórficos son configurables en la aplicación.</div>'+
     '<h3 class="sec">D. CONTROL DOCUMENTAL Y METADATOS MRV</h3>'+
     '<div class="kvrow">'+
@@ -937,7 +1009,7 @@ function render(p, r, mq){
       return g ? g.nombre : gid;
     };
     var resTableRows = resRows.map(function(f){
-      return '<tr><td>'+esc(resGroupName(f.grupo))+'</td><td class="num">'+fmt(f.diametro,0)+'</td><td class="num">'+fmt(f.altura,0)+'</td>'+
+      return '<tr><td>'+esc(f.especie || resGroupName(f.grupo))+'</td><td class="num">'+fmt(f.diametro,0)+'</td><td class="num">'+fmt(f.altura,0)+'</td>'+
         '<td class="num">'+fmt(f.arboles)+'</td><td class="num">'+fmt(f.vol,3)+'</td></tr>';
     }).join('');
     var resTot = resumenRowsTotals(resRows);
@@ -972,6 +1044,7 @@ function render(p, r, mq){
     '<div class="bar"></div>'+
     '<h3 class="sec">A. CONTROL VOLUMÉTRICO POR GRUPO DE ESPECIE</h3>'+
     grupoTable(groups, s, true)+
+    (authY ? speciesControlTableHTML(authY.especies, s.byEspecie, authNum, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)') : '')+
     '<h3 class="sec">B. DISTRIBUCIÓN DEL VOLUMEN MARCADO POR PRODUCTO</h3>'+
     '<table><thead><tr><th>Producto</th><th class="num">Árboles</th><th class="num">Volumen (m³)</th><th class="num">% del marcado</th></tr></thead><tbody>'+
       (prodRows || '<tr><td colspan="4" class="muted">Sin productos configurados</td></tr>')+
@@ -1197,11 +1270,12 @@ function resumenAnualidadesPredio(p){
     groups.forEach(function(g){
       byGroup[g.id] = { auth: authY ? num(authY.byGroup && authY.byGroup[g.id]) : 0, assigned: 0, marked: 0 };
     });
-    var sup=0, aut=0, exi=0, vol=0, n=0;
+    var sup=0, aut=0, exi=0, vol=0, n=0, spMarked={};
     rodales.forEach(function(r){
       var s=stats(r);
       sup += num(r.superficieHa);
       aut += s.aut; exi += s.exist; vol += s.vol; n += s.n;
+      Object.keys(s.byEspecie||{}).forEach(function(k){ spMarked[k]=(spMarked[k]||0)+num(s.byEspecie[k].vol); });
       groups.forEach(function(g){
         if(!byGroup[g.id]) return;
         byGroup[g.id].assigned += num((r.autorizado||{})[g.id]);
@@ -1214,6 +1288,7 @@ function resumenAnualidadesPredio(p){
       authSup: authY ? num(authY.superficieHa) : 0,
       authInicio: authY ? (authY.inicio||'') : '',
       authFin: authY ? (authY.fin||'') : '',
+      especies: authY ? (authY.especies||[]) : [], speciesMarked: spMarked,
       rodales:rodales, sup:sup, aut:aut, exi:exi, vol:vol, n:n, byGroup:byGroup
     };
   });
@@ -1369,6 +1444,7 @@ function renderAnualidades(p){
         '<tr class="total"><td>TOTAL</td><td class="num">'+fmt(d.authTotal,0)+'</td><td class="num">'+fmt(d.aut,0)+'</td><td class="num">'+fmt(d.vol,1)+'</td><td class="num">'+fmt(Math.max(0,d.authTotal-d.aut),0)+'</td><td class="c">'+pill(st.cls,st.label)+'</td></tr>'+
         '</tbody></table></div>'
       : '';
+    var speciesTable = speciesControlTableHTML(d.especies, d.speciesMarked, d.year>0?d.year:'', 'COMPARATIVO POR ESPECIE (CAMPO ESPECIE DEL OFICIO)');
     var rodalRows = d.rodales.map(function(r){
       var rs = stats(r);
       var prog = rs.aut > 0 && num(r.anualidad) > 0;
@@ -1405,7 +1481,7 @@ function renderAnualidades(p){
         kv('Volumen marcado', fmt(d.vol,1)+' m³')+
         kv('Rodales en la anualidad', fmt(d.rodales.length))+
       '</div>'+
-      groupTable + rodalTable +
+      groupTable + speciesTable + rodalTable +
       '<div class="note">'+(d.authY
         ? 'Comparativo de la clave '+label+' contra el oficio '+(auth.oficio||auth.resolutivoId||'SEMARNAT')+'. Estado: '+esc(st.label)+'.'
         : 'La anualidad '+label+' no tiene clave correspondiente en el oficio vinculado.')+'</div>'+
@@ -1845,17 +1921,37 @@ function croquisSVG(r, s){
 }
 
 /* ---------- edición del resumen de libreta desde el informe ---------- */
-function resEditMatrixGroups(mq){
+function resEditRowKey(f){ return f && f.especie ? authEspecieKey(f.especie) : String((f && f.grupo) || ''); }
+function resEditMatrixGroups(mq, override){
   var cfg = db.config || {};
-  var groups = (cfg.grupos || []).slice();
-  resumenRows(mq).forEach(function(f){
-    var gid = String((f && f.grupo) || '');
-    if(gid && !groups.some(function(g){ return g.id === gid; })) groups.push({ id:gid, nombre:gid, color:'#8a9a8f', coef:0.45 });
+  var base = (cfg.grupos || []).slice();
+  var rows = resumenRows(mq);
+  function extraGroup(f, gid){
+    if(f.especie){ var bm=baseGroupMeta(f.grupo || authSpeciesGroup(f.especie)); return { id:gid, nombre:f.especie, grupo:f.grupo || bm.id, especie:f.especie, color:bm.color, coef:bm.coef }; }
+    return { id:gid, nombre:gid, color:'#8a9a8f', coef:0.45 };
+  }
+  if(override && override.length){
+    var over = override.map(function(d){
+      if(d.especie){ var bm=baseGroupMeta(d.grupo); return { id:d.id, nombre:d.nombre, grupo:d.grupo, especie:d.especie, color:bm.color, coef:bm.coef }; }
+      return d;
+    });
+    rows.forEach(function(f){
+      var gid = resEditRowKey(f);
+      if(!gid || over.some(function(g){ return g.id === gid; })) return;
+      if(f.especie) over.push(extraGroup(f, gid));
+      else { var b=base.filter(function(g){ return g.id === gid; })[0]; if(b) over.push(b); }
+    });
+    return over;
+  }
+  var groups = base;
+  rows.forEach(function(f){
+    var gid = resEditRowKey(f);
+    if(gid && !groups.some(function(g){ return g.id === gid; })) groups.push(extraGroup(f, gid));
   });
   if(!groups.length) groups = [{ id:'pino', nombre:'Pino', color:'#2f7d4f', coef:0.5 }];
   return groups;
 }
-function resEditMatrixHTML(mq){
+function resEditMatrixHTML(mq, override){
   var cfg = db.config || {};
   var ds = {}, hs = {};
   (cfg.diametros || []).forEach(function(d){ d = num(d); if(d > 0) ds[d] = 1; });
@@ -1868,19 +1964,19 @@ function resEditMatrixHTML(mq){
   });
   var dList = Object.keys(ds).map(Number).sort(function(a,b){ return a-b; });
   var hList = Object.keys(hs).map(Number).sort(function(a,b){ return a-b; });
-  var groups = resEditMatrixGroups(mq);
+  var groups = resEditMatrixGroups(mq, override);
   var cellMap = {};
   rows.forEach(function(f){
     var cnt = Math.max(0, Math.round(num(f && f.arboles)));
     if(!cnt) return;
-    var d = num(f.diametro), h = num(f.altura), gid = String(f.grupo || groups[0].id);
+    var d = num(f.diametro), h = num(f.altura), gid = resEditRowKey(f) || groups[0].id;
     if(!(d > 0 && h > 0)) return;
     var key = gid+'|'+d+'|'+h;
     if(cellMap[key]) cellMap[key].arboles += cnt;
     else cellMap[key] = { id:f.id || '', arboles:cnt };
   });
   var activeGid = (groups.filter(function(g){
-    return rows.some(function(f){ return f.grupo === g.id && num(f.arboles) > 0; });
+    return rows.some(function(f){ return resEditRowKey(f) === g.id && num(f.arboles) > 0; });
   })[0] || groups[0]).id;
   var statsByGroup = {}, initN = 0, initVol = 0;
   groups.forEach(function(g){
@@ -1891,7 +1987,7 @@ function resEditMatrixHTML(mq){
         var cnt = cell ? cell.arboles : 0;
         if(!cnt) return;
         gn += cnt;
-        gv += resumenRowVol({ grupo:g.id, diametro:d, altura:h, arboles:cnt });
+        gv += resumenRowVol({ grupo:g.grupo || g.id, diametro:d, altura:h, arboles:cnt }, g.coef);
         rowTot[String(d)] = (rowTot[String(d)] || 0) + cnt;
         colTot[String(h)] = (colTot[String(h)] || 0) + cnt;
       });
@@ -1911,12 +2007,12 @@ function resEditMatrixHTML(mq){
       var cells = hList.map(function(h){
         var cell = cellMap[g.id+'|'+d+'|'+h];
         var cnt = cell ? cell.arboles : 0;
-        return '<td><input class="res-edit-cell'+(cnt?' has':'')+'" type="number" inputmode="numeric" min="0" step="1" data-res-cell data-grupo="'+esc(g.id)+'" data-diametro="'+d+'" data-altura="'+h+'" data-row-id="'+esc(cell?cell.id:'')+'" value="'+(cnt||'')+'" placeholder="·" aria-label="'+esc(g.nombre+' · Ø '+d+' cm · altura '+h+' m')+'"></td>';
+        return '<td><input class="res-edit-cell'+(cnt?' has':'')+'" type="number" inputmode="numeric" min="0" step="1" data-res-cell data-grupo="'+esc(g.id)+'" data-grupo-base="'+esc(g.grupo || g.id)+'"'+(g.especie?' data-especie="'+esc(g.especie)+'"':'')+' data-diametro="'+d+'" data-altura="'+h+'" data-row-id="'+esc(cell?cell.id:'')+'" value="'+(cnt||'')+'" placeholder="·" aria-label="'+esc(g.nombre+' · Ø '+d+' cm · altura '+h+' m')+'"></td>';
       }).join('');
       return '<tr><th>'+d+' <small>cm</small></th>'+cells+'<td class="tot" data-res-row-total="'+d+'">'+fmt(gs.rowTot[String(d)]||0)+'</td></tr>';
     }).join('');
     var foot = '<tr><th class="tot">Total</th>'+hList.map(function(h){ return '<td class="tot" data-res-col-total="'+h+'">'+fmt(gs.colTot[String(h)]||0)+'</td>'; }).join('')+'<td class="tot res-grand" data-res-group-total>'+fmt(gs.n)+'</td></tr>';
-    return '<div class="res-edit-pane" data-res-pane="'+esc(g.id)+'"'+(g.id===activeGid?'':' hidden')+'>'+
+    return '<div class="res-edit-pane" data-res-pane="'+esc(g.id)+'" data-grupo-base="'+esc(g.grupo || g.id)+'"'+(g.id===activeGid?'':' hidden')+'>'+
       '<div class="res-edit-matrix-wrap"><table class="res-edit-matrix"><thead>'+head+'</thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+
       '<p class="res-edit-group-vol">Volumen del grupo: <b data-res-group-vol="'+esc(g.id)+'">'+fmt(gs.vol,3)+'</b> m³</p></div>';
   }).join('');
@@ -1932,6 +2028,8 @@ function resEditTotals(){
   var totalN = 0, totalVol = 0, groupTotals = {};
   Array.prototype.forEach.call(panel.querySelectorAll('[data-res-pane]'), function(pane){
     var gid = pane.getAttribute('data-res-pane');
+    var gbase = pane.getAttribute('data-grupo-base') || gid;
+    var gmeta = baseGroupMeta(gbase);
     var rowTot = {}, colTot = {}, gn = 0, gv = 0;
     Array.prototype.forEach.call(pane.querySelectorAll('[data-res-cell]'), function(cell){
       var a = Math.max(0, Math.round(num(cell.value)));
@@ -1940,7 +2038,7 @@ function resEditTotals(){
       var d = num(cell.getAttribute('data-diametro')), h = num(cell.getAttribute('data-altura'));
       if(!(d > 0 && h > 0)) return;
       gn += a;
-      gv += resumenRowVol({ grupo:gid, diametro:d, altura:h, arboles:a });
+      gv += resumenRowVol({ grupo:gbase, diametro:d, altura:h, arboles:a }, gmeta.coef);
       rowTot[String(d)] = (rowTot[String(d)] || 0) + a;
       colTot[String(h)] = (colTot[String(h)] || 0) + a;
     });
@@ -1969,14 +2067,16 @@ function openResEdit(p, r, mq){
   var prev = $('#res-edit-backdrop');
   if(prev) prev.remove();
   var note = (mq.resumen && mq.resumen.nota) ? mq.resumen.nota : '';
+  var auth = autorizacionDe(p);
+  var spGroups = auth ? authEspecieGroups(auth) : null;
   var wrap = document.createElement('div');
   wrap.id = 'res-edit-backdrop';
   wrap.className = 'res-edit-backdrop no-print';
   wrap.innerHTML =
     '<div class="res-edit-panel" id="res-edit-panel" role="dialog" aria-modal="true" aria-label="Editar resumen de libreta">'+
       '<h3>Editar resumen de libreta de campo</h3>'+
-      '<p class="sub">Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+'. Corrige los conteos en la matriz Ø × altura; el volumen se recalcula con el coeficiente de cada grupo.</p>'+
-      resEditMatrixHTML(mq)+
+      '<p class="sub">Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+'. Corrige los conteos en la matriz Ø × altura; el volumen se recalcula con el coeficiente de cada grupo base.</p>'+
+      resEditMatrixHTML(mq, spGroups)+
       '<div class="res-edit-nota"><label>Nota de la libreta (opcional)<input id="res-edit-nota" value="'+esc(note)+'" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label></div>'+
       '<div class="res-edit-actions">'+
         '<button type="button" id="res-edit-cancel">Cancelar</button>'+
@@ -2016,10 +2116,14 @@ function saveResEdit(){
     var a = Math.max(0, Math.round(num(cell.value)));
     if(!a) return;
     var gid = cell.getAttribute('data-grupo') || '';
+    var gbase = cell.getAttribute('data-grupo-base') || gid;
+    var esp = cell.getAttribute('data-especie') || '';
     var d = num(cell.getAttribute('data-diametro'));
     var h = num(cell.getAttribute('data-altura'));
     if(!gid || !(d > 0) || !(h > 0)) return;
-    filas.push({ id: cell.getAttribute('data-row-id') || ('r-' + Math.random().toString(36).slice(2,9)), grupo:gid, diametro:d, altura:h, arboles:a });
+    var fila = { id: cell.getAttribute('data-row-id') || ('r-' + Math.random().toString(36).slice(2,9)), grupo:gbase, diametro:d, altura:h, arboles:a };
+    if(esp) fila.especie = esp;
+    filas.push(fila);
   });
   if(!filas.length){ resToast('Captura al menos un árbol en la matriz Ø × altura'); return; }
   var nota = $('#res-edit-nota') ? String($('#res-edit-nota').value || '').trim() : '';

@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.18 · formato de datos v5 · caché `rodal-v66`)  
+**Aplicación:** `forestal-pwa/` (versión 3.19 · formato de datos v5 · caché `rodal-v67`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.18) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.19) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -34,6 +34,17 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.19:** la autorización del oficio SEMARNAT guarda ahora **todas las
+> Especies del campo Especie** de sus anualidades (`especiesAnualidad`), con su volumen por
+> clave y su grupo base (Pino, Otras coníf., Hojosas): en el resolutivo de ejemplo se
+> registran Juniperus spp., Otras hojosas (→ Hojosas), Pinus muerto (→ Pino), Pinus spp. y
+> Quercus spp. Esas Especies son las que **abren el marqueo** (chips por especie con el cupo
+> del oficio para la anualidad del rodal) y el **desglose de todos los resúmenes por
+> anualidad**: resumen y control de la clave en la ficha del predio, ficha de la autorización,
+> pestaña Resumen (Por especie), informes comparativo, por anualidad y por rodal (con su
+> editor de resumen), y CSV. Cada marca y fila de libreta guarda especie + grupo base; la
+> matriz Ø × altura usa las Especies del oficio. Sin cambios de esquema; caché `rodal-v67`.
+>
 > **Novedades de la versión 3.18:** se corrigió la importación del oficio SEMARNAT
 > desde **QR, imagen, PDF o texto** para que capture **toda** la información del
 > resolutivo. La tabla del predio se lee por columnas aunque el titular ocupe varios
@@ -237,7 +248,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.18).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.19).
 
 ---
 

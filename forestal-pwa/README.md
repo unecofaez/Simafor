@@ -96,7 +96,10 @@ La importación del oficio (v3.18) lee la tabla del predio por columnas (nombre,
    importado de archivo o capturado a mano). También completa oficio, bitácora, fecha,
    vigencia, turno, ciclo, sistema, método, superficies, volumen, responsable, registro
    forestal, martillo, monograma, código, especies (tolera “Pinus, arizonica” y “Pimus”)
-   y normas.
+   y normas. Desde la **v3.19** también guarda `especiesAnualidad` con todas las Especies del
+   campo Especie de las anualidades (p. ej. Juniperus spp., Otras hojosas, Pinus muerto,
+   Pinus spp. y Quercus spp.); esas Especies son las que abren las opciones del marqueo y
+   el desglose de todos los resúmenes por anualidad.
 
 El predio guarda su propio límite en `geometria` y `limiteFuente`. Si el predio no tiene
 límite importado ni pegado, y el oficio trae poligonal, el límite se toma del oficio
@@ -374,6 +377,21 @@ resultante se usa como límite del predio y se muestra en la ficha con su númer
 vértices. En la tarjeta de la autorización del predio, **Reimportar oficio** vuelve a
 cargar el QR/PDF sobre el mismo predio sin duplicar la autorización.
 
+**Especies del campo Especie (v3.19).** La lista se guarda en `autorizacion.especiesAnualidad`
+(orden de aparición en las anualidades) y cada Especie se asigna a un grupo base: `Pinus`,
+`Pino` y `Pinus muerto` → Pino; `Quercus`, `Encino`, `Hojosas` y `Otras hojosas` → Hojosas;
+`Juniperus`, coníferas y las demás → Otras coníf. En el **marqueo** los chips son las
+Especies del oficio para la anualidad del rodal, con el cupo autorizado de esa Especie y lo
+marcado; las Especies sin volumen en la anualidad aparecen atenuadas con «sin cupo». Cada
+marca guarda `especie` y `grupo` base (el coeficiente mórfico y el cupo del rodal siguen
+siendo por grupo base); el resumen de libreta usa las mismas Especies como pestañas de la
+matriz Ø × altura y cada fila guarda `grupo` + `especie`. La pestaña **Resumen** agrega una
+sección **Por especie**; el resumen por anualidad, el control de la clave, la ficha de la
+autorización, los informes (comparativo por anualidad, anualidad y rodal, incluido el editor
+de resumen del informe) muestran el desglose por Especie (autorizado, marcado, avance y
+estado); el CSV exporta el nombre de la Especie. Las capturas antiguas sin especie se
+agrupan como «Sin desglose de especie (capturas por grupo)».
+
 Los vértices del oficio se interpretan como coordenadas **UTM en metros** (zona 13N por
 defecto, editable en la ficha) y se convierten a WGS84. Así la app puede dibujar la
 poligonal autorizada, calcular su superficie, exportarla y usarla como área de descarga.
@@ -559,7 +577,7 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v66` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v67` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30

@@ -138,7 +138,7 @@ const FAUNA_ESPECIES = [
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -497,6 +497,7 @@ function normalizeResumen(res) {
   const filas = (Array.isArray(res.filas) ? res.filas : []).map((f) => ({
     id: String((f && f.id) || uid()),
     grupo: String((f && f.grupo) || 'pino'),
+    especie: String((f && f.especie) || ''),
     diametro: num(f && f.diametro),
     altura: num(f && f.altura),
     arboles: Math.max(0, Math.round(num(f && f.arboles)))
@@ -842,6 +843,7 @@ function normalize(d) {
       let marcas = (r.marcas || []).map((m) => ({
         id: m.id || uid(),
         grupo: m.grupo || 'pino',
+        especie: String(m.especie || ''),
         diametro: num(m.diametro),
         altura: num(m.altura),
         vol: num(m.vol),
@@ -1302,6 +1304,9 @@ function normalizeAutorizacion(a) {
   const zonaUtm = Math.max(1, Math.min(60, Math.round(num(a.zonaUtm)) || 13));
   const geometria = polygonFromAuthVertices(vertices, zonaUtm) || validGeometry(a.geometria);
   const resolutivoId = String(a.resolutivoId || '');
+  const especiesAnualidad = anualidades.length
+    ? authEspecieNames({ anualidades })
+    : authEspecieNames({ especiesAnualidad: a.especiesAnualidad });
   const id = String(a.id || (resolutivoId ? 'auth-' + slug(resolutivoId).toLowerCase() : 'auth-' + uid()));
   return {
     id,
@@ -1310,6 +1315,7 @@ function normalizeAutorizacion(a) {
     url: String(a.url || ''),
     folio: String(a.folio || ''),
     oficio: String(a.oficio || a.folio || ''),
+    especiesAnualidad,
     bitacora: String(a.bitacora || ''),
     fecha: String(a.fecha || a.fechaOficio || ''),
     fechaCarga: String(a.fechaCarga || ''),
@@ -1535,11 +1541,168 @@ function authYearKey(x) {
   return authKeyFromPeriod(x);
 }
 
+function configGroupsSafe() {
+  try {
+    if (typeof db !== 'undefined' && db && db.config && db.config.grupos && db.config.grupos.length) return db.config.grupos;
+  } catch (e) {}
+  return GRUPOS_BASE;
+}
+
+function authEspecieNorm(especie) {
+  return stripAccents(String(especie || '')).toLowerCase().replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/* Mapea el texto del campo Especie del oficio al grupo base de captura
+   (pino, oconif, hojosa), que controla el coeficiente y el cupo del rodal. */
 function authSpeciesGroup(especie) {
-  const s = stripAccents(String(especie || '')).toLowerCase();
-  if (/^pinus/.test(s)) return 'pino';
-  if (/^quercus/.test(s)) return 'hojosa';
+  const s = authEspecieNorm(especie);
+  if (/^pinus\b/.test(s) || /\bpino(s)?\b/.test(s)) return 'pino';
+  if (/hojos|latifoli|quercus|encino/.test(s)) return 'hojosa';
   return 'oconif';
+}
+
+function authEspecieKey(nombre) {
+  return 'esp-' + (slug(stripAccents(String(nombre || '').trim())) || 'sin_nombre');
+}
+
+/* Todas las especies capturadas en el campo Especie de las anualidades del oficio. */
+function authEspecieNames(a) {
+  const out = [];
+  const seen = new Set();
+  const push = (n) => {
+    const name = String(n || '').trim();
+    if (!name) return;
+    const k = authEspecieKey(name);
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push(name);
+  };
+  for (const r of (a && a.anualidades) || []) push(r && r.especie);
+  for (const n of (a && a.especiesAnualidad) || []) push(n);
+  return out;
+}
+
+function authEspecieDef(nombre) {
+  const name = String(nombre || '').trim();
+  const grupo = authSpeciesGroup(name);
+  const list = configGroupsSafe();
+  const base = list.find((g) => g.id === grupo) || GRUPOS_BASE.find((g) => g.id === grupo) || GRUPOS_BASE[0];
+  return {
+    id: authEspecieKey(name),
+    nombre: name,
+    especie: name,
+    grupo,
+    color: base ? base.color : '#3f7191',
+    coef: base ? base.coef : 0.46
+  };
+}
+
+function authEspecieGroups(a) {
+  return authEspecieNames(a).map((n) => authEspecieDef(n));
+}
+
+function authEspecieById(id) {
+  if (!id) return null;
+  for (const a of (db && db.autorizaciones) || []) {
+    for (const g of authEspecieGroups(a)) if (g.id === id) return g;
+  }
+  return null;
+}
+
+/* Especies del oficio para una anualidad: todas las del campo Especie con su
+   volumen autorizado en esa clave (0 si la especie no aparece en el año). */
+function authSpeciesOptions(p, year) {
+  const a = p && p.anualidades ? p : authForPredio(p);
+  if (!a) return [];
+  const y = year ? authYear(a, year) : null;
+  const by = (y && y.byEspecie) || {};
+  return authEspecieGroups(a).map((g) => {
+    const hit = by[g.id];
+    return { ...g, auth: hit ? num(hit.volumenM3) : 0, supAuth: hit ? num(hit.superficieHa) : 0 };
+  });
+}
+
+function marqueoSpeciesSelection(p, r) {
+  const defs = authSpeciesOptions(p, r && r.anualidad);
+  if (!defs.length) return null;
+  const st = rodalEspecieStats(r, p, ui.verTodos ? null : ((r && r.activoMarqueo) || null));
+  return defs.find((x) => x.id === ui.especie) || defs.find((x) => ((st.byKey[x.id] || {}).n || 0) > 0) || defs.find((x) => x.auth > 0) || defs[0];
+}
+
+function authSpeciesGroupDef(id) {
+  const sp = authEspecieById(id);
+  if (!sp) return null;
+  const list = configGroupsSafe();
+  const base = list.find((g) => g.id === sp.grupo) || GRUPOS_BASE.find((g) => g.id === sp.grupo) || GRUPOS_BASE[0];
+  return { ...sp, color: base.color, coef: base.coef };
+}
+
+/* Volumen marcado por especie (campo Especie del oficio) en un rodal,
+   conservando el mismo alcance (marqueo activo / todo el rodal) que stats(). */
+function rodalEspecieStats(r, p, marqueoId) {
+  const map = new Map();
+  const legacy = {};
+  const ensure = (nombre, baseFallback) => {
+    const name = String(nombre || '').trim();
+    if (!name) return null;
+    const id = authEspecieKey(name);
+    if (!map.has(id)) map.set(id, { id, nombre: name, grupo: authSpeciesGroup(name) || baseFallback || 'oconif', n: 0, vol: 0, auth: 0 });
+    return map.get(id);
+  };
+  const auth = p ? authForPredio(p) : null;
+  const year = r ? num(r.anualidad) : 0;
+  if (auth) {
+    const ay = year > 0 ? authYear(auth, year) : null;
+    for (const g of authEspecieGroups(auth)) {
+      const e = ensure(g.nombre);
+      if (e) e.auth = ay ? num(ay.byEspecie[g.id] && ay.byEspecie[g.id].volumenM3) : 0;
+    }
+  }
+  if (!r) return { list: [], byKey: {}, legacy: {} };
+  const marqueos = r.marqueos || [];
+  const mqById = new Map(marqueos.map((m) => [m.id, m]));
+  const addLegacy = (gid, n, v) => {
+    const k = gid || 'pino';
+    if (!legacy[k]) legacy[k] = { grupo: k, n: 0, vol: 0 };
+    legacy[k].n += n;
+    legacy[k].vol += v;
+  };
+  for (const m of r.marcas || []) {
+    if (marqueoId && m.marqueoId !== marqueoId) continue;
+    const mm = mqById.get(m.marqueoId);
+    if (mm && marqueoModo(mm) === 'resumen') continue;
+    if (!m.especie) { addLegacy(m.grupo, 1, num(m.vol)); continue; }
+    const e = ensure(m.especie, m.grupo);
+    if (e) { e.n++; e.vol += num(m.vol); }
+  }
+  const sumMqs = marqueos.filter((mq) => marqueoModo(mq) === 'resumen' && (!marqueoId || mq.id === marqueoId));
+  for (const mq of sumMqs) {
+    for (const f of resumenRows(mq)) {
+      const cnt = Math.max(0, Math.round(num(f.arboles)));
+      if (!cnt) continue;
+      if (!f.especie) { addLegacy(f.grupo, cnt, resumenRowVol(f)); continue; }
+      const e = ensure(f.especie, f.grupo);
+      if (e) { e.n += cnt; e.vol += resumenRowVol(f); }
+    }
+  }
+  const list = Array.from(map.values());
+  const byKey = {};
+  for (const e of list) byKey[e.id] = e;
+  return { list, byKey, legacy };
+}
+
+function predioEspecieMarked(p, year, especieName) {
+  const id = authEspecieKey(especieName);
+  const auth = p ? authForPredio(p) : null;
+  const ay = auth && year ? authYear(auth, year) : null;
+  let marked = 0;
+  for (const r of (p && p.rodales) || []) {
+    if (num(r.anualidad) !== num(year)) continue;
+    const es = rodalEspecieStats(r, p);
+    marked += num(es.byKey[id] && es.byKey[id].vol);
+  }
+  const authVol = ay && ay.byEspecie[id] ? num(ay.byEspecie[id].volumenM3) : 0;
+  return { auth: authVol, marked };
 }
 
 function authRowsForKey(a, key) {
@@ -1558,16 +1721,36 @@ function authYear(a, year) {
   const rows = authRowsForKey(a, yearNum);
   const byGroup = {};
   for (const g of db.config.grupos) byGroup[g.id] = 0;
+  const byEspecie = {};
   for (const r of rows) {
     const g = authSpeciesGroup(r.especie);
     if (!(g in byGroup)) byGroup[g] = 0;
     byGroup[g] += num(r.volumenM3);
+    const name = String(r.especie || '').trim();
+    if (!name) continue;
+    const id = authEspecieKey(name);
+    if (!byEspecie[id]) byEspecie[id] = { id, nombre: name, grupo: g, volumenM3: 0, superficieHa: 0, rows: [] };
+    byEspecie[id].volumenM3 += num(r.volumenM3);
+    byEspecie[id].superficieHa = Math.max(byEspecie[id].superficieHa, num(r.superficieHa));
+    byEspecie[id].rows.push(r);
   }
+  const especies = authEspecieGroups(a).map((g) => {
+    if (!byEspecie[g.id]) byEspecie[g.id] = { id: g.id, nombre: g.nombre, grupo: g.grupo, volumenM3: 0, superficieHa: 0, rows: [] };
+    const hit = byEspecie[g.id];
+    return {
+      ...g,
+      volumenM3: hit.volumenM3,
+      superficieHa: hit.superficieHa,
+      rows: hit.rows
+    };
+  });
   return {
     year: yearNum,
     clave: yearNum,
     rows,
     byGroup,
+    byEspecie,
+    especies,
     total: sum(rows, (r) => r.volumenM3),
     superficieHa: rows.length ? Math.max(...rows.map((r) => num(r.superficieHa))) : 0,
     inicio: rows.length ? rows[0].inicio : '',
@@ -1647,6 +1830,43 @@ function authControlForYear(a, p, year, excludeRodalId) {
       noQuota: authG <= 0 && (assignedG > 0.01 || markedG > 0.01)
     };
   });
+  /* Desglose por cada Especie del oficio (campo Especie): autorizado del año
+     y lo marcado con esa especie en los rodales de la clave. */
+  const markedEspecie = {};
+  const legacySpecies = {};
+  for (const r of rodales) {
+    const es = rodalEspecieStats(r, p);
+    for (const e of es.list) {
+      if (!markedEspecie[e.id]) markedEspecie[e.id] = { marked: 0, trees: 0 };
+      markedEspecie[e.id].marked += num(e.vol);
+      markedEspecie[e.id].trees += e.n;
+    }
+    for (const l of Object.values(es.legacy || {})) {
+      if (!legacySpecies[l.grupo]) legacySpecies[l.grupo] = { grupo: l.grupo, marked: 0, trees: 0 };
+      legacySpecies[l.grupo].marked += num(l.vol);
+      legacySpecies[l.grupo].trees += l.n;
+    }
+  }
+  const species = authEspecieGroups(a).map((g) => {
+    const authSp = num(auth.byEspecie && auth.byEspecie[g.id] ? auth.byEspecie[g.id].volumenM3 : 0);
+    let assignedSp = 0;
+    for (const r of rodales) assignedSp += num((r.autorizado || {})[g.id]);
+    const m = markedEspecie[g.id] || { marked: 0, trees: 0 };
+    return {
+      id: g.id,
+      nombre: g.nombre,
+      grupo: g.grupo,
+      auth: authSp,
+      assigned: assignedSp,
+      marked: num(m.marked),
+      trees: m.trees || 0,
+      shortfall: volMissing(authSp, assignedSp),
+      overAssigned: volOver(assignedSp, authSp),
+      overMarked: volOver(m.marked, authSp),
+      noQuota: authSp <= 0 && (assignedSp > 0.01 || m.marked > 0.01)
+    };
+  });
+  const speciesLegacy = Object.values(legacySpecies);
   return {
     key,
     auth,
@@ -1656,6 +1876,8 @@ function authControlForYear(a, p, year, excludeRodalId) {
     assignedTotal,
     markedTotal,
     groups,
+    species,
+    speciesLegacy,
     shortfall: volMissing(auth.total, assignedTotal),
     overAssigned: volOver(assignedTotal, auth.total),
     overMarked: volOver(markedTotal, auth.total),
@@ -1768,6 +1990,8 @@ function predioAnualidadSummary(p, year) {
     overMarked,
     diff: authY ? assigned - authTotal : 0,
     groups,
+    species: (control.species || []),
+    speciesLegacy: (control.speciesLegacy || []),
     control,
     statusLabel,
     statusClass
@@ -1814,6 +2038,52 @@ function authControlTableHTML(control) {
   return '<div class="auth-table-wrap"><table class="auth-table control-table">' +
     '<thead><tr><th>Grupo</th><th class="num">Autorizado</th><th class="num">Asignado</th><th class="num">Marcado</th><th class="num">Falta</th><th>Estado</th></tr></thead>' +
     '<tbody>' + rows + totalRow + '</tbody></table></div>';
+}
+
+function authSpeciesStatusBadge(sp) {
+  if (!sp || !(sp.auth > 0)) {
+    return sp && (sp.assigned > 0 || sp.marked > 0)
+      ? '<span class="tag warn">Sin cupo</span>'
+      : '<span class="tag muted">Sin cupo en la anualidad</span>';
+  }
+  if (sp.overMarked) return '<span class="tag bad">Marcado excedido</span>';
+  if (sp.marked <= 0) return '<span class="tag warn">Sin marcar</span>';
+  if (volMissing(sp.auth, sp.marked) > 0) return '<span class="tag warn">Faltan ' + fmt(sp.auth - sp.marked, 0) + ' m³</span>';
+  return '<span class="tag ok">Completo</span>';
+}
+
+/* Desglose por cada Especie del oficio (campo Especie de las anualidades):
+   volumen autorizado en la clave contra lo marcado con esa especie. */
+function authControlSpeciesHTML(control) {
+  if (!control || !Array.isArray(control.species) || !control.species.length) return '';
+  const rows = control.species.map((sp) => {
+    const gm = grupoById(sp.grupo);
+    const pct = sp.auth > 0 ? fmt(Math.min(999, sp.marked / sp.auth * 100), 1) + ' %' : '—';
+    return '<tr>' +
+      '<td><i class="dot" style="background:' + esc(gm.color || '#888') + '"></i> ' + esc(sp.nombre) + '</td>' +
+      '<td>' + esc(gm.nombre) + '</td>' +
+      '<td class="num"><b>' + fmt(sp.auth, 2) + '</b></td>' +
+      '<td class="num">' + fmt(sp.marked, 2) + '</td>' +
+      '<td class="num">' + fmt(sp.trees || 0) + '</td>' +
+      '<td class="num">' + pct + '</td>' +
+      '<td>' + authSpeciesStatusBadge(sp) + '</td>' +
+    '</tr>';
+  }).join('');
+  const legacy = (control.speciesLegacy || []).filter((l) => num(l.marked) > 0.0001).map((l) => {
+    const gm = grupoById(l.grupo);
+    return '<tr><td><i class="dot" style="background:' + esc(gm.color || '#888') + '"></i> Sin desglose de especie (capturas por grupo)</td>' +
+      '<td>' + esc(gm.nombre) + '</td><td class="num">—</td><td class="num">' + fmt(l.marked, 2) + '</td>' +
+      '<td class="num">' + fmt(l.trees || 0) + '</td><td class="num">—</td><td><span class="tag muted">Por grupo</span></td></tr>';
+  }).join('');
+  const totalAuth = sum(control.species, (x) => x.auth);
+  const totalMarked = sum(control.species, (x) => x.marked) + sum(control.speciesLegacy || [], (x) => x.marked);
+  const totalTrees = sum(control.species, (x) => x.trees || 0) + sum(control.speciesLegacy || [], (x) => x.trees || 0);
+  return '<div class="section-head" style="margin-top:14px"><h2>Especies del oficio</h2><span class="hint">campo Especie · ' + control.species.length + ' especie' + (control.species.length === 1 ? '' : 's') + '</span></div>' +
+    '<div class="auth-table-wrap"><table class="auth-table control-species-table">' +
+      '<thead><tr><th>Especie</th><th>Grupo base</th><th class="num">Oficio (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">Avance</th><th>Estado</th></tr></thead>' +
+      '<tbody>' + rows + legacy +
+        '<tr class="auth-total-row"><td><b>Total</b></td><td></td><td class="num"><b>' + fmt(totalAuth, 2) + '</b></td><td class="num"><b>' + fmt(totalMarked, 2) + '</b></td><td class="num"><b>' + fmt(totalTrees) + '</b></td><td class="num"><b>' + (totalAuth > 0 ? fmt(totalMarked / totalAuth * 100, 1) + ' %' : '—') + '</b></td><td></td></tr>' +
+      '</tbody></table></div>';
 }
 
 /* Aviso de faltante o exceso de una clave. */
@@ -4136,6 +4406,9 @@ function resumenRowVol(f, coef) {
   const c = coef != null ? num(coef) : grupoById(f && f.grupo).coef;
   return Math.max(0, Math.round(num(f && f.arboles))) * volOf(num(f && f.diametro), num(f && f.altura), c);
 }
+function resumenRowGroupKey(f) {
+  return f && f.especie ? authEspecieKey(f.especie) : String((f && f.grupo) || '');
+}
 function rodalConDatos(r) {
   if (!r) return false;
   if ((r.marcas || []).length) return true;
@@ -4167,33 +4440,65 @@ function resumenMatrixShape(mq) {
     alturas: Array.from(hs).sort((a, b) => a - b)
   };
 }
-function resumenMatrixGroups(mq) {
-  const groups = (db.config.grupos || []).slice();
-  for (const f of resumenRows(mq)) {
-    const gid = String((f && f.grupo) || '');
+function resumenGroupDefsOverride(override) {
+  if (!Array.isArray(override) || !override.length) return null;
+  return override.map((d) => {
+    if (d && d.especie) {
+      const sp = authEspecieDef(d.especie);
+      const base = (db.config.grupos || []).find((g) => g.id === sp.grupo) || { coef: 0.46, color: '#3f7191' };
+      return { id: sp.id, nombre: sp.nombre, grupo: sp.grupo, especie: sp.nombre, color: base.color, coef: base.coef };
+    }
+    return { ...d };
+  });
+}
+function resumenSpeciesExtra(f, base) {
+  const sp = authEspecieDef(f.especie);
+  const bm = (base || db.config.grupos || []).find((g) => g.id === (f.grupo || sp.grupo)) || (db.config.grupos || [])[0] || { coef: 0.45, color: '#8a9a8f' };
+  return { id: sp.id, nombre: sp.nombre, grupo: f.grupo || sp.grupo, especie: sp.nombre, color: bm.color, coef: bm.coef };
+}
+function resumenMatrixGroups(mq, override) {
+  const base = (db.config.grupos || []).slice();
+  const rows = resumenRows(mq);
+  const over = resumenGroupDefsOverride(override);
+  if (over) {
+    for (const f of rows) {
+      const key = resumenRowGroupKey(f);
+      if (!key || over.some((g) => g.id === key)) continue;
+      if (f.especie) over.push(resumenSpeciesExtra(f, base));
+      else {
+        const bm = base.find((g) => g.id === key);
+        if (bm) over.push({ ...bm });
+      }
+    }
+    return over;
+  }
+  const groups = base;
+  for (const f of rows) {
+    const gid = resumenRowGroupKey(f);
     if (gid && !groups.some((g) => g.id === gid)) {
-      groups.push({ id: gid, nombre: gid, color: '#8a9a8f', coef: 0.45 });
+      if (f.especie) groups.push(resumenSpeciesExtra(f, base));
+      else groups.push({ id: gid, nombre: gid, color: '#8a9a8f', coef: 0.45 });
     }
   }
   return groups.length ? groups : [{ id: 'pino', nombre: 'Pino', color: '#2f7d4f', coef: 0.5 }];
 }
-function resumenMatrixHTML(mq) {
+function resumenMatrixHTML(mq, override) {
   const shape = resumenMatrixShape(mq);
-  const groups = resumenMatrixGroups(mq);
+  const groups = resumenMatrixGroups(mq, override);
   const rows = resumenRows(mq);
   const cellMap = new Map();
   for (const f of rows) {
     const cnt = Math.max(0, Math.round(num(f && f.arboles)));
     if (!cnt) continue;
     const d = num(f.diametro), h = num(f.altura);
-    const gid = String(f.grupo || groups[0].id);
+    const gid = resumenRowGroupKey(f) || groups[0].id;
     if (!(d > 0) || !(h > 0)) continue;
     const key = gid + '|' + d + '|' + h;
     const prev = cellMap.get(key);
     if (prev) prev.arboles += cnt;
     else cellMap.set(key, { id: f.id || '', arboles: cnt });
   }
-  const activeGid = (groups.find((g) => rows.some((f) => f.grupo === g.id && num(f.arboles) > 0)) || groups[0]).id;
+  const activeGid = (groups.find((g) => rows.some((f) => resumenRowGroupKey(f) === g.id && num(f.arboles) > 0)) || groups[0]).id;
   const statsByGroup = {};
   let initN = 0, initVol = 0;
   for (const g of groups) {
@@ -4229,7 +4534,9 @@ function resumenMatrixHTML(mq) {
         const cell = cellMap.get(g.id + '|' + d + '|' + h);
         const cnt = cell ? cell.arboles : 0;
         return '<td><input class="res-cell' + (cnt ? ' has' : '') + '" type="number" inputmode="numeric" min="0" step="1"' +
-          ' data-res-cell data-grupo="' + esc(g.id) + '" data-diametro="' + d + '" data-altura="' + h + '"' +
+          ' data-res-cell data-grupo="' + esc(g.id) + '" data-grupo-base="' + esc(g.grupo || g.id) + '"' +
+          (g.especie ? ' data-especie="' + esc(g.especie) + '"' : '') +
+          ' data-diametro="' + d + '" data-altura="' + h + '"' +
           ' data-row-id="' + esc(cell ? cell.id : '') + '" value="' + (cnt || '') + '" placeholder="·"' +
           ' aria-label="' + esc(g.nombre + ' · Ø ' + d + ' cm · altura ' + h + ' m') + '"></td>';
       }).join('');
@@ -4239,7 +4546,7 @@ function resumenMatrixHTML(mq) {
     const foot = '<tr><th class="res-tot">Total</th>' +
       shape.alturas.map((h) => '<td class="res-tot" data-res-col-total="' + h + '">' + fmt(gs.colTot[String(h)] || 0) + '</td>').join('') +
       '<td class="res-tot res-grand" data-res-group-total>' + fmt(gs.n) + '</td></tr>';
-    return '<div class="res-pane" data-res-pane="' + esc(g.id) + '"' + (g.id === activeGid ? '' : ' hidden') + '>' +
+    return '<div class="res-pane" data-res-pane="' + esc(g.id) + '" data-grupo-base="' + esc(g.grupo || g.id) + '"' + (g.id === activeGid ? '' : ' hidden') + '>' +
       '<div class="res-matrix-wrap"><table class="res-matrix" data-res-matrix><thead>' + head + '</thead>' +
         '<tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
       '<p class="micro-help res-group-vol">Volumen del grupo: <b data-res-group-vol="' + esc(g.id) + '">' + fmt(gs.vol, 3) + '</b> m³</p>' +
@@ -4257,8 +4564,8 @@ function resumenMatrixHTML(mq) {
       '<input name="res_nota" data-res-nota value="' + esc(nota) + '" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label>' +
   '</div>';
 }
-function resumenEditorHTML(mq) {
-  return resumenMatrixHTML(mq);
+function resumenEditorHTML(mq, override) {
+  return resumenMatrixHTML(mq, override);
 }
 function resumenEditorTotals(scope) {
   if (!scope) return { n: 0, vol: 0 };
@@ -4268,7 +4575,7 @@ function resumenEditorTotals(scope) {
   const groupTotals = {};
   for (const pane of $$('[data-res-pane]', editor)) {
     const gid = pane.dataset.resPane;
-    const g = (db.config.grupos || []).find((x) => x.id === gid) || { coef: 0.45 };
+    const g = (db.config.grupos || []).find((x) => x.id === (pane.dataset.grupoBase || gid)) || (db.config.grupos || []).find((x) => x.id === gid) || { coef: 0.45 };
     const rowTot = {}, colTot = {};
     let gn = 0, gv = 0;
     for (const cell of $$('[data-res-cell]', pane)) {
@@ -4304,7 +4611,7 @@ function resumenEditorTotals(scope) {
 }
 function resumenSnapshot(filas) {
   return (filas || []).map((f) => [
-    String(f && f.grupo || ''),
+    String((f && (f.especie ? authEspecieKey(f.especie) : f.grupo)) || ''),
     num(f && f.diametro),
     num(f && f.altura),
     Math.max(0, Math.round(num(f && f.arboles)))
@@ -4316,11 +4623,12 @@ function readResumenMatrix(editor) {
   for (const cell of $$('[data-res-cell]', editor)) {
     const a = Math.max(0, Math.round(num(cell.value)));
     if (!a) continue;
-    const g = String(cell.dataset.grupo || '');
+    const g = String(cell.dataset.grupoBase || cell.dataset.grupo || '');
+    const esp = String(cell.dataset.especie || '');
     const d = num(cell.dataset.diametro);
     const h = num(cell.dataset.altura);
     if (!g || !(d > 0) || !(h > 0)) continue;
-    filas.push({ id: cell.dataset.rowId || uid(), grupo: g, diametro: d, altura: h, arboles: a });
+    filas.push({ id: cell.dataset.rowId || uid(), grupo: g, especie: esp, diametro: d, altura: h, arboles: a });
   }
   const notaEl = editor.querySelector('[data-res-nota]');
   return { filas, nota: notaEl ? String(notaEl.value || '').trim() : '' };
@@ -5003,6 +5311,7 @@ function predioControlCard(p, auth, reportYear, control) {
       authControlBadge(control) + '</div>' +
     '<p class="micro-help" style="text-align:left;margin:0 0 8px">Autorizado del periodo contra la suma capturada en los rodales de esta clave y el volumen marcado por grupo de especie.</p>' +
     authControlTableHTML(control) +
+    authControlSpeciesHTML(control) +
     authControlNoteHTML(control) +
   '</section>';
 }
@@ -5084,6 +5393,7 @@ function predioAnualidadesBodyHTML(p) {
         '</div>' +
         (groupChips ? '<div class="anualidad-groups">' + groupChips + '</div>' : '') +
         (sm.authY ? authControlNoteHTML(sm.control) : '') +
+        (sm.authY && sm.species && sm.species.length ? authControlSpeciesHTML({ species: sm.species, speciesLegacy: sm.speciesLegacy }) : '') +
         '<div class="auth-table-wrap"><table class="auth-table anualidad-detail-table">' +
           '<thead><tr><th>Rodal</th><th class="num">Superficie (ha)</th><th class="num">Autorizado (m³)</th><th class="num">Existencias (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">% cupo</th><th>Estado</th><th></th></tr></thead>' +
           '<tbody>' +
@@ -5206,11 +5516,13 @@ function viewAutorizacion(a) {
     '<div class="control-key">' +
       '<div class="section-head" style="margin-top:14px"><h2>Clave ' + esc(y) + '</h2>' + authControlBadge(ctl) + '</div>' +
       authControlTableHTML(ctl) +
+      authControlSpeciesHTML(ctl) +
       authControlNoteHTML(ctl) +
     '</div>'
   ).join('');
 
   const especies = (a.especies || []).map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ');
+  const especiesAnualidad = authEspecieNames(a).map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ');
   const normas = (a.normas || []).map((x) => '<span class="tag norm">' + esc(x) + '</span>').join(' ');
 
   return '' +
@@ -5281,10 +5593,11 @@ function viewAutorizacion(a) {
       '</div>' +
     '</section>' +
 
-    (especies || normas
+    (especies || especiesAnualidad || normas
       ? '<div class="section-head" style="margin-top:18px"><h2>Especies y normas</h2></div>' +
         '<section class="card">' +
-          (especies ? '<div class="auth-tags"><span class="auth-tags-label">Especies</span>' + especies + '</div>' : '') +
+          (especies ? '<div class="auth-tags"><span class="auth-tags-label">Especies del oficio</span>' + especies + '</div>' : '') +
+          (especiesAnualidad ? '<div class="auth-tags" style="margin-top:10px"><span class="auth-tags-label">Campo Especie (anualidades)</span>' + especiesAnualidad + '</div>' : '') +
           (normas ? '<div class="auth-tags" style="margin-top:10px"><span class="auth-tags-label">NOM</span>' + normas + '</div>' : '') +
         '</section>'
       : '') +
@@ -5406,7 +5719,11 @@ function tabMarqueo(p, r, s) {
   const cfg = db.config;
   const activeMq = marqueoById(r, r.activoMarqueo);
   const modo = activeMq ? marqueoModo(activeMq) : 'arbol';
-  const grupo = cfg.grupos.find((g) => g.id === ui.grupo) || cfg.grupos[0];
+  const spDefs = authSpeciesOptions(p, r.anualidad);
+  const useSp = spDefs.length > 0;
+  const spSel = useSp ? marqueoSpeciesSelection(p, r) : null;
+  const spMarked = useSp ? rodalEspecieStats(r, p, ui.verTodos ? null : (r.activoMarqueo || null)) : null;
+  const grupo = (spSel ? cfg.grupos.find((g) => g.id === spSel.grupo) : cfg.grupos.find((g) => g.id === ui.grupo)) || cfg.grupos[0];
   const gha = r.geometria ? round(areaHa(r.geometria), 2) : 0;
   const geoHTML =
     '<div class="geo-strip">' +
@@ -5434,17 +5751,28 @@ function tabMarqueo(p, r, s) {
       '<button type="button" role="tab" aria-selected="' + (modo === 'resumen') + '" data-action="set-modo" data-modo="resumen" data-id="' + r.id + '" data-predio="' + p.id + '">Resumen de libreta</button>' +
     '</div>' +
     '<p class="micro-help mode-help">' + (modo === 'resumen'
-      ? 'Captura los conteos de tu libreta de campo en la matriz Ø × altura por grupo; el volumen se calcula automáticamente con el coeficiente de cada grupo.'
+      ? 'Captura los conteos de tu libreta de campo en la matriz Ø × altura por ' + (useSp ? 'especie del oficio' : 'grupo') + '; el volumen se calcula automáticamente con el coeficiente de cada grupo base.'
       : 'Captura árbol por árbol con diámetro, altura y GPS. Es el registro individual del marqueo.') + '</p>';
 
-  const chips = cfg.grupos.map((g) => {
-    const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0 };
-    const disabled = st.aut === 0;
-    return '<button class="chip' + (g.id === grupo.id ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + g.color + '" data-action="grupo" data-id="' + g.id + '">' +
-      '<i></i>' + esc(g.nombre) +
-      (st.aut > 0 ? '<b>' + fmt(st.vol, 1) + '/' + fmt(st.aut, 0) + '</b>' : '<b>sin cupo</b>') +
-      '</button>';
-  }).join('');
+  const chips = useSp
+    ? spDefs.map((sp) => {
+        const gm = cfg.grupos.find((g) => g.id === sp.grupo) || grupo;
+        const ms = spMarked.byKey[sp.id] || { n: 0, vol: 0 };
+        const on = spSel && spSel.id === sp.id;
+        const disabled = !(sp.auth > 0);
+        return '<button class="chip' + (on ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + gm.color + '" data-action="especie" data-id="' + esc(sp.id) + '" title="' + esc(sp.nombre + ' · oficio anualidad ' + r.anualidad + ': ' + fmt(sp.auth, 0) + ' m³') + '">' +
+          '<i></i>' + esc(sp.nombre) +
+          (sp.auth > 0 ? '<b>' + fmt(ms.vol, 1) + '/' + fmt(sp.auth, 0) + '</b>' : '<b>sin cupo</b>') +
+          '</button>';
+      }).join('')
+    : cfg.grupos.map((g) => {
+        const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0 };
+        const disabled = st.aut === 0;
+        return '<button class="chip' + (g.id === grupo.id ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + g.color + '" data-action="grupo" data-id="' + g.id + '">' +
+          '<i></i>' + esc(g.nombre) +
+          (st.aut > 0 ? '<b>' + fmt(st.vol, 1) + '/' + fmt(st.aut, 0) + '</b>' : '<b>sin cupo</b>') +
+          '</button>';
+      }).join('');
 
   const diamBtns = cfg.diametros.map((d) =>
     '<button class="cat' + (ui.diam === d ? ' on' : '') + '" data-action="diam" data-v="' + d + '">' + d + '<small>cm</small></button>'
@@ -5487,20 +5815,23 @@ function tabMarqueo(p, r, s) {
         : '') +
       '<div class="section-head" style="margin-top:20px"><h2>Resumen de libreta de campo</h2><span class="hint">matriz Ø × altura</span></div>' +
       '<form class="card res-form" data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (activeMq ? activeMq.id : '') + '">' +
-        resumenEditorHTML(activeMq) +
+        resumenEditorHTML(activeMq, useSp ? spDefs : null) +
         '<div class="row-actions" style="margin-top:12px">' +
           '<button type="submit" class="btn primary">' + ICON.check + ' Guardar resumen</button>' +
           '<button type="button" class="btn" data-action="tab" data-tab="resumen">' + ICON.layers + ' Ver informe</button>' +
         '</div>' +
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
-        'Cada celda de la matriz suma el número de árboles del grupo, diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo. Luego podrás corregirlo desde el informe.</p>';
+        'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
     return modeHTML + panel + geoHTML + resumenBody;
   }
 
+  const spHint = useSp
+    ? '<p class="micro-help" style="text-align:left;margin:-2px 0 10px">Especies y volumen autorizado tomados del campo <b>Especie</b> del oficio para la anualidad ' + esc(r.anualidad) + '. El cupo mostrado en cada especie es el del oficio; el cupo total del rodal se controla arriba.</p>'
+    : '';
   const treeBody =
-    '<div class="section-head"><h2>Grupo de especie</h2><span class="hint">Cupo por grupo</span></div>' +
-    '<div class="chips">' + chips + '</div>' +
+    '<div class="section-head"><h2>' + (useSp ? 'Especie autorizada' : 'Grupo de especie') + '</h2><span class="hint">' + (useSp ? 'Cupo del oficio · anualidad ' + esc(r.anualidad) : 'Cupo por grupo') + '</span></div>' +
+    '<div class="chips">' + chips + '</div>' + spHint +
 
     '<div class="mark-steps">' +
       '<div class="mark-step">' +
@@ -5523,8 +5854,8 @@ function tabMarqueo(p, r, s) {
     '</div>' +
 
     '<p class="micro-help">' + (ui.diam
-      ? 'Diámetro ' + (ui.diam) + ' cm · elige la altura para registrar el árbol.'
-      : 'Elige el grupo, luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
+      ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
+      : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
   return modeHTML + panel + geoHTML + treeBody;
 }
@@ -5548,7 +5879,7 @@ function resumenLibretaHTML(p, r, s, active) {
       const v = resumenRowVol(f);
       totalN += cnt; totalVol += v;
       rows.push('<tr><td>' + (scopeMqs.length > 1 ? '<small class="group-sub">' + esc(mq.nombre) + '</small> ' : '') +
-        '<i class="dot" style="background:' + g.color + '"></i>' + esc(g.nombre) + '</td>' +
+        '<i class="dot" style="background:' + g.color + '"></i>' + esc(f.especie || g.nombre) + '</td>' +
         '<td>' + fmt(f.diametro, 0) + '</td><td>' + fmt(f.altura, 0) + '</td><td>' + fmt(cnt) + '</td><td>' + fmt(v, 3) + '</td></tr>');
     }
   }
@@ -5604,6 +5935,19 @@ function tabResumen(p, r, s) {
       '<small class="group-sub">Autorizado ' + fmt(st.aut, 0) + ' m³ · Existencias ' + fmt(st.exi, 0) + ' m³</small></div>';
   }).join('');
 
+  const spDefs = authSpeciesOptions(p, r.anualidad);
+  const spStats = spDefs.length ? rodalEspecieStats(r, p, active ? active.id : null) : null;
+  const especies = spDefs.length
+    ? spDefs.map((sp) => {
+        const gm = cfg.grupos.find((g) => g.id === sp.grupo) || cfg.grupos[0];
+        const st = spStats.byKey[sp.id] || { n: 0, vol: 0 };
+        const avance = sp.auth > 0 ? fmt(Math.min(999, st.vol / sp.auth * 100), 1) + ' % del oficio' : 'sin cupo en la anualidad';
+        return '<div class="kv"><span><i class="dot" style="background:' + gm.color + '"></i>' + esc(sp.nombre) + '</span>' +
+          '<strong>' + fmt(st.vol, 2) + ' m³ · ' + st.n + ' árb.</strong>' +
+          '<small class="group-sub">Oficio ' + fmt(sp.auth, 0) + ' m³ · ' + avance + '</small></div>';
+      }).join('')
+    : '';
+
   const productos = cfg.productos.map((pr) => {
     const st = s.byProd[pr.nombre] || { n: 0, vol: 0 };
     return '<div class="kv"><span>' + esc(pr.nombre) + ' <small>(' + pr.min + '–' + (pr.max > 1000 ? '+' : pr.max) + ' cm)</small></span>' +
@@ -5640,6 +5984,11 @@ function tabResumen(p, r, s) {
 
     '<div class="section-head" style="margin-top:20px"><h2>Por grupo</h2><span class="hint">marcado / autorizado</span></div>' +
     '<div class="card">' + grupos + '</div>' +
+
+    (especies
+      ? '<div class="section-head" style="margin-top:20px"><h2>Por especie</h2><span class="hint">campo Especie del oficio · anualidad ' + esc(r.anualidad) + '</span></div>' +
+        '<div class="card">' + especies + '</div>'
+      : '') +
 
     '<div class="section-head" style="margin-top:20px"><h2>Distribución por producto</h2><span class="hint">estimada por Ø</span></div>' +
     '<div class="card">' + productos + '</div>' +
@@ -7183,7 +7532,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.18</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.19</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -8237,7 +8586,7 @@ function predioForm(p, opts) {
       '<div class="form-sub">Volúmenes por anualidad</div>' +
       '<div id="predio-years">' + yearRows + '</div>' +
       '<button type="button" class="btn small" data-action="predio-add-year">' + ICON.plus + ' Agregar anualidad</button>' +
-      '<p class="hint-text">Cada fila es un registro del resolutivo (normalmente Pinus y Quercus por anualidad). La clave se calcula del año de inicio del periodo y agrupa los rodales de esa anualidad para controlar que su volumen no exceda el autorizado.</p>' +
+      '<p class="hint-text">Cada fila es un registro del resolutivo con su campo <b>Especie</b> (p. ej. Pinus spp., Pinus muerto, Juniperus spp., Otras hojosas, Quercus spp.). La clave se calcula del año de inicio del periodo; las especies de las anualidades se guardan en la autorización y son las que habilitan la selección de especie en el marqueo y el desglose de todos los resúmenes por anualidad.</p>' +
 
       '<div class="form-sub">Observaciones</div>' +
       '<label class="field"><span>Notas internas</span><textarea name="observaciones" rows="3" placeholder="Condicionantes, aclaraciones o datos por verificar">' + esc(a.observaciones) + '</textarea></label>' +
@@ -8273,9 +8622,12 @@ function rodalCupoHTML(p, year, excludeId) {
     const avail = Math.max(0, g.auth - g.assigned);
     return esc(g.nombre) + ': <b>' + fmt(avail, 0) + '</b> m³';
   }).join(' · ');
+  const spParts = (ctl.species || []).filter((sp) => sp.auth > 0)
+    .map((sp) => esc(sp.nombre) + ': <b>' + fmt(sp.auth, 0) + '</b> m³').join(' · ');
   return 'Cupo disponible por grupo en la clave ' + esc(year) + ': ' + parts +
     ' · Total: <b>' + fmt(Math.max(0, ay.total - ctl.assignedTotal), 0) + '</b> m³' +
-    (ctl.overAssigned ? ' <span class="tag bad">Excedido</span>' : '');
+    (ctl.overAssigned ? ' <span class="tag bad">Excedido</span>' : '') +
+    (spParts ? '<br>Especies del oficio en la clave ' + esc(year) + ': ' + spParts : '');
 }
 
 /* Mensajes de exceso al asignar autorizado a un rodal (excluye el rodal que se edita). */
@@ -8360,7 +8712,7 @@ function marqueoForm(p, r, mq) {
       '<p class="hint-text">' + (modoRes
         ? 'Corrige los conteos de la libreta en la matriz Ø × altura. El volumen se recalcula con el coeficiente de cada grupo.'
         : 'Opcional: captura conteos en la matriz Ø × altura para cambiar este marqueo a modo Resumen de libreta; sus marcas árbol por árbol se conservan sin sumarse.') + '</p>' +
-      resumenEditorHTML(mq)
+      resumenEditorHTML(mq, authSpeciesOptions(p, r.anualidad))
     : '';
   openSheet(
     sheetHead(edit ? 'Editar marqueo' : 'Nuevo marqueo parcial', 'Identifica la campaña, brigada o fecha de este marqueo dentro del rodal ' + r.numero + '.') +
@@ -8397,7 +8749,7 @@ function resumenForm(p, r, mq) {
       ? '<div class="auth-note" style="margin-bottom:10px">Este marqueo tiene marcas árbol por árbol; al guardar el resumen se usará el conteo de libreta para el informe y las marcas individuales se conservarán sin sumarse.</div>'
       : '') +
     '<form data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (active ? active.id : '') + '">' +
-      resumenEditorHTML(target) +
+      resumenEditorHTML(target, authSpeciesOptions(p, r.anualidad)) +
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
         '<button type="submit" class="btn primary">Guardar resumen</button>' +
@@ -11129,8 +11481,16 @@ function onAction(action, el) {
 
     case 'tab': ui.tab = el.dataset.tab; ui.diam = null; render(); break;
     case 'grupo':
-      ui.grupo = id; ui.diam = null; render();
+      ui.grupo = id; ui.especie = ''; ui.diam = null; render();
       break;
+    case 'especie': {
+      const sp = authEspecieById(id);
+      ui.especie = id;
+      if (sp) ui.grupo = sp.grupo;
+      ui.diam = null;
+      render();
+      break;
+    }
     case 'diam':
       ui.diam = num(el.dataset.v); render();
       break;
@@ -11147,7 +11507,10 @@ function onAction(action, el) {
         return;
       }
       const p = getPredio(predioId);
-      const g = grupoById(ui.grupo);
+      const spSel = marqueoSpeciesSelection(p, r);
+      const g = spSel
+        ? (db.config.grupos.find((x) => x.id === spSel.grupo) || grupoById(spSel.grupo))
+        : grupoById(ui.grupo);
       const h = num(el.dataset.v);
       const vol = round(volOf(ui.diam, h, g.coef), 3);
       const mq = ensureMarqueo(r);
@@ -11156,6 +11519,7 @@ function onAction(action, el) {
         id: uid(), grupo: g.id, diametro: ui.diam, altura: h, vol,
         marqueoId: mq.id, marcador: '', ts: nowISO()
       };
+      if (spSel) marca.especie = spSel.nombre;
       if (gps.pos && r.geometria && pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria)) {
         marca.lat = round(gps.pos.lat, 7);
         marca.lng = round(gps.pos.lng, 7);
@@ -11164,10 +11528,13 @@ function onAction(action, el) {
       r.marcas.push(marca);
       save();
       const st = stats(r, mq.id);
+      const spVol = spSel ? predioEspecieMarked(p, r.anualidad, spSel.nombre) : null;
       if (st.aut > 0 && st.vol > st.aut) {
         toast('⚠ Superaste el cupo del rodal: ' + fmt(stats(r).vol, 1) + ' / ' + fmt(st.aut, 0) + ' m³');
+      } else if (spVol && spVol.auth > 0 && spVol.marked > spVol.auth + 0.5) {
+        toast('⚠ ' + spSel.nombre + ' supera el volumen autorizado del oficio en ' + r.anualidad + ': ' + fmt(spVol.marked, 1) + ' / ' + fmt(spVol.auth, 0) + ' m³');
       } else {
-        toast(mq.nombre + ' · ' + g.nombre + ' · ' + ui.diam + ' cm · ' + h + ' m → ' + fmt(vol, 3) + ' m³' + (marca.lat ? ' · GPS' : ''));
+        toast(mq.nombre + ' · ' + (spSel ? spSel.nombre : g.nombre) + ' · ' + ui.diam + ' cm · ' + h + ' m → ' + fmt(vol, 3) + ' m³' + (marca.lat ? ' · GPS' : ''));
       }
       if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) {
         try { navigator.vibrate(12); } catch (e) {}
@@ -11694,7 +12061,7 @@ function onAction(action, el) {
           const mm = marqueoById(r, m.marqueoId);
           if (mm && marqueoModo(mm) === 'resumen') continue;
           lines.push([
-            q(p.nombre), q(r.numero), q(mm ? mm.nombre : ''), q(grupoById(m.grupo).nombre), m.diametro, m.altura,
+            q(p.nombre), q(r.numero), q(mm ? mm.nombre : ''), q(m.especie || grupoById(m.grupo).nombre), m.diametro, m.altura,
             m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '', q(m.marcador), new Date(m.ts).toISOString(), 1, 'arbol'
           ].join(','));
         }
@@ -11706,7 +12073,7 @@ function onAction(action, el) {
           if (!cnt) continue;
           const g = grupoById(f.grupo);
           lines.push([
-            q(p.nombre), q(r.numero), q(rmq.nombre), q(g.nombre), f.diametro, f.altura,
+            q(p.nombre), q(r.numero), q(rmq.nombre), q(f.especie || g.nombre), f.diametro, f.altura,
             resumenRowVol(f).toFixed(3), '', '', '', 'Resumen de libreta', ts, cnt, 'resumen'
           ].join(','));
         }
@@ -11737,7 +12104,7 @@ function onAction(action, el) {
           const mm = marqueoById(r, m.marqueoId);
           if (mm && marqueoModo(mm) === 'resumen') continue;
           rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mm ? mm.nombre : ''), q(p.municipio), r.superficieHa,
-            q(grupoById(m.grupo).nombre), m.diametro, m.altura, m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '',
+            q(m.especie || grupoById(m.grupo).nombre), m.diametro, m.altura, m.vol.toFixed(3), m.lat || '', m.lng || '', m.acc || '',
             q(m.marcador), new Date(m.ts).toISOString(), 1, 'arbol'].join(','));
         }
         for (const mq of r.marqueos || []) {
@@ -11747,7 +12114,7 @@ function onAction(action, el) {
             const cnt = Math.max(0, Math.round(num(f.arboles)));
             if (!cnt) continue;
             rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mq.nombre), q(p.municipio), r.superficieHa,
-              q(grupoById(f.grupo).nombre), f.diametro, f.altura, resumenRowVol(f).toFixed(3), '', '', '',
+              q(f.especie || grupoById(f.grupo).nombre), f.diametro, f.altura, resumenRowVol(f).toFixed(3), '', '', '',
               'Resumen de libreta', ts, cnt, 'resumen'].join(','));
           }
         }
@@ -12009,6 +12376,7 @@ function onSubmit(e) {
       codigoIdentificacion: String(data.get('codigoIdentificacion') || '').trim(),
       especies: list(data.get('especies')),
       normas: list(data.get('normas')),
+      especiesAnualidad: authEspecieNames({ anualidades: years }),
       observaciones: String(data.get('observaciones') || '').trim(),
       anualidades: years
     };
@@ -12295,6 +12663,7 @@ function onSubmit(e) {
       codigoIdentificacion: String(data.get('codigoIdentificacion') || '').trim(),
       especies: list(data.get('especies')),
       normas: list(data.get('normas')),
+      especiesAnualidad: authEspecieNames({ anualidades: years }),
       areasProteccion: (original && original.areasProteccion) || {},
       observaciones: String(data.get('observaciones') || '').trim(),
       origen: ctx.origen || 'manual',

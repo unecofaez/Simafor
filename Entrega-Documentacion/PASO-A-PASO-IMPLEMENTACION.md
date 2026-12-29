@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v66` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.18` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v67` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.19` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
@@ -267,9 +267,12 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
 
 > **Lectura del oficio (v3.18):** la app lee la tabla del predio por columnas (el titular puede ocupar varios renglones), captura vértices UTM con o sin decimales, tolera especies con comas o erratas (`Pinus, arizonica`, `Pimus`) y llena nombre, municipio, estado, titular, oficio, bitácora, fecha, vigencia, turno, ciclo, sistema, método, superficies, volumen, responsable, registro, martillo, monograma, código, especies, normas y anualidades. El polígono del oficio se guarda como límite del predio (`limiteFuente = oficio`) y se dibuja en el mapa; la superficie se calcula con los pares UTM originales y se muestra en la ficha del predio, en la autorización y en el mapa. En el ejemplo `OR-130/AR/0827/2026` (Comunidad Lobos y Pescaderos, Tepehuanes, Durango) se leen 14 vértices, 13 especies, 4 normas y 62 anualidades 2026–2040 (260,362.52 m³). En la tarjeta de la autorización del predio, **Reimportar oficio** vuelve a cargar el QR/PDF sobre el mismo predio sin duplicar la autorización.
 
+> **Especies del campo Especie (v3.19):** la app guarda `especiesAnualidad` con todas las Especies del campo *Especie* de las anualidades (p. ej. `Juniperus spp.`, `Otras hojosas`, `Pinus muerto`, `Pinus spp.`, `Quercus spp.`) con su volumen por clave y su grupo base (`Otras hojosas` → Hojosas; `Pinus muerto` → Pino; `Juniperus` → Otras coníf.; `Quercus` → Hojosas). Esas Especies son las que abren las opciones del marqueo (chips por Especie con el cupo de la anualidad del rodal) y el desglose de todos los resúmenes por anualidad: detalle de la anualidad y Control de la clave en la ficha del predio, ficha de la autorización, pestaña **Resumen → Por especie**, informes comparativo, por anualidad y por rodal, y CSV. Cada marca y fila de libreta guarda especie + grupo base; la matriz Ø × altura usa las Especies del oficio.
+
 ### Verificar la poligonal y el límite
 
 - [ ] La ficha muestra la superficie calculada (ej. 14,046.79 ha con 9 vértices en `ResolutivoQC.pdf`; 32,229.99 ha con 14 vértices en `ResolutivoMesa.pdf`) y el estado indica «Polígono del oficio SEMARNAT · N vértices».
+- [ ] Las anualidades conservan su campo **Especie** y la autorización muestra la etiqueta «Campo Especie (anualidades)» con todas las Especies (p. ej. 5 en `ResolutivoMesa.pdf`: Juniperus spp., Otras hojosas, Pinus muerto, Pinus spp., Quercus spp.).
 - [ ] **Ver en el mapa** dibuja la poligonal con vértices numerados.
 - [ ] El mapa muestra también el **Límite del predio** con su leyenda; si ya hay rodales cargados, el límite es solo referencia visual y al tocar se abre el popup del rodal con su información y el botón **Abrir marqueo**, que se habilita únicamente cuando el GPS está dentro de ese rodal. Sin rodales cargados, el popup del límite solo muestra nombre, superficie y fuente (sin botón **Editar límite**).
 - [ ] Al tocar un rodal en el mapa se abre su popup informativo; **Abrir marqueo** permanece deshabilitado hasta que el GPS marque **Dentro del rodal** y se actualiza en vivo al entrar o salir del polígono.
@@ -478,7 +481,7 @@ Antes de salir:
 
 1. Entra al predio y abre el rodal.
 2. Crea un **marqueo parcial** o usa **Todo el rodal**.
-3. Elige el grupo de especie.
+3. Elige la especie: si el oficio tiene campo **Especie**, se muestran sus Especies para la anualidad del rodal con su cupo del oficio (p. ej. Juniperus spp., Otras hojosas, Pinus muerto, Pinus spp., Quercus spp.); las de cupo 0 aparecen «sin cupo». Si el predio no tiene Especies en el oficio, elige Pino, Otras coníf. u Hojosas. La marca guarda especie y grupo base.
 4. Toca la categoría diamétrica.
 5. Toca la categoría de altura.
 6. El volumen se calcula automáticamente.
@@ -494,7 +497,9 @@ Controles disponibles:
 - existencias reales;
 - número de árboles;
 - intensidad aplicada;
-- avance por grupo.
+- avance por grupo y por especie del oficio (sección **Por especie** en la pestaña Resumen).
+
+En modo **Resumen de libreta**, las pestañas de la matriz Ø × altura son las Especies del oficio de la anualidad del rodal; cada celda guarda la Especie y su grupo base. Al expandir una anualidad en la ficha del predio (y en la tarjeta Control de la clave, la ficha de la autorización y los informes) se muestra la tabla **Especies del oficio** con el volumen autorizado, el marcado y el avance de cada Especie.
 
 ---
 
@@ -761,7 +766,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.18` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.19` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 
@@ -773,6 +778,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
 - [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
+- [ ] En el marqueo se eligieron las Especies del oficio (campo Especie de la anualidad) y en el resumen por anualidad se revisó la tabla de Especies del oficio con su volumen autorizado, marcado y avance.
 - [ ] Se consultó la **Guía** (fichas, búsqueda y filtros) y/o el **Identificador guiado** para orientar la identificación en campo, y se usó **Territorio** para coordenadas (DMS/UTM) o especies probables, cuando aplicó; se verificaron los estatus y límites con las fuentes oficiales antes de usarlos en trámites.
 - [ ] En **Biodiversidad → NOM-059** se consultó la norma amigable (categorías, MER, texto y bibliografía), se buscaron especies de la Lista 2026, se abrió su ficha (categoría, zonas con registros GBIF y referencias de la NOM) y se revisó el match territorial de la entidad; se contrastó la categoría con el DOF y, si aplica, se registró el avistamiento desde la ficha NOM.
 - [ ] Volumen marcado dentro del cupo.
