@@ -305,28 +305,51 @@ function authAnualidadEspecies(a, clave){
     return { id:g.id, nombre:g.nombre, grupo:g.grupo, volumenM3:hit?hit.volumenM3:0, superficieHa:hit?hit.superficieHa:0 };
   });
 }
-function authSpeciesBadge(a, m){
-  if(!(a > 0)) return m > 0 ? pill('warn','Sin cupo') : pill('na','Sin cupo en la anualidad');
+function authSpeciesBadge(a, m, asg){
+  asg = num(asg);
+  if(!(a > 0)) return (asg > 0 || m > 0) ? pill('warn','Sin cupo') : pill('na','Sin cupo en la anualidad');
+  if(volOver(asg, a)) return pill('bad','Asignado excedido');
   if(volOver(m, a)) return pill('bad','Marcado excedido');
-  if(!(m > 0)) return pill('warn','Sin marcar');
-  if(volMissing(a, m) > 0) return pill('warn','Faltan '+fmt(a-m,0)+' m³');
+  if(!(asg > 0)) return pill('warn','Sin asignar');
+  if(volMissing(a, asg) > 0) return pill('warn','Faltan '+fmt(a-asg,0)+' m³');
   return pill('ok','Completo');
 }
-function speciesControlTableHTML(species, byEspecie, year, heading){
+/* Distribuye el cupo de rodales capturado por grupo base entre las Especies del
+   oficio de ese grupo según su volumen autorizado en la anualidad. */
+function allocateSpeciesAssigned(species, authByGroup, baseAssigned){
+  var out = {}, groups = {};
+  (species || []).forEach(function(sp){ (groups[sp.grupo] = groups[sp.grupo] || []).push(sp); });
+  Object.keys(groups).forEach(function(gid){
+    var list = groups[gid];
+    var baseVol = num(baseAssigned && baseAssigned[gid]);
+    if(!(baseVol > 0)) return;
+    var authTotal = num(authByGroup && authByGroup[gid]);
+    if(!(authTotal > 0)) authTotal = sum(list, function(sp){ return sp.volumenM3; });
+    list.forEach(function(sp){
+      var share = authTotal > 0 ? num(sp.volumenM3) / authTotal : 1 / list.length;
+      out[sp.id] = (out[sp.id] || 0) + baseVol * share;
+    });
+  });
+  return out;
+}
+function speciesControlTableHTML(species, byEspecie, year, heading, assignedBySpecies, note){
   if(!species || !species.length) return '';
-  var rows='', tA=0, tM=0;
+  var rows='', tA=0, tAs=0, tM=0;
   species.forEach(function(sp){
     var a=num(sp.volumenM3), b=byEspecie && byEspecie[sp.id];
     var m=typeof b==='object' ? num(b && b.vol) : num(b);
+    var asg=num(assignedBySpecies && assignedBySpecies[sp.id]);
+    var falta=volMissing(a, asg);
     var bm=baseGroupMeta(sp.grupo);
-    tA += a; tM += m;
+    tA += a; tAs += asg; tM += m;
     rows += '<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+bm.color+';margin-right:5px;vertical-align:0"></i>'+esc(sp.nombre)+'</td>'+
-      '<td>'+esc(bm.nombre)+'</td><td class="num">'+fmt(a,2)+'</td><td class="num">'+fmt(m,2)+'</td>'+
-      '<td class="num">'+(a>0?fmt(Math.min(999,m/a*100),1)+' %':'—')+'</td><td class="c">'+authSpeciesBadge(a,m)+'</td></tr>';
+      '<td>'+esc(bm.nombre)+'</td><td class="num">'+fmt(a,2)+'</td><td class="num">'+fmt(asg,2)+'</td><td class="num">'+fmt(m,2)+'</td>'+
+      '<td class="num">'+fmt(falta,2)+'</td><td class="num">'+(a>0?fmt(Math.min(999,m/a*100),1)+' %':'—')+'</td><td class="c">'+authSpeciesBadge(a,m,asg)+'</td></tr>';
   });
   return '<h3 class="sec">'+esc(heading || 'ESPECIES DEL OFICIO (CAMPO ESPECIE)')+(year?' · ANUALIDAD '+esc(year):'')+'</h3>'+
-    '<div style="overflow-x:auto"><table><thead><tr><th>Especie</th><th>Grupo base</th><th class="num">Oficio (m³)</th><th class="num">Marcado (m³)</th><th class="num">Avance</th><th class="c">Estado</th></tr></thead><tbody>'+rows+
-    '<tr class="total"><td colspan="2">TOTAL</td><td class="num">'+fmt(tA,2)+'</td><td class="num">'+fmt(tM,2)+'</td><td class="num">'+(tA>0?fmt(tM/tA*100,1)+' %':'—')+'</td><td></td></tr></tbody></table></div>';
+    '<div style="overflow-x:auto"><table><thead><tr><th>Especie</th><th>Grupo base</th><th class="num">Oficio (m³)</th><th class="num">Asignado (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th class="num">Avance</th><th class="c">Estado</th></tr></thead><tbody>'+rows+
+    '<tr class="total"><td colspan="2">TOTAL</td><td class="num">'+fmt(tA,2)+'</td><td class="num">'+fmt(tAs,2)+'</td><td class="num">'+fmt(tM,2)+'</td><td class="num">'+fmt(volMissing(tA,tAs),2)+'</td><td class="num">'+(tA>0?fmt(tM/tA*100,1)+' %':'—')+'</td><td></td></tr></tbody></table></div>'+
+    (note ? '<div class="note">El <b>asignado por Especie</b> distribuye el cupo de los rodales capturado por grupo base entre las Especies de ese grupo según su volumen autorizado en el oficio; si el rodal trae cupo por Especie se usa directo.</div>' : '');
 }
 
 function areaHa(geom){
@@ -648,7 +671,10 @@ function claveControlHTML(authY, s, groups, year){
   else if(volMissing(tA,tAs) > 0) note='<div class="note">Faltan '+fmt(tA-tAs,0)+' m³ por asignar en la clave '+esc(year)+'. La captura puede continuar mientras no se exceda el volumen autorizado del periodo.</div>';
   else if(tA > 0) note='<div class="note">El volumen asignado a los rodales coincide con el autorizado para la clave '+esc(year)+'.</div>';
   if(volOver(tM,tA)) note += '<div class="note">El volumen marcado supera el autorizado del periodo en '+fmt(tM-tA,0)+' m³.</div>';
-  var spTable = speciesControlTableHTML(authY.especies, s.byEspecie, year, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)');
+  var baseAssigned = {};
+  groups.forEach(function(g){ baseAssigned[g.id] = num(s.byGrupo[g.id] && s.byGrupo[g.id].aut); });
+  var spAssigned = allocateSpeciesAssigned(authY.especies, authY.byGroup, baseAssigned);
+  var spTable = speciesControlTableHTML(authY.especies, s.byEspecie, year, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)', spAssigned, true);
   return '<h3 class="sec">CONTROL DE LA CLAVE DE ANUALIDAD '+esc(year)+'</h3>'+
     '<div style="overflow-x:auto"><table><thead><tr><th>Grupo</th><th class="num">Autorizado (m³)</th><th class="num">Asignado en rodales (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+note+spTable;
 }
@@ -846,6 +872,9 @@ function render(p, r, mq){
   var scopeName = mq ? mq.nombre : 'Todo el rodal';
   var authNum = auth ? authAnualidadNum(auth, r.anualidad || p.anualidad) : null;
   var authY = auth && authNum != null ? authAnualidadData(auth, authNum) : null;
+  var baseAssignedRod = {};
+  groups.forEach(function(g){ baseAssignedRod[g.id] = num(s.byGrupo[g.id] && s.byGrupo[g.id].aut); });
+  var spAssignedRod = authY ? allocateSpeciesAssigned(authY.especies, authY.byGroup, baseAssignedRod) : {};
   var nonProg = !(s.aut > 0 && num(r.anualidad) > 0);
   var sinAuth = !auth;
 
@@ -980,7 +1009,7 @@ function render(p, r, mq){
     '</div>'+
     '<h3 class="sec">C. DISTRIBUCIÓN POR GRUPO DE ESPECIE</h3>'+
     grupoTable(groups, s)+
-    (authY ? speciesControlTableHTML(authY.especies, s.byEspecie, authNum, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)') : '')+
+    (authY ? speciesControlTableHTML(authY.especies, s.byEspecie, authNum, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)', spAssignedRod, true) : '')+
     '<div class="note">El volumen autorizado corresponde a la anualidad y al grupo de especie. Los grupos y coeficientes mórficos son configurables en la aplicación.</div>'+
     '<h3 class="sec">D. CONTROL DOCUMENTAL Y METADATOS MRV</h3>'+
     '<div class="kvrow">'+
@@ -1044,7 +1073,7 @@ function render(p, r, mq){
     '<div class="bar"></div>'+
     '<h3 class="sec">A. CONTROL VOLUMÉTRICO POR GRUPO DE ESPECIE</h3>'+
     grupoTable(groups, s, true)+
-    (authY ? speciesControlTableHTML(authY.especies, s.byEspecie, authNum, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)') : '')+
+    (authY ? speciesControlTableHTML(authY.especies, s.byEspecie, authNum, 'ESPECIES DEL OFICIO (CAMPO ESPECIE)', spAssignedRod, true) : '')+
     '<h3 class="sec">B. DISTRIBUCIÓN DEL VOLUMEN MARCADO POR PRODUCTO</h3>'+
     '<table><thead><tr><th>Producto</th><th class="num">Árboles</th><th class="num">Volumen (m³)</th><th class="num">% del marcado</th></tr></thead><tbody>'+
       (prodRows || '<tr><td colspan="4" class="muted">Sin productos configurados</td></tr>')+
@@ -1289,6 +1318,12 @@ function resumenAnualidadesPredio(p){
       authInicio: authY ? (authY.inicio||'') : '',
       authFin: authY ? (authY.fin||'') : '',
       especies: authY ? (authY.especies||[]) : [], speciesMarked: spMarked,
+      speciesAssigned: (function(){
+        if(!authY) return {};
+        var baseAssigned = {};
+        groups.forEach(function(g){ baseAssigned[g.id] = byGroup[g.id] ? byGroup[g.id].assigned : 0; });
+        return allocateSpeciesAssigned(authY.especies, authY.byGroup, baseAssigned);
+      })(),
       rodales:rodales, sup:sup, aut:aut, exi:exi, vol:vol, n:n, byGroup:byGroup
     };
   });
@@ -1444,7 +1479,7 @@ function renderAnualidades(p){
         '<tr class="total"><td>TOTAL</td><td class="num">'+fmt(d.authTotal,0)+'</td><td class="num">'+fmt(d.aut,0)+'</td><td class="num">'+fmt(d.vol,1)+'</td><td class="num">'+fmt(Math.max(0,d.authTotal-d.aut),0)+'</td><td class="c">'+pill(st.cls,st.label)+'</td></tr>'+
         '</tbody></table></div>'
       : '';
-    var speciesTable = speciesControlTableHTML(d.especies, d.speciesMarked, d.year>0?d.year:'', 'COMPARATIVO POR ESPECIE (CAMPO ESPECIE DEL OFICIO)');
+    var speciesTable = speciesControlTableHTML(d.especies, d.speciesMarked, d.year>0?d.year:'', 'COMPARATIVO POR ESPECIE (CAMPO ESPECIE DEL OFICIO)', d.speciesAssigned, true);
     var rodalRows = d.rodales.map(function(r){
       var rs = stats(r);
       var prog = rs.aut > 0 && num(r.anualidad) > 0;

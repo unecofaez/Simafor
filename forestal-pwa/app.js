@@ -1803,11 +1803,17 @@ function authControlForYear(a, p, year, excludeRodalId) {
     assignedByGroup[g.id] = 0;
     markedByGroup[g.id] = 0;
   }
+  const spDefs = authEspecieGroups(a);
   for (const r of rodales) {
     const s = stats(r);
     for (const g of db.config.grupos) {
       assignedByGroup[g.id] += num((r.autorizado || {})[g.id]);
       markedByGroup[g.id] += num(s.byGrupo[g.id] ? s.byGrupo[g.id].vol : 0);
+    }
+    /* Cupo capturado directamente por Especie (si existe): se suma a su grupo base. */
+    for (const sp of spDefs) {
+      const v = num((r.autorizado || {})[sp.id]);
+      if (v) assignedByGroup[sp.grupo] = num(assignedByGroup[sp.grupo]) + v;
     }
   }
   const assignedTotal = sum(Object.values(assignedByGroup), (x) => x);
@@ -1847,10 +1853,27 @@ function authControlForYear(a, p, year, excludeRodalId) {
       legacySpecies[l.grupo].trees += l.n;
     }
   }
-  const species = authEspecieGroups(a).map((g) => {
-    const authSp = num(auth.byEspecie && auth.byEspecie[g.id] ? auth.byEspecie[g.id].volumenM3 : 0);
+  /* El cupo de los rodales capturado por grupo base se distribuye entre las
+     Especies de ese grupo según su volumen autorizado en el oficio (o en
+     partes iguales si el oficio no trae volumen para ese grupo). El cupo
+     capturado por Especie se usa directo. */
+  const baseKeyAssigned = {};
+  for (const r of rodales) for (const g of db.config.grupos) baseKeyAssigned[g.id] = num(baseKeyAssigned[g.id]) + num((r.autorizado || {})[g.id]);
+  const spByBase = {};
+  for (const sp of spDefs) (spByBase[sp.grupo] = spByBase[sp.grupo] || []).push(sp);
+  const species = spDefs.map((g) => {
+    const authHit = auth.byEspecie && auth.byEspecie[g.id];
+    const authSp = num(authHit ? authHit.volumenM3 : 0);
     let assignedSp = 0;
     for (const r of rodales) assignedSp += num((r.autorizado || {})[g.id]);
+    const baseList = spByBase[g.grupo] || [];
+    const baseKeyVol = num(baseKeyAssigned[g.grupo]);
+    if (baseKeyVol > 0 && baseList.length) {
+      let baseAuth = num(auth.byGroup[g.grupo]);
+      if (!(baseAuth > 0)) baseAuth = sum(baseList, (x) => num(auth.byEspecie[x.id] && auth.byEspecie[x.id].volumenM3));
+      const share = baseAuth > 0 ? authSp / baseAuth : 1 / baseList.length;
+      assignedSp += baseKeyVol * share;
+    }
     const m = markedEspecie[g.id] || { marked: 0, trees: 0 };
     return {
       id: g.id,
@@ -1860,6 +1883,8 @@ function authControlForYear(a, p, year, excludeRodalId) {
       assigned: assignedSp,
       marked: num(m.marked),
       trees: m.trees || 0,
+      superficieHa: authHit ? num(authHit.superficieHa) : 0,
+      diff: assignedSp - authSp,
       shortfall: volMissing(authSp, assignedSp),
       overAssigned: volOver(assignedSp, authSp),
       overMarked: volOver(m.marked, authSp),
@@ -2046,15 +2071,17 @@ function authSpeciesStatusBadge(sp) {
       ? '<span class="tag warn">Sin cupo</span>'
       : '<span class="tag muted">Sin cupo en la anualidad</span>';
   }
+  if (sp.overAssigned) return '<span class="tag bad">Asignado excedido</span>';
   if (sp.overMarked) return '<span class="tag bad">Marcado excedido</span>';
-  if (sp.marked <= 0) return '<span class="tag warn">Sin marcar</span>';
-  if (volMissing(sp.auth, sp.marked) > 0) return '<span class="tag warn">Faltan ' + fmt(sp.auth - sp.marked, 0) + ' m³</span>';
+  if (!(sp.assigned > 0)) return '<span class="tag warn">Sin asignar</span>';
+  if (volMissing(sp.auth, sp.assigned) > 0) return '<span class="tag warn">Faltan ' + fmt(sp.auth - sp.assigned, 0) + ' m³</span>';
   return '<span class="tag ok">Completo</span>';
 }
 
-/* Desglose por cada Especie del oficio (campo Especie de las anualidades):
-   volumen autorizado en la clave contra lo marcado con esa especie. */
-function authControlSpeciesHTML(control) {
+/* Control por cada Especie del oficio (campo Especie de las anualidades):
+   autorizado del oficio, asignado en rodales, marcado, falta y estado. */
+function authControlSpeciesHTML(control, opts) {
+  opts = opts || {};
   if (!control || !Array.isArray(control.species) || !control.species.length) return '';
   const rows = control.species.map((sp) => {
     const gm = grupoById(sp.grupo);
@@ -2063,7 +2090,9 @@ function authControlSpeciesHTML(control) {
       '<td><i class="dot" style="background:' + esc(gm.color || '#888') + '"></i> ' + esc(sp.nombre) + '</td>' +
       '<td>' + esc(gm.nombre) + '</td>' +
       '<td class="num"><b>' + fmt(sp.auth, 2) + '</b></td>' +
+      '<td class="num">' + fmt(sp.assigned, 2) + '</td>' +
       '<td class="num">' + fmt(sp.marked, 2) + '</td>' +
+      '<td class="num">' + fmt(sp.shortfall, 2) + '</td>' +
       '<td class="num">' + fmt(sp.trees || 0) + '</td>' +
       '<td class="num">' + pct + '</td>' +
       '<td>' + authSpeciesStatusBadge(sp) + '</td>' +
@@ -2072,18 +2101,23 @@ function authControlSpeciesHTML(control) {
   const legacy = (control.speciesLegacy || []).filter((l) => num(l.marked) > 0.0001).map((l) => {
     const gm = grupoById(l.grupo);
     return '<tr><td><i class="dot" style="background:' + esc(gm.color || '#888') + '"></i> Sin desglose de especie (capturas por grupo)</td>' +
-      '<td>' + esc(gm.nombre) + '</td><td class="num">—</td><td class="num">' + fmt(l.marked, 2) + '</td>' +
-      '<td class="num">' + fmt(l.trees || 0) + '</td><td class="num">—</td><td><span class="tag muted">Por grupo</span></td></tr>';
+      '<td>' + esc(gm.nombre) + '</td><td class="num">—</td><td class="num">—</td><td class="num">' + fmt(l.marked, 2) + '</td>' +
+      '<td class="num">—</td><td class="num">' + fmt(l.trees || 0) + '</td><td class="num">—</td><td><span class="tag muted">Por grupo</span></td></tr>';
   }).join('');
   const totalAuth = sum(control.species, (x) => x.auth);
+  const totalAssigned = sum(control.species, (x) => x.assigned);
   const totalMarked = sum(control.species, (x) => x.marked) + sum(control.speciesLegacy || [], (x) => x.marked);
   const totalTrees = sum(control.species, (x) => x.trees || 0) + sum(control.speciesLegacy || [], (x) => x.trees || 0);
-  return '<div class="section-head" style="margin-top:14px"><h2>Especies del oficio</h2><span class="hint">campo Especie · ' + control.species.length + ' especie' + (control.species.length === 1 ? '' : 's') + '</span></div>' +
+  const totalShortfall = volMissing(totalAuth, totalAssigned);
+  const note = opts.note
+    ? '<p class="micro-help" style="text-align:left;margin:6px 2px 0">El <b>asignado por Especie</b> usa directo el cupo capturado por Especie si existe; el cupo de los rodales capturado por grupo base se distribuye entre las Especies de ese grupo según su volumen autorizado en el oficio de esta anualidad.</p>'
+    : '';
+  return '<div class="section-head" style="margin-top:14px"><h2>Especies del oficio</h2><span class="hint">control por Especie · campo Especie · ' + control.species.length + ' especie' + (control.species.length === 1 ? '' : 's') + '</span></div>' +
     '<div class="auth-table-wrap"><table class="auth-table control-species-table">' +
-      '<thead><tr><th>Especie</th><th>Grupo base</th><th class="num">Oficio (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">Avance</th><th>Estado</th></tr></thead>' +
+      '<thead><tr><th>Especie</th><th>Grupo base</th><th class="num">Oficio (m³)</th><th class="num">Asignado (m³)</th><th class="num">Marcado (m³)</th><th class="num">Falta (m³)</th><th class="num">Árboles</th><th class="num">Avance</th><th>Estado</th></tr></thead>' +
       '<tbody>' + rows + legacy +
-        '<tr class="auth-total-row"><td><b>Total</b></td><td></td><td class="num"><b>' + fmt(totalAuth, 2) + '</b></td><td class="num"><b>' + fmt(totalMarked, 2) + '</b></td><td class="num"><b>' + fmt(totalTrees) + '</b></td><td class="num"><b>' + (totalAuth > 0 ? fmt(totalMarked / totalAuth * 100, 1) + ' %' : '—') + '</b></td><td></td></tr>' +
-      '</tbody></table></div>';
+        '<tr class="auth-total-row"><td><b>Total</b></td><td></td><td class="num"><b>' + fmt(totalAuth, 2) + '</b></td><td class="num"><b>' + fmt(totalAssigned, 2) + '</b></td><td class="num"><b>' + fmt(totalMarked, 2) + '</b></td><td class="num"><b>' + fmt(totalShortfall, 2) + '</b></td><td class="num"><b>' + fmt(totalTrees) + '</b></td><td class="num"><b>' + (totalAuth > 0 ? fmt(totalMarked / totalAuth * 100, 1) + ' %' : '—') + '</b></td><td></td></tr>' +
+      '</tbody></table></div>' + note;
 }
 
 /* Aviso de faltante o exceso de una clave. */
@@ -5311,7 +5345,7 @@ function predioControlCard(p, auth, reportYear, control) {
       authControlBadge(control) + '</div>' +
     '<p class="micro-help" style="text-align:left;margin:0 0 8px">Autorizado del periodo contra la suma capturada en los rodales de esta clave y el volumen marcado por grupo de especie.</p>' +
     authControlTableHTML(control) +
-    authControlSpeciesHTML(control) +
+    authControlSpeciesHTML(control, { note: true }) +
     authControlNoteHTML(control) +
   '</section>';
 }
@@ -5353,6 +5387,9 @@ function predioAnualidadesBodyHTML(p) {
       '<td class="num"><span class="anualidad-diff ' + diffCls + '">' + diffTxt + '</span></td>' +
       '<td class="num">' + fmt(sm.marked, 1) + '</td>' +
       '<td><span class="tag ' + sm.statusClass + '">' + esc(sm.statusLabel) + '</span></td>' +
+      '<td>' + (sm.year > 0 && sm.species && sm.species.length
+        ? sm.species.map((sp) => '<span class="tag" style="margin:1px 2px 1px 0' + (sp.auth > 0 ? '' : ';opacity:.55') + '" title="' + esc('Oficio ' + fmt(sp.auth, 2) + ' m³ · marcado ' + fmt(sp.marked, 2) + ' m³') + '">' + esc(sp.nombre) + '</span>').join(' ')
+        : '—') + '</td>' +
     '</tr>';
     if (open) {
       const groupChips = sm.groups.map((g) => {
@@ -5385,7 +5422,7 @@ function predioAnualidadesBodyHTML(p) {
         '</tr>';
       }).join('');
       const totalPct = sm.assigned > 0 ? sm.marked / sm.assigned : 0;
-      html += '<tr class="anualidad-detail"><td colspan="10">' +
+      html += '<tr class="anualidad-detail"><td colspan="11">' +
         '<div class="anualidad-detail-head">' +
           '<strong>Resumen de rodales · ' + label + '</strong>' +
           '<span>' + sm.rodales.length + ' rodal' + (sm.rodales.length === 1 ? '' : 'es') +
@@ -5393,7 +5430,7 @@ function predioAnualidadesBodyHTML(p) {
         '</div>' +
         (groupChips ? '<div class="anualidad-groups">' + groupChips + '</div>' : '') +
         (sm.authY ? authControlNoteHTML(sm.control) : '') +
-        (sm.authY && sm.species && sm.species.length ? authControlSpeciesHTML({ species: sm.species, speciesLegacy: sm.speciesLegacy }) : '') +
+        (sm.authY && sm.species && sm.species.length ? authControlSpeciesHTML({ species: sm.species, speciesLegacy: sm.speciesLegacy }, { note: true }) : '') +
         '<div class="auth-table-wrap"><table class="auth-table anualidad-detail-table">' +
           '<thead><tr><th>Rodal</th><th class="num">Superficie (ha)</th><th class="num">Autorizado (m³)</th><th class="num">Existencias (m³)</th><th class="num">Marcado (m³)</th><th class="num">Árboles</th><th class="num">% cupo</th><th>Estado</th><th></th></tr></thead>' +
           '<tbody>' +
@@ -5413,9 +5450,9 @@ function predioAnualidadesBodyHTML(p) {
     }
     return html;
   }).join('');
-  return '<p class="micro-help" style="text-align:left;margin:0 0 8px">Compara el volumen y la superficie del oficio SEMARNAT con los rodales importados en cada clave. Toca una anualidad para ver el resumen de cada rodal.</p>' +
+  return '<p class="micro-help" style="text-align:left;margin:0 0 8px">Compara el volumen y la superficie del oficio SEMARNAT con los rodales importados en cada clave. La columna <b>Especies del oficio</b> muestra las Especies del campo Especie de cada anualidad; toca una anualidad para ver el control por Especie y el resumen de cada rodal.</p>' +
     '<div class="auth-table-wrap"><table class="auth-table anualidad-table">' +
-      '<thead><tr><th>Anualidad</th><th>Periodo</th><th class="num">Oficio (m³)</th><th class="num">Oficio (ha)</th><th class="num">Rodales</th><th class="num">Sup. rodales (ha)</th><th class="num">Asignado (m³)</th><th class="num">Diferencia</th><th class="num">Marcado (m³)</th><th>Estado</th></tr></thead>' +
+      '<thead><tr><th>Anualidad</th><th>Periodo</th><th class="num">Oficio (m³)</th><th class="num">Oficio (ha)</th><th class="num">Rodales</th><th class="num">Sup. rodales (ha)</th><th class="num">Asignado (m³)</th><th class="num">Diferencia</th><th class="num">Marcado (m³)</th><th>Estado</th><th>Especies del oficio</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
     '<div class="row-actions" style="margin-top:10px">' +
       '<button class="btn small" data-action="open-informe-anualidades" data-predio="' + esc(p.id) + '">' + ICON.book + ' Reporte comparativo por anualidad</button>' +
@@ -7532,7 +7569,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.19</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.20</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -13063,7 +13100,9 @@ document.addEventListener('change', (e) => {
 
   if (t.id === 'rodal-year') {
     ui.rodalYear = t.value;
-    updateRodalList();
+    /* La anualidad elegida también actualiza el control de la clave y su
+       desglose por Especie del oficio en la ficha del predio. */
+    render();
     return;
   }
   if (t.id === 'rodal-status') {

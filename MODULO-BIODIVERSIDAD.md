@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
 **Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.19** (caché `rodal-v67`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.20** (caché `rodal-v68`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -440,7 +440,7 @@ mismo permiso abierto de captura de fauna.
 
 Los datos curados se cargan como scripts clásicos **antes de `app.js`** (sin red, sin
 dependencias externas, sin CDN) y se incluyen en la caché del service worker
-(`rodal-v67`; los datos entraron en `rodal-v65`):
+(`rodal-v68`; los datos entraron en `rodal-v65`):
 
 | Archivo | Variable global | Contenido |
 |---|---|---|
@@ -571,7 +571,7 @@ Guía (Oso negro especie P, Carpintero bellotero solo subsp. *angustifrons* Pr, 
 listada); sin desbordes ni errores JS. Regresiones `biodiversidad-test.mjs`,
 `biodiversidad-guia-test.mjs` (actualizado a 4 sub-pestañas y NOM 2026), `net-test.mjs`,
 `sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` en verde con la
-versión `3.17`; en las versiones 3.18 y 3.19 (caché `rodal-v67`) se mantienen en verde,
+versión `3.17`; en las versiones 3.18, 3.19 y 3.20 (caché `rodal-v68`) se mantienen en verde,
 junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs` y `especies-anualidad-test.mjs`
 de la importación del oficio y sus Especies.
 
@@ -635,6 +635,6 @@ de la importación del oficio y sus Especies.
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v67'` y los 7 archivos de datos en `ASSETS` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v68'` y los 7 archivos de datos en `ASSETS` |
 | Supabase | `supabase/schema.sql` · `rodal_fauna` y RPC `rodal_sync` (sin cambios en v3.16–v3.17) |
 | Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

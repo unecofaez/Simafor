@@ -99,7 +99,12 @@ La importación del oficio (v3.18) lee la tabla del predio por columnas (nombre,
    y normas. Desde la **v3.19** también guarda `especiesAnualidad` con todas las Especies del
    campo Especie de las anualidades (p. ej. Juniperus spp., Otras hojosas, Pinus muerto,
    Pinus spp. y Quercus spp.); esas Especies son las que abren las opciones del marqueo y
-   el desglose de todos los resúmenes por anualidad.
+   el desglose de todos los resúmenes por anualidad. Desde la **v3.20** las Especies aparecen
+   en la tabla principal del **Resumen por anualidad** (columna Especies del oficio) y en el
+   **Control de la clave** del año que corresponda, con Autorizado, Asignado, Marcado, Falta,
+   Árboles, Avance y Estado; el asignado por Especie usa el cupo capturado por Especie o
+   distribuye el cupo del grupo base según el volumen autorizado de cada Especie en el oficio
+   (el filtro de anualidad de rodales actualiza el Control de la clave).
 
 El predio guarda su propio límite en `geometria` y `limiteFuente`. Si el predio no tiene
 límite importado ni pegado, y el oficio trae poligonal, el límite se toma del oficio
@@ -389,8 +394,12 @@ matriz Ø × altura y cada fila guarda `grupo` + `especie`. La pestaña **Resume
 sección **Por especie**; el resumen por anualidad, el control de la clave, la ficha de la
 autorización, los informes (comparativo por anualidad, anualidad y rodal, incluido el editor
 de resumen del informe) muestran el desglose por Especie (autorizado, marcado, avance y
-estado); el CSV exporta el nombre de la Especie. Las capturas antiguas sin especie se
-agrupan como «Sin desglose de especie (capturas por grupo)».
+estado) con los campos Asignado y Falta; el CSV exporta el nombre de la Especie; el resumen
+por anualidad muestra una columna con las Especies del oficio y el control de la clave (año
+seleccionado) su tabla de control por Especie. El asignado por Especie usa el cupo capturado
+por Especie si existe; el cupo de rodales por grupo base se reparte entre las Especies de su
+grupo según su volumen autorizado en el oficio de la anualidad. Las capturas antiguas sin
+especie se agrupan como «Sin desglose de especie (capturas por grupo)».
 
 Los vértices del oficio se interpretan como coordenadas **UTM en metros** (zona 13N por
 defecto, editable en la ficha) y se convierten a WGS84. Así la app puede dibujar la
@@ -577,7 +586,7 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v67` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v68` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30

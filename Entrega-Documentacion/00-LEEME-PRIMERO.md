@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.19 · formato de datos v5 · caché `rodal-v67`)  
+**Aplicación:** `forestal-pwa/` (versión 3.20 · formato de datos v5 · caché `rodal-v68`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.19) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.20) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -34,6 +34,17 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.20:** las **Especies del oficio** ahora también aparecen en el
+> **Control de la clave** del año que corresponda (2026 o la anualidad elegida en el filtro de
+> rodales) y en la tabla principal del **Resumen por anualidad** (columna Especies del
+> oficio). El control por Especie incluye **Oficio, Asignado, Marcado, Falta, Árboles,
+> Avance y Estado**; el asignado usa el cupo capturado por Especie si existe y, si el rodal
+> se capturó por grupo base, lo distribuye entre las Especies de ese grupo según su volumen
+> autorizado en el oficio de la anualidad. El mismo desglose aparece en el detalle de la
+> anualidad, la ficha de la autorización, los informes comparativo, por anualidad y por rodal
+> y en el editor de resumen. Incluye prueba automática del procedimiento completo. Caché
+> `rodal-v68`; sin cambios de esquema.
+>
 > **Novedades de la versión 3.19:** la autorización del oficio SEMARNAT guarda ahora **todas las
 > Especies del campo Especie** de sus anualidades (`especiesAnualidad`), con su volumen por
 > clave y su grupo base (Pino, Otras coníf., Hojosas): en el resolutivo de ejemplo se
@@ -248,7 +259,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.19).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.20).
 
 ---
 
