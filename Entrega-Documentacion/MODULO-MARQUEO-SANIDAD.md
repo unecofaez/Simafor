@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.25** (caché `rodal-v73`)  
+**Estado:** implementado y validado en la versión **3.26** (caché `rodal-v74`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -61,14 +61,25 @@ La barra inferior queda con **seis accesos**:
 - **Marqueo** usa `data-action="nav-marqueo"` y `route.name = 'marqueo'`, con icono de
   bandera (`ICON.flag`). En pantallas de 412 px los seis accesos se ajustan con
   tipografía reducida y sin desborde horizontal.
-- Al entrar se intenta activar el GPS automáticamente si no estaba activo
-  (`toggleGps()`), para calcular la ruta de inmediato; el usuario puede detenerlo.
+- **Selección inicial del predio (v3.26):** al entrar, Marqueo **no** elige un predio
+automáticamente ni inicia el GPS. Muestra solo la tarjeta `#marqueo-predio-picker` con el
+selector `#marqueo-predio` («Selecciona un predio…») y la indicación de elegirlo. Al
+elegir un predio se renderiza la vista, se intenta activar el GPS si no estaba activo
+(`toggleGps()`) y se despliega la información en orden. Si se vuelve a «Selecciona un
+predio…», se oculta la información, se limpia la anualidad/rodal y se detiene el GPS.
+- Si al entrar ya había un predio seleccionado (por ejemplo al volver del mapa), se
+  muestra directamente su información y se activa el GPS si hacía falta.
 
 ### 3.2 Contenido de la vista
 
-- **Predio:** selector `#marqueo-predio`, tarjeta con nombre, municipio/estado,
+- **Orden de despliegue (después de seleccionar el predio):** (1) tarjeta/sección **Predio**
+  con el selector para cambiarlo; (2) tarjeta del predio con nombre, municipio/estado,
   superficie, anualidad base, autorización vinculada (oficio, resolutivo, vigencia,
-  turno, ciclo) y botones **Información del predio** y **Ver autorización**.
+  turno, ciclo) y botones **Información del predio** y **Ver autorización**; (3) sección
+  **Anualidad y rodales autorizados**; (4) tarjeta de ruta/rodales y botón **Iniciar
+  marqueo**. No se muestra nada de esto antes de elegir el predio.
+- **Predio:** selector `#marqueo-predio` (con opción «Selecciona un predio…» y cada predio
+  con municipio y número de rodales), tarjeta informativa y enlaces a ficha/autorización.
 - **Anualidad:** selector `#marqueo-anualidad` con las anualidades del predio/oficio.
   Muestra el volumen del oficio para la anualidad, su superficie, número de rodales
   autorizados, volumen en rodales y especies del oficio con su volumen.
@@ -110,10 +121,11 @@ La barra inferior queda con **seis accesos**:
 ### 3.4 Estado y datos
 
 `ui.marqueoPredio`, `ui.marqueoAnualidad` y `ui.marqueoRodalId` conservan la selección;
-`route.rutaRodalId` identifica el destino en el mapa. `marqueoContext()` resuelve el
-predio, autorización, anualidades, rodales autorizados, destino y distancia/rumbo.
-Al cambiar predio o anualidad se limpia el rodal seleccionado y se recalcula el más
-cercano. La actualización en vivo corre en `onGps`, `onGpsError` y `toggleGps` mediante
+`route.rutaRodalId` identifica el destino en el mapa. `marqueoContext()` devuelve
+`p: null` mientras `ui.marqueoPredio` esté vacío o no tenga rodales (no auto-selecciona el
+primero). Al elegir un predio se limpian anualidad y rodal; al cambiar predio o anualidad
+se limpia el rodal seleccionado y se recalcula el más cercano. La selección del predio se
+conserva al salir y volver (salvo que se elija la opción vacía). La actualización en vivo corre en `onGps`, `onGpsError` y `toggleGps` mediante
 `updateMarqueoLive()`, `renderMapRoute()` y `updateGpsCard()`.
 
 ---
@@ -255,7 +267,30 @@ la incidencia si faltó y descarta valores inválidos. Los catálogos están en
 
 ---
 
-## 6. Permisos y almacenamiento
+## 6. Guía de campo y apoyo al personal (v3.26)
+
+El menú **Guía** agrega pestañas para el llenado en campo:
+
+- **Guía general:** conserva el contenido previo (flujo, mapa, volumen, buenas prácticas).
+- **Registro de fauna:** explica dónde capturar, antes de empezar, paso a paso (predio y
+  rodal, grupo, avistamiento/indicio y subtipos, especie/descripción, cantidad/sexo/edad,
+  fecha/hora, nota, GPS opcional, fotografía de evidencia, guardar y revisar), el
+  significado de los campos, el CSV con `foto_evidencia` y errores frecuentes.
+- **Sanidad forestal:** explica la ficha CONAFOR, antes de empezar, paso a paso (fecha y
+  técnico, ubicación, categoría/agente, hospedante, metodología CONAFOR, sitios/parcelas,
+  árboles evaluados/afectados, incidencia, superficie/severidad/defoliación, signos y
+  síntomas, evidencia/espécimen, acción, recomendaciones, foto y guardado), guía rápida de
+  metodologías, interpretación de severidad, errores frecuentes y buenas prácticas.
+
+Las pestañas usan `GUIA_TABS`, `guiaTabsHTML(tab)`, `guiaGeneralHTML()`,
+`guiaFaunaHTML()` y `guiaSanidadHTML()`, con `ui.guiaTab` y la acción `guia-tab`.
+
+> **Biodiversidad → Registros:** desde la v3.26 primero se selecciona el **predio** para
+> mostrar sus registros, métricas, filtros y CSV (ver `MODULO-BIODIVERSIDAD.md`).
+
+---
+
+## 7. Permisos y almacenamiento
 
 - La captura de marqueo, fauna (con foto) y sanidad está disponible para los roles
   **Admin**, **Responsable Técnico** y **Auxiliar de campo** cuando hay sesión
@@ -268,14 +303,18 @@ la incidencia si faltó y descarta valores inválidos. Los catálogos están en
 
 ---
 
-## 7. Verificación
+## 8. Verificación
 
 - `nuevas-funciones-test.mjs` (Edge/Playwright, 390 × 844, GPS simulado):
   resumen del predio con polígono y trazabilidad después de la autorización; barra
-  con **Marqueo**; selector de predio/anualidad; 2 rodales autorizados; GPS fuera del
+  con **Marqueo**; **Marqueo inicia solo con el selector de predio** (sin `#marqueo-live`)
+  y tras elegir el predio despliega en orden selector → información → anualidad/rodales →
+  ruta; selector de predio/anualidad; 2 rodales autorizados; GPS fuera del
   rodal → 4.91 km · 90° E y **Iniciar marqueo** deshabilitado; GPS dentro → 0 m y
   botón habilitado; mapa con ruta, etiqueta y tarjeta de distancia/rumbo; botón del
-  mapa bloqueado fuera del rodal; foto de fauna (captura, vista previa, guardado JPEG,
+  mapa bloqueado fuera del rodal y habilitado dentro; pestañas de **Guía** (general,
+  registro de fauna y sanidad forestal) con explicación detallada y sin desbordes;
+  **Biodiversidad → Registros** pide primero el predio y luego muestra solo sus registros; foto de fauna (captura, vista previa, guardado JPEG,
   miniatura y visor); ficha de sanidad (categoría derivada, incidencia 50/12 = 24 %,
   agente, metodología, síntomas, severidad y listado); sin errores JS.
 - Suite de regresión completa en verde (incluye Biodiversidad, NOM-059, mapas,

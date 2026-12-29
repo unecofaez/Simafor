@@ -2341,7 +2341,6 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .bio-tools input { flex: 1; min-width: 0; }
 .bio-tools .btn { flex: none; white-space: nowrap; }
 .bio-filters { grid-template-columns: 1fr 1fr; margin-bottom: 12px; }
-.bio-filters .field:first-child { grid-column: 1 / -1; }
 .bio-richness { margin-top: 12px; }
 .bio-richness .form-sub:first-child { margin-top: 0; }
 .bio-species { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -2921,10 +2920,18 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .gps-card .pop-gps-help { color: #a9c6b4; text-align: left; }
 .gps-card .pop-gps-help.ok { color: #93d9ab; }
 .leaflet-tooltip.route-tip { font-weight: 700; white-space: normal; max-width: 220px; }
+.marqueo-anualidad-picker { max-width: 260px; }
+.bio-predio-card, .bio-predio-gate { margin-bottom: 12px; }
+.guia-tabs { margin-bottom: 12px; }
+.guia-tab { font-size: .74rem; padding: 9px 4px; }
+.guide ol { margin: 0 0 10px; padding-left: 20px; }
+.guide ol li { font-size: .9rem; margin-bottom: 5px; color: var(--ink); line-height: 1.4; }
+.guide code { font-size: .82em; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
 @media (max-width: 420px) {
   .tabbar button { font-size: .59rem; padding: 6px 0; }
   .tabbar button svg { width: 21px; height: 21px; }
   .segmented.five button { font-size: .66rem; padding: 8px 1px; }
+  .guia-tab { font-size: .68rem; padding: 9px 2px; }
 }
 @media (min-width: 760px) {
   .segmented.five button { font-size: .88rem; padding: 8px 6px; }

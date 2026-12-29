@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.25 · formato de datos v5 · caché `rodal-v73`)  
+**Aplicación:** `forestal-pwa/` (versión 3.26 · formato de datos v5 · caché `rodal-v74`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.25) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.26) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -35,6 +35,15 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.26:** el menú **Marqueo** inicia únicamente con la
+> **selección del predio** y solo después despliega la información en orden (predio →
+> anualidad → rodales autorizados → ruta); si no hay predio elegido no muestra información
+> ni activa el GPS. **Guía** agrega las pestañas **Registro de fauna** y **Sanidad
+> forestal**, con explicación detallada del llenado de cada formulario para el personal de
+> campo. En **Biodiversidad → Registros** primero se selecciona el **predio** y solo
+> entonces se muestran sus registros, métricas, filtros y CSV. Caché `rodal-v74`; sin
+> cambios de esquema.
+>
 > **Novedades de la versión 3.25:** el **resumen del predio** muestra, después de la tarjeta
 > de autorización, el **Polígono autorizado** (superficie del polígono, superficie oficial,
 > vértices, datum/zona, botones **Ver en el mapa**, **Descargar KML** y **Mapas del área**)
@@ -316,7 +325,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.25).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.26).
 
 ---
 

@@ -368,7 +368,7 @@ ofrece abrirla en pestaña nueva; si el video no se reproduce se muestra `Playba
 `app.js`/`styles.css` primero por red con respaldo en caché para que las correcciones no
 queden atrapadas en una caché anterior.
 
-**Resumen del predio, Marqueo, ruta GPS y sanidad (v3.25).** En la ficha del predio,
+**Resumen del predio, Marqueo, ruta GPS y sanidad (v3.25–v3.26).** En la ficha del predio,
 después de la tarjeta de autorización, aparecen **Polígono autorizado** (superficie del
 polígono, superficie oficial, vértices, datum/zona; **Ver en el mapa**, **Descargar KML**
 y **Mapas del área**) y **Origen y trazabilidad** (origen, resolutivo, fecha de carga y
@@ -385,8 +385,21 @@ el CSV. El rodal tiene la pestaña **Sanidad** (fichas CONAFOR de plagas y enfer
 con agente, hospedante, metodología de muestreo, árboles evaluados/afectados,
 incidencia calculada, severidad, defoliación, síntomas, acción, GPS y foto opcional),
 exportable a CSV e incluida en `informe.html`. Supabase agrega `rodal_fauna.foto` y la
-tabla `rodal_sanidad` con RLS y RPC `rodal_sync`. `styles.css?v=3.25` y
-`app.js?v=3.25`; caché `rodal-v73`.
+tabla `rodal_sanidad` con RLS y RPC `rodal_sync`. En la **v3.26**, el menú **Marqueo** inicia
+pidiendo seleccionar el predio: mientras no haya predio elegido solo se muestra el selector
+(y no se inicia el GPS ni se despliega información); al elegirlo se muestran, en orden,
+selector de predio, información del predio/autorización, anualidad, rodales autorizados y
+ruta. `styles.css?v=3.26` y `app.js?v=3.26`; caché `rodal-v74`.
+
+**Guía con pestañas de apoyo y Registros por predio (v3.26).** **Guía** tiene tres
+pestañas: **Guía general**, **Registro de fauna** y **Sanidad forestal**; las dos nuevas
+explican paso a paso el llenado de los formularios (campos, opciones, GPS, fotografía de
+evidencia, metodologías CONAFOR, incidencia, severidad, signos/síntomas, errores frecuentes
+y buenas prácticas). **Biodiversidad → Registros** muestra primero el selector de **predio**
+y no despliega métricas, filtros ni listado hasta elegirlo; luego muestra solo los registros
+de ese predio (con filtros por rodal, año, grupo, tipo y búsqueda), **Limpiar** conserva el
+predio y el CSV exporta el predio seleccionado. Al guardar fauna desde el módulo, ese predio
+queda seleccionado.
 
 **QR por cámara e imagen en iPhone (v3.24).** La cámara conecta la vista previa en cuanto
 `getUserMedia` responde (antes de esperar a jsQR, para conservar el gesto en Safari/iOS),
@@ -597,9 +610,9 @@ rodales autorizados, ruta GPS y el botón **Iniciar marqueo**; **Biodiversidad**
 recorrido del marqueo, con el **rodal** como unidad mínima de manejo. El detalle completo está en
 [`../MODULO-BIODIVERSIDAD.md`](../MODULO-BIODIVERSIDAD.md).
 
-- **Sub-pestañas (v3.17):** **Registros** (por defecto, conserva el tablero y los
-  filtros de la v3.15), **Guía** (Guía de especies), **Territorio** y **NOM-059**
-  (NOM-059-SEMARNAT-2026). El botón flotante **+** sigue disponible en las tres
+- **Sub-pestañas (v3.17):** **Registros** (por defecto; desde la v3.26 primero se elige el
+  **predio** y después se muestran sus métricas, filtros y listado), **Guía** (Guía de
+especies), **Territorio** y **NOM-059** (NOM-059-SEMARNAT-2026). El botón flotante **+** sigue disponible en las tres
   primeras y se oculta en NOM-059. Guía, Territorio y NOM-059 se pueden consultar
   **sin predios ni rodales**.
 - **Guía de especies (v3.16):**
@@ -645,7 +658,7 @@ recorrido del marqueo, con el **rodal** como unidad mínima de manejo. El detall
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v73` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v74` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30

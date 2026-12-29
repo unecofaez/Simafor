@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v73` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.25` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v74` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.26` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
@@ -440,8 +440,8 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
 
 El menú **Marqueo** de la barra principal vincula el **predio**, la **anualidad** y los **rodales autorizados** (programados) de esa anualidad:
 
-1. Abre **Marqueo**. La app intenta activar el GPS; si no lo estaba, pulsa **Activar GPS** o permite el permiso de ubicación (requiere HTTPS o localhost).
-2. Elige **Predio** y **Anualidad**; revisa el volumen y la superficie del oficio, las especies y la lista de rodales autorizados con su avance. El botón **Información del predio** abre su ficha y **Ver autorización** el oficio.
+1. Abre **Marqueo**. La vista inicia solicitando el **predio**: solo verás el selector **Predio** («Selecciona un predio…») con la indicación de elegirlo; todavía no se muestra información, anualidad, ruta ni se activa el GPS.
+2. Elige el **Predio**. Al seleccionarlo se despliega la información en orden: selector de predio, tarjeta del predio y su autorización, selector de **Anualidad** con volumen, superficie y especies del oficio, y la lista de **rodales autorizados** con su avance. La app intenta activar el GPS al elegir el predio; si no lo estaba, pulsa **Activar GPS** o permite el permiso de ubicación (requiere HTTPS o localhost). El botón **Información del predio** abre su ficha y **Ver autorización** el oficio. Si vuelves a «Selecciona un predio…», se oculta la información y se detiene el GPS.
 3. Con el GPS activo, la tarjeta **Ruta al rodal** muestra el **rodal más cercano**, la **distancia** y el **rumbo** (por ejemplo `4.91 km · 90° E`). Puedes elegir otro rodal en la lista (**Elegir ruta**) o volver con **Usar rodal más cercano**.
 4. Pulsa **Ver ruta en el mapa** (o **Mapa** en un rodal) para abrir el mapa con la ruta trazada: línea directa al punto más cercano del rodal, etiqueta de distancia y rumbo, y tarjeta de ruta con **Iniciar marqueo**, **Volver a Marqueo**, **Centrar GPS** y **Activar/Detener GPS**.
 5. **Iniciar marqueo** solo se habilita cuando el GPS está **dentro del rodal** (la misma condición del popup del mapa). Si estás fuera, el botón permanece deshabilitado y se indica que debes ubicarte dentro del polígono.
@@ -532,13 +532,8 @@ de consulta (**Guía**, **Territorio** y **NOM-059**). El detalle técnico está
    **rodal** es la unidad mínima de manejo, la referencia de muestreo anual (1/10, 1/5 o
    1/12 de la superficie aprovechable) y el apoyo a auditorías técnicas preventivas y
    certificación.
-2. Revisa el tablero: **Registros**, **Riqueza de especies**, **Avistamientos** e
-   **Indicios**; riqueza por grupo (aves, mamíferos, reptiles), **Shannon (H′)**,
-   **equidad de Pielou (J′)** y especies más registradas. Los registros de ejemplo
-   iniciales suman 3 registros, 3 especies, 2 avistamientos y 1 indicio.
-3. Filtra con los chips de **grupo** y **tipo**, el buscador (especie, nota, predio,
-   rodal), o los selects de **Predio**, **Rodal** y **Año**; **Limpiar** restablece los
-   filtros. El listado se agrupa por **predio + rodal**.
+2. **Primero selecciona el Predio.** Mientras no elijas uno, **Registros** solo muestra el selector de predio y la indicación de elegirlo; no aparecen métricas, filtros, listado ni CSV. Al seleccionar un predio se muestran **solo sus registros** (por ejemplo El Cajón tiene 2 registros de ejemplo y La Ciénega 1; el total depende del predio elegido).
+3. Revisa el tablero del predio: **Registros**, **Riqueza de especies**, **Avistamientos** e **Indicios**; riqueza por grupo (aves, mamíferos, reptiles), **Shannon (H′)** y **equidad de Pielou (J′)**. Filtra con los chips de **grupo** y **tipo**, el buscador (especie, rodal o nota) o los selects de **Rodal** y **Año**. **Limpiar** borra esos filtros pero conserva el predio elegido; si vuelves a «Selecciona un predio…» se ocultan los registros. El CSV exporta solo los registros del predio seleccionado. El listado se agrupa por **predio + rodal**.
 4. Pulsa el botón flotante **+** (**Nuevo registro de biodiversidad**) o **Registrar
    fauna o indicio** desde el estado vacío:
    - elige **Predio** y **Rodal** (al cambiar de predio se recargan sus rodales);
@@ -681,6 +676,26 @@ rápido **Sanidad forestal**.
 
 ---
 
+### Guía de campo: pestañas de apoyo para fauna y sanidad
+
+El menú **Guía** de la barra principal tiene tres pestañas: **Guía general**, **Registro de
+fauna** y **Sanidad forestal**.
+
+- **Registro de fauna:** explica dónde capturar, antes de empezar, paso a paso el llenado
+  (predio y rodal, grupo, avistamiento o indicio y subtipos, especie o descripción,
+  cantidad/sexo/edad, fecha/hora, nota, GPS opcional, fotografía de evidencia, guardar y
+  revisar), el significado de los campos, el CSV con `foto_evidencia` y errores frecuentes.
+- **Sanidad forestal:** explica la ficha CONAFOR, antes de empezar, paso a paso el llenado
+  (fecha y técnico, ubicación, categoría y agente, hospedante, metodología CONAFOR, sitios
+  y parcelas, árboles evaluados/afectados, incidencia calculada, superficie/severidad/
+  defoliación, signos y síntomas, evidencia y espécimen, acción, recomendaciones, foto y
+  guardado), guía rápida de metodologías, interpretación de severidad, errores frecuentes y
+  buenas prácticas.
+- Ambas pestañas funcionan **sin conexión**, son apoyo para el personal de campo y no
+  sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
+
+---
+
 ## 10-B. Módulo SiBiFor (parámetros biométricos por UMAFOR, desde Ajustes)
 
 El módulo **SiBiFor** se abre **únicamente desde Ajustes**: entra a **Ajustes** y pulsa
@@ -816,7 +831,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.25` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.26` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
@@ -829,6 +844,8 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] GPS probado.
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
+- [ ] En **Guía** se consultaron las pestañas **Registro de fauna** y **Sanidad forestal** como apoyo para el llenado en campo.
+- [ ] En **Biodiversidad → Registros** se seleccionó primero el **predio** y solo entonces se mostraron sus registros, métricas, filtros y CSV.
 - [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se agregó **fotografía de evidencia** cuando aplicó, se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
 - [ ] En **Rodal → Sanidad** se capturaron las fichas de **sanidad forestal CONAFOR** (agente, hospedante, metodología, árboles evaluados/afectados, incidencia, severidad, síntomas, acción, GPS y foto opcional) y se exportó el CSV o se revisó el informe.
 - [ ] En el marqueo se eligieron las Especies del oficio (campo Especie de la anualidad) y en el **Control de la clave** del año que corresponda y en el **Resumen por anualidad** se revisó la tabla de Especies del oficio con Oficio, Asignado, Marcado, Falta, Árboles, Avance y Estado.

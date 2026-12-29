@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
 **Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.25** (caché `rodal-v73`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.26** (caché `rodal-v74`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -103,21 +103,28 @@ NOM-059 · En línea / Sin conexión*. **Guía**, **Territorio** y **NOM-059** s
 consultables **sin predios ni rodales**; **Registros** mantiene el estado vacío *Primero
 agrega un predio con sus rodales.*
 
-### 2.3 Registros (vista v3.15)
+### 2.3 Registros (vista v3.15; selección de predio obligatoria desde v3.26)
 
-1. **Aviso del módulo:** unidad mínima de manejo = **rodal**, tipos de registro,
+1. **Primero el predio (v3.26):** al abrir **Registros** se muestra solo la tarjeta
+   `#bio-predio-gate` con el selector `#bio-predio` («Selecciona un predio…»). Mientras no
+   se elija un predio con rodales no aparecen chips, buscador, filtros, métricas, listado
+   ni CSV. Al elegir un predio se muestran únicamente sus registros y se recuerda como
+   `ui.bioPredio`; si se vuelve a «Selecciona un predio…» se ocultan de nuevo.
+2. **Aviso del módulo:** unidad mínima de manejo = **rodal**, tipos de registro,
    referencia de muestreo anual (1/10, 1/5 o 1/12 de la superficie aprovechable) y apoyo a
    auditorías técnicas preventivas y certificación.
-2. **Chips de grupo:** `Todos`, `Aves`, `Mamíferos`, `Reptiles`, cada uno con su conteo.
-3. **Chips de tipo:** `Todo tipo`, `Avistamientos`, `Indicios`, cada uno con su conteo.
-4. **Buscador** (`#bio-search`): coincide sin acentos ni mayúsculas con especie, nota,
-   subtipo, grupo, predio, municipio y número de rodal. Al escribir actualiza solo el
-   tablero y la lista, sin perder el foco.
-5. **Filtros:** **Predio**, **Rodal** (dependiente del predio; si no hay predio elegido
-   lista los rodales de todos los predios) y **Año**.
-6. **Exportar CSV** de los registros filtrados y **Limpiar** filtros cuando hay alguno
-   activo.
-7. **Tablero** (`#bio-results`): cuatro métricas, tarjeta de riqueza y listado agrupado
+3. **Chips de grupo:** `Todos`, `Aves`, `Mamíferos`, `Reptiles`, cada uno con su conteo
+   dentro del predio seleccionado.
+4. **Chips de tipo:** `Todo tipo`, `Avistamientos`, `Indicios`, con su conteo del predio.
+5. **Buscador** (`#bio-search`): coincide sin acentos ni mayúsculas con especie, nota,
+   subtipo, grupo, municipio y número de rodal dentro del predio. Al escribir actualiza
+   solo el tablero y la lista, sin perder el foco.
+6. **Filtros:** **Rodal** (solo los rodales del predio seleccionado) y **Año** (años con
+   registros del predio). El predio se cambia en la tarjeta superior.
+7. **Exportar CSV** de los registros filtrados del predio seleccionado (pide predio si no
+   hay) y **Limpiar** cuando hay filtros activos; **Limpiar** conserva el predio elegido y
+   borra rodal, grupo, tipo, año y búsqueda.
+8. **Tablero** (`#bio-results`): cuatro métricas, tarjeta de riqueza y listado agrupado
    por **predio + rodal**.
 
 ### 2.4 Tablero y riqueza de especies
@@ -581,9 +588,9 @@ Guía (Oso negro especie P, Carpintero bellotero solo subsp. *angustifrons* Pr, 
 listada); sin desbordes ni errores JS. Regresiones `biodiversidad-test.mjs`,
 `biodiversidad-guia-test.mjs` (actualizado a 4 sub-pestañas y NOM 2026), `net-test.mjs`,
 `sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` en verde con la
-versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24 y 3.25 (caché `rodal-v73`) se mantienen en verde,
+versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24, 3.25 y 3.26 (caché `rodal-v74`) se mantienen en verde,
 junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-test.mjs`,
-`camara-permisos-test.mjs`, `mapa-filtro-predio-rodal-test.mjs` y `nuevas-funciones-test.mjs` (foto de evidencia de fauna).
+`camara-permisos-test.mjs`, `mapa-filtro-predio-rodal-test.mjs` y `nuevas-funciones-test.mjs` (foto de evidencia de fauna, gate de predio en Registros y pestañas de Guía). `biodiversidad-test.mjs` se actualizó en la v3.26 al flujo por predio: gate inicial sin `#bio-results`, selección de El Cajón (2 registros), cambio a La Ciénega (1 registro), alta/edición/eliminación, persistencia, CSV por predio y permisos de campo.
 
 ---
 
@@ -631,7 +638,7 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Punto | Ubicación |
 |---|---|
 | Constantes de fauna | `forestal-pwa/app.js` · `FAUNA_GRUPOS`, `FAUNA_GRUPO_ICON`, `FAUNA_SUBTIPOS`, `FAUNA_SEXOS`, `FAUNA_EDADES`, `FAUNA_ESPECIES` |
-| Normalización | `normalizeFauna()` y `normalize()` |
+| Normalización | `normalizeFauna()` y `normalize()`; `bioSelectedPredio()`, `bioFilteredRecords()`, `bioRodalOptions()`, `bioYears(predioId)` |
 | Navegación | `render()`, `topbarBiodiversidad()`, `renderTabbar()`, `syncFab()` |
 | Sub-pestañas | `BIO_TABS`, `bioTabsHTML()`, `viewBiodiversidad()`, `bioRegistrosHTML()`, `updateBiodiversidad()` |
 | Vista y métricas | `bioFilteredRecords()`, `biodiversidadStats()`, `bioResultsHTML()` |
@@ -645,6 +652,7 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v73'` y los 7 archivos de datos en `ASSETS` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v74'` y los 7 archivos de datos en `ASSETS` |
+| Guía de campo (v3.26) | `GUIA_TABS`, `guiaTabsHTML()`, `guiaGeneralHTML()`, `guiaFaunaHTML()`, `guiaSanidadHTML()`, `viewGuia()`, acción `guia-tab` |
 | Supabase | `supabase/schema.sql` · `rodal_fauna` (incluye `foto` desde v3.25), `rodal_sanidad` y RPC `rodal_sync` |
 | Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

@@ -255,7 +255,7 @@ const SANIDAD_ACCIONES = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -5479,7 +5479,7 @@ function render() {
     top.innerHTML = topbarUsuarios();
     view.innerHTML = viewUsuarios();
   } else if (route.name === 'guia') {
-    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas y buenas prácticas');
+    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas, fauna y sanidad forestal');
     view.innerHTML = viewGuia();
   } else if (route.name === 'biodiversidad') {
     top.innerHTML = topbarBiodiversidad();
@@ -5759,14 +5759,23 @@ function rutaRodalInfo(p, r) {
   };
 }
 
+function marqueoPredioOptionsHTML(list, selectedId) {
+  return '<option value="">Selecciona un predio…</option>' +
+    (list || []).map((p) => {
+      const n = (p.rodales || []).length;
+      return '<option value="' + esc(p.id) + '"' + (p.id === selectedId ? ' selected' : '') + '>' +
+        esc(p.nombre) + ' · ' + (p.municipio || 'Sin municipio') + ' · ' + n + ' rodal' + (n === 1 ? '' : 'es') + '</option>';
+    }).join('');
+}
+
 function marqueoContext() {
   const list = marqueoPredios();
   let p = getPredio(ui.marqueoPredio);
   if (!p || !(p.rodales || []).length) {
-    p = list[0] || null;
-    ui.marqueoPredio = p ? p.id : '';
+    p = null;
+    ui.marqueoPredio = '';
   }
-  if (!p) return { p: null, auth: null, years: [], year: '', rodales: [], selected: null, nearest: null, target: null, targetInfo: null, hasGps: !!(gps.active && gps.pos) };
+  if (!p) return { p: null, list, auth: null, years: [], year: '', rodales: [], selected: null, nearest: null, target: null, targetInfo: null, hasGps: !!(gps.active && gps.pos) };
   const auth = authForPredio(p);
   const years = marqueoYearsFor(p, auth);
   if (ui.marqueoAnualidad && !years.some((y) => String(y) === String(ui.marqueoAnualidad))) ui.marqueoAnualidad = '';
@@ -5894,7 +5903,8 @@ function marqueoLiveHTML(ctx) {
 
 function viewMarqueo() {
   const ctx = marqueoContext();
-  if (!ctx.p) {
+  const list = ctx.list || marqueoPredios();
+  if (!list.length) {
     return '<div class="empty" style="margin-top:28px">' +
       '<div class="empty-ico">' + ICON.flag + '</div>' +
       '<h3>Sin rodales para marcar</h3>' +
@@ -5902,13 +5912,17 @@ function viewMarqueo() {
       (canManageData() ? '<button class="btn primary" data-action="add-predio">' + ICON.plus + ' Agregar predio</button>' : '') +
     '</div>';
   }
+  if (!ctx.p) {
+    return '<div class="section-head" style="margin-top:0"><h2>Selecciona el predio</h2><span class="hint">paso 1 · predio</span></div>' +
+      '<section class="card marqueo-predio-picker" id="marqueo-predio-picker">' +
+        '<p class="hint-text" style="text-align:left;margin:0 0 10px">Para iniciar, selecciona el predio. Al elegirlo se desplegarán su información, la anualidad, los rodales autorizados, la ruta GPS al rodal más cercano y el botón <b>Iniciar marqueo</b>.</p>' +
+        '<label class="field" style="margin-bottom:0"><span>Predio</span><select id="marqueo-predio" aria-label="Seleccionar predio para marqueo">' + marqueoPredioOptionsHTML(list, '') + '</select></label>' +
+        '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + list.length + ' predio' + (list.length === 1 ? '' : 's') + ' con rodales disponibles.</p>' +
+      '</section>';
+  }
   const p = ctx.p;
   const auth = ctx.auth;
   const years = ctx.years;
-  const predioList = marqueoPredios();
-  const predioOptions = predioList.map((x) =>
-    '<option value="' + esc(x.id) + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.nombre) + ' · ' + (x.municipio || 'Sin municipio') + '</option>'
-  ).join('');
   const yearOptions = years.length
     ? years.map((y) => '<option value="' + y + '"' + (String(y) === String(ctx.year) ? ' selected' : '') + '>' + y + '</option>').join('')
     : '<option value="">Sin anualidades</option>';
@@ -5916,8 +5930,13 @@ function viewMarqueo() {
   const autRodales = ctx.rodales.length;
   const autTotal = sum(ctx.rodales, (r) => stats(r).aut);
   const marcadoTotal = sum(ctx.rodales, (r) => stats(r).vol);
+  const predioPicker =
+    '<div class="section-head" style="margin-top:0"><h2>Predio</h2><span class="hint">seleccionado</span></div>' +
+    '<section class="card marqueo-predio-picker" id="marqueo-predio-picker">' +
+      '<label class="field" style="margin-bottom:0"><span>Predio</span><select id="marqueo-predio" aria-label="Cambiar predio de marqueo">' + marqueoPredioOptionsHTML(list, p.id) + '</select></label>' +
+    '</section>';
   const predioInfo =
-    '<section class="card marqueo-predio-card">' +
+    '<section class="card marqueo-predio-card" style="margin-top:10px">' +
       '<div class="auth-mini-row">' +
         '<span class="auth-seal' + (auth ? '' : ' muted') + '">' + (auth ? 'SEMARNAT' : 'PREDIO') + '</span>' +
         '<div class="auth-mini-body">' +
@@ -5938,10 +5957,7 @@ function viewMarqueo() {
     '<div class="section-head" style="margin-top:18px"><h2>Anualidad y rodales autorizados</h2>' +
       '<span class="hint">' + esc(ctx.year || '—') + (authY && authY.inicio ? ' · ' + esc(authY.inicio) + ' – ' + esc(authY.fin) : '') + '</span></div>' +
     '<section class="card marqueo-anualidad-card">' +
-      '<div class="field-row">' +
-        '<label class="field"><span>Predio</span><select id="marqueo-predio">' + predioOptions + '</select></label>' +
-        '<label class="field"><span>Anualidad</span><select id="marqueo-anualidad">' + yearOptions + '</select></label>' +
-      '</div>' +
+      '<div class="marqueo-anualidad-picker"><label class="field"><span>Anualidad</span><select id="marqueo-anualidad">' + yearOptions + '</select></label></div>' +
       (authY
         ? '<div class="marqueo-anualidad-summary">' +
             '<div><span>Oficio de la anualidad</span><b>' + fmt(authY.total, 0) + ' m³</b></div>' +
@@ -5959,7 +5975,7 @@ function viewMarqueo() {
       '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + autRodales + ' rodal' + (autRodales === 1 ? '' : 'es') + ' autorizado' + (autRodales === 1 ? '' : 's') +
         ' · ' + fmt(marcadoTotal, 1) + ' m³ marcados en esta anualidad.</p>' +
     '</section>';
-  return predioInfo + anualidadInfo + '<div id="marqueo-live">' + marqueoLiveHTML(ctx) + '</div>' +
+  return predioPicker + predioInfo + anualidadInfo + '<div id="marqueo-live">' + marqueoLiveHTML(ctx) + '</div>' +
     '<p class="micro-help" style="text-align:left;margin:10px 2px 0">La ruta se calcula con la ubicación GPS actual y se muestra como línea directa al punto más cercano del rodal. El botón <b>Iniciar marqueo</b> se habilita únicamente con el GPS dentro del rodal, igual que en el mapa.</p>';
 }
 
@@ -7100,9 +7116,15 @@ function tabFauna(p, r, s) {
     '<p class="micro-help">El registro de fauna aprovecha el recorrido del marqueo: aves, mamíferos y reptiles, con fecha, hora y coordenada opcional. También se consulta en el módulo Biodiversidad.</p>';
 }
 
-function bioYears() {
+function bioSelectedPredio() {
+  const p = getPredio(ui.bioPredio);
+  return p && (p.rodales || []).length ? p : null;
+}
+
+function bioYears(predioId) {
   const ys = new Set();
-  for (const { f } of faunaAllRecords()) {
+  for (const { f, p } of faunaAllRecords()) {
+    if (predioId && p.id !== predioId) continue;
     const d = new Date(f.fecha);
     if (!isNaN(d)) ys.add(String(d.getFullYear()));
   }
@@ -7110,9 +7132,11 @@ function bioYears() {
 }
 
 function bioFilteredRecords() {
+  const sel = bioSelectedPredio();
+  if (!sel) return [];
   const q = normKey(ui.bioQuery);
   return faunaAllRecords().filter(({ f, p, r }) => {
-    if (ui.bioPredio && p.id !== ui.bioPredio) return false;
+    if (p.id !== sel.id) return false;
     if (ui.bioRodal && r.id !== ui.bioRodal) return false;
     if (ui.bioGrupo && f.grupo !== ui.bioGrupo) return false;
     if (ui.bioTipo && (f.tipo === 'indicio' ? 'indicio' : 'avistamiento') !== ui.bioTipo) return false;
@@ -7163,22 +7187,20 @@ function biodiversidadStats(records) {
 }
 
 function bioRodalOptions() {
-  const p = ui.bioPredio ? getPredio(ui.bioPredio) : null;
+  const p = bioSelectedPredio();
   const opts = [];
   if (p) {
     for (const r of p.rodales || []) opts.push({ id: r.id, label: 'Rodal ' + r.numero });
-  } else {
-    for (const pr of db.predios || []) {
-      for (const r of pr.rodales || []) opts.push({ id: r.id, label: pr.nombre + ' · Rodal ' + r.numero });
-    }
   }
   return opts;
 }
 
 function bioResultsHTML() {
+  const sel = bioSelectedPredio();
+  if (!sel) return '';
   const recs = bioFilteredRecords();
   const st = biodiversidadStats(recs);
-  const allTotal = faunaAllRecords().length;
+  const allTotal = faunaAllRecords().filter(({ p }) => p.id === sel.id).length;
   const metrics = '<div class="metric-grid">' +
     '<div class="metric"><div class="label">Registros</div><div class="value">' + st.total + '</div></div>' +
     '<div class="metric"><div class="label">Riqueza</div><div class="value">' + st.riqueza + '</div></div>' +
@@ -7261,7 +7283,29 @@ function bioTabsHTML(active) {
 }
 
 function bioRegistrosHTML() {
-  const all = faunaAllRecords();
+  const predios = (db.predios || []).filter((p) => (p.rodales || []).length);
+  const sel = bioSelectedPredio();
+  if (ui.bioPredio && !sel) { ui.bioPredio = ''; ui.bioRodal = ''; }
+  const notice = '<div class="notice-card bio-notice">' +
+      '<div><strong>Biodiversidad · unidad mínima de manejo: rodal.</strong> ' +
+      'Registra avistamientos (individuos, parvadas, machos adultos) e indicios (huella, rasgo y signo, restos, piel, heces) de aves, mamíferos y reptiles, con fecha, hora y coordenada opcional. ' +
+      'La riqueza de especies resume el muestreo anual (referencia SiMarFor: 1/10, 1/5 o 1/12 de la superficie aprovechable) y apoya auditorías técnicas preventivas y certificación.</div>' +
+    '</div>';
+  const predioOptions = '<option value="">Selecciona un predio…</option>' +
+    predios.map((p) =>
+      '<option value="' + esc(p.id) + '"' + (ui.bioPredio === p.id ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + (p.municipio || 'Sin municipio') + '</option>'
+    ).join('');
+
+  if (!sel) {
+    return '<div class="section-head" style="margin-top:0"><h2>Selecciona el predio</h2><span class="hint">paso 1 · registros</span></div>' +
+      '<section class="card bio-predio-gate" id="bio-predio-gate">' +
+        '<p class="hint-text" style="text-align:left;margin:0 0 10px">Primero elige el <b>predio</b> para mostrar sus registros de fauna e indicios. Después podrás filtrar por rodal, año, grupo, tipo y texto.</p>' +
+        '<label class="field" style="margin-bottom:0"><span>Predio</span><select id="bio-predio" aria-label="Seleccionar predio para ver registros">' + predioOptions + '</select></label>' +
+        '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + predios.length + ' predio' + (predios.length === 1 ? '' : 's') + ' con rodales disponibles.</p>' +
+      '</section>' + notice;
+  }
+
+  const all = faunaAllRecords().filter(({ p }) => p.id === sel.id);
   const gCount = { ave: 0, mamifero: 0, reptil: 0 };
   const tCount = { avistamiento: 0, indicio: 0 };
   for (const { f } of all) {
@@ -7270,19 +7314,20 @@ function bioRegistrosHTML() {
   }
   const rodalOpts = bioRodalOptions();
   if (ui.bioRodal && !rodalOpts.some((o) => o.id === ui.bioRodal)) ui.bioRodal = '';
-  const years = bioYears();
+  const years = bioYears(sel.id);
   if (ui.bioAnio && !years.includes(String(ui.bioAnio))) ui.bioAnio = '';
-  const hasFilter = !!(ui.bioPredio || ui.bioRodal || ui.bioGrupo || ui.bioTipo || ui.bioAnio || ui.bioQuery);
+  const hasFilter = !!(ui.bioRodal || ui.bioGrupo || ui.bioTipo || ui.bioAnio || ui.bioQuery);
 
   const chipGroup = (value, label, n, on) =>
     '<button class="chip' + (on ? ' on' : '') + '" data-action="bio-grupo" data-grupo="' + value + '">' + label + ' <b>' + n + '</b></button>';
   const chipTipo = (value, label, n, on) =>
     '<button class="chip' + (on ? ' on' : '') + '" data-action="bio-tipo" data-tipo="' + value + '">' + label + ' <b>' + n + '</b></button>';
 
-  const predioSel = '<label class="field"><span>Predio</span><select id="bio-predio" aria-label="Filtrar por predio"><option value="">Todos</option>' +
-    (db.predios || []).map((p) =>
-      '<option value="' + esc(p.id) + '"' + (ui.bioPredio === p.id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'
-    ).join('') + '</select></label>';
+  const predioCard = '<div class="section-head" style="margin-top:0"><h2>Predio</h2><span class="hint">seleccionado</span></div>' +
+    '<section class="card bio-predio-card" id="bio-predio-card">' +
+      '<label class="field" style="margin-bottom:0"><span>Predio</span><select id="bio-predio" aria-label="Cambiar predio de registros">' + predioOptions + '</select></label>' +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">Mostrando <b>' + all.length + '</b> registro' + (all.length === 1 ? '' : 's') + ' de <b>' + esc(sel.nombre) + '</b> en ' + (sel.rodales || []).length + ' rodal' + ((sel.rodales || []).length === 1 ? '' : 'es') + '.</p>' +
+    '</section>';
   const rodalSel = '<label class="field"><span>Rodal</span><select id="bio-rodal" aria-label="Filtrar por rodal"><option value="">Todos</option>' +
     rodalOpts.map((o) =>
       '<option value="' + esc(o.id) + '"' + (ui.bioRodal === o.id ? ' selected' : '') + '>' + esc(o.label) + '</option>'
@@ -7292,12 +7337,7 @@ function bioRegistrosHTML() {
       '<option value="' + esc(y) + '"' + (String(ui.bioAnio) === y ? ' selected' : '') + '>' + esc(y) + '</option>'
     ).join('') + '</select></label>';
 
-  return '' +
-    '<div class="notice-card bio-notice">' +
-      '<div><strong>Biodiversidad · unidad mínima de manejo: rodal.</strong> ' +
-      'Registra avistamientos (individuos, parvadas, machos adultos) e indicios (huella, rasgo y signo, restos, piel, heces) de aves, mamíferos y reptiles, con fecha, hora y coordenada opcional. ' +
-      'La riqueza de especies resume el muestreo anual (referencia SiMarFor: 1/10, 1/5 o 1/12 de la superficie aprovechable) y apoya auditorías técnicas preventivas y certificación.</div>' +
-    '</div>' +
+  return predioCard + notice +
     '<div class="chips bio-chips">' +
       chipGroup('', 'Todos', all.length, !ui.bioGrupo) +
       chipGroup('ave', 'Aves', gCount.ave, ui.bioGrupo === 'ave') +
@@ -7310,11 +7350,11 @@ function bioRegistrosHTML() {
       chipTipo('indicio', 'Indicios', tCount.indicio, ui.bioTipo === 'indicio') +
     '</div>' +
     '<div class="bio-tools">' +
-      '<input id="bio-search" type="search" placeholder="Buscar especie, predio, rodal o nota" value="' + esc(ui.bioQuery) + '" aria-label="Buscar en biodiversidad">' +
+      '<input id="bio-search" type="search" placeholder="Buscar especie, rodal o nota" value="' + esc(ui.bioQuery) + '" aria-label="Buscar en biodiversidad">' +
       (hasFilter ? '<button class="btn small" data-action="bio-clear-filters">Limpiar</button>' : '') +
       '<button class="btn small" data-action="bio-export-csv" title="Exportar CSV de los registros filtrados">' + ICON.down + ' CSV</button>' +
     '</div>' +
-    '<div class="field-row three bio-filters">' + predioSel + rodalSel + anioSel + '</div>' +
+    '<div class="field-row bio-filters">' + rodalSel + anioSel + '</div>' +
     '<div id="bio-results">' + bioResultsHTML() + '</div>' +
     '<p class="micro-help">Los registros se comparten con la pestaña Fauna de cada rodal, el respaldo JSON y la sincronización. Coordenada GPS opcional; sin señal, captura solo fecha y hora.</p>';
 }
@@ -7348,6 +7388,7 @@ function updateBiodiversidad() {
 }
 
 function bioExportCsv() {
+  if (!bioSelectedPredio()) { toast('Selecciona un predio para exportar'); return; }
   const recs = bioFilteredRecords();
   if (!recs.length) { toast('No hay registros para exportar'); return; }
   const head = 'predio,rodal,anualidad,grupo,tipo,subtipo,especie,cantidad,sexo,edad,fecha,hora,lat,lng,precision_m,nota,foto_evidencia\n';
@@ -8294,7 +8335,7 @@ function openSibiforCalc(rec) {
   );
 }
 
-function viewGuia() {
+function guiaGeneralHTML() {
   return '' +
     '<div class="card guide">' +
       '<h3>¿Qué es el marqueo forestal?</h3>' +
@@ -8345,6 +8386,153 @@ function viewGuia() {
       '<p>“El SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal” — Academia Nacional de Ciencias Forestales.</p>' +
       '<a class="btn small" href="https://youtu.be/cwfifr8s7Gw" target="_blank" rel="noopener">Ver video en YouTube</a>' +
     '</div>';
+}
+
+const GUIA_TABS = [
+  { id: 'general', label: 'Guía general' },
+  { id: 'fauna', label: 'Registro de fauna' },
+  { id: 'sanidad', label: 'Sanidad forestal' }
+];
+
+function guiaTabsHTML(active) {
+  return '<div class="bio-tabs guia-tabs" role="tablist" aria-label="Temas de la guía de campo">' +
+    GUIA_TABS.map((t) =>
+      '<button type="button" role="tab" id="guia-tab-' + t.id + '" aria-selected="' + (active === t.id ? 'true' : 'false') + '" aria-controls="guia-panel" class="bio-tab guia-tab' + (active === t.id ? ' on' : '') + '" data-action="guia-tab" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
+    ).join('') +
+  '</div>';
+}
+
+function guiaFaunaHTML() {
+  return '' +
+    '<div class="card guide" id="guia-fauna">' +
+      '<h3>Registro de fauna e indicios: guía de llenado</h3>' +
+      '<p>Este registro documenta <b>avistamientos</b> (animales vivos observados) e <b>indicios</b> (huellas, rasguños, restos, piel, heces u otros) de aves, mamíferos y reptiles durante el recorrido del rodal. El <b>rodal</b> es la unidad mínima de manejo y toda captura queda disponible en la pestaña <b>Fauna</b> del rodal y en <b>Biodiversidad → Registros</b>.</p>' +
+      '<p><b>¿Dónde se captura?</b> En <b>Rodal → Fauna → Registrar avistamiento o indicio</b>, desde <b>Biodiversidad → Registros</b> con el botón <b>+</b> después de elegir el predio, o desde una ficha de la <b>Guía de especies</b> o de <b>NOM-059</b> con <b>Registrar avistamiento</b>.</p>' +
+
+      '<h3>Antes de empezar</h3>' +
+      '<ul>' +
+        '<li>Confirma que estás en el <b>predio</b> y <b>rodal</b> correctos; el rodal organiza el registro y permite calcular riqueza y esfuerzo de muestreo.</li>' +
+        '<li>Si usarás GPS, activa la ubicación y verifica la precisión (<b>± metros</b>). El GPS requiere HTTPS o localhost; sin señal puedes guardar el registro sin coordenada.</li>' +
+        '<li>Observa sin molestar ni capturar al animal. Mantén distancia, evita ruido y no manipules restos o heces sin protección.</li>' +
+        '<li>Si no reconoces la especie, describe lo que ves y apóyate en la <b>Guía de 26 especies</b> y en el <b>identificador guiado</b>; si tienes duda, usa una descripción clara en el campo Especie.</li>' +
+      '</ul>' +
+
+      '<h3>Paso a paso</h3>' +
+      '<ol>' +
+        '<li><b>Predio y rodal.</b> Elige el predio; el selector de rodal se llena solo con sus rodales. Si editas un registro puedes cambiarlo de predio o rodal: el registro se mueve y conserva su identificador.</li>' +
+        '<li><b>Grupo.</b> Marca <b>Ave</b>, <b>Mamífero</b> o <b>Reptil</b> según el animal o el tipo de indicio asociado.</li>' +
+        '<li><b>Tipo de registro.</b> Elige <b>Avistamiento</b> si viste al animal (individuos, parvada, macho adulto, cría) o <b>Indicio</b> si encontraste evidencia de su presencia.</li>' +
+        '<li><b>Tipo de indicio</b> (solo si elegiste Indicio). Selecciona: <b>Huella</b> (pisada en suelo blando o nieve); <b>Rasgo y signo</b> (rasguños en árboles, marcas, madrigueras, nidos); <b>Restos</b> (huesos, plumas, pelo, cornamenta); <b>Piel o exuvia</b> (muda de reptil); <b>Heces</b>; u <b>Otro</b>.</li>' +
+        '<li><b>Especie o descripción.</b> Escribe el nombre común o científico (por ejemplo <i>Venado cola blanca</i>, <i>Oso negro</i>, <i>Carpintero bellotero</i>). Si no la identificas, describe tamaño, color, forma, canto o tipo de huella; el campo es obligatorio. Puedes elegir una opción de la lista de sugerencias.</li>' +
+        '<li><b>Cantidad, sexo y edad.</b> Anota cuántos individuos observaste (o cuántos indicios distintos). Sexo: Macho, Hembra, Mixto o déjalo vacío si no se distingue. Edad: Cría, Juvenil, Adulto, Mixto o vacío. Si hay duda, deja el campo vacío en lugar de suponer.</li>' +
+        '<li><b>Fecha y hora.</b> Se proponen la fecha y hora actuales; corrígelas si el avistamiento fue antes. La hora usa formato de 24 horas.</li>' +
+        '<li><b>Nota.</b> Resume lo que no cabe en los demás campos: comportamiento (alimentándose, en parvada, huyendo), sustrato (suelo, árbol, roca), rumbo, condiciones del clima o detalles de la huella. Máximo 240 caracteres.</li>' +
+        '<li><b>GPS del avistamiento (opcional).</b> Toca <b>Usar mi ubicación</b> para llenar latitud, longitud y precisión; o escríbelas manualmente. Deben capturarse <b>ambas</b> coordenadas o ninguna. <b>Quitar</b> las borra. La coordenada es una ayuda de ubicación, no sustituye la descripción del sitio.</li>' +
+        '<li><b>Fotografía de evidencia (opcional).</b> Toca <b>Tomar fotografía</b>, captura o elige la imagen y revisa la <b>vista previa</b>. La app reduce la foto a JPEG (lado mayor 1280 px, calidad 0.72) y la guarda dentro del registro; mientras procesa, el botón de guardar se desactiva. Usa <b>Quitar foto</b> para cambiarla y procura encuadrar el animal, la huella o el rasgo con una referencia de tamaño. Evita fotos borrosas o tomas de riesgo.</li>' +
+        '<li><b>Guardar y revisar.</b> Pulsa <b>Guardar registro</b>. El registro aparece en el listado con su miniatura; toca la miniatura para abrir la foto en grande. Usa los botones de editar o eliminar según corresponda; eliminar pide confirmación.</li>' +
+      '</ol>' +
+
+      '<h3>Qué significa cada campo</h3>' +
+      '<ul>' +
+        '<li><b>Avistamiento:</b> observación directa de uno o más individuos vivos. Anota cantidad real y edad aproximada.</li>' +
+        '<li><b>Indicio:</b> evidencia indirecta. Un mismo animal puede dejar varias huellas; registra el hallazgo como un registro y explica en la nota si hay un rastro o varios.</li>' +
+        '<li><b>Riqueza de especies:</b> cuenta especies distintas por grupo en los registros filtrados; <b>Shannon (H′)</b> y <b>Pielou (J′)</b> resumen diversidad y equidad a partir de la frecuencia de registros. Son indicadores descriptivos, no un censo poblacional.</li>' +
+        '<li><b>CSV:</b> la exportación descarga los registros filtrados; la columna final <b>foto_evidencia</b> indica <b>sí</b> cuando hay fotografía guardada.</li>' +
+      '</ul>' +
+
+      '<h3>Errores frecuentes</h3>' +
+      '<ul>' +
+        '<li>Confundir un indicio con un avistamiento: si no viste al animal, marca <b>Indicio</b> y elige el subtipo.</li>' +
+        '<li>Escribir solo “ave” o “animal”: mejor da una descripción que permita identificar el registro después.</li>' +
+        '<li>Capturar solo latitud o solo longitud: el formulario bloquea el guardado; completa ambas o pulsa <b>Quitar</b>.</li>' +
+        '<li>Guardar antes de que termine la fotografía: espera el aviso <b>Fotografía lista para guardar como evidencia</b>.</li>' +
+        '<li>Elegir mal el predio o rodal: revisa ambos selectores antes de guardar; al editar puedes mover el registro.</li>' +
+      '</ul>' +
+    '</div>' +
+    '<div class="card credit">' +
+      '<div class="credit-title">Apoyo de campo</div>' +
+      '<p>Registra solo lo que observaste y verifica especies dudosas con el responsable técnico. Los estatus de la NOM-059 y la guía son apoyo de consulta; no sustituyen la identificación experta ni los formatos oficiales.</p>' +
+    '</div>';
+}
+
+function guiaSanidadHTML() {
+  return '' +
+    '<div class="card guide" id="guia-sanidad">' +
+      '<h3>Sanidad forestal: guía de llenado de la ficha CONAFOR</h3>' +
+      '<p>La ficha de <b>Sanidad forestal</b> documenta la presencia de <b>plagas, enfermedades y daños abióticos</b> en el rodal. Está alineada a las metodologías de muestreo y registro de plagas y enfermedades forestales de la <b>CONAFOR</b> (muestreo dirigido, sistemático, transecto, parcelas y diagnóstico visual), pero es una adaptación práctica de apoyo: <b>no sustituye los formatos oficiales</b> que solicite la autoridad.</p>' +
+      '<p><b>¿Dónde se captura?</b> En <b>Rodal → Sanidad → Nueva ficha de sanidad</b>, o desde la tarjeta <b>Sanidad forestal</b> de la pestaña <b>Marqueo</b> del rodal. Cada ficha queda asociada al rodal y su anualidad.</p>' +
+
+      '<h3>Antes de empezar</h3>' +
+      '<ul>' +
+        '<li>Identifica el <b>rodal</b>, la <b>anualidad</b> y la especie hospedante. Si hay varias especies en el rodal, registra la que muestra el daño.</li>' +
+        '<li>Lleva GPS o teléfono con ubicación, libreta, lupa, navaja y bolsas o frascos para muestras; usa casco y botas en pie de árbol o zona de riesgo.</li>' +
+        '<li>No confundas daño por viento, sequía, fuego o intervención humana con plagas o enfermedades. Si no estás seguro, usa categoría <b>No determinado</b> o agente <b>Otro</b> y explica en observaciones.</li>' +
+        '<li>Antes de recomendar control químico o cortas, consulta al responsable técnico. La ficha es un registro de campo, no una receta de tratamiento.</li>' +
+      '</ul>' +
+
+      '<h3>Paso a paso</h3>' +
+      '<ol>' +
+        '<li><b>Fecha, hora y técnico.</b> Se proponen la fecha y hora actuales; anota el nombre del técnico o la brigada responsable del recorrido.</li>' +
+        '<li><b>Ubicación del sitio.</b> Pulsa <b>Usar mi ubicación</b> para latitud, longitud, altitud y precisión; o captura los datos. Deben llenarse ambas coordenadas o ninguna. La app muestra la coordenada UTM calculada como referencia. Si no hay GPS, puedes continuar con la ubicación del rodal y explicar en observaciones.</li>' +
+        '<li><b>Categoría y agente.</b> Elige el agente y la app deriva la categoría: los insectos defoliadores, descortezadores, barrenadores, chupadores y el muérdago se registran como <b>Plaga</b>; royas, marchitez, pudrición, cancro y mancha foliar como <b>Enfermedad</b>; sequía, viento o fuego como <b>Daño abiótico</b>. Si no sabes, usa <b>Otro agente</b> y categoría <b>No determinado</b>; puedes escribir el nombre común o científico en el campo de texto (por ejemplo <i>Dendroctonus spp.</i>, <i>Arceuthobium spp.</i>, <i>Cronartium spp.</i>).</li>' +
+        '<li><b>Hospedante, estrato y distribución.</b> Escribe la especie afectada (Pinus spp., Quercus spp., Otras hojosas, etc.), el estrato donde está el daño (<b>Regeneración/brinzal</b>, <b>Latizal</b>, <b>Fustal</b> o <b>Mixto</b>) y su distribución: <b>Focal</b> (un árbol o mancha pequeña), <b>Grupal</b> (grupo de árboles), <b>Dispersa</b> (árboles aislados en el rodal) o <b>Generalizada</b> (la mayor parte del rodal).</li>' +
+        '<li><b>Metodología de muestreo CONAFOR.</b> Selecciona la que realmente aplicaste: <b>Dirigido</b> cuando buscas árboles con síntomas; <b>Sistemático</b> cuando recorres en red o transecto predefinido; <b>Transecto lineal</b> si sigues una línea con puntos fijos; <b>Parcelas circulares</b> si estableciste parcelas de radio conocido; o <b>Diagnóstico visual rápido</b> si solo recorriste y observaste. Anota el número de <b>sitios o parcelas</b>, el <b>tipo</b> (circular, cuadrada, transecto o no aplica) y el <b>radio o tamaño</b> en metros.</li>' +
+        '<li><b>Árboles evaluados y afectados.</b> Escribe cuántos árboles revisaste y cuántos presentan daño. La <b>incidencia</b> se calcula sola: <b>afectados ÷ evaluados × 100</b>. Ejemplo: 50 árboles evaluados y 12 afectados = <b>24.0 %</b>. Si no evaluaste una muestra, deja los campos vacíos o usa el diagnóstico visual.</li>' +
+        '<li><b>Superficie afectada, severidad y defoliación.</b> Estima la superficie afectada en hectáreas (puedes usar la superficie del rodal como referencia). La <b>severidad</b> describe la intensidad del daño: <b>Leve</b> (síntomas incipientes o pocos árboles), <b>Moderada</b> (daño visible sin comprometer toda la copa), <b>Severa</b> (defoliación o daño importante) y <b>Muy severa</b> (árboles muertos o daño generalizado). La <b>defoliación (%)</b> es la proporción de copa sin follaje observada en los árboles afectados (0–100 %).</li>' +
+        '<li><b>Signos y síntomas.</b> Marca todos los que observes: <b>Defoliación</b> (pérdida de follaje), <b>Clorosis</b> (amarillamiento), <b>Necrosis</b> (tejido muerto), <b>Cancros</b> (lesiones en tronco o ramas), <b>Exudados o resina</b>, <b>Galerías o perforaciones</b> (orificios, túneles bajo corteza), <b>Muerte apical</b>, <b>Pudrición</b>, <b>Muérdago visible</b>, <b>Esporulación/signos</b> del hongo y <b>Otros</b>.</li>' +
+        '<li><b>Evidencia y espécimen.</b> Indica si viste el agente (<b>Sí</b>, <b>No</b> o <b>No determinado</b>) y si colectaste muestra (<b>Sí</b> o <b>No</b>). Si colectas, etiqueta fecha, rodal, hospedante y responsable, y entrégala al técnico para identificación.</li>' +
+        '<li><b>Acción recomendada y notas.</b> Elige la acción principal: <b>Continuar monitoreo</b>, <b>Saneamiento sanitario</b>, <b>Corta sanitaria</b>, <b>Poda fitosanitaria</b>, <b>Control biológico</b>, <b>Control químico</b>, <b>Trampas o cebos</b>, <b>Sin acción por ahora</b> u <b>Otra acción</b>. Escribe recomendaciones concretas (por ejemplo “retirar árboles con descortezador y monitorear trampas”) y observaciones del sitio.</li>' +
+        '<li><b>Fotografía de evidencia (opcional).</b> Adjunta una foto del daño, del signo o del agente: primero un plano general del árbol o mancha y, si puedes, un acercamiento. Revisa la vista previa y usa <b>Quitar foto</b> si no sirve. Se guarda comprimida en el registro.</li>' +
+        '<li><b>Guardar y revisar.</b> Pulsa <b>Guardar ficha</b>. La ficha aparece en la lista con severidad, incidencia y miniatura. Puedes editarla, eliminarla, abrir la foto o exportar el <b>CSV</b>; el informe del rodal incluye la sección <b>SANIDAD FORESTAL · CONAFOR</b>.</li>' +
+      '</ol>' +
+
+      '<h3>Guía rápida de metodologías CONAFOR</h3>' +
+      '<ul>' +
+        '<li><b>Muestreo dirigido:</b> ideal para detectar brotes incipientes; se camina buscando árboles con síntomas y se registra cada uno. No sirve para estimar incidencia del rodal si solo se revisan árboles afectados.</li>' +
+        '<li><b>Muestreo sistemático:</b> se recorre el rodal en red, transecto o líneas equidistantes; útil para estimar incidencia y distribución.</li>' +
+        '<li><b>Transecto lineal:</b> se sigue una línea y se registran los árboles o signos dentro de una franja; anota longitud y ancho si los usas.</li>' +
+        '<li><b>Parcelas circulares:</b> se establecen parcelas de radio conocido (por ejemplo 5, 10 o 15 m); anota radio, número de parcelas y todos los árboles evaluados.</li>' +
+        '<li><b>Diagnóstico visual rápido:</b> recorrido general para detectar problemas evidentes; úsalo como primera alerta y complementa con muestreo si encuentras daño.</li>' +
+      '</ul>' +
+
+      '<h3>Cómo interpretar la severidad</h3>' +
+      '<ul>' +
+        '<li><b>Leve:</b> síntomas iniciales, pocos árboles o defoliación baja; normalmente procede monitoreo.</li>' +
+        '<li><b>Moderada:</b> daño claro en varios árboles o copa parcialmente afectada; revisa saneamiento o seguimiento.</li>' +
+        '<li><b>Severa:</b> defoliación importante, árboles debilitados o mortalidad incipiente; requiere valoración técnica.</li>' +
+        '<li><b>Muy severa:</b> árboles muertos o daño extenso; prioriza evaluación y acciones sanitarias con el responsable técnico.</li>' +
+      '</ul>' +
+
+      '<h3>Errores frecuentes</h3>' +
+      '<ul>' +
+        '<li>Elegir una categoría que no corresponde al agente: al seleccionar el agente la categoría se ajusta sola; revísala antes de guardar.</li>' +
+        '<li>Anotar árboles afectados mayores que los evaluados: el formulario lo bloquea; corrige los conteos.</li>' +
+        '<li>Confundir incidencia (proporción de árboles afectados) con severidad (intensidad del daño) o con superficie afectada (hectáreas).</li>' +
+        '<li>Usar solo el diagnóstico visual cuando ya hay un brote evidente: si puedes, establece parcelas o transecto para respaldar la incidencia.</li>' +
+        '<li>Recomendar cortas o control químico sin respaldo técnico: registra la observación y consulta al responsable.</li>' +
+      '</ul>' +
+
+      '<h3>Buenas prácticas en campo</h3>' +
+      '<ul>' +
+        '<li>Recorre primero el perímetro y luego el interior; anota rumbo y puntos de referencia si no tienes GPS.</li>' +
+        '<li>Toma fotos con luz suficiente, una general y otra de detalle; incluye una escala (mano, libreta o cinta) cuando ayude.</li>' +
+        '<li>No muevas leña, madera ni muestras entre rodales sin autorización: evita propagar plagas o patógenos.</li>' +
+        '<li>Si detectas árboles con riesgo de caída, mantente fuera del alcance y reporta al responsable técnico.</li>' +
+      '</ul>' +
+    '</div>' +
+    '<div class="card credit">' +
+      '<div class="credit-title">Apoyo normativo</div>' +
+      '<p>Contenido de apoyo para el personal de campo, alineado a las metodologías de plagas y enfermedades forestales de la CONAFOR. Verifica formatos, umbrales de acción y trámites con el responsable técnico y las disposiciones vigentes.</p>' +
+    '</div>';
+}
+
+function viewGuia() {
+  const tab = GUIA_TABS.some((t) => t.id === ui.guiaTab) ? ui.guiaTab : 'general';
+  let body = '';
+  if (tab === 'fauna') body = guiaFaunaHTML();
+  else if (tab === 'sanidad') body = guiaSanidadHTML();
+  else body = guiaGeneralHTML();
+  return guiaTabsHTML(tab) + '<div id="guia-panel" role="tabpanel" aria-labelledby="guia-tab-' + tab + '">' + body + '</div>';
 }
 
 /* ---------------- ajustes ---------------- */
@@ -8464,7 +8652,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.25</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.26</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12765,12 +12953,18 @@ function onAction(action, el) {
     case 'nav-predios': go({ name: 'predios' }); break;
     case 'nav-predio': if (id) ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'nav-guia': go({ name: 'guia' }); break;
+    case 'guia-tab': {
+      const gt = el.dataset.tab || 'general';
+      ui.guiaTab = ['general', 'fauna', 'sanidad'].includes(gt) ? gt : 'general';
+      render();
+      break;
+    }
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
     case 'nav-usuarios': go({ name: 'usuarios' }); break;
     case 'nav-biodiversidad': go({ name: 'biodiversidad' }); break;
     case 'nav-marqueo':
       go({ name: 'marqueo' });
-      if (gps.watchId == null && marqueoPredios().length) toggleGps();
+      if (gps.watchId == null && marqueoContext().p) toggleGps();
       break;
     case 'nav-sibifor': go({ name: 'sibifor' }); break;
     case 'marqueo-select': {
@@ -12783,7 +12977,7 @@ function onAction(action, el) {
     case 'bio-grupo': ui.bioGrupo = el.dataset.grupo || ''; render(); break;
     case 'bio-tipo': ui.bioTipo = el.dataset.tipo || ''; render(); break;
     case 'bio-clear-filters': {
-      ui.bioPredio = ''; ui.bioRodal = ''; ui.bioGrupo = ''; ui.bioTipo = ''; ui.bioAnio = ''; ui.bioQuery = '';
+      ui.bioRodal = ''; ui.bioGrupo = ''; ui.bioTipo = ''; ui.bioAnio = ''; ui.bioQuery = '';
       render();
       break;
     }
@@ -14379,6 +14573,7 @@ function onSubmit(e) {
       fr.fauna.push(normalizeFauna({ ...values }));
       toast('Registro de biodiversidad guardado');
     }
+    if (route.name === 'biodiversidad') ui.bioPredio = fp.id;
   }
 
   if (type === 'sanidad') {
@@ -14697,6 +14892,8 @@ document.addEventListener('change', (e) => {
     ui.marqueoAnualidad = '';
     ui.marqueoRodalId = '';
     render();
+    if (ui.marqueoPredio && gps.watchId == null) toggleGps();
+    else if (!ui.marqueoPredio && gps.watchId != null) toggleGps();
     return;
   }
   if (t.id === 'marqueo-anualidad') {
