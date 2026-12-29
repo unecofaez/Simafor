@@ -1,5 +1,5 @@
 /* Rodal · service worker — app shell offline + teselas satelitales */
-const CACHE = 'rodal-v68';
+const CACHE = 'rodal-v69';
 const TILE_CACHE = 'rodal-tiles-v1';
 const ASSETS = [
   './',

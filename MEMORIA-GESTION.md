@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.34 · 28 de diciembre de 2026  
+**Versión del documento:** 1.35 · 28 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.21** corrige la cámara para escanear el QR del oficio: la hoja libera el stream al cerrarse o cambiar de pestaña, `getUserMedia` se llama antes de esperar jsQR para conservar el gesto del usuario (Safari/iOS), se reintenta con configuraciones de cámara más simples si la primera falla, `ensureScript` reutiliza el script sin duplicarlo y se muestran estados e instrucciones claras de permisos (HTTPS, permiso bloqueado, cámara ocupada, sin cámara). Caché `rodal-v69`; sin cambios de esquema. El detalle está en la sección 5.10.
 
 La versión **3.20** lleva las Especies del oficio al **Control de la clave** del año que corresponda (2026 o la anualidad elegida en el filtro de rodales) y a la tabla principal del **Resumen por anualidad** (columna Especies del oficio), con los campos Autorizado, Asignado, Marcado, Falta, Árboles, Avance y Estado. El asignado por Especie usa el cupo capturado por Especie si existe; si el rodal se capturó por grupo base, reparte ese cupo entre las Especies del grupo según su volumen autorizado en el oficio de la anualidad. Caché `rodal-v68`; sin cambios de esquema.
 
@@ -735,6 +737,42 @@ oficio y las usa como datos operativos del marqueo y de todos los resúmenes por
   informes (comparativo, anualidad y rodal) y la edición del resumen desde el informe. La
   suite de regresión queda en verde.
 
+### 5.10 Cámara del QR y permisos (v3.21)
+
+La versión 3.21 corrige el funcionamiento de la cámara con la que se escanea el QR del
+oficio:
+
+- **Liberar la cámara:** `closeSheet()` y `openSheet()` llaman a `stopQrCamera()`, además de
+  **Detener** y cambiar de pestaña. Antes, cerrar la hoja con la cámara activa dejaba el
+  stream y la pista encendidos; al reabrir, el dispositivo podía responder
+  `NotReadableError` (cámara ocupada). `stopQrCamera()` detiene las pistas, limpia
+  `video.srcObject`, cancela `requestAnimationFrame` e invalida la secuencia de arranque
+  (`qrStartSeq`) para que una promesa pendiente no deje la cámara prendida.
+- **Permiso y gesto del usuario:** `qrStartCamera()` llama primero a `getUserMedia` y carga
+  jsQR en paralelo; antes se esperaba la carga del script antes de pedir la cámara y en
+  Safari/iOS se perdía el gesto del usuario. `ensureScript()` normaliza la URL con
+  `new URL(src, document.baseURI)` y guarda la promesa por script para no insertar jsQR (ni
+  pdf.js) varias veces.
+- **Reintentos de configuración:** `qrOpenStream()` intenta cámara trasera a 1280×720
+  (`facingMode: {ideal:'environment'}`), luego `facingMode: 'environment'`, luego `ideal` y
+  por último `video: true`; no reintenta si el error es de permiso (`NotAllowedError`,
+  `PermissionDeniedError`, `SecurityError`).
+- **Mensajes y ayuda de permisos:** la pestaña Cámara incluye `#qr-camera-help`; se consulta
+  `navigator.permissions.query({name:'camera'})` cuando existe y se muestran estados
+  concedido / prompt / bloqueado, con instrucciones para Chrome/Edge (candado → Permisos
+  del sitio → Cámara) y Safari/iPhone (aA → Configuración del sitio web → Cámara), aviso de
+  HTTPS obligatorio (no funciona en http de red local) y de iframe. Los errores se traducen
+  por nombre: permiso bloqueado, cámara no encontrada, cámara ocupada por otra aplicación
+  (`NotReadableError`/`TrackStartError`/`AbortError`), jsQR no cargado o error genérico. Las
+  pestañas Imagen, PDF y Texto permanecen disponibles.
+- **Validación:** `camara-permisos-test.mjs` (Edge/Playwright) simula la cámara con un canvas
+  como `MediaStream` y comprueba: permiso concedido, vista previa en video, constraints de
+  cámara trasera, lectura real de un QR dibujado en el video que muestra el resolutivo y
+  apaga la cámara, Detener apaga la pista, cerrar la hoja apaga la pista, reabrir funciona,
+  reintento tras `OverconstrainedError`, permiso denegado con instrucciones, cámara ocupada y
+  sin cámara con mensajes específicos, jsQR cargado una sola vez y sin errores JS. Suite de
+  regresión en verde.
+
 ---
 
 ## 6. Modelo de datos
@@ -1161,6 +1199,7 @@ Para el oficio de ejemplo:
 | Módulo Biodiversidad | Barra principal de 5 accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y SiBiFor fuera de la barra; aviso con rodal como unidad mínima y muestreo de referencia 1/10, 1/5 o 1/12; tablero inicial 3 registros / 3 especies / 2 avistamientos / 1 indicio, riqueza Aves 1, Mamíferos 2 y Reptiles 0, Shannon 1.10 y Pielou 1.00; migración de fauna antigua con valores por defecto; filtros combinados por grupo/tipo/predio/rodal/año y búsqueda sin perder foco; alta de indicio de Puma con huella, cantidad 2, hembra, adulto, fecha, hora 06:45 y GPS de prueba 29.1, -108.2 (±6 m); persistencia de todos los campos tras recargar; CSV con BOM, encabezado completo, 4 filas y respeto a filtros; edición con precarga, cambio de tipo, movimiento de rodal conservando `id`; edición de registro antiguo; pestaña Fauna del rodal con el mismo formulario; eliminación con confirmación; rol Auxiliar de campo captura, edita y elimina; móvil 412×915 sin desbordes ni errores JS |
 | Acervo Biodiversidad (v3.16) | Sub-pestañas `Registros` / `Guía de especies` / `Territorio`; 26 fichas (8 aves, 12 mamíferos, 6 reptiles) con arte SVG propio y ficha completa; 5 indicios; 6 ambientes; búsqueda sin acentos (`trogon`, `ursus`) sin perder foco; filtros de grupo (8/12/6) y ambiente (templado 22); ficha con etiquetas NOM-059/UICN, claves, huellas, similares y notas; `Registrar indicio` y `Registrar esta especie` precargan y guardan desde la ficha; botón `Ficha` en filas de registro; datalist con nombres comunes y científicos; identificador guiado de 5 pasos (Oso negro con 5 de 5 y confianza alta; opciones *No estoy seguro*; Atrás y Reiniciar); coordenadas `29.241144, -108.173278` con decimales, DMS, UTM automática, 12N preferida y 13N, estados posibles con Chihuahua; validaciones de vacío y rango; GPS simulado `25.8, -108.9` muestra Sinaloa; especies probables `seco` + `400 m` y estado vacío con `5000 m`; 6 pisos (1,800–2,500 abierto por defecto), 9 regiones, 9 cuencas y chips a fichas; Guía y Territorio consultables sin rodales; sin desbordes horizontales ni errores JS |
 | NOM-059-SEMARNAT-2026 (v3.17) | 4 sub-pestañas de Biodiversidad (`Registros`, `Guía`, `Territorio`, `NOM-059`); NOM sin predios; hero 2,759 taxa / 4 categorías / 362 referencias; categorías 47 E, 599 P, 943 A, 1,170 Pr, 1,620 endémicas; 12 apartados y bibliografía de 362 referencias en 20 en 20 con búsqueda y estado vacío; acordeón P con definición y MER; filtros Plantas 1,067, Plantas+E 8, solo endémicas 1,620; búsqueda `oso negro` → Oso negro primero; ficha NOM de Oso negro (P, ficha regional ampliada, estados SMO, referencias, alta precargada mamífero/avistamiento); Zonas Chihuahua 368, Durango 366, Sinaloa 364 especies con fichas y regiones por entidad, búsqueda `jaguar` → Jaguar y ficha con Sinaloa; Guía: Oso negro P de especie, Carpintero bellotero solo subsp. *angustifrons* Pr, Puma no listada; sin desbordes ni errores JS |
+| Cámara del QR y permisos (v3.21) | Cámara simulada por canvas: Iniciar cámara pide `getUserMedia` una vez con cámara trasera y muestra vista previa; QR dibujado en el video es leído y muestra el resolutivo `Resolutivo202610121017531962SNGF10RLOS` (2026-10-12) y apaga la cámara; Detener y cerrar la hoja apagan la pista (`ended`) y liberan `srcObject`; reabrir funciona; reintento tras `OverconstrainedError`; permiso denegado muestra instrucciones Chrome/Edge y Safari y conserva Imagen/PDF/Texto; cámara ocupada y sin cámara con mensajes específicos; jsQR cargado una sola vez; sin errores JS |
 | Especies del oficio en Control de la clave y Resumen por anualidad (v3.20) | Tabla principal del Resumen por anualidad con 11 columnas y la columna Especies del oficio en cada fila (las 5 Especies de 2026 y Pinus muerto en 2028); Control de la clave 2026 con Oficio/Asignado/Marcado/Falta/Árboles/Avance/Estado; asignado por Especie 2026 suma 1,600 m³ (Pinus muerto 312.43, Pinus spp. 687.57, Juniperus spp. 300, Otras hojosas 21.06, Quercus spp. 278.94) y filas Juniperus 457.09 / 300.00 / 157.09 y Pinus muerto 6,118.52 / 312.43 / 5,806.09; al elegir la anualidad 2028 el Control de la clave 2028 muestra Pinus muerto 0.00 «Sin cupo en la anualidad» y asignados 200 / 200 / 19.80 / 180.20; detalle de anualidad e informe comparativo con Asignado y Falta por Especie; `especies-anualidad-test.mjs` en verde |
 | Especies del oficio en marqueo y resúmenes (v3.19) | `ResolutivoMesa.pdf` guarda `especiesAnualidad` = Juniperus spp., Otras hojosas, Pinus muerto, Pinus spp., Quercus spp.; 2026 por grupo base Pino 19,583.86 / Otras coníf. 457.09 / Hojosas 713.28 m³; chips de marqueo con las 5 Especies y su cupo (457 / 50 / 6,119 / 13,465 / 663 m³); marcas con `grupo` + `especie` (Pinus muerto 0.707 m³, Quercus spp. 1.010 m³); rodal 2028 con Pinus muerto «sin cupo»; matriz de libreta con 5 pestañas y 275 celdas, filas Pinus spp./Quercus spp. con grupo base y volumen correcto; pestaña Resumen «Por especie»; detalle de anualidad 2026 con las 5 Especies y sus volúmenes (457.09, 50.08, 6,118.52, 13,465.34, 663.20), marcado 1.06/0.81 y total 20,754.23; 2028 con Pinus muerto 0.00 «Sin cupo en la anualidad»; Control de la clave y ficha de autorización con la tabla; CSV con nombre de Especie; informes comparativo, anualidad y rodal con la tabla por Especie; editor del informe con 5 especies y guardado de `especie` + `grupo`; persistencia tras recargar; sin errores JS |
 | Importación del resolutivo SEMARNAT (v3.18) | Carga real de `ResolutivoMesa.pdf` desde el QR (sin sesión Supabase → Abrir PDF oficial → PDF descargado): ficha con predio, municipio, estado, titular, oficio, bitácora, fecha, vigencia, turno, ciclo, sistema, método, superficies, volumen, responsable, registro, martillo, monograma, código, 13 especies, 4 normas, 62 anualidades y polígono de 14 vértices; guardado en predio y autorización vinculados, ficha con límite del oficio (32,229.99 ha · 14 vértices), resumen por anualidad con total del oficio (260,363 m³), vista de autorización con polígono, especies y normas, mapa con el polígono, persistencia tras recargar y reimportación sin duplicar; QC con titular multilínea, 9 vértices, 4 áreas y 20 anualidades; oficio sintético con 4 vértices y 1 anualidad |
@@ -1284,6 +1323,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.35 | 28 dic 2026 | Cámara del QR y permisos (v3.21, caché `rodal-v69`): liberar cámara al cerrar la hoja/cambiar pestaña (corrige cámara ocupada al reabrir); `getUserMedia` antes de cargar jsQR para conservar el gesto del usuario; reintentos de configuración de cámara; `ensureScript` sin scripts duplicados; consulta y ayuda de permisos de cámara (concedido/prompt/bloqueado) con instrucciones Chrome/Edge y Safari, aviso HTTPS/iframe, mensajes para cámara ocupada, sin cámara y jsQR; prueba `camara-permisos-test.mjs` en verde; sin cambios de esquema |
 | 1.34 | 28 dic 2026 | Especies del oficio en **Control de la clave** y **Resumen por anualidad** (v3.20, caché `rodal-v68`): tabla principal del resumen con columna Especies del oficio; control por Especie del año seleccionado (Oficio, Asignado, Marcado, Falta, Árboles, Avance y Estado); asignado por Especie con cupo directo o distribución del cupo del grupo base según el oficio de la anualidad; actualización del control al cambiar el filtro de anualidad; informes comparativo, por anualidad y por rodal con Asignado y Falta; `especies-anualidad-test.mjs` ampliado en verde; sin cambios de esquema |
 | 1.33 | 28 dic 2026 | Especies del campo **Especie** del oficio en marqueo y resúmenes (v3.19, caché `rodal-v67`): `especiesAnualidad` con todas las Especies de las anualidades y su grupo base (Otras hojosas → Hojosas; Pinus muerto → Pino); chips de marqueo por Especie con cupo del oficio por anualidad; marcas y filas de libreta con `especie` + `grupo`; matriz Ø × altura por Especie; sección Por especie en Resumen; tablas de Especies en el resumen y control de cada anualidad, ficha de autorización, informes comparativo/por anualidad/por rodal y editor del informe; CSV con nombre de Especie; compatibilidad con capturas antiguas «Sin desglose de especie»; prueba `especies-anualidad-test.mjs` en verde; sin cambios de esquema |
 | 1.32 | 28 dic 2026 | Importación completa del oficio SEMARNAT (v3.18, caché `rodal-v66`): lectura de la tabla del predio por columnas con titular en varios renglones; vértices UTM con decimales (14 vértices del resolutivo OR-130/AR/0827/2026 de Comunidad Lobos y Pescaderos, Tepehuanes, Durango) que forman el polígono del oficio y el límite del predio (32,229.99 ha sobre pares UTM); especies tolerantes (`Pinus, arizonica`, `Pimus`); superficies, volumen, anualidades (62, 2026–2040, 260,362.52 m³), responsable, registro, marqueo, código, normas y áreas; el polígono del oficio tiene prioridad al reimportar (se respeta archivo/manual) y se reutiliza la autorización vinculada; botón **Reimportar oficio**; tarjeta con número de oficio y total del oficio en el resumen por anualidad; pruebas `mesa-e2e-test.mjs` y `oficio-regresion-test.mjs`; sin cambios de esquema |

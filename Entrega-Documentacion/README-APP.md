@@ -353,6 +353,16 @@ En **Inicio → botón + → “Desde oficio SEMARNAT”** (también disponible 
    pdf.js extrae el texto localmente.
 3. **Texto**: pega el contenido del oficio si el PDF es escaneado.
 
+**Cámara y permisos (v3.21).** Al tocar **Iniciar cámara**, la app solicita el permiso con
+`getUserMedia` antes de cargar jsQR (para conservar el gesto del usuario en Safari/iOS),
+prueba primero la cámara trasera a 1280×720 y reintenta con configuraciones más simples si
+falla; si el permiso está bloqueado, no hay cámara o está ocupada por otra aplicación,
+muestra el estado y las instrucciones para habilitar la cámara en Chrome/Edge (candado →
+Permisos del sitio → Cámara) y Safari/iPhone (aA → Configuración del sitio web → Cámara).
+La cámara requiere HTTPS o localhost. Al tocar **Detener**, cambiar a otra pestaña, cerrar
+la hoja o abrir otra hoja, el stream se apaga y se libera el dispositivo. Las pestañas
+**Imagen**, **PDF** y **Texto** siguen disponibles como alternativa.
+
 El servidor de resolutivos de SEMARNAT no envía CORS, por eso la descarga directa desde el
 navegador no es posible y pasa por una función del servidor. En GitHub Pages la app usa la
 Edge Function de Supabase (`supabase/functions/descargar-resolutivo/index.ts`, ver
@@ -586,7 +596,7 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v68` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v69` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30
