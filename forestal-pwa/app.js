@@ -138,7 +138,7 @@ const FAUNA_ESPECIES = [
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30 };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -5021,7 +5021,10 @@ function getRodal(predioId, rodalId) {
 }
 function go(next) {
   route = next;
-  if (next.name === 'mapa') ui.mapFiltersOpen = false;
+  if (next.name === 'mapa') {
+    ui.mapFiltersOpen = false;
+    if (next.predioId) ui.mapRodal = '';
+  }
   if (next.name === 'rodal') { ui.tab = 'marqueo'; ui.diam = null; ui.verTodos = false; }
   ui.editId = null;
   window.scrollTo(0, 0);
@@ -7726,7 +7729,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.22</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.23</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -9189,6 +9192,74 @@ function collectRodales(predioId) {
   return out;
 }
 
+/* Selección efectiva de los filtros de Predio y Rodal del mapa. En el mapa de un
+   predio (route.predioId) el predio es fijo; en el mapa principal se filtra por
+   ui.mapPredio y luego por un rodal de ese predio. */
+function mapFilterContext() {
+  const fixed = route && route.name === 'mapa' && route.predioId ? route.predioId : '';
+  const selected = ui.mapPredio && getPredio(ui.mapPredio) ? ui.mapPredio : '';
+  const pid = fixed || selected;
+  let rid = ui.mapRodal || '';
+  if (rid) {
+    const owner = (db.predios || []).find((p) => (p.rodales || []).some((r) => r.id === rid));
+    if (!owner || (pid && owner.id !== pid)) rid = '';
+  }
+  return { fixed, pid, rid };
+}
+
+function mapRodalesOfPredio(p) {
+  return ((p && p.rodales) || []).filter((r) => r.geometria).slice().sort((a, b) => {
+    if (Number(a.anualidad) !== Number(b.anualidad)) return Number(b.anualidad) - Number(a.anualidad);
+    return String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true });
+  });
+}
+
+function mapPredioOptionsHTML(fixedPid, selectedPid) {
+  if (fixedPid) {
+    const p = getPredio(fixedPid);
+    return '<option value="' + esc(fixedPid) + '" selected>' + esc(p ? p.nombre : 'Predio') + '</option>';
+  }
+  const opts = ['<option value="">Todos los predios</option>'];
+  for (const p of db.predios || []) {
+    const n = mapRodalesOfPredio(p).length;
+    opts.push('<option value="' + esc(p.id) + '"' + (p.id === selectedPid ? ' selected' : '') + '>' +
+      esc(p.nombre) + (n ? ' · ' + n + ' rodal' + (n === 1 ? '' : 'es') : ' · sin rodales en el mapa') + '</option>');
+  }
+  return opts.join('');
+}
+
+function mapRodalLabel(r) {
+  return 'Rodal ' + r.numero + (r.nombre ? ' · ' + r.nombre : '') + (num(r.anualidad) > 0 ? ' · ' + r.anualidad : '');
+}
+
+function mapRodalOptionsHTML(pid, selectedRid) {
+  const opts = ['<option value="">' + (pid ? 'Todos los rodales del predio' : 'Todos los rodales') + '</option>'];
+  if (pid) {
+    const p = getPredio(pid);
+    const list = mapRodalesOfPredio(p);
+    for (const r of list) opts.push('<option value="' + esc(r.id) + '"' + (r.id === selectedRid ? ' selected' : '') + '>' + esc(mapRodalLabel(r)) + '</option>');
+    if (!list.length) opts.push('<option value="" disabled>Sin rodales georreferenciados</option>');
+    return opts.join('');
+  }
+  for (const p of db.predios || []) {
+    const list = mapRodalesOfPredio(p);
+    if (!list.length) continue;
+    opts.push('<optgroup label="' + esc(p.nombre) + '">');
+    for (const r of list) opts.push('<option value="' + esc(r.id) + '"' + (r.id === selectedRid ? ' selected' : '') + '>' + esc(mapRodalLabel(r)) + '</option>');
+    opts.push('</optgroup>');
+  }
+  return opts.join('');
+}
+
+function mapRodalOwner(rodalId) {
+  if (!rodalId) return null;
+  for (const p of db.predios || []) {
+    const r = (p.rodales || []).find((x) => x.id === rodalId);
+    if (r) return { p, r };
+  }
+  return null;
+}
+
 function boundsOfRodales(items) {
   let s = 90, w = 180, n = -90, e = -180;
   for (const { r } of items) {
@@ -9237,9 +9308,16 @@ function viewMapa() {
       '<span><i style="background:#b3261e"></i> &gt;100 %</span>';
   let filterBar = '';
   if (!auth) {
+    const mf = mapFilterContext();
     const years = new Set();
-    if (predioLimit) for (const y of predioYearKeys(predioLimit)) years.add(y);
-    else for (const p of db.predios || []) for (const r of p.rodales || []) if (r.anualidad) years.add(num(r.anualidad));
+    const yearList = [];
+    if (predioLimit) yearList.push(predioLimit);
+    else if (mf.pid) { const pp = getPredio(mf.pid); if (pp) yearList.push(pp); }
+    if (yearList.length) {
+      for (const p of yearList) for (const y of predioYearKeys(p)) years.add(y);
+    } else {
+      for (const p of db.predios || []) for (const r of p.rodales || []) if (r.anualidad) years.add(num(r.anualidad));
+    }
     const yList = Array.from(years).filter(Boolean).sort((a, b) => b - a);
     if (ui.rodalYear) yList.push(num(ui.rodalYear));
     const uniqYears = Array.from(new Set(yList)).sort((a, b) => b - a);
@@ -9251,8 +9329,14 @@ function viewMapa() {
         '<span class="map-filter-chev" aria-hidden="true">' + ICON.chev + '</span>' +
       '</button>' +
       '<div class="map-filter-panel" id="map-filter-panel"' + (ui.mapFiltersOpen ? '' : ' hidden') + '>' +
-        '<label class="search-field map-search"><span aria-hidden="true">' + ICON.search + '</span>' +
-          '<input id="map-rodal-search" type="search" inputmode="search" placeholder="Buscar rodal por número…" value="' + esc(ui.rodalQuery) + '" aria-label="Buscar rodal en el mapa"></label>' +
+        '<div class="map-filter-stack">' +
+          '<label class="field compact"><span>Predio</span><select id="map-predio-filter"' + (mf.fixed ? ' disabled' : '') + '>' +
+            mapPredioOptionsHTML(mf.fixed, mf.pid) +
+          '</select></label>' +
+          '<label class="field compact"><span>Rodal</span><select id="map-rodal-filter">' +
+            mapRodalOptionsHTML(mf.pid, mf.rid) +
+          '</select></label>' +
+        '</div>' +
         '<div class="map-filter-row">' +
           '<label class="field compact"><span>Anualidad</span><select id="map-rodal-year">' +
             '<option value="">Todas</option>' +
@@ -9265,6 +9349,8 @@ function viewMapa() {
             '<option value="sobre"' + (ui.rodalStatus === 'sobre' ? ' selected' : '') + '>Cupo excedido</option>' +
           '</select></label>' +
         '</div>' +
+        '<label class="search-field map-search"><span aria-hidden="true">' + ICON.search + '</span>' +
+          '<input id="map-rodal-search" type="search" inputmode="search" placeholder="Buscar rodal por número…" value="' + esc(ui.rodalQuery) + '" aria-label="Buscar rodal en el mapa"></label>' +
         '<div class="map-filter-foot">' +
           '<span class="map-filter-detail" id="map-filter-detail"></span>' +
         '</div>' +
@@ -9476,7 +9562,10 @@ function renderRodalLayers() {
   }
   mapState.rodalLayers.clear();
   const all = collectRodales(route.predioId);
-  const visible = all.filter(({ r }) => rodalMatchesFilters(r));
+  const mf = mapFilterContext();
+  const visible = all.filter(({ p, r }) =>
+    (!mf.pid || p.id === mf.pid) && (!mf.rid || r.id === mf.rid) && rodalMatchesFilters(r)
+  );
   /* Los rodales no programados se dibujan primero para que los programados
      queden encima cuando dos polígonos se solapan en el mapa. Así un clic
      sobre el traslape abre el rodal programado y no el no programado. */
@@ -9503,10 +9592,17 @@ function renderRodalLayers() {
   if (count) {
     const total = all.length;
     const shown = visible.length;
-    const active = !!(ui.rodalYear || ui.rodalStatus !== 'all' || normKey(ui.rodalQuery));
+    const predioFilter = !route.predioId && mf.pid;
+    const active = !!(predioFilter || mf.rid || ui.rodalYear || ui.rodalStatus !== 'all' || normKey(ui.rodalQuery));
     const brief = active ? shown + ' de ' + total + ' rodales' : total + ' rodales';
+    const bits = [];
+    if (predioFilter) { const pp = getPredio(mf.pid); if (pp) bits.push('predio ' + pp.nombre); }
+    if (mf.rid) { const own = mapRodalOwner(mf.rid); if (own) bits.push('rodal ' + own.r.numero + ' de ' + own.p.nombre); }
+    if (ui.rodalYear) bits.push('anualidad ' + ui.rodalYear);
+    if (ui.rodalStatus !== 'all') bits.push('estado ' + ({ con: 'con marcas', sin: 'sin marcas', sobre: 'cupo excedido' }[ui.rodalStatus] || ui.rodalStatus));
+    if (normKey(ui.rodalQuery)) bits.push('búsqueda «' + ui.rodalQuery.trim() + '»');
     const full = active
-      ? shown + ' de ' + total + ' rodales visibles' + (ui.rodalYear ? ' · anualidad ' + ui.rodalYear : '')
+      ? shown + ' de ' + total + ' rodales visibles' + (bits.length ? ' · ' + bits.join(' · ') : '')
       : total + ' rodales en el mapa';
     count.textContent = brief;
     const detail = $('#map-filter-detail');
@@ -11669,6 +11765,7 @@ function onAction(action, el) {
       ui.rodalYear = r.anualidad ? String(r.anualidad) : '';
       ui.rodalStatus = 'all';
       ui.rodalQuery = '';
+      ui.mapRodal = '';
       ui.selectedRodalId = r.id;
       go({ name: 'mapa', predioId: p.id, rodalId: r.id });
       break;
@@ -11807,10 +11904,14 @@ function onAction(action, el) {
       ui.rodalYear = '';
       ui.rodalStatus = 'all';
       ui.rodalQuery = '';
+      ui.mapPredio = '';
+      ui.mapRodal = '';
       if (route.rodalId) delete route.rodalId;
       const q = $('#map-rodal-search'); if (q) q.value = '';
       const y = $('#map-rodal-year'); if (y) y.value = '';
       const st = $('#map-rodal-status'); if (st) st.value = 'all';
+      const pf = $('#map-predio-filter'); if (pf && !pf.disabled) pf.value = '';
+      const rf = $('#map-rodal-filter'); if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '');
       refreshMapFilters();
       break;
     }
@@ -13270,6 +13371,21 @@ document.addEventListener('change', (e) => {
     return;
   }
 
+  if (t.id === 'map-predio-filter') {
+    ui.mapPredio = t.value || '';
+    ui.mapRodal = '';
+    if (route.rodalId) delete route.rodalId;
+    const rf = $('#map-rodal-filter');
+    if (rf) rf.innerHTML = mapRodalOptionsHTML(mapFilterContext().pid, '');
+    refreshMapFilters();
+    return;
+  }
+  if (t.id === 'map-rodal-filter') {
+    ui.mapRodal = t.value || '';
+    if (route.rodalId) delete route.rodalId;
+    refreshMapFilters();
+    return;
+  }
   if (t.id === 'map-rodal-year') {
     ui.rodalYear = t.value;
     if (route.rodalId) delete route.rodalId;

@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v70` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.22` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v71` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.23` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
@@ -437,6 +437,8 @@ La validación corre automáticamente al analizar el archivo si el predio tiene 
 
 ### Listado de rodales vinculado al mapa
 
+En el **mapa principal**, el botón **Filtros** abre primero el selector **Predio** y después el selector **Rodal** con los rodales de ese predio; con «Todos los predios» los rodales se agrupan por predio. Elige un predio para limitar el mapa a sus rodales, luego un rodal si quieres aislarlo; **Limpiar** restablece Predio, Rodal, Anualidad, Estado y búsqueda. En el mapa abierto desde un predio, el Predio aparece fijo y Rodal solo lista los de ese predio.
+
 - El listado del predio filtra por **anualidad**, **estado** y **búsqueda**.
 - Cada fila tiene **Ver en mapa**: abre el mapa con los mismos filtros, encuadra el rodal,
   resalta su polígono y abre su ficha emergente.
@@ -766,7 +768,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.22` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.23` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 

@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.22 · formato de datos v5 · caché `rodal-v70`)  
+**Aplicación:** `forestal-pwa/` (versión 3.23 · formato de datos v5 · caché `rodal-v71`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.22) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.23) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -34,6 +34,14 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.23:** el panel **Filtros** del mapa principal ahora muestra
+> primero **Predio** y después **Rodal** con los rodales de ese predio. Con «Todos los
+> predios» el selector Rodal agrupa los rodales por predio; al elegir un predio solo se
+> listan sus rodales en el mapa; al cambiar de predio se limpia el rodal; **Limpiar**
+> restablece todos los filtros. En el mapa abierto desde un predio, el Predio aparece fijo
+> y Rodal solo lista los de ese predio. Se conservan Anualidad, Estado y búsqueda por número.
+> Caché `rodal-v71`; sin cambios de esquema.
+>
 > **Novedades de la versión 3.22:** si la cámara seguía fallando en un dispositivo con la app
 > instalada o abierta antes, la corrección ahora sí llega: `index.html` referencia
 > `app.js?v=3.22`, el service worker precachea esa URL y sirve el código primero por red
@@ -277,7 +285,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.22).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.23).
 
 ---
 

@@ -368,6 +368,15 @@ ofrece abrirla en pestaña nueva; si el video no se reproduce se muestra `Playba
 `app.js`/`styles.css` primero por red con respaldo en caché para que las correcciones no
 queden atrapadas en una caché anterior.
 
+**Filtros del mapa (v3.23).** En el mapa principal el panel **Filtros** muestra primero
+**Predio** y después **Rodal** con los rodales de ese predio. Con «Todos los predios» el
+selector Rodal agrupa los rodales por predio (optgroup); al elegir un predio el selector
+Rodal solo muestra sus rodales georreferenciados y el mapa se limita a ese predio; al
+cambiar de predio se limpia el rodal elegido; en el mapa abierto desde un predio el Predio
+aparece fijo y Rodal solo lista los de ese predio. **Limpiar** restablece Predio, Rodal,
+Anualidad, Estado y búsqueda; la búsqueda por número y los demás filtros se combinan con
+Predio/Rodal. `styles.css?v=3.23` y `app.js?v=3.23`; caché `rodal-v71`.
+
 El servidor de resolutivos de SEMARNAT no envía CORS, por eso la descarga directa desde el
 navegador no es posible y pasa por una función del servidor. En GitHub Pages la app usa la
 Edge Function de Supabase (`supabase/functions/descargar-resolutivo/index.ts`, ver
@@ -601,7 +610,7 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v70` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v71` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30
