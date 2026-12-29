@@ -1,5 +1,5 @@
 /* Rodal · service worker — app shell offline + teselas satelitales */
-const CACHE = 'rodal-v69';
+const CACHE = 'rodal-v70';
 const TILE_CACHE = 'rodal-tiles-v1';
 const ASSETS = [
   './',
@@ -13,7 +13,7 @@ const ASSETS = [
   './biodiversidad-geo.js',
   './nom059-2026-norma.js',
   './nom059-2026-especies.js',
-  './app.js',
+  './app.js?v=3.22',
   './manifest.webmanifest',
   './icon.svg',
   './icon-maskable.svg',
@@ -104,6 +104,23 @@ self.addEventListener('fetch', (event) => {
           if (url.pathname.endsWith('/informe.html')) return caches.match('./informe.html');
           return caches.match('./index.html');
         }))
+    );
+    return;
+  }
+
+  /* Código principal de la app: primero red para recibir correcciones sin esperar
+     a que se actualice el service worker; la caché queda como respaldo offline. */
+  if (/\/(app\.js|styles\.css)$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true })))
     );
     return;
   }

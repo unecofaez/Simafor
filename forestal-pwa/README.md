@@ -361,7 +361,12 @@ muestra el estado y las instrucciones para habilitar la cámara en Chrome/Edge (
 Permisos del sitio → Cámara) y Safari/iPhone (aA → Configuración del sitio web → Cámara).
 La cámara requiere HTTPS o localhost. Al tocar **Detener**, cambiar a otra pestaña, cerrar
 la hoja o abrir otra hoja, el stream se apaga y se libera el dispositivo. Las pestañas
-**Imagen**, **PDF** y **Texto** siguen disponibles como alternativa.
+**Imagen**, **PDF** y **Texto** siguen disponibles como alternativa. El estado y la ayuda de
+cámara se muestran arriba del video; si la app está dentro de un marco (iframe) se avisa y se
+ofrece abrirla en pestaña nueva; si el video no se reproduce se muestra `PlaybackError`
+(v3.22). `index.html` carga `app.js?v=3.22` y el service worker (`rodal-v70`) sirve
+`app.js`/`styles.css` primero por red con respaldo en caché para que las correcciones no
+queden atrapadas en una caché anterior.
 
 El servidor de resolutivos de SEMARNAT no envía CORS, por eso la descarga directa desde el
 navegador no es posible y pasa por una función del servidor. En GitHub Pages la app usa la
@@ -596,7 +601,7 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché actual `rodal-v69` (introducidos en `rodal-v65`); no requieren red ni cambian
+    caché actual `rodal-v70` (introducidos en `rodal-v65`); no requieren red ni cambian
     el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30

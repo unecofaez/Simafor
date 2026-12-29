@@ -2189,6 +2189,9 @@ function stopQrCamera() {
 
 function qrCameraHelpHTML(state, extra) {
   const parts = [];
+  if (window.self !== window.top) {
+    parts.push('<div class="auth-note warn"><b>La app está abierta dentro de otra página (marco).</b> Algunos navegadores bloquean la cámara en marcos aunque el permiso del sitio esté concedido. <a href="./" target="_blank" rel="noopener"><b>Abrir la app en una pestaña nueva</b></a> y vuelve a intentar.</div>');
+  }
   if (extra) parts.push('<div class="auth-note warn">' + extra + '</div>');
   if (state === 'denied') {
     parts.push('<div class="auth-note warn"><b>Permiso de cámara bloqueado.</b> El navegador no está permitiendo la cámara para este sitio. ' +
@@ -2199,9 +2202,6 @@ function qrCameraHelpHTML(state, extra) {
     parts.push('<div class="auth-note"><b>Permiso de cámara:</b> al tocar <b>Iniciar cámara</b> el navegador pedirá permiso; elige <b>Permitir</b>. Si no aparece el aviso, revisa el candado junto a la dirección.</div>');
   } else if (!extra && state === 'granted') {
     parts.push('<p class="micro-help" style="text-align:left;margin:0"><b>Permiso de cámara concedido.</b></p>');
-  }
-  if (window.self !== window.top && !extra) {
-    parts.push('<div class="auth-note">La app está abierta dentro de otra página. Si el navegador bloquea la cámara en este marco, abre el enlace directo de la app en una pestaña del navegador.</div>');
   }
   return parts.join('');
 }
@@ -2228,6 +2228,18 @@ async function refreshQrCameraHelp(extra) {
   box.innerHTML = qrCameraHelpHTML(state, extra);
 }
 
+function setQrCameraStatus(msg, warn) {
+  const panelStatus = $('#qr-camera-status');
+  if (panelStatus) {
+    const txt = String(msg || '');
+    panelStatus.textContent = txt;
+    panelStatus.hidden = !txt;
+    panelStatus.className = 'auth-note' + (warn ? ' warn' : '');
+  }
+  const status = $('#qr-status');
+  if (status) status.textContent = msg || '';
+}
+
 function qrCameraErrorInfo(e) {
   const name = e && e.name ? e.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
@@ -2241,6 +2253,9 @@ function qrCameraErrorInfo(e) {
   }
   if (name === 'QrScriptError') {
     return { status: 'No se pudo cargar el lector de QR.', help: 'No se pudo cargar el lector de QR (jsQR). Revisa tu conexión y recarga la app; si estás sin conexión, ábrela una vez con internet para guardarla en la caché.', toast: 'No se pudo cargar el lector de QR. Recarga la app.' };
+  }
+  if (name === 'PlaybackError') {
+    return { status: 'La cámara se abrió pero no se pudo mostrar el video.', help: 'El navegador no pudo reproducir la vista previa. Toca Iniciar cámara de nuevo; si continúa, recarga la app o prueba en Chrome, Edge o Safari actualizado.', toast: 'No se pudo mostrar la vista previa de la cámara. Reintenta.' };
   }
   return { status: 'No se pudo abrir la cámara.', help: 'Revisa los permisos de cámara del navegador o usa Imagen, PDF o Texto.', toast: 'No se pudo abrir la cámara. Revisa los permisos o usa una imagen o el PDF.' };
 }
@@ -2289,13 +2304,14 @@ function qrSheet(mode, predioId, opts) {
       '<button type="button" class="qr-tab" data-action="qr-tab" data-tab="text">Texto</button>' +
     '</div>' +
     '<div id="qr-panel-camera" class="qr-panel">' +
-      '<div class="qr-frame"><video id="qr-video" playsinline muted></video><span class="qr-frame-hint">Coloca el QR dentro del recuadro</span></div>' +
+      '<div id="qr-camera-status" class="auth-note" style="margin:0 0 10px;text-align:left" hidden></div>' +
+      '<div id="qr-camera-help" style="margin:0 0 10px"></div>' +
+      '<div class="qr-frame"><video id="qr-video" playsinline muted autoplay></video><span class="qr-frame-hint">Coloca el QR dentro del recuadro</span></div>' +
       '<div class="row-actions">' +
         '<button type="button" class="btn primary" data-action="qr-start">' + ICON.qr + ' Iniciar cámara</button>' +
         '<button type="button" class="btn" data-action="qr-stop">Detener</button>' +
       '</div>' +
       '<p class="micro-help" style="text-align:left">La cámara solo se usa para leer el QR; no se graba ni se sube nada. Si no abre, revisa el permiso de cámara del sitio o usa <b>Imagen</b>, <b>PDF</b> o <b>Texto</b>.</p>' +
-      '<div id="qr-camera-help" style="margin-top:8px"></div>' +
     '</div>' +
     '<div id="qr-panel-image" class="qr-panel" hidden>' +
       '<label class="field"><span>Foto o captura del QR</span><input id="qr-image" type="file" accept="image/*" capture="environment"></label>' +
@@ -2322,15 +2338,14 @@ function qrSheet(mode, predioId, opts) {
 
 async function qrStartCamera() {
   if (qrCameraBusy) return;
-  const status = $('#qr-status');
   if (!window.isSecureContext) {
-    if (status) status.textContent = 'La cámara requiere una conexión segura (HTTPS).';
+    setQrCameraStatus('La cámara requiere una conexión segura (HTTPS).', true);
     await refreshQrCameraHelp('La cámara solo funciona en conexiones seguras (HTTPS o localhost). Abre la app en https://unecofaez.github.io/Simafor/.');
     toast('La cámara requiere HTTPS (o localhost)');
     return;
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    if (status) status.textContent = 'Este navegador no permite usar la cámara.';
+    setQrCameraStatus('Este navegador no permite usar la cámara.', true);
     await refreshQrCameraHelp('Este navegador no expone la cámara (getUserMedia). Usa Chrome, Edge o Safari actualizado en HTTPS.');
     toast('Este navegador no permite usar la cámara');
     return;
@@ -2344,30 +2359,44 @@ async function qrStartCamera() {
      gesto del usuario (necesario en Safari/iOS). */
   const scriptPromise = ensureScript('./vendor/jsqr/jsQR.js').catch(() => null);
   try {
-    if (status) status.textContent = 'Solicitando permiso de cámara…';
+    setQrCameraStatus('Solicitando permiso de cámara…');
     const stream = await qrOpenStream();
     if (seq !== qrStartSeq || !$('#qr-video')) {
       try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
       return;
     }
     qrStream = stream;
-    if (status) status.textContent = 'Preparando el lector de QR…';
+    setQrCameraStatus('Preparando el lector de QR…');
     await scriptPromise;
     if (seq !== qrStartSeq || !qrStream) return;
     if (!window.jsQR) { const err = new Error('jsQR no disponible'); err.name = 'QrScriptError'; throw err; }
     video.setAttribute('playsinline', '');
+    video.setAttribute('autoplay', '');
     video.muted = true;
+    video.autoplay = true;
     try { video.playsInline = true; } catch (e) {}
     video.srcObject = qrStream;
-    try { await video.play(); } catch (e) {}
-    if (status) status.textContent = 'Cámara activa · buscando el QR…';
+    let played = false;
+    for (let attempt = 0; attempt < 2 && !played; attempt++) {
+      try {
+        await Promise.race([
+          video.play(),
+          new Promise((_, reject) => setTimeout(() => { const err = new Error('video play timeout'); err.name = 'PlaybackError'; reject(err); }, 4000))
+        ]);
+        played = true;
+      } catch (e) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+    if (!played) { const err = new Error('No se pudo reproducir el video'); err.name = 'PlaybackError'; throw err; }
+    setQrCameraStatus('Cámara activa · buscando el QR…');
     refreshQrCameraHelp();
     const track = qrStream.getVideoTracks ? qrStream.getVideoTracks()[0] : null;
     if (track && track.addEventListener) {
       track.addEventListener('ended', () => {
         if (!qrStream) return;
         stopQrCamera();
-        if (status) status.textContent = 'Cámara detenida.';
+        setQrCameraStatus('Cámara detenida.');
       });
     }
     const canvas = document.createElement('canvas');
@@ -2385,7 +2414,7 @@ async function qrStartCamera() {
         } catch (e) {}
         if (code && code.data) {
           stopQrCamera();
-          if (status) status.textContent = 'QR detectado.';
+          setQrCameraStatus('QR detectado.');
           handleQrPayload(code.data, 'qr');
           return;
         }
@@ -2396,7 +2425,7 @@ async function qrStartCamera() {
   } catch (e) {
     stopQrCamera();
     const info = qrCameraErrorInfo(e);
-    if (status) status.textContent = info.status;
+    setQrCameraStatus(info.status, true);
     await refreshQrCameraHelp(info.help);
     toast(info.toast);
   } finally {
@@ -7697,7 +7726,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.21</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.22</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -11815,7 +11844,7 @@ function onAction(action, el) {
     case 'open-qr': qrSheet(el.dataset.mode || 'camera', el.dataset.predio || ''); break;
     case 'qr-tab': qrTab(el.dataset.tab); break;
     case 'qr-start': qrStartCamera(); break;
-    case 'qr-stop': { stopQrCamera(); const st = $('#qr-status'); if (st) st.textContent = 'Cámara detenida.'; break; }
+    case 'qr-stop': { stopQrCamera(); setQrCameraStatus('Cámara detenida.'); break; }
     case 'qr-analyze': {
       const box = $('#qr-paste');
       const text = box ? box.value : '';
