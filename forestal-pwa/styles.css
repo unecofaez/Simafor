@@ -1009,6 +1009,11 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .credit p { margin: 0 0 10px; font-size: .82rem; color: var(--muted); }
 .credit .btn { background: var(--surface); }
 .guide + .credit { margin-top: 14px; }
+.guide-fig { margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.guide-fig-art { background: #f5f8f4; line-height: 0; }
+.guide-fig-art svg { display: block; width: 100%; height: auto; }
+.guide-fig figcaption { padding: 9px 11px; font-size: .74rem; line-height: 1.45; color: var(--muted); background: var(--surface-2); }
+.guide-fig figcaption b { display: block; color: var(--ink); font-size: .78rem; margin-bottom: 2px; }
 
 /* métricas en 3 columnas */
 .metric-grid.three { grid-template-columns: repeat(3, 1fr); }

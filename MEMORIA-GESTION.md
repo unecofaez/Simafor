@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.40 · 29 de diciembre de 2026  
+**Versión del documento:** 1.41 · 29 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.27** mejora la **Guía de campo** con **10 ilustraciones y diagramas SVG de apoyo** (`guia-arte.js`, offline): flujo de trabajo, avistamiento vs. indicio, formulario de fauna anotado, tipos de indicio, fotografía correcta/incorrecta, metodologías CONAFOR, cálculo de incidencia, escala de severidad, signos/síntomas y fotografías del daño. `index.html` carga `guia-arte.js` antes de `app.js` y `sw.js` lo precachea; caché `rodal-v75`. El detalle está en la sección 5.17.
 
 La versión **3.26** ajusta tres flujos de campo: **Marqueo** inicia únicamente con la **selección del predio** y solo después despliega la información en orden (predio → anualidad → rodales autorizados → ruta); **Guía** agrega las pestañas **Registro de fauna** y **Sanidad forestal** con explicación detallada del llenado; y **Biodiversidad → Registros** exige seleccionar primero el **predio** para mostrar sus registros, métricas y CSV. Caché `rodal-v74`; el detalle está en las secciones 5.14 y 5.17.
 
@@ -977,7 +979,11 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
 ### 5.17 Guía con pestañas de apoyo y Registros por predio (v3.26)
 
 - **Guía de campo:** `GUIA_TABS` define **Guía general**, **Registro de fauna** y **Sanidad
-  forestal**; `viewGuia()` muestra `guiaTabsHTML(tab)` (`data-action="guia-tab"`) y el
+  forestal**; desde la v3.27 `guiaFigHTML()` inserta figuras SVG de `window.GUIA_ARTE`
+  (`guia-arte.js`, 10 llaves: `flujo`, `faunaTipos`, `faunaForm`, `faunaIndicios`,
+  `faunaFoto`, `sanidadIncidencia`, `sanidadMetodos`, `sanidadSeveridad`,
+  `sanidadSignos`, `sanidadFoto`) con título y pie dentro de `.guide-fig`: 1 en Guía
+  general, 4 en Registro de fauna y 5 en Sanidad forestal; `viewGuia()` muestra `guiaTabsHTML(tab)` (`data-action="guia-tab"`) y el
   cuerpo correspondiente: `guiaGeneralHTML()` (contenido previo), `guiaFaunaHTML()` y
   `guiaSanidadHTML()`. `ui.guiaTab` conserva la pestaña activa (por omisión `general`).
   - **Registro de fauna:** explica dónde capturar, antes de empezar, paso a paso (predio y
@@ -1001,8 +1007,9 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   «Selecciona un predio…» se ocultan los registros. `bioExportCsv()` pide seleccionar predio
   si falta; al guardar fauna desde el módulo, `ui.bioPredio` queda con el predio guardado.
 - **Validación:** `nuevas-funciones-test.mjs` verifica el gate de Marqueo, el orden tras
-  seleccionar predio y las pestañas/contenidos de Guía (fauna y sanidad) y el gate de
-  Biodiversidad; `biodiversidad-test.mjs` se actualizó al flujo por predio (gate, dashboard
+  seleccionar predio, las pestañas/contenidos de Guía, las **figuras de apoyo** (1 en
+  general, 4 en fauna y 5 en sanidad: SVG visibles, ancho completo y sin desborde) y el
+  gate de Biodiversidad; `biodiversidad-test.mjs` se actualizó al flujo por predio (gate, dashboard
   de 2 registros en El Cajón, cambio a La Ciénega, alta/edición/eliminación, persistencia,
   CSV por predio y roles); `biodiversidad-guia-test.mjs` y `test_nom_ui.mjs` se ajustaron a
   la espera de `#bio-predio`; suite completa en verde.
@@ -1446,6 +1453,7 @@ Para el oficio de ejemplo:
 | Módulo Biodiversidad | Barra principal de 5 accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y SiBiFor fuera de la barra; aviso con rodal como unidad mínima y muestreo de referencia 1/10, 1/5 o 1/12; tablero inicial 3 registros / 3 especies / 2 avistamientos / 1 indicio, riqueza Aves 1, Mamíferos 2 y Reptiles 0, Shannon 1.10 y Pielou 1.00; migración de fauna antigua con valores por defecto; filtros combinados por grupo/tipo/predio/rodal/año y búsqueda sin perder foco; alta de indicio de Puma con huella, cantidad 2, hembra, adulto, fecha, hora 06:45 y GPS de prueba 29.1, -108.2 (±6 m); persistencia de todos los campos tras recargar; CSV con BOM, encabezado completo, 4 filas y respeto a filtros; edición con precarga, cambio de tipo, movimiento de rodal conservando `id`; edición de registro antiguo; pestaña Fauna del rodal con el mismo formulario; eliminación con confirmación; rol Auxiliar de campo captura, edita y elimina; móvil 412×915 sin desbordes ni errores JS |
 | Acervo Biodiversidad (v3.16) | Sub-pestañas `Registros` / `Guía de especies` / `Territorio`; 26 fichas (8 aves, 12 mamíferos, 6 reptiles) con arte SVG propio y ficha completa; 5 indicios; 6 ambientes; búsqueda sin acentos (`trogon`, `ursus`) sin perder foco; filtros de grupo (8/12/6) y ambiente (templado 22); ficha con etiquetas NOM-059/UICN, claves, huellas, similares y notas; `Registrar indicio` y `Registrar esta especie` precargan y guardan desde la ficha; botón `Ficha` en filas de registro; datalist con nombres comunes y científicos; identificador guiado de 5 pasos (Oso negro con 5 de 5 y confianza alta; opciones *No estoy seguro*; Atrás y Reiniciar); coordenadas `29.241144, -108.173278` con decimales, DMS, UTM automática, 12N preferida y 13N, estados posibles con Chihuahua; validaciones de vacío y rango; GPS simulado `25.8, -108.9` muestra Sinaloa; especies probables `seco` + `400 m` y estado vacío con `5000 m`; 6 pisos (1,800–2,500 abierto por defecto), 9 regiones, 9 cuencas y chips a fichas; Guía y Territorio consultables sin rodales; sin desbordes horizontales ni errores JS |
 | NOM-059-SEMARNAT-2026 (v3.17) | 4 sub-pestañas de Biodiversidad (`Registros`, `Guía`, `Territorio`, `NOM-059`); NOM sin predios; hero 2,759 taxa / 4 categorías / 362 referencias; categorías 47 E, 599 P, 943 A, 1,170 Pr, 1,620 endémicas; 12 apartados y bibliografía de 362 referencias en 20 en 20 con búsqueda y estado vacío; acordeón P con definición y MER; filtros Plantas 1,067, Plantas+E 8, solo endémicas 1,620; búsqueda `oso negro` → Oso negro primero; ficha NOM de Oso negro (P, ficha regional ampliada, estados SMO, referencias, alta precargada mamífero/avistamiento); Zonas Chihuahua 368, Durango 366, Sinaloa 364 especies con fichas y regiones por entidad, búsqueda `jaguar` → Jaguar y ficha con Sinaloa; Guía: Oso negro P de especie, Carpintero bellotero solo subsp. *angustifrons* Pr, Puma no listada; sin desbordes ni errores JS |
+| Guía con imágenes de apoyo (v3.27) | `window.GUIA_ARTE` carga 10 ilustraciones SVG; Guía general muestra `flujo`; Registro de fauna muestra `faunaTipos`, `faunaForm`, `faunaIndicios`, `faunaFoto`; Sanidad forestal muestra `sanidadIncidencia`, `sanidadMetodos`, `sanidadSeveridad`, `sanidadSignos`, `sanidadFoto`; todas visibles, ancho completo, sin desborde horizontal ni errores JS; `guia-arte.js` antes de `app.js?v=3.27` y precacheado en `rodal-v75` |
 | Marqueo con selección inicial de predio, Guía de fauna/sanidad y Registros por predio (v3.26) | Marqueo muestra solo el selector de predio (sin `#marqueo-live` ni GPS) hasta elegir Predio Alfa; después despliega en orden selector → información → anualidad/rodales → ruta; Guía tiene pestañas Guía general/Registro de fauna/Sanidad forestal con explicación detallada (fauna 5,090 y sanidad 7,746 caracteres); Biodiversidad → Registros pide predio sin mostrar `#bio-results` y al elegirlo muestra solo sus registros; `biodiversidad-test.mjs` actualizado a gate por predio (El Cajón 2 registros, La Ciénega 1, alta/edición/eliminación/CSV) en verde; sin errores JS |
 | Resumen del predio con polígono y trazabilidad (v3.25) | Después de la tarjeta de autorización aparecen `#predio-poligono-autorizado` (superficie del polígono, superficie oficial, vértices, datum/zona y botones Ver en el mapa/Descargar KML/Mapas del área) y `#predio-origen-trazabilidad` (Origen PDF del oficio, resolutivo, fecha de carga y vértices); orden verificado |
 | Menú Marqueo, ruta GPS y distancia/rumbo (v3.25) | Barra con 6 accesos (Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes); Marqueo muestra predio, anualidad 2026, 2 rodales autorizados y con GPS fuera (27.91, -106.25) calcula 4.91 km · 90° E; Iniciar marqueo deshabilitado; con GPS dentro (27.91, -106.19) muestra Dentro, 0 m y botón habilitado; el mapa abre `route.rutaRodalId`, dibuja la ruta con etiqueta de distancia/rumbo y tarjeta de seguimiento con el botón bloqueado fuera; sin errores JS |
@@ -1579,6 +1587,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.41 | 29 dic 2026 | **Guía de campo con imágenes de apoyo** (v3.27, caché `rodal-v75`): 10 ilustraciones/diagramas SVG offline en `guia-arte.js` (flujo, avistamiento/indicio, formulario, tipos de indicio, fotografía, metodologías CONAFOR, incidencia, severidad, signos y fotografía del daño) insertadas con `guiaFigHTML()` en las tres pestañas; `guia-arte.js` antes de `app.js` y en `ASSETS` del service worker; prueba `nuevas-funciones-test.mjs` verifica 10 figuras visibles sin desbordes; suite completa en verde |
 | 1.40 | 29 dic 2026 | **Marqueo** inicia con la selección del predio y luego despliega la información en orden; **Guía** agrega pestañas **Registro de fauna** y **Sanidad forestal** con guía detallada de llenado; **Biodiversidad → Registros** exige seleccionar primero el predio para mostrar registros (CSV y filtros del predio; Limpiar conserva predio); v3.26, caché `rodal-v74`, `nuevas-funciones-test.mjs` y `biodiversidad-test.mjs` actualizados en verde |
 | 1.39 | 29 dic 2026 | **Resumen del predio** con polígono autorizado y trazabilidad; **menú principal Marqueo** (6 accesos) con predio/anualidad/rodales autorizados, ruta GPS al más cercano con distancia y rumbo en pantalla y mapa, **Iniciar marqueo** solo dentro del rodal; **foto de evidencia** en fauna (`foto`, CSV `foto_evidencia`, `rodal_fauna.foto`); **sanidad forestal CONAFOR** en el marqueo (`r.sanidad`, ficha completa, CSV, informe, `rodal_sanidad`, RPC); v3.25, caché `rodal-v73`, pruebas `nuevas-funciones-test.mjs`, suite y esquema SQL en verde |
 | 1.38 | 29 dic 2026 | Filtro del mapa en orden **Predio → Anualidad → Rodal** con zoom automático y **QR en iPhone** (v3.24, caché `rodal-v72`): selector Rodal dependiente de Predio y Anualidad; al aplicar filtros el mapa encuadra los rodales visibles y detiene animaciones previas; cámara QR espera frames reales (`readyState ≥ 2`) sin depender de `play()`, escanea a 800 px y carga jsQR en paralelo; imagen sin `capture`, escalas seguras (1600/2400/900/640), fondo blanco para PNG transparentes e input reutilizable; `ensureScript` tolerante a scripts existentes/tiempos de espera; pruebas `mapa-filtro-predio-rodal-test.mjs`, `qr-iphone-camera-test.mjs`, `qr-iphone-test.mjs` y `camara-permisos-test.mjs` en verde; sin cambios de esquema |

@@ -8338,6 +8338,7 @@ function openSibiforCalc(rec) {
 function guiaGeneralHTML() {
   return '' +
     '<div class="card guide">' +
+      guiaFigHTML('flujo', 'Flujo de trabajo', 'Del predio al informe: cada paso deja datos listos para el siguiente.') +
       '<h3>¿Qué es el marqueo forestal?</h3>' +
       '<p>Es la aplicación en campo de los tratamientos silvícolas: se señala con pintura, martillo u otra marca el arbolado que se cortará para aprovechamiento, saneamiento o comercialización.</p>' +
       '<p>El sistema reproduce el flujo de <strong>SiMarFor</strong>: se autoriza un volumen por rodal y por grupo de especie, y en campo se marca cada árbol por su categoría diamétrica y de altura; el volumen se calcula y se acumula al instante.</p>' +
@@ -8394,6 +8395,15 @@ const GUIA_TABS = [
   { id: 'sanidad', label: 'Sanidad forestal' }
 ];
 
+function guiaFigHTML(key, title, caption) {
+  const art = (window.GUIA_ARTE && window.GUIA_ARTE[key]) || '';
+  if (!art) return '';
+  return '<figure class="guide-fig" data-guia-fig="' + esc(key) + '">' +
+    '<div class="guide-fig-art">' + art + '</div>' +
+    '<figcaption><b>' + esc(title) + '</b> ' + esc(caption) + '</figcaption>' +
+  '</figure>';
+}
+
 function guiaTabsHTML(active) {
   return '<div class="bio-tabs guia-tabs" role="tablist" aria-label="Temas de la guía de campo">' +
     GUIA_TABS.map((t) =>
@@ -8408,6 +8418,7 @@ function guiaFaunaHTML() {
       '<h3>Registro de fauna e indicios: guía de llenado</h3>' +
       '<p>Este registro documenta <b>avistamientos</b> (animales vivos observados) e <b>indicios</b> (huellas, rasguños, restos, piel, heces u otros) de aves, mamíferos y reptiles durante el recorrido del rodal. El <b>rodal</b> es la unidad mínima de manejo y toda captura queda disponible en la pestaña <b>Fauna</b> del rodal y en <b>Biodiversidad → Registros</b>.</p>' +
       '<p><b>¿Dónde se captura?</b> En <b>Rodal → Fauna → Registrar avistamiento o indicio</b>, desde <b>Biodiversidad → Registros</b> con el botón <b>+</b> después de elegir el predio, o desde una ficha de la <b>Guía de especies</b> o de <b>NOM-059</b> con <b>Registrar avistamiento</b>.</p>' +
+      guiaFigHTML('faunaTipos', 'Avistamiento o indicio', 'Si viste al animal es un avistamiento; si solo encontraste huella, rasgo, restos, piel o heces es un indicio.') +
 
       '<h3>Antes de empezar</h3>' +
       '<ul>' +
@@ -8431,6 +8442,9 @@ function guiaFaunaHTML() {
         '<li><b>Fotografía de evidencia (opcional).</b> Toca <b>Tomar fotografía</b>, captura o elige la imagen y revisa la <b>vista previa</b>. La app reduce la foto a JPEG (lado mayor 1280 px, calidad 0.72) y la guarda dentro del registro; mientras procesa, el botón de guardar se desactiva. Usa <b>Quitar foto</b> para cambiarla y procura encuadrar el animal, la huella o el rasgo con una referencia de tamaño. Evita fotos borrosas o tomas de riesgo.</li>' +
         '<li><b>Guardar y revisar.</b> Pulsa <b>Guardar registro</b>. El registro aparece en el listado con su miniatura; toca la miniatura para abrir la foto en grande. Usa los botones de editar o eliminar según corresponda; eliminar pide confirmación.</li>' +
       '</ol>' +
+      guiaFigHTML('faunaForm', 'Cómo llenar el formulario', 'Sigue el orden: predio y rodal, grupo y tipo, especie y datos, GPS y foto opcionales, guardar.') +
+      guiaFigHTML('faunaIndicios', 'Tipos de indicio', 'Elige el subtipo correcto y describe en la nota el tamaño, la cantidad y el sustrato.') +
+      guiaFigHTML('faunaFoto', 'Fotografía de evidencia', 'Acércate o usa zoom sin perder el motivo; incluye una referencia de tamaño y evita sombras o movimiento.') +
 
       '<h3>Qué significa cada campo</h3>' +
       '<ul>' +
@@ -8485,6 +8499,11 @@ function guiaSanidadHTML() {
         '<li><b>Fotografía de evidencia (opcional).</b> Adjunta una foto del daño, del signo o del agente: primero un plano general del árbol o mancha y, si puedes, un acercamiento. Revisa la vista previa y usa <b>Quitar foto</b> si no sirve. Se guarda comprimida en el registro.</li>' +
         '<li><b>Guardar y revisar.</b> Pulsa <b>Guardar ficha</b>. La ficha aparece en la lista con severidad, incidencia y miniatura. Puedes editarla, eliminarla, abrir la foto o exportar el <b>CSV</b>; el informe del rodal incluye la sección <b>SANIDAD FORESTAL · CONAFOR</b>.</li>' +
       '</ol>' +
+      guiaFigHTML('sanidadIncidencia', 'Incidencia', 'Divide árboles afectados entre evaluados y multiplica por 100. Ejemplo: 12 de 50 = 24 %.') +
+      guiaFigHTML('sanidadMetodos', 'Metodologías de muestreo CONAFOR', 'Elige la que realmente aplicaste y anota sitios, tipo de unidad y radio o tamaño.') +
+      guiaFigHTML('sanidadSeveridad', 'Severidad del daño', 'Combina defoliación, síntomas y proporción de árboles afectados para ubicar la severidad.') +
+      guiaFigHTML('sanidadSignos', 'Signos y síntomas frecuentes', 'Marca todos los que observes. También puedes registrar pudrición y esporulación o signos del hongo.') +
+      guiaFigHTML('sanidadFoto', 'Fotografía del daño', 'Toma un plano general, un acercamiento al signo o agente y una referencia de escala.') +
 
       '<h3>Guía rápida de metodologías CONAFOR</h3>' +
       '<ul>' +
@@ -8652,7 +8671,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.26</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.27</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +

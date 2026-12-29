@@ -389,7 +389,9 @@ tabla `rodal_sanidad` con RLS y RPC `rodal_sync`. En la **v3.26**, el menú **Ma
 pidiendo seleccionar el predio: mientras no haya predio elegido solo se muestra el selector
 (y no se inicia el GPS ni se despliega información); al elegirlo se muestran, en orden,
 selector de predio, información del predio/autorización, anualidad, rodales autorizados y
-ruta. `styles.css?v=3.26` y `app.js?v=3.26`; caché `rodal-v74`.
+ruta. En la **v3.27** se agregan **10 ilustraciones SVG de apoyo** en `guia-arte.js`
+(precacheado en `sw.js`) para la Guía de campo. `styles.css?v=3.27` y `app.js?v=3.27`;
+caché `rodal-v75`.
 
 **Guía con pestañas de apoyo y Registros por predio (v3.26).** **Guía** tiene tres
 pestañas: **Guía general**, **Registro de fauna** y **Sanidad forestal**; las dos nuevas
@@ -400,6 +402,15 @@ y no despliega métricas, filtros ni listado hasta elegirlo; luego muestra solo 
 de ese predio (con filtros por rodal, año, grupo, tipo y búsqueda), **Limpiar** conserva el
 predio y el CSV exporta el predio seleccionado. Al guardar fauna desde el módulo, ese predio
 queda seleccionado.
+
+**Guía de campo con imágenes de apoyo (v3.27).** El archivo `guia-arte.js` define
+`window.GUIA_ARTE` con 10 ilustraciones y diagramas SVG offline: flujo de trabajo
+(Guía general), avistamiento vs. indicio, formulario de fauna anotado, tipos de indicio
+y fotografía correcta/incorrecta (Registro de fauna); metodologías CONAFOR, cálculo de
+incidencia (50 evaluados / 12 afectados = 24 %), escala de severidad, signos/síntomas y
+tres tomas de fotografía del daño (Sanidad forestal). `guiaFigHTML()` inserta cada
+figura con título y pie de apoyo dentro de `.guide-fig`. `index.html` carga
+`guia-arte.js` antes de `app.js?v=3.27`; `sw.js` (`rodal-v75`) lo incluye en `ASSETS`.
 
 **QR por cámara e imagen en iPhone (v3.24).** La cámara conecta la vista previa en cuanto
 `getUserMedia` responde (antes de esperar a jsQR, para conservar el gesto en Safari/iOS),

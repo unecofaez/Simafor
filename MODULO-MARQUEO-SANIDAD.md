@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.26** (caché `rodal-v74`)  
+**Estado:** implementado y validado en la versión **3.27** (caché `rodal-v75`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -285,6 +285,19 @@ El menú **Guía** agrega pestañas para el llenado en campo:
 Las pestañas usan `GUIA_TABS`, `guiaTabsHTML(tab)`, `guiaGeneralHTML()`,
 `guiaFaunaHTML()` y `guiaSanidadHTML()`, con `ui.guiaTab` y la acción `guia-tab`.
 
+**Imágenes de apoyo (v3.27).** `guia-arte.js` (cargado antes de `app.js` y precacheado
+en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
+`guiaFigHTML()` las inserta como `<figure class="guide-fig">` con título y pie:
+
+- **Guía general (1):** `flujo` — Predio → Rodal → Marqueo → Resumen → Informe.
+- **Registro de fauna (4):** `faunaTipos` (avistamiento vs. indicio), `faunaForm`
+  (formulario anotado paso a paso), `faunaIndicios` (huella, rasgo, restos, piel, heces,
+  otro) y `faunaFoto` (fotografía correcta vs. borrosa/sin escala).
+- **Sanidad forestal (5):** `sanidadIncidencia` (50 evaluados, 12 afectados = 24 %),
+  `sanidadMetodos` (dirigido, sistemático, transecto, parcelas), `sanidadSeveridad`
+  (leve, moderada, severa, muy severa), `sanidadSignos` (8 signos frecuentes) y
+  `sanidadFoto` (plano general, acercamiento y referencia de escala).
+
 > **Biodiversidad → Registros:** desde la v3.26 primero se selecciona el **predio** para
 > mostrar sus registros, métricas, filtros y CSV (ver `MODULO-BIODIVERSIDAD.md`).
 
@@ -314,7 +327,11 @@ Las pestañas usan `GUIA_TABS`, `guiaTabsHTML(tab)`, `guiaGeneralHTML()`,
   botón habilitado; mapa con ruta, etiqueta y tarjeta de distancia/rumbo; botón del
   mapa bloqueado fuera del rodal y habilitado dentro; pestañas de **Guía** (general,
   registro de fauna y sanidad forestal) con explicación detallada y sin desbordes;
-  **Biodiversidad → Registros** pide primero el predio y luego muestra solo sus registros; foto de fauna (captura, vista previa, guardado JPEG,
+  **Biodiversidad → Registros** pide primero el predio y luego muestra solo sus registros;
+  **Guía** carga `window.GUIA_ARTE` (10) y muestra 1 figura en general, 4 en fauna y 5 en
+  sanidad (`flujo`, `faunaTipos`, `faunaForm`, `faunaIndicios`, `faunaFoto`,
+  `sanidadIncidencia`, `sanidadMetodos`, `sanidadSeveridad`, `sanidadSignos`,
+  `sanidadFoto`), todas SVG visibles y sin desborde; foto de fauna (captura, vista previa, guardado JPEG,
   miniatura y visor); ficha de sanidad (categoría derivada, incidencia 50/12 = 24 %,
   agente, metodología, síntomas, severidad y listado); sin errores JS.
 - Suite de regresión completa en verde (incluye Biodiversidad, NOM-059, mapas,

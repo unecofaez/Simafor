@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v74` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.26` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v75` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.27` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
@@ -691,6 +691,13 @@ fauna** y **Sanidad forestal**.
   defoliación, signos y síntomas, evidencia y espécimen, acción, recomendaciones, foto y
   guardado), guía rápida de metodologías, interpretación de severidad, errores frecuentes y
   buenas prácticas.
+- **Imágenes de apoyo (v3.27):** `guia-arte.js` aporta 10 ilustraciones y diagramas SVG
+  offline: flujo de trabajo en Guía general; avistamiento vs. indicio, formulario
+  anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
+  metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
+  signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
+  como figuras con título y pie, sin conexión, y el service worker (`rodal-v75`) las
+  precachea.
 - Ambas pestañas funcionan **sin conexión**, son apoyo para el personal de campo y no
   sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
 
@@ -831,7 +838,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.26` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.27` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
@@ -844,7 +851,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] GPS probado.
 - [ ] Marqueo capturado por grupo, diámetro y altura, o resumen de libreta de campo capturado en la matriz Ø × altura con sus totales por fila, columna y grupo.
 - [ ] Si el marqueo se capturó como resumen de libreta, se puede revisar y editar en la matriz Ø × altura desde **Editar marqueo**, desde la pestaña Resumen o desde el informe del rodal.
-- [ ] En **Guía** se consultaron las pestañas **Registro de fauna** y **Sanidad forestal** como apoyo para el llenado en campo.
+- [ ] En **Guía** se consultaron las pestañas **Registro de fauna** y **Sanidad forestal**, incluidas sus imágenes y diagramas de apoyo, como guía para el llenado en campo.
 - [ ] En **Biodiversidad → Registros** se seleccionó primero el **predio** y solo entonces se mostraron sus registros, métricas, filtros y CSV.
 - [ ] En **Biodiversidad** se registraron avistamientos e indicios del recorrido por rodal (grupo, tipo, subtipo si es indicio, especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional), se agregó **fotografía de evidencia** cuando aplicó, se revisó el tablero de riqueza de especies y se exportó el CSV si se requiere.
 - [ ] En **Rodal → Sanidad** se capturaron las fichas de **sanidad forestal CONAFOR** (agente, hospedante, metodología, árboles evaluados/afectados, incidencia, severidad, síntomas, acción, GPS y foto opcional) y se exportó el CSV o se revisó el informe.
