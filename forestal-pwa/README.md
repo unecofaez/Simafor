@@ -88,6 +88,16 @@ abren el mismo formulario `Nuevo predio / Editar predio`:
    hay datos del oficio, se crea o actualiza la autorización vinculada y se conserva su
    texto, URL, resolutivo y origen.
 
+La importación del oficio (v3.18) lee la tabla del predio por columnas (nombre,
+   municipio, estado y titular, aunque el titular ocupe varios renglones), captura los
+   vértices UTM con o sin decimales y arma el polígono del oficio que se guarda como
+   límite del predio; al reimportar sobre un predio existente prefiere el polígono del
+   oficio si el límite estaba vacío o también era del oficio (respeta un límite
+   importado de archivo o capturado a mano). También completa oficio, bitácora, fecha,
+   vigencia, turno, ciclo, sistema, método, superficies, volumen, responsable, registro
+   forestal, martillo, monograma, código, especies (tolera “Pinus, arizonica” y “Pimus”)
+   y normas.
+
 El predio guarda su propio límite en `geometria` y `limiteFuente`. Si el predio no tiene
 límite importado ni pegado, y el oficio trae poligonal, el límite se toma del oficio
 (`limiteFuente = 'oficio'`). En la ficha del predio se muestra **Límite del predio** con
@@ -353,7 +363,16 @@ manual sigue igual: leer el QR → abrir/descargar el oficio → cargarlo en la 
 - las 20 filas de volumen por anualidad y especie, cada una con su **clave de anualidad** derivada del periodo (editable);
 - responsable técnico, registro forestal, martillo, monograma y código;
 - especies, normas citadas y superficies segregadas;
-- los vértices de la poligonal (datum WGS84).
+- los vértices de la poligonal, enteros o con decimales (datum WGS84; el resolutivo
+  OR-130/AR/0827/2026 trae 14 vértices con tres decimales y forma un polígono de 32,229.99 ha).
+
+La lectura del oficio (v3.18) separa primero la tabla del predio por columnas, tolera
+titulares en varios renglones y reconoce las especies aunque el oficio omita “por” o
+escriba “Pinus, arizonica” o “Pimus durangensis”. Los vértices se toman de la tabla
+entre “Latitud Norte / Y (m)” y “2. TURNO”, con decimales o sin ellos; el polígono
+resultante se usa como límite del predio y se muestra en la ficha con su número de
+vértices. En la tarjeta de la autorización del predio, **Reimportar oficio** vuelve a
+cargar el QR/PDF sobre el mismo predio sin duplicar la autorización.
 
 Los vértices del oficio se interpretan como coordenadas **UTM en metros** (zona 13N por
 defecto, editable en la ficha) y se convierten a WGS84. Así la app puede dibujar la
@@ -540,7 +559,8 @@ unidad mínima de manejo. El detalle completo está en
     (`biodiversidad-arte.js`, `biodiversidad-especies.js`,
     `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`,
     `biodiversidad-geo.js`, `nom059-2026-norma.js` y `nom059-2026-especies.js`) y en la
-    caché `rodal-v65`; no requieren red ni cambian el esquema de datos.
+    caché actual `rodal-v66` (introducidos en `rodal-v65`); no requieren red ni cambian
+    el esquema de datos.
 - **NOM-059-SEMARNAT-2026 (v3.17):**
   - **La norma:** hero con 2,759 taxa, 4 categorías y 362 referencias; resumen *En 30
     segundos*; acordeones E/P/A/Pr con definición, conteo y regla de asignación (MER o

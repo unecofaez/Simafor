@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v65` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.17` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v66` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.18` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene cinco accesos: **Predios, Mapa, Biodiversidad, Guía, Ajustes**; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
@@ -259,15 +259,17 @@ datos generales, límite del predio y sección opcional **Oficio SEMARNAT**.
    Si elegiste **Captura manual**, la ficha se abre vacía y puedes llenarla a mano.
 4. En la ficha unificada revisa:
    - **Datos generales:** nombre, municipio, estado, anualidad y superficie.
-   - **Límite del predio:** importa KML, KMZ, SHP (`.zip` o suelto) o GeoJSON, o pega vértices `lat, lon` por línea; el estado muestra la superficie y la fuente, y **Quitar límite** lo elimina. Si el predio no tiene límite propio y el oficio trae poligonal, se toma del oficio.
+   - **Límite del predio:** importa KML, KMZ, SHP (`.zip` o suelto) o GeoJSON, o pega vértices `lat, lon` por línea; el estado muestra la superficie y la fuente, y **Quitar límite** lo elimina. Si el predio no tiene límite propio y el oficio trae poligonal, se toma del oficio. Al reimportar un oficio sobre un predio existente, el polígono del oficio tiene prioridad si el límite estaba vacío o también era del oficio; se respeta un límite importado de archivo o capturado a mano.
    - **Oficio SEMARNAT (opcional):** oficio, bitácora, fecha y vigencia; turno, ciclo, sistema y método; superficies y volumen total; anualidades y volumen por especie; titular y responsable técnico; vértices y normas. Cada fila de anualidad muestra su **clave de anualidad**, calculada del año de inicio del PERIODO (ej. 01/07/2026–30/06/2027 → `2026`) y editable si se requiere. Si se deja vacío, no se crea autorización.
 5. Corrige lo necesario y guarda. Si hay datos del oficio, el predio se crea o actualiza vinculado a la autorización; si solo capturaste datos manuales, se guarda el predio sin autorización.
 
 > Los vértices del oficio se interpretan como **UTM en metros**, zona **13N** por defecto, y se convierten a WGS84. La zona es editable en la ficha.
 
+> **Lectura del oficio (v3.18):** la app lee la tabla del predio por columnas (el titular puede ocupar varios renglones), captura vértices UTM con o sin decimales, tolera especies con comas o erratas (`Pinus, arizonica`, `Pimus`) y llena nombre, municipio, estado, titular, oficio, bitácora, fecha, vigencia, turno, ciclo, sistema, método, superficies, volumen, responsable, registro, martillo, monograma, código, especies, normas y anualidades. El polígono del oficio se guarda como límite del predio (`limiteFuente = oficio`) y se dibuja en el mapa; la superficie se calcula con los pares UTM originales y se muestra en la ficha del predio, en la autorización y en el mapa. En el ejemplo `OR-130/AR/0827/2026` (Comunidad Lobos y Pescaderos, Tepehuanes, Durango) se leen 14 vértices, 13 especies, 4 normas y 62 anualidades 2026–2040 (260,362.52 m³). En la tarjeta de la autorización del predio, **Reimportar oficio** vuelve a cargar el QR/PDF sobre el mismo predio sin duplicar la autorización.
+
 ### Verificar la poligonal y el límite
 
-- [ ] La ficha muestra la superficie calculada (ej. 14,046.79 ha).
+- [ ] La ficha muestra la superficie calculada (ej. 14,046.79 ha con 9 vértices en `ResolutivoQC.pdf`; 32,229.99 ha con 14 vértices en `ResolutivoMesa.pdf`) y el estado indica «Polígono del oficio SEMARNAT · N vértices».
 - [ ] **Ver en el mapa** dibuja la poligonal con vértices numerados.
 - [ ] El mapa muestra también el **Límite del predio** con su leyenda; si ya hay rodales cargados, el límite es solo referencia visual y al tocar se abre el popup del rodal con su información y el botón **Abrir marqueo**, que se habilita únicamente cuando el GPS está dentro de ese rodal. Sin rodales cargados, el popup del límite solo muestra nombre, superficie y fuente (sin botón **Editar límite**).
 - [ ] Al tocar un rodal en el mapa se abre su popup informativo; **Abrir marqueo** permanece deshabilitado hasta que el GPS marque **Dentro del rodal** y se actualiza en vivo al entrar o salir del polígono.
@@ -748,7 +750,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 
 ### Oficina
 
-- [ ] Autorización cargada y revisada.
+- [ ] Autorización cargada desde QR, PDF o texto y revisada: oficio, titular, superficies, volumen, anualidades, especies, normas y polígono del oficio con sus vértices.
 - [ ] Predio creado o vinculado.
 - [ ] Poligonal visible y con superficie correcta.
 - [ ] Rodales importados con número, superficie, autorizado, existencias y **clave de anualidad**.
@@ -759,7 +761,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.17` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.18` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
 - [ ] Respaldo JSON descargado.
 

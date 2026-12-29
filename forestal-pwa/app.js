@@ -1079,6 +1079,55 @@ function authFechaTexto(txt) {
   return m[3] + '-' + String(k + 1).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
 }
 
+const AUTH_ESTADOS = 'Aguascalientes|Baja California(?: Sur)?|Campeche|Chiapas|Chihuahua|Ciudad de M.xico|Coahuila(?: de Zaragoza)?|Colima|Durango|Guanajuato|Guerrero|Hidalgo|Jalisco|M.xico|Michoac.n(?: de Ocampo)?|Morelos|Nayarit|Nuevo Le.n|Oaxaca|Puebla|Quer.taro(?: Arteaga)?|Quintana Roo|San Luis Potos.|Sinaloa|Sonora|Tabasco|Tamaulipas|Tlaxcala|Veracruz(?: de Ignacio de la Llave)?|Yucat.n|Zacatecas';
+
+/* La tabla “Nombre del predio | Municipio | Estado | Titular” de algunos
+   oficios (formato 2026) viene en celdas separadas por varios espacios; al
+   aplanar el texto se pierden los límites de columna, así que se lee primero
+   por renglones. El titular suele ocupar varios renglones. */
+function parseAuthPredioTable(raw) {
+  const lines = String(raw || '').replace(/\r/g, '').replace(/\u00a0/g, ' ').split('\n')
+    .map((l) => l.replace(/[ \t]+$/g, '')).filter((l) => l.trim() !== '');
+  for (let i = 0; i < lines.length; i++) {
+    const head = lines[i];
+    if (!/^\s*Nombre del predio\b/i.test(head) || !/\bMunicipio\b/.test(head) || !/\bEstado\b/.test(head) || !/\bTitular\b/.test(head)) continue;
+    const next = lines[i + 1] || '';
+    const cells = next.trim().split(/\s{2,}/).map((x) => x.trim()).filter(Boolean);
+    if (cells.length < 4) continue;
+    const row = { predio: cells[0], municipio: cells[1], estado: cells[2], titular: cells.slice(3).join(' ') };
+    for (let k = i + 2; k < lines.length && k < i + 20; k++) {
+      const ln = lines[k].trim();
+      if (!ln) continue;
+      if (/^(Ubicaci.n\b|Datum\s*:|Nombre del predio\b|V.rtice\b|\d+\.\s+[A-ZÁÉÍÓÚ])/i.test(ln)) break;
+      row.titular = (row.titular + ' ' + ln).trim();
+    }
+    row.predio = repairAuthText(row.predio);
+    row.municipio = repairAuthText(row.municipio);
+    row.estado = repairAuthText(row.estado);
+    row.titular = repairAuthText(row.titular);
+    return row;
+  }
+  return null;
+}
+
+/* Lista de especies del resolutivo: tolera la omisión de “por” y la coma
+   entre género y epíteto (“Pinus, arizonica”) o el error de captura “Pimus”. */
+function cleanAuthSpecies(raw) {
+  const fix = (x) => String(x || '').replace(/\bPimus\b/g, 'Pinus');
+  const tokens = String(raw || '').split(/\s*,\s*|\s+y\s+/i).map((x) => repairAuthText(x)).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    let cur = fix(tokens[i]);
+    const next = tokens[i + 1] || '';
+    if (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+$/.test(cur) && /^[a-záéíóúñ]/.test(next)) {
+      cur += ' ' + fix(next);
+      i++;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
 /* Extrae la información del texto del resolutivo. Tolera texto copiado de
    Adobe, de un PDF escaneado con OCR o del propio visor de la SEMARNAT. */
 function parseResolutivo(raw) {
@@ -1097,31 +1146,50 @@ function parseResolutivo(raw) {
   out.oficio = grab(/OFICIO\s+N[.ºo°]?\s*([^\s]+)/i);
   out.bitacora = grab(/BIT.CORA:\s*([^\s]+)/i);
   out.fechaOficio = authFechaTexto(t);
-  out.predio = grab(/([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .,'()\-]{3,})\s+Con fundamento/) ||
-    grab(/Nombre del predio:\s*(.+?)\s+(?:Ubicaci|Datum|V.rtice)/i);
+  const table = parseAuthPredioTable(texto);
+  out.predio = (table && table.predio) ||
+    grab(/Nombre del predio:\s*(.+?)(?=\s+(?:Ubicaci.n|Datum|V.rtice|Nombre del predio)\b|\s+[123]\.\s+[A-ZÁÉÍÓÚ]|$)/i) ||
+    grab(/([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .,'()\-]{3,}?)\s+Con fundamento/i);
+  if (out.predio) out.predio = out.predio.split(/\s+POR CONDUCTO\b/i)[0].trim();
   if (!out.predio) out.alertas.push('No se encontró el nombre del predio');
+  if (table) {
+    out.municipio = table.municipio || '';
+    out.estado = table.estado || '';
+    out.titular = table.titular || '';
+  }
 
-  const esc = String(out.predio).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const rows = t.slice(t.search(/Nombre del predio\s+Municipio\s+Estado\s+Titular/i));
-  const md = rows.match(new RegExp(esc + '\\s+(.+?)\\s+(Durango|Chihuahua|Jalisco|Zacatecas|Sinaloa|Sonora|Coahuila|Nayarit|Michoac.n|Oaxaca|Guerrero|Puebla|Veracruz|M.xico|Quer.taro|Aguascalientes|Guanajuato|San Luis Potos.)\\s+(POR CONDUCTO[\\s\\S]*?)\\s+Ubicaci.n', 'i'));
-  if (md) {
-    out.municipio = repairAuthText(md[1]);
-    out.estado = repairAuthText(md[2]);
-    out.titular = repairAuthText(md[3]);
+  const esc = String(out.predio || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (out.predio && (!out.municipio || !out.estado || !out.titular)) {
+    const hIdx = t.search(/Nombre del predio\s+Municipio\s+Estado\s+Titular/i);
+    const md = hIdx >= 0
+      ? t.slice(hIdx).match(new RegExp(esc + '\\s+(.+?)\\s+(' + AUTH_ESTADOS + ')\\s+([\\s\\S]*?)\\s+Ubicaci.n', 'i'))
+      : null;
+    if (md) {
+      if (!out.municipio) out.municipio = repairAuthText(md[1]);
+      if (!out.estado) out.estado = repairAuthText(md[2]);
+      if (!out.titular) out.titular = repairAuthText(md[3]);
+    }
   }
   out.datum = grab(/Datum:\s*([A-Za-z0-9]+)/i);
 
+  /* Vértices en UTM con o sin decimales (los oficios recientes los traen con
+     tres decimales). Se corta la tabla en el punto 2 y se aceptan sólo
+     renglones numerados en orden para no confundir pies de página. */
   const vStart = t.search(/Latitud Norte\s*\/?\s*Y\s*\(m\)/i);
-  const vEnd = t.indexOf('2. TURNO');
   if (vStart >= 0) {
-    const seg = t.slice(vStart, vEnd > vStart ? vEnd : vStart + 2500);
-    const re = /(\d{1,3})\s+(\d{4,8})\s+(\d{5,9})/g;
+    const rest = t.slice(vStart);
+    const vEndM = rest.match(/2\.\s+TURNO/i);
+    const seg = rest.slice(0, vEndM ? vEndM.index : 2500);
+    const re = /(\d{1,3})\.?\s+(\d{4,9}(?:\.\d+)?)\s+(\d{5,9}(?:\.\d+)?)/g;
     let m;
-    while ((m = re.exec(seg))) out.vertices.push({ n: numInt(m[1]), x: numInt(m[2]), y: numInt(m[3]) });
+    while ((m = re.exec(seg))) {
+      const n = numInt(m[1]);
+      if (n === out.vertices.length + 1) out.vertices.push({ n, x: num(m[2]), y: num(m[3]) });
+    }
   }
 
-  const i2 = t.search(/2\. TURNO/i);
-  const i3 = t.search(/3\. SUPERFICIES/i);
+  const i2 = t.search(/2\.\s+TURNO/i);
+  const i3 = t.search(/3\.\s+SUPERFICIES/i);
   if (i2 >= 0 && i3 > i2) {
     const sec2 = t.slice(i2, i3);
     const m = sec2.match(new RegExp(esc + '\\s+(\\d{1,3})\\s+(\\d{1,3})\\s+([\\s\\S]+?)\\s+(\\d{1,2}\\/\\d{1,2}\\/\\d{2,4})'));
@@ -1172,8 +1240,8 @@ function parseResolutivo(raw) {
   out.monograma = mart ? repairAuthText(mart[2]) : '';
   out.codigoIdentificacion = grab(/C.digo de identificaci.n[\s\S]{0,150}?\s([A-Z0-9][A-Z0-9\/.-]{5,})\s*7\./i);
 
-  const esp = grab(/Las especies por aprovechar ser.n las siguientes:\s*(.+?)\.\s*\d+\./i);
-  if (esp) out.especies = esp.split(/\s*,\s*|\s+y\s+/i).map((x) => repairAuthText(x)).filter(Boolean);
+  const esp = grab(/Las especies\s+(?:por\s+)?aprovechar\s+ser.n\s+las siguientes:\s*(.+?)\.\s*\d+\./i);
+  if (esp) out.especies = cleanAuthSpecies(esp);
 
   out.normas = Array.from(new Set((t.match(/NOM-\d{3}-SEMARNAT(?:\/[A-Z]+)?-\d{4}/gi) || []).map((x) => x.toUpperCase())));
 
@@ -2116,7 +2184,13 @@ function qrDownloadFallback(liga, mensaje) {
       '<a class="btn primary" href="' + esc(liga) + '" target="_blank" rel="noopener">' + ICON.doc + ' Abrir PDF oficial</a>' +
       '<button type="button" class="btn" data-action="qr-tab" data-tab="pdf">' + ICON.up + ' Ir a la pestaña PDF</button>' +
     '</div>' +
-    '<div class="auth-note">Descarga el oficio desde la liga oficial y cárgalo con el campo <b>PDF del oficio</b>; también puedes copiar su texto y usar la pestaña <b>Texto</b>.</div>'
+    '<label class="file-drop compact" style="margin-top:10px">' +
+      '<input type="file" id="qr-pdf-fallback" accept="application/pdf,.pdf">' +
+      '<span class="file-ico">' + ICON.upload + '</span>' +
+      '<b>Cargar el PDF ya descargado</b>' +
+      '<small>Abre la liga oficial, descarga el oficio y elígelo aquí; se analiza en este dispositivo.</small>' +
+    '</label>' +
+    '<div class="auth-note">También puedes cargar el PDF en la pestaña <b>PDF</b>, o copiar su texto y usar la pestaña <b>Texto</b>.</div>'
   );
 }
 
@@ -4745,7 +4819,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Municipio</span><strong>' + esc(p.municipio || '—') + (p.estado ? ', ' + esc(p.estado) : '') + '</strong></div>' +
       '<div class="kv"><span>Anualidad base</span><strong>' + p.anualidad + '</strong></div>' +
       '<div class="kv"><span>Superficie del predio</span><strong>' + fmt(p.superficieHa, 1) + ' ha</strong></div>' +
-      '<div class="kv"><span>Límite del predio</span><strong>' + (p.geometria ? fmt(areaHa(p.geometria), 2) + ' ha · ' + esc(limiteFuenteShort(p.limiteFuente || (auth ? 'oficio' : ''))) : 'Sin límite') + '</strong></div>' +
+      '<div class="kv"><span>Límite del predio</span><strong>' + (p.geometria ? fmt(predioLimitAreaHa(p), 2) + ' ha · ' + esc(limiteFuenteShort(p.limiteFuente || (auth ? 'oficio' : ''))) : 'Sin límite') + '</strong></div>' +
       '<div class="kv"><span>Rodales</span><strong>' + rodales.length + ' · ' + years.length + ' anualidad' + (years.length === 1 ? '' : 'es') + '</strong></div>' +
       '<div class="kv"><span>Volumen autorizado</span><strong>' + fmt(ps.aut, 0) + ' m³</strong></div>' +
       '<div class="kv"><span>Existencias reales</span><strong>' + fmt(ps.exist, 0) + ' m³</strong></div>' +
@@ -4902,7 +4976,8 @@ function predioAuthCard(p, auth, reportYear, authY) {
   return '<section class="card auth-mini linked" style="margin-top:10px">' +
     '<div class="auth-mini-row"><span class="auth-seal">SEMARNAT</span>' +
       '<div class="auth-mini-body">' +
-        '<strong>' + esc(auth.resolutivoId || auth.oficio || 'Autorización') + '</strong>' +
+        '<strong>' + esc(auth.oficio || auth.resolutivoId || 'Autorización') + '</strong>' +
+        (auth.oficio && auth.resolutivoId ? '<span class="auth-res">Resolutivo ' + esc(auth.resolutivoId) + '</span>' : '') +
         '<span>Vigencia ' + esc(auth.vigencia || '—') + ' · Turno ' + fmt(auth.turno) + ' años · Ciclo ' + fmt(auth.cicloCorta) + ' años</span>' +
         (authY ? '<span class="auth-year">Clave ' + esc(authY.clave || authY.year) + (authY.inicio ? ' · ' + esc(authY.inicio) + ' – ' + esc(authY.fin) : '') + ': <b>' + fmt(authY.total, 0) + ' m³</b> autorizados' + (authY.superficieHa ? ' en ' + fmt(authY.superficieHa, 2) + ' ha' : '') + '</span>' : '') +
         (grupos ? '<div class="auth-groups">' + grupos + '</div>' : '') +
@@ -4912,6 +4987,7 @@ function predioAuthCard(p, auth, reportYear, authY) {
       (authGeometry(auth) ? '<button class="btn small" data-action="auth-map" data-id="' + auth.id + '">' + ICON.map + ' Mapa</button>' : '') +
       (authGeometry(auth) ? '<button class="btn small" data-action="validate-rodales" data-predio="' + p.id + '">' + ICON.check + ' Validar rodales</button>' : '') +
       '<button class="btn small" data-action="open-autorizacion" data-id="' + auth.id + '">' + ICON.doc + ' Ver autorización</button>' +
+      (canManageData() ? '<button class="btn small" data-action="open-qr" data-predio="' + p.id + '" data-mode="pdf">' + ICON.up + ' Reimportar oficio</button>' : '') +
       '<button class="btn small" data-action="download-auth-sql" data-id="' + auth.id + '">' + ICON.down + ' SQL</button>' +
     '</div>' +
   '</section>';
@@ -5041,7 +5117,8 @@ function predioAnualidadesHTML(p) {
   if (!p || (!auth && !(p.rodales || []).length)) return '';
   const years = predioSummaryYears(p);
   if (!years.length) return '';
-  return '<div class="section-head" style="margin-top:18px"><h2>Resumen por anualidad</h2><span class="hint">Oficio vs. rodales importados</span></div>' +
+  const totalOficio = sum((auth && auth.anualidades) || [], (x) => num(x.volumenM3));
+  return '<div class="section-head" style="margin-top:18px"><h2>Resumen por anualidad</h2><span class="hint">Oficio vs. rodales importados' + (totalOficio > 0 ? ' · Total del oficio: ' + fmt(totalOficio, 0) + ' m³' : '') + '</span></div>' +
     '<section class="card anualidad-card" id="anualidad-summary">' +
       '<div id="anualidad-summary-body">' + predioAnualidadesBodyHTML(p) + '</div>' +
     '</section>';
@@ -7106,7 +7183,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.17</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.18</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -7960,6 +8037,19 @@ function verticesTextToGeometry(text) {
   return validGeometry({ type: 'Polygon', coordinates: [ring] });
 }
 
+/* Superficie del límite del predio: si viene del polígono del oficio se
+   muestra la calculada sobre los vértices UTM originales (igual que en la
+   ficha de la autorización), para no confundir con la aproximación geodésica. */
+function predioLimitAreaHa(p) {
+  if (!p) return 0;
+  if (p.limiteFuente === 'oficio') {
+    const a = authForPredio(p);
+    const ha = a ? authAreaHa(a) : 0;
+    if (ha > 0) return ha;
+  }
+  return areaHa(p.geometria);
+}
+
 function predioLimitStatusHTML() {
   const ctx = predioFormCtx || {};
   const geom = ctx.quitarLimite ? null : validGeometry(ctx.geometria);
@@ -7969,9 +8059,17 @@ function predioLimitStatusHTML() {
       '<span>Importa un KML, KMZ, SHP o GeoJSON del predio, o pega sus vértices.</span>' +
     '</div>';
   }
+  let nVert = 0;
+  let area = areaHa(geom);
+  if (ctx.limiteFuente === 'oficio') {
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+    nVert = sum(polys, (poly) => Math.max(0, ((poly && poly[0]) || []).length - 1));
+    const authHa = ctx.originalAuth ? authAreaHa(ctx.originalAuth) : 0;
+    if (authHa > 0) area = authHa;
+  }
   return '<div class="limit-status" id="predio-limit-status">' +
-    '<b>Límite definido · ' + fmt(areaHa(geom), 2) + ' ha</b>' +
-    '<span>' + esc(limiteFuenteLabel(ctx.limiteFuente)) + (ctx.limiteNombre ? ' · ' + esc(ctx.limiteNombre) : '') + '</span>' +
+    '<b>Límite definido · ' + fmt(area, 2) + ' ha</b>' +
+    '<span>' + esc(limiteFuenteLabel(ctx.limiteFuente)) + (nVert ? ' · ' + nVert + ' vértices' : '') + (ctx.limiteNombre ? ' · ' + esc(ctx.limiteNombre) : '') + '</span>' +
   '</div>';
 }
 
@@ -8011,10 +8109,18 @@ async function importPredioLimitFiles(fileList) {
 function predioForm(p, opts) {
   opts = opts || {};
   const edit = !!p;
+  const importing = !!opts.auth;
   const auth = opts.auth || (p ? authForPredio(p) : null);
   const a = auth || normalizeAutorizacion({});
-  const geom = (p && validGeometry(p.geometria)) || (auth ? authGeometry(auth) : null);
-  const geomSource = p && p.geometria ? (p.limiteFuente || (auth ? 'oficio' : '')) : (geom ? 'oficio' : '');
+  const ownGeom = p ? validGeometry(p.geometria) : null;
+  const authGeom = auth ? authGeometry(auth) : null;
+  /* Al importar un oficio con vértices, su polígono tiene prioridad sobre un
+     límite anterior tomado del propio oficio o vacío; un límite importado de
+     archivo o capturado a mano se respeta. */
+  const preferAuthGeom = !!(importing && authGeom && (!ownGeom || !p.limiteFuente || p.limiteFuente === 'oficio'));
+  const geom = preferAuthGeom ? authGeom : (ownGeom || authGeom);
+  const geomSource = preferAuthGeom ? 'oficio'
+    : (ownGeom ? (p.limiteFuente || (auth ? 'oficio' : '')) : (authGeom ? 'oficio' : ''));
   predioFormCtx = {
     predioId: edit ? p.id : '',
     authId: auth ? auth.id : '',
@@ -8030,11 +8136,13 @@ function predioForm(p, opts) {
     origen: opts.origen || (auth && auth.origen) || 'manual',
     sourceLabel: opts.sourceLabel || ''
   };
-  const nombre = edit ? p.nombre : (a.predio || '');
-  const municipio = edit ? (p.municipio || '') : (a.municipio || '');
-  const estado = edit ? (p.estado || '') : (a.estado || 'Chihuahua');
-  const anualidad = edit ? p.anualidad : (auth ? authCurrentYear(a) : new Date().getFullYear());
-  const superficieHa = edit ? (p.superficieHa || '') : (a.superficieAprovecharHa || a.superficieTotalHa || (geom ? round(areaHa(geom), 2) : ''));
+  const nombre = (importing && a.predio) ? a.predio : (edit ? (p.nombre || '') : (a.predio || ''));
+  const municipio = (importing && a.municipio) ? a.municipio : (edit ? (p.municipio || '') : (a.municipio || ''));
+  const estado = (importing && a.estado) ? a.estado : (edit ? (p.estado || '') : (a.estado || 'Chihuahua'));
+  const anualidad = importing && auth ? authCurrentYear(a) : (edit ? p.anualidad : (auth ? authCurrentYear(a) : new Date().getFullYear()));
+  const supAuth = a.superficieAprovecharHa || a.superficieTotalHa || '';
+  const supGeo = geom ? round(areaHa(geom), 2) : '';
+  const superficieHa = importing && supAuth ? supAuth : (edit ? (p.superficieHa || supAuth || supGeo) : (supAuth || supGeo));
   const field = (name, label, value, attrs) =>
     '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';
   const years = (a.anualidades && a.anualidades.length) ? a.anualidades : [{}];
@@ -8966,7 +9074,7 @@ function renderPredioLimitLayer() {
     style: () => ({ color: PREDIO_LIMIT_COLOR, weight: 3.5, opacity: 0.95, fillColor: PREDIO_LIMIT_COLOR, fillOpacity: 0.06 }),
     bubblingMouseEvents: false
   });
-  const ha = areaHa(geom);
+  const ha = predioLimitAreaHa(p);
   const src = limiteFuenteLabel(p.limiteFuente || (authForPredio(p) ? 'oficio' : ''));
   if (!soloReferencia) {
     layer.bindTooltip('Límite del predio · ' + fmt(ha, 2) + ' ha', { sticky: true, direction: 'top' });
@@ -11932,7 +12040,22 @@ function onSubmit(e) {
     let authRec = null;
     if (hasAuth) {
       const orig = ctx.originalAuth || null;
-      const baseRec = orig ? autorizacionById(orig.id) : null;
+      let baseRec = orig ? autorizacionById(orig.id) : null;
+      /* Al reimportar un PDF local sin liga QR (sin resolutivoId), reutiliza la
+         autorización ya vinculada al predio si coincide el oficio o la bitácora
+         para no duplicarla. */
+      if (!baseRec && orig && existingPredio && existingPredio.autorizacionId) {
+        const linked = autorizacionById(existingPredio.autorizacionId);
+        const sameDoc = linked && (
+          (orig.resolutivoId && linked.resolutivoId && orig.resolutivoId === linked.resolutivoId) ||
+          (!orig.resolutivoId && (
+            (orig.oficio && linked.oficio && orig.oficio === linked.oficio) ||
+            (orig.bitacora && linked.bitacora && orig.bitacora === linked.bitacora)
+          ))
+        );
+        if (sameDoc) baseRec = linked;
+      }
+      const hasAreas = (o) => !!(o && typeof o === 'object' && Object.keys(o).length > 0);
       const payload = {
         ...(baseRec || {}),
         ...oficio,
@@ -11945,7 +12068,8 @@ function onSubmit(e) {
         origen: ctx.origen || (orig && orig.origen) || (baseRec && baseRec.origen) || 'manual',
         texto: ctx.texto || (orig && orig.texto) || (baseRec && baseRec.texto) || '',
         folio: (baseRec && baseRec.folio) || (orig && orig.folio) || '',
-        areasProteccion: (baseRec && baseRec.areasProteccion) || (orig && orig.areasProteccion) || {},
+        areasProteccion: hasAreas(orig && orig.areasProteccion) ? orig.areasProteccion
+          : ((baseRec && baseRec.areasProteccion) || (orig && orig.areasProteccion) || {}),
         vertices: (orig && orig.vertices && orig.vertices.length ? orig.vertices : (baseRec && baseRec.vertices) || [])
       };
       if (baseRec) { payload.id = baseRec.id; payload.creado = baseRec.creado; }
@@ -12598,6 +12722,11 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (t.id === 'qr-pdf') {
+    const f = t.files && t.files[0];
+    if (f) qrFromPdf(f);
+    return;
+  }
+  if (t.id === 'qr-pdf-fallback') {
     const f = t.files && t.files[0];
     if (f) qrFromPdf(f);
     return;

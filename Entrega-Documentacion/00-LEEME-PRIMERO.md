@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.17 · formato de datos v5 · caché `rodal-v65`)  
+**Aplicación:** `forestal-pwa/` (versión 3.18 · formato de datos v5 · caché `rodal-v66`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.17) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.18) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -34,6 +34,22 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.18:** se corrigió la importación del oficio SEMARNAT
+> desde **QR, imagen, PDF o texto** para que capture **toda** la información del
+> resolutivo. La tabla del predio se lee por columnas aunque el titular ocupe varios
+> renglones; los vértices UTM con decimales de los oficios recientes (por ejemplo, los
+> 14 vértices del resolutivo `OR-130/AR/0827/2026` de la Comunidad Lobos y Pescaderos,
+> Tepehuanes, Durango) forman el **polígono del oficio**, que se guarda como límite del
+> predio y se dibuja en el mapa (32,229.99 ha calculadas sobre los vértices UTM); se
+> completan oficio, bitácora, fecha, vigencia, turno, ciclo, sistema, método,
+> superficies, volumen, responsable, registro forestal, martillo, monograma, código,
+> especies (tolera “Pinus, arizonica” y “Pimus durangensis”) y normas. Al reimportar
+> sobre un predio existente, el polígono del oficio tiene prioridad si el límite estaba
+> vacío o también era del oficio (se respeta el límite de archivo o capturado a mano);
+> la tarjeta de la autorización ofrece **Reimportar oficio** y el predio muestra el
+> número de oficio y el total del oficio en el resumen por anualidad. Sin cambios de
+> esquema; caché `rodal-v66`.
+>
 > **Novedades de la versión 3.17:** **Biodiversidad** suma la cuarta sub-pestaña
 > **NOM-059** (la barra queda **Registros, Guía, Territorio y NOM-059**). Incluye la
 > **NOM-059-SEMARNAT-2026** en formato amigable: las 4 categorías de riesgo con conteos y
@@ -221,7 +237,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.17).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.18).
 
 ---
 
