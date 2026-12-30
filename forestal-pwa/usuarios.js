@@ -173,7 +173,9 @@
       prediosTodos: u.prediosTodos === true, predios: Array.isArray(u.predios) ? u.predios.slice() : [],
       creado: u.creado || '', actualizado: u.actualizado || '', ultimoAcceso: u.ultimoAcceso || '',
       bloqueadoHasta: u.bloqueadoHasta || '', intentosFallidos: Number(u.intentosFallidos) || 0,
-      base: u.base === true, claveInicial: u.claveInicial === true
+      base: u.base === true, claveInicial: u.claveInicial === true,
+      cloudUserId: u.cloudUserId || '', cloudOwnerId: u.cloudOwnerId || '',
+      cloudWorkspace: u.cloudWorkspace || ''
     };
   }
   function loadRaw() {
@@ -394,6 +396,139 @@
     audit('Cambio de contraseña', u.usuario, u.usuario);
     return true;
   }
+  /* ---------------- espejo local de una cuenta de Supabase ---------------- */
+  /* La cuenta se valida en Supabase Auth; aquí solo se guarda un espejo con
+     hash PBKDF2 de la contraseña ya validada para permitir el ingreso sin
+     conexión en este mismo dispositivo. No requiere sesión local previa. */
+  function rawByCloudId(cloudUserId) {
+    const id = String(cloudUserId || '');
+    if (!id) return null;
+    return loadRaw().users.find((x) => String(x.cloudUserId || '') === id) || null;
+  }
+  async function upsertCloudUser(data, opts) {
+    opts = opts || {};
+    const r = loadRaw();
+    const cloudId = String(data && data.cloudUserId || '');
+    const usuario = norm(data && data.usuario);
+    const errU = validateUsername(usuario);
+    if (errU) throw new Error(errU);
+    if (data && data.clave != null) {
+      const errP = validatePassword(data.clave);
+      if (errP) throw new Error(errP);
+    }
+    let u = rawByCloudId(cloudId);
+    if (!u) {
+      const sameName = r.users.find((x) => norm(x.usuario) === usuario);
+      if (sameName && (!sameName.cloudUserId || sameName.cloudUserId === cloudId)) u = sameName;
+    }
+    let finalName = usuario;
+    if (r.users.some((x) => x !== u && norm(x.usuario) === finalName)) {
+      finalName = (usuario.slice(0, 23) + '_' + (cloudId || 'x').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4)).slice(0, 32);
+    }
+    const rol = ROLES.includes(data && data.rol) ? data.rol : 'campo';
+    const ts = nowISO();
+    const emailNew = String(data && data.email || '').trim().toLowerCase();
+    if (!u) {
+      u = {
+        id: 'usr-cloud-' + (cloudId ? cloudId.slice(0, 8) : Date.now().toString(36)) + '-' + Math.random().toString(36).slice(2, 6),
+        usuario: finalName, nombre: '', email: '', rol, activo: true,
+        prediosTodos: rol === 'admin', predios: [], clave: '',
+        creado: ts, actualizado: ts, ultimoAcceso: '', bloqueadoHasta: '', intentosFallidos: 0
+      };
+      r.users.push(u);
+    } else if (norm(u.usuario) !== finalName && finalName === usuario) {
+      u.usuario = finalName;
+    }
+    u.usuario = finalName;
+    u.cloudUserId = cloudId;
+    u.cloudOwnerId = String(data && data.cloudOwnerId || '');
+    u.cloudWorkspace = String(data && data.cloudWorkspace || '');
+    u.nombre = String(data && data.nombre || '').trim() || finalName;
+    u.email = emailNew;
+    u.rol = rol;
+    u.activo = data && data.activo === false ? false : true;
+    u.prediosTodos = rol === 'admin' ? true : !!(data && data.prediosTodos);
+    u.predios = rol === 'admin' || u.prediosTodos ? [] : Array.from(new Set((data && data.predios || []).map(String).filter(Boolean)));
+    if (data && data.clave != null) {
+      u.clave = await hashPassword(data.clave);
+      u.claveInicial = false;
+      u.intentosFallidos = 0;
+      u.bloqueadoHasta = '';
+    }
+    u.base = false;
+    u.actualizado = ts;
+    saveRaw();
+    audit('Cuenta Supabase', finalName + ' · ' + rol + ' · ' + (u.activo ? 'activo' : 'inactivo'), opts.actor || finalName);
+    return sanitize(u);
+  }
+  async function updateCloudMirror(cloudUserId, patch, opts) {
+    opts = opts || {};
+    const u = rawByCloudId(cloudUserId);
+    if (!u) return null;
+    patch = patch || {};
+    let changed = false;
+    if (patch.usuario != null) {
+      const usuario = norm(patch.usuario);
+      const errU = validateUsername(usuario);
+      if (!errU && loadRaw().users.every((x) => x === u || norm(x.usuario) !== usuario)) {
+        if (u.usuario !== usuario) {
+          const prevName = u.usuario;
+          u.usuario = usuario;
+          changed = true;
+          try {
+            if (sessionStorage.getItem('rodal.sesion.v1') === prevName) sessionStorage.setItem('rodal.sesion.v1', usuario);
+          } catch (e) {}
+        }
+      }
+    }
+    if (patch.nombre != null) {
+      const nombre = String(patch.nombre || '').trim() || u.usuario;
+      if (u.nombre !== nombre) { u.nombre = nombre; changed = true; }
+    }
+    if (patch.email != null) {
+      const email = String(patch.email || '').trim().toLowerCase();
+      if (u.email !== email) { u.email = email; changed = true; }
+    }
+    if (patch.rol != null && ROLES.includes(patch.rol) && u.rol !== patch.rol) { u.rol = patch.rol; changed = true; }
+    if (patch.activo != null && !!u.activo !== !!patch.activo) { u.activo = !!patch.activo; changed = true; }
+    if (patch.prediosTodos != null && !!u.prediosTodos !== !!patch.prediosTodos) { u.prediosTodos = !!patch.prediosTodos; changed = true; }
+    if (patch.predios != null) {
+      const next = Array.from(new Set(patch.predios.map(String).filter(Boolean)));
+      if (JSON.stringify(next) !== JSON.stringify(u.predios || [])) { u.predios = next; changed = true; }
+    }
+    if (u.rol === 'admin' && (!u.prediosTodos || (u.predios || []).length)) { u.prediosTodos = true; u.predios = []; changed = true; }
+    u.cloudOwnerId = String(patch.cloudOwnerId || u.cloudOwnerId || (opts && opts.ownerId) || '');
+    u.cloudWorkspace = String(patch.cloudWorkspace || u.cloudWorkspace || (opts && opts.workspace) || '');
+    if (patch.clave != null) {
+      const errP = validatePassword(patch.clave);
+      if (!errP) {
+        u.clave = await hashPassword(patch.clave);
+        u.claveInicial = false;
+        u.intentosFallidos = 0;
+        u.bloqueadoHasta = '';
+        changed = true;
+      }
+    }
+    if (!changed) return sanitize(u);
+    u.actualizado = nowISO();
+    saveRaw();
+    audit('Cuenta Supabase actualizada', u.usuario + ' · ' + u.rol + ' · ' + (u.activo ? 'activo' : 'inactivo'), opts.actor || 'sistema');
+    return sanitize(u);
+  }
+  function removeCloudMirror(cloudUserId) {
+    const r = loadRaw();
+    const idx = r.users.findIndex((x) => String(x.cloudUserId || '') === String(cloudUserId || ''));
+    if (idx < 0 || !cloudUserId) return false;
+    const u = r.users[idx];
+    r.users.splice(idx, 1);
+    saveRaw();
+    audit('Cuenta Supabase eliminada', u.usuario + ' · espejo local eliminado', 'sistema');
+    return true;
+  }
+  function findByCloudUserId(cloudUserId) {
+    return sanitize(rawByCloudId(cloudUserId));
+  }
+
   /* Al crear un predio nuevo, un Responsable Técnico local lo recibe para no
      perder acceso; no permite reasignar predios existentes. */
   async function assignCreatedPredio(predioId) {
@@ -418,7 +553,8 @@
   window.FOREST_USERS = {
     KEY, AUDIT_KEY, DEFAULT_USER, DEFAULT_PASS, PBKDF2_ITER, MAX_FAILS, LOCK_MS, ROLES,
     validateUsername, validatePassword, hashPassword, verifyPassword,
-    ensure, list, find, findByUsername, create, update, remove, setPassword,
-    authenticate, changeOwnPassword, assignCreatedPredio, audit, auditList, reset
+    ensure, list, find, findByUsername, findByCloudUserId, create, update, remove, setPassword,
+    authenticate, changeOwnPassword, assignCreatedPredio, audit, auditList, reset,
+    upsertCloudUser, updateCloudMirror, removeCloudMirror
   };
 })();

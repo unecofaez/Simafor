@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.35, 25 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.36, 26 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -43,17 +43,21 @@ sin certificado el navegador no entrega la ubicación.
 
 En el navegador: menú → **Instalar app**. Queda a pantalla completa y funciona sin señal.
 
-Antes de entrar, la app pide **usuario y contraseña** en una pantalla de acceso local.
-El primer acceso es con **usuario `admin`** y **contraseña `marqueo1`**. La sesión se
-mantiene mientras la pestaña o app instalada siga abierta; en **Ajustes → Aplicación**
-está el botón **Cerrar sesión**. La verificación es local al dispositivo (no sustituye
-la autenticación de Supabase).
+Antes de entrar, la app pide **usuario o correo** y contraseña. Con Supabase configurado
+(archivo `cloud-config.json`), la app resuelve el usuario a correo con
+`rodal_usuario_email()`, valida en **Supabase Auth** y obtiene rol, espacio y predios de
+`rodal_acceso_actual()`; así una persona puede ingresar **desde cualquier equipo** y una
+cuenta desactivada o retirada queda bloqueada en línea. Después del primer acceso válido en
+un dispositivo se guarda un espejo local cifrado (PBKDF2) para volver a entrar **sin
+conexión**. Sin Supabase o antes de tener perfiles, el acceso local de arranque es
+**`admin`** / **`marqueo1`**. La sesión se mantiene mientras la pestaña o app instalada siga
+abierta; se cierra desde **Ajustes → Mi cuenta** o **Ajustes → App → Cerrar sesión**.
 
 ## Flujo implementado
 
 | Etapa | Dónde | Qué hace |
 |---|---|---|
-| Acceso | Pantalla de ingreso | Usuario `admin` · contraseña `marqueo1` en el primer acceso; bloquea la app hasta autenticar |
+| Acceso | Pantalla de ingreso | Usuario o correo + contraseña validados en Supabase Auth (espejo local sin conexión; `admin`/`marqueo1` solo como arranque local); bloquea la app hasta autenticar |
 | Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos entradas: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**. Ambas abren la **misma ficha unificada** (datos generales, límite del predio y sección opcional de oficio/autorización). El límite del predio se importa en KML, KMZ, SHP o GeoJSON, se pega por vértices o se toma del polígono del oficio, y se dibuja en el mapa |
 | Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, **método de manejo** (MMOBI, MDS, SICODESI, SICOSUP, etc.) y **tratamiento silvícola** (selección, regeneración con árboles padres, liberación, aclareos, saneamiento, matarrasa…), volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
@@ -449,6 +453,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
 
+**Control de usuarios en Supabase desde cualquier equipo (v3.36).** La pantalla de ingreso autentica en Supabase Auth con usuario o correo y resuelve rol, espacio y predios con `rodal_acceso_actual()` usando `rodal_perfiles`; el panel de usuarios (`#cloud-users-card`) crea, edita, restablece contraseña, desactiva y elimina cuentas con la Edge Function `admin-usuario`, muestra las cuentas locales pendientes para migrarlas y conserva el panel local como respaldo sin sesión. Cada dispositivo guarda un espejo local con PBKDF2 de la última contraseña válida para entrar sin conexión; `cloudVerifyAccess()` revalida la sesión. El cambio de contraseña propio se hace en Supabase Auth y la sincronización queda disponible para todos los roles con sesión; la pestaña Nube sigue siendo solo del administrador. Versión 3.36, caché `controlforestal-v84`.
+
 **Panel de accesos solo app y nube solo administrador (v3.35).** El panel de usuarios administra únicamente cuentas locales de la aplicación, con 4 indicadores, botón Crear nuevo usuario (formulario desplegable), búsqueda, filtros, tarjetas y matriz de privilegios. Nube/Supabase y el equipo se gestionan solo en Ajustes → Nube para el administrador; la pestaña se oculta y las acciones/sincronización se bloquean para otros roles. Se conservan roles, predios, PBKDF2, bloqueo y auditoría.
 
 **Caminos OSM y ruta sin conexión (v3.34).** Ajustes → Datos → Caminos para ruta sin conexión descarga vías OpenStreetMap por Overpass y las guarda en IndexedDB; sin internet la app rutea localmente con Dijkstra por esos caminos (distancia, tiempo, rumbo y polilínea reales) y avisa si falta el grafo. Prueba: `rutas-offline-test.mjs`.
@@ -600,13 +606,17 @@ La app incluye un mosaico de ejemplo para los predios sembrados (El Cajón y La 
 en `vendor/offline/`. En producción conviene usar una fuente de imágenes licenciada;
 el uso de Esri/OSM/OpenTopoMap queda sujeto a sus términos.
 
-### Nube (Supabase, opcional)
+### Nube (Supabase, recomendado para usuarios y sincronización)
 
-La app sigue siendo local-first. En **Ajustes → Nube · Supabase** puedes trabajar en un
-espacio compartido en Supabase:
+La app sigue siendo local-first. `cloud-config.json` define la URL del proyecto, la clave
+pública y el espacio (`principal`). El **inicio de sesión de la app** se hace en la pantalla
+de ingreso con una cuenta de Supabase (usuario o correo y contraseña); la pestaña
+**Ajustes → Nube** (solo administrador) queda para revisar la configuración, probar la
+conexión, sincronizar y administrar el equipo.
 
-- URL del proyecto + clave `anon` + espacio de trabajo.
-- Inicio de sesión con correo y contraseña (Supabase Auth).
+- **Control de usuarios en Supabase:** el panel **Ajustes → General → Panel de control de
+  usuarios** crea, edita, restablece contraseña, desactiva y elimina cuentas mediante la
+  Edge Function `admin-usuario`; las cuentas locales antiguas se migran desde el mismo panel.
 - **Sincronizar ahora** publica tus cambios y trae los de los demás. **Sincronización
   automática** (activada por defecto): guarda unos segundos después de cada cambio y
   sincroniza al recuperar internet.
@@ -618,11 +628,13 @@ espacio compartido en Supabase:
   retroceso ante errores transitorios (hasta 3 en modo manual) y los cambios hechos durante
   una sincronización en curso quedan marcados como pendientes y se reenvían solos al
   terminar.
-- **Roles por espacio (3 niveles):** panel **Ajustes → Panel de control de usuarios**.
+- **Roles por espacio (3 niveles):** se asignan en **Ajustes → General → Panel de control
+  de usuarios** y se guardan en `rodal_perfiles` y `rodal_miembros`.
   - **Admin** (`admin`): control total; además administra usuarios y equipo.
   - **Responsable Técnico** (`tecnico`): predios, autorizaciones, configuración, importación de geometrías y todo lo de campo; no administra usuarios ni reemplaza la nube.
   - **Auxiliar de campo** (`campo`): marca árboles, rodales existentes, marqueos, fauna, mapas y reportes.
-  Los miembros se agregan por correo y se guardan en `rodal_miembros`.
+  Los miembros se crean desde el panel o se agregan por correo; su rol, estado y predios se
+  validan en el servidor.
 - **Colaboración segura:** la copia remota lleva una revisión; si otro usuario publicó
   antes, el servidor responde `CONFLICTO_REVISION` y no escribe. La app baja, mezcla en
   tres vías (base, local, nube) y reintenta. Dos personas pueden marcar rodales distintos
@@ -640,7 +652,9 @@ espacio compartido en Supabase:
 > Supabase responde `permission denied` porque el RLS exige un usuario autenticado.
 
 > Después de actualizar la app, vuelve a ejecutar `supabase/schema.sql` completo en el
-> SQL Editor: es idempotente y agrega roles, equipo y control de revisión sin borrar datos.
+> SQL Editor (es idempotente) y despliega la Edge Function `admin-usuario`. El esquema
+> v3.36 agrega `rodal_perfiles` y las RPC de inicio de sesión (`rodal_perfil_actual`,
+> `rodal_acceso_actual`, `rodal_usuario_email`, `rodal_hay_perfiles`) sin borrar datos.
 
 El esquema y las instrucciones están en `supabase/schema.sql` y
 `DESPLIEGUE-GITHUB-SUPABASE.md`.

@@ -32,8 +32,8 @@ desde la carpeta `forestal-pwa/`.
 - `forestal-pwa/app.js`: la descarga del PDF intenta primero `/api/descargar-resolutivo`
   en Vercel; en GitHub Pages u otro sitio estático usa la Edge Function de Supabase y,
   si ninguna función está disponible, guía a **Abrir PDF oficial** y la pestaña **PDF**.
-- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v83` (v3.35, **Control Forestal MX**, panel de usuarios solo para accesos locales a la app, nube/Supabase solo administrador en Ajustes → Nube, ruta sin conexión con caminos OSM en `rutas-offline.js`, Ajustes con pestañas, ruta OSRM/OpenStreetMap con caché local y exportación del informe a Excel en `informe-xlsx.js`, además de control de usuarios/predios en `usuarios.js`, manejo forestal y esquemas; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js`, `manejo-arte.js`, `usuarios.js`, `rutas-offline.js` e `informe-xlsx.js` precacheados).
-- `supabase/schema.sql` (v3.31): además de lo anterior, `rodal_miembros.predios_todos` y la tabla `rodal_miembro_predios` con RLS; helpers `rodal_predios_permitidos`, `rodal_puede_predio`, `rodal_puede_autorizacion` y `rodal_filtrar_estado`; RPC de equipo con `p_predios`/`p_todos`; `rodal_estado` y `rodal_sync` filtran por predios asignados. Desplegar también la Edge Function `admin-usuario` (`supabase functions deploy admin-usuario`).\n- `supabase/schema.sql` (v3.29): además de `rodal_fauna.foto`, `rodal_sanidad` (v3.25), `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie` (v3.28), agrega `rodal_rodales.metodo_manejo` y `rodal_rodales.tratamiento_silvicola` (aditivo, con RPC `rodal_sync` actualizado); vuelve a ejecutarlo en instalaciones existentes.
+- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v84` (v3.36, **Control Forestal MX**, control de usuarios en Supabase para acceso desde cualquier equipo con espejo local sin conexión, panel de usuarios en Supabase, nube/Supabase solo administrador en Ajustes → Nube, ruta sin conexión con caminos OSM en `rutas-offline.js`, Ajustes con pestañas, ruta OSRM/OpenStreetMap con caché local y exportación del informe a Excel en `informe-xlsx.js`, además de control de usuarios/predios en `usuarios.js`, manejo forestal y esquemas; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js`, `manejo-arte.js`, `usuarios.js`, `rutas-offline.js` e `informe-xlsx.js` precacheados).
+- `supabase/schema.sql` (v3.36): además de lo anterior, `rodal_perfiles` (usuario, nombre, correo, `owner_id`, `creada_por_admin`), `rodal_miembros.predios_todos`, la tabla `rodal_miembro_predios` con RLS y las RPC de acceso `rodal_perfil_actual`, `rodal_acceso_actual`, `rodal_usuario_email` y `rodal_hay_perfiles`; helpers `rodal_predios_permitidos`, `rodal_puede_predio`, `rodal_puede_autorizacion` y `rodal_filtrar_estado`; RPC de equipo con `p_predios`/`p_todos`; `rodal_estado` y `rodal_sync` filtran por predios asignados. Desplegar también la Edge Function `admin-usuario` (`supabase functions deploy admin-usuario`).\n- `supabase/schema.sql` (v3.29): además de `rodal_fauna.foto`, `rodal_sanidad` (v3.25), `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie` (v3.28), agrega `rodal_rodales.metodo_manejo` y `rodal_rodales.tratamiento_silvicola` (aditivo, con RPC `rodal_sync` actualizado); vuelve a ejecutarlo en instalaciones existentes.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
 
@@ -225,7 +225,7 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `controlforestal-v83`.
+  sitio; la versión actual del service worker es `controlforestal-v84`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
@@ -244,9 +244,13 @@ where table_schema = 'public'
   `package.json`, dependencias ni paso de compilación.
 - **Plan de Vercel:** revisa que el plan corresponda al uso previsto (Hobby tiene
   condiciones de uso no comerciales). La función usa 1024 MB y hasta 60 s.
-- **Acceso local `admin` / `marqueo1`:** es solo una barrera de interfaz en el
-  dispositivo, no protección de datos. La seguridad real, si usas Supabase, es el
-  login de Supabase + RLS. Como mejora posterior conviene cambiar ese acceso local.
+- **Acceso de la app:** desde la v3.36 el ingreso se valida en **Supabase Auth** (usuario
+  o correo y contraseña) y el rol/predios se resuelven en el servidor con
+  `rodal_acceso_actual()`; después del primer acceso cada dispositivo guarda un espejo
+  local PBKDF2 para uso sin conexión. La cuenta local `admin` / `marqueo1` solo sirve como
+  arranque sin Supabase o sin perfiles. La seguridad real de los datos sigue siendo el
+  login de Supabase + RLS + la Edge Function `admin-usuario` (despliega el esquema y la
+  función actualizados).
 - **Dominio propio (opcional):** en Vercel → **Settings → Domains** agregas tu dominio
   y luego actualizas la **Site URL** de Supabase. Si cambias de dominio después, los
   datos guardados en el navegador quedan otra vez en el origen anterior.

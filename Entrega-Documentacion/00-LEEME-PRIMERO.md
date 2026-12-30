@@ -1,8 +1,8 @@
 # Entrega documental · Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado
 
-**Fecha de la entrega:** 28 de diciembre de 2026  
+**Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.35 · formato de datos v5 · caché `controlforestal-v83`)  
+**Aplicación:** `forestal-pwa/` (versión 3.36 · formato de datos v5 · caché `controlforestal-v84`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 25 diapositivas para capacitación (v3.35) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 26 diapositivas para capacitación (v3.36) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -21,7 +21,7 @@
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
 | `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos, sincronización y límites |
 | `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable (categorías, MER, texto íntegro y 362 referencias), Lista de 2,759 taxa, ficha NOM, match territorial GBIF, 21 fichas regionales y cruce con la Guía |
-| `MODULO-USUARIOS.md` | Control de usuarios, privilegios y predios: registro local seguro, panel admin, roles, asignación de predios, RLS/RPC y Edge Function `admin-usuario`, pruebas |\n| `MODULO-MANEJO-FORESTAL.md` | Manejo forestal del rodal: método y tratamiento silvícola, catálogo de métodos (MMOBI, MDS, SICODESI, SICOSUP…), selección con ejemplos e ilustraciones, resumen de Guía, informe y sincronización |
+| `MODULO-USUARIOS.md` | Control de usuarios en Supabase para acceso desde cualquier equipo: login usuario/correo, `rodal_perfiles`, espejo local cifrado sin conexión, panel admin con `admin-usuario`, migración de cuentas locales, roles, predios y RLS/RPC, pruebas |\n| `MODULO-MANEJO-FORESTAL.md` | Manejo forestal del rodal: método y tratamiento silvícola, catálogo de métodos (MMOBI, MDS, SICODESI, SICOSUP…), selección con ejemplos e ilustraciones, resumen de Guía, informe y sincronización |
 | `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, campos por UMAFOR, fórmulas, validaciones, selección en Marqueo, cita y límites |
 | `MODULO-MARQUEO-SANIDAD.md` | Menú Marqueo (predio, anualidad, rodales autorizados, ruta GPS con distancia y rumbo), fotografía de evidencia de fauna y ficha de sanidad forestal CONAFOR |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
@@ -31,11 +31,14 @@
 | `README-APP.md` | Manual técnico y funcional de la aplicación |
 | `supabase/schema.sql` | Tablas, RLS de solo lectura, roles, sincronización con revisión, `rodal_estado_meta` y vistas |
 | `supabase/functions/descargar-resolutivo/index.ts` | Edge Function que descarga el PDF oficial del QR con JWT y lista blanca de `semarnat.gob.mx` |
+| `supabase/functions/admin-usuario/index.ts` | Edge Function que crea, actualiza, restablece contraseña y elimina cuentas de acceso en Supabase Auth, `rodal_perfiles` y `rodal_miembros` |
 | `supabase/carga_autorizacion_quebrada_cebollas.sql` | Carga del oficio de ejemplo |
 
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.36:** el **control de usuarios pasa a Supabase** para que las personas ingresen **desde cualquier equipo**. La pantalla de ingreso pide **usuario o correo** y contraseña: la app resuelve el correo con `rodal_usuario_email()`, autentica en **Supabase Auth** y obtiene rol, espacio, predios y estado activo con `rodal_acceso_actual()` y la tabla **`rodal_perfiles`**. El **panel de control de usuarios** (`#cloud-users-card`) crea, edita, desactiva, restablece contraseña y elimina cuentas mediante la Edge Function `admin-usuario` (`crear`, `actualizar`, `password`, `eliminar`), y permite **migrar cuentas locales pendientes**. Tras el primer acceso en un dispositivo se guarda un espejo local PBKDF2 para entrar **sin conexión**; las cuentas desactivadas o retiradas quedan bloqueadas en línea. Requiere ejecutar el `supabase/schema.sql` actualizado y desplegar `admin-usuario`. Versión 3.36, caché `controlforestal-v84`.
+>
 > **Novedades de la versión 3.35:** el **panel de control de usuarios** queda dedicado únicamente a los accesos locales a la aplicación (cabecera de administrador, 4 indicadores, botón **Crear nuevo usuario** con formulario desplegable, búsqueda, filtros y tarjetas). La **nube y Supabase** se configuran solo en **Ajustes → Nube** y son exclusivas del administrador: la pestaña se oculta a otros roles y las acciones de nube quedan bloqueadas. Se conservan privilegios, predios y seguridad actuales. `app.js?v=3.35`, `styles.css?v=3.35`; caché `controlforestal-v83`; sin cambios de esquema.\n>\n> **Novedades de la versión 3.34:** **Ajustes → Datos → Caminos para ruta sin conexión** permite descargar previamente las vías OpenStreetMap (Overpass) de cada predio a IndexedDB; sin internet la ruta al rodal más cercano se calcula por esos caminos con Dijkstra en el dispositivo (polilínea, distancia, tiempo y rumbo reales), con descarga/actualización/borrado y aviso si falta el grafo. `rutas-offline.js` se precachea; `app.js?v=3.34`, `styles.css?v=3.34`; caché `controlforestal-v82`; sin cambios de esquema.\n>\n> **Novedades de la versión 3.33:** **Ajustes** se organiza en 5 pestañas (General, Marqueo, Datos, Nube y App) y el **panel de usuarios** gana indicadores, búsqueda, filtros y tarjetas táctiles. La **ruta al rodal más cercano** se traza por vías de comunicación con OSRM/OpenStreetMap (distancia y tiempo reales, geometría en el mapa, caché local y botón Recalcular), con respaldo de línea directa y aviso sin conexión. `app.js?v=3.33`, `styles.css?v=3.33`; caché `controlforestal-v81`; sin cambios de esquema.\n>\n> **Novedades de la versión 3.32:** el **Informe MRV** agrega el botón **Exportar Excel** y descarga un libro `.xlsx` real, sin conexión, con una hoja por cada sección del informe (portada, datos generales, volumen autorizado, matriz, gráficas, MRV, croquis, sanidad, autorización y anexos) más una hoja **Índice**. Incluye tablas, indicadores, textos, firmas, datos de gráficas, estilos, celdas combinadas y números. Funciona para rodal, marqueo parcial, anualidad y consolidado por anualidades. `informe-xlsx.js` se precachea con JSZip; `app.js?v=3.32`, `styles.css?v=3.32`; caché `controlforestal-v80`; sin cambios de esquema.\n>\n> **Novedades de la versión 3.31:** el **panel de control de usuarios** queda reservado a administradores y permite registrar usuarios locales con contraseña cifrada PBKDF2-SHA256, asignar rol y **predios**, editar, desactivar, eliminar (con protección del último administrador), restablecer contraseñas y consultar la bitácora. Los no administradores solo ven sus predios asignados. En Supabase se agregan `rodal_miembro_predios`, `predios_todos`, RLS/RPC filtradas por predio y la Edge Function `admin-usuario`; `usuarios.js` se precachea; `app.js?v=3.31`, `styles.css?v=3.31`; caché `controlforestal-v79`. Detalle en `MODULO-USUARIOS.md`.\n>\n> **Novedades de la versión 3.30:** la **Guía → Manejo forestal** incluye **15 esquemas SVG** (`manejo-arte.js`): uno por cada uno de los 11 tratamientos y un **apartado específico de la corta de selección** (>80 % de los predios forestales) con semáforo de decisión, ejemplo de 8 árboles, estructura De Liocourt, selección en grupos, criterios de SiPlaFor y errores frecuentes. El **popup del mapa** del rodal muestra **Tratamiento silvícola** y la **captura del marqueo** se optimiza con especies/diámetro/altura visibles en la primera pantalla y tarjetas de apoyo después. `manejo-arte.js` se precachea; `app.js?v=3.30`, `styles.css?v=3.30`; caché `controlforestal-v78`; sin cambios de esquema.
 >
 > **Novedades de la versión 3.29:** la aplicación se llama ahora **Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado** (se conservan las claves internas `rodal.*`). Cada rodal guarda su **manejo forestal**: `metodoManejo` (MMOBI, MDS, SICODESI, SICOSUP, SISISE, SISCOMA, mixto u otro) y `tratamientoSilvicola` (selección, regeneración con árboles padres, liberación con preaclareo, aclareos 1.º–4.º, saneamiento, matarrasa, no corta u otro), con ayuda de qué marcar y qué dejar en el formulario, tarjeta del rodal, listado e informe. La **Guía** tiene ahora cinco pestañas y suma **Manejo forestal** con el resumen de SiPlaFor, métodos y tratamientos aplicados en México, citando el Manual CONAFOR (2017), SiPlaFor v2.0 (2015) y NOM-152-SEMARNAT-2006. `manejo-forestal.js` se precachea; `app.js?v=3.29`, `styles.css?v=3.29`; esquema aditivo (`rodal_rodales.metodo_manejo`, `tratamiento_silvicola`); caché `controlforestal-v77`.
@@ -356,7 +359,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.35).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.36).
 
 ---
 
@@ -366,7 +369,7 @@
 1. Abrir la carpeta 1AppMarqueo
 2. Ejecutar la app en local con Python
 3. Publicar en GitHub Pages (opcional pero recomendado)
-4. Configurar Supabase (opcional) y agregar usuarios con rol Admin, Responsable Técnico o Auxiliar de campo
+4. Configurar Supabase (recomendado): ejecutar `schema.sql`, desplegar `admin-usuario` y crear o migrar cuentas con rol Admin, Responsable Técnico o Auxiliar de campo
 5. Dar de alta el predio: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**, en la misma ficha unificada (datos generales, límite del predio y oficio opcional)
 6. Importar el límite del predio en KML/KMZ/SHP/GeoJSON o por vértices; se dibuja en el mapa
 7. Importar KML/SHP con número, autorizado y existencias por especie (también el shapefile real `pmf_rodal_utm`, con varias anualidades en una sola operación)
@@ -384,8 +387,11 @@
 > combinan y solo se pregunta cuando dos personas cambian el mismo dato. Las tablas son de
 > solo lectura vía RLS y la escritura pasa por RPC que validan rol y revisión.
 >
-> **Acceso local:** al abrir la app por primera vez se pide usuario **`admin`** y contraseña
-> **`marqueo1`**. La sesión se cierra desde **Ajustes → Aplicación → Cerrar sesión**.
+> **Acceso:** con Supabase configurado se ingresa con la cuenta de Supabase (usuario o
+> correo y contraseña) y la app obtiene rol y predios del servidor; tras el primer acceso en
+> un equipo también se puede entrar sin conexión. Sin Supabase o antes de tener perfiles, el
+> acceso local de arranque es **`admin`** / **`marqueo1`**. La sesión se cierra desde
+> **Ajustes → Mi cuenta** o **Ajustes → App → Cerrar sesión**.
 
 El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTACION.md`.
 

@@ -15,7 +15,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="styles.css?v=3.35" />
+  <link rel="stylesheet" href="styles.css?v=3.36" />
 </head>
 <body>
   <div class="login-screen" id="login-screen" hidden>
@@ -25,14 +25,14 @@
         <div><strong>Control Forestal MX</strong><span>Sistema de Trazabilidad para el marqueo de arbolado</span></div>
       </div>
       <h1>Ingresa a la app</h1>
-      <p class="login-lead">Escribe tu usuario y contraseña para continuar.</p>
+      <p class="login-lead">Escribe tu usuario o correo y contraseña para continuar.</p>
       <form id="login-form" novalidate>
-        <label class="field"><span>Usuario</span><input id="login-user" name="user" type="text" autocapitalize="none" autocomplete="username" placeholder="admin" required></label>
+        <label class="field"><span>Usuario o correo</span><input id="login-user" name="user" type="text" autocapitalize="none" autocomplete="username" placeholder="usuario o correo@ejemplo.mx" required></label>
         <label class="field"><span>Contraseña</span><input id="login-pass" name="pass" type="password" autocomplete="current-password" placeholder="••••••••" required></label>
         <p class="login-error" id="login-error" role="alert" hidden></p>
         <button type="submit" class="btn primary block">Entrar</button>
       </form>
-      <p class="login-hint" id="login-hint">Primer acceso: usuario <strong>admin</strong> · contraseña <strong>marqueo1</strong></p>
+      <p class="login-hint" id="login-hint" hidden></p>
     </div>
   </div>
 
@@ -62,6 +62,6 @@
   <script src="manejo-arte.js"></script>
   <script src="usuarios.js"></script>
   <script src="rutas-offline.js"></script>
-  <script src="app.js?v=3.35"></script>
+  <script src="app.js?v=3.36"></script>
 </body>
 </html>

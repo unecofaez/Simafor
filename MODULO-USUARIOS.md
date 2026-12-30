@@ -1,22 +1,24 @@
 # Módulo de control de usuarios, privilegios y predios
 
-**Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado en la versión **3.35** de `forestal-pwa` (caché `controlforestal-v83`)  
-**Archivos principales:** `forestal-pwa/usuarios.js`, `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
+**Fecha de actualización:** 30 de diciembre de 2026
+**Estado:** implementado en la versión **3.36** de `forestal-pwa` (caché `controlforestal-v84`)
+**Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/usuarios.js`, `forestal-pwa/index.html`, `forestal-pwa/sw.js`, `forestal-pwa/cloud-config.json`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo
 
-El **panel de control de usuarios** es la única vía para dar de alta cuentas, asignar
-privilegios y decidir **qué predios ve y trabaja cada usuario**. La gestión es
-**exclusivamente para administradores**; el resto de los roles solo puede consultar la
-matriz de permisos y nunca ve formularios ni acciones de alta, edición, desactivación,
-baja o restablecimiento de contraseñas.
+El **control de usuarios de la aplicación** ahora vive en **Supabase** para que una persona
+pueda ingresar desde **cualquier equipo** con su usuario o correo y contraseña. La app
+conserva su funcionamiento **offline-first**: después del primer acceso en un dispositivo,
+guarda un **espejo local cifrado** que permite volver a entrar sin conexión.
 
-La app funciona sin conexión con un **registro local de usuarios** en el dispositivo y,
-cuando hay Supabase configurado, administra además el **equipo en la nube** con las
-mismas reglas de rol y asignación de predios. El inicio de sesión de la app
-(`#login-screen`) valida contra este registro local; la sesión de Supabase (Ajustes → Nube)
-es independiente y opcional para sincronizar.
+- **Supabase Auth** valida la contraseña.
+- **`rodal_perfiles`** guarda el nombre de usuario visible (`usuario`), nombre y correo.
+- **`rodal_miembros`** y **`rodal_miembro_predios`** definen rol, estado activo, espacio y
+  predios asignados.
+- El **panel de control de usuarios** (solo administrador) crea, edita, desactiva, elimina y
+  restablece contraseñas mediante la Edge Function `admin-usuario`.
+- El administrador también puede **migrar cuentas locales pendientes** a Supabase desde el
+  mismo panel.
 
 ## 2. Roles y privilegios
 
@@ -35,244 +37,251 @@ es independiente y opcional para sincronizar.
 | Registrar usuarios, asignar predios y restablecer contraseñas | ✓ | — | — |
 | Ver solo los predios asignados a su cuenta | ✓ | ✓ | ✓ |
 
-**Regla de rol efectivo:** cuando el usuario local tiene un rol y además inicia sesión en
-Supabase con otro, la app aplica el **más restrictivo** de los dos. Así un usuario local
-de campo no hereda privilegios de administrador de Supabase en ese dispositivo, y un
-administrador local que sincroniza como Responsable Técnico conserva los límites del rol
-de nube. Sin sesión de Supabase manda el rol del usuario local.
+El **administrador siempre ve todos los predios**. Para los demás roles se asignan predios
+concretos o la opción **Todos los predios**.
 
-El **administrador siempre ve todos los predios**, incluidos los que se creen después.
-Para los demás roles se asignan predios concretos o la opción **Todos los predios**.
+Al iniciar sesión en Supabase, la app guarda el rol y los predios en el espejo local; el
+**rol efectivo** sigue siendo el más restrictivo entre el espejo local y la sesión de
+Supabase. La **pestaña Nube** de Ajustes continúa siendo exclusiva del administrador; el
+resto de los roles sincroniza con la sesión de Supabase iniciada en la pantalla de ingreso.
 
-## 3. Registro local de usuarios (`forestal-pwa/usuarios.js`)
+## 3. Inicio de sesión desde cualquier equipo (v3.36)
 
-### 3.1 Estructura y almacenamiento
+### 3.1 Flujo en línea
 
-- `localStorage['rodal.usuarios.v1']`: `{ version, users[] }` con `id`, `usuario`, `nombre`,
-  `email`, `rol`, `activo`, `prediosTodos`, `predios[]`, `clave` (hash), `creado`,
-  `actualizado`, `ultimoAcceso`, `bloqueadoHasta`, `intentosFallidos`, `base`,
-  `claveInicial`.
-- `localStorage['rodal.usuarios.auditoria.v1']`: bitácora de hasta 200 movimientos
-  (`ts`, `actor`, `accion`, `detalle`).
-- La sesión activa se guarda en `sessionStorage['rodal.sesion.v1']` con el usuario; se
-  conserva al recargar la pestaña y se elimina al cerrar sesión. Los campos de la API
-  pública nunca devuelven el hash de la contraseña.
-- Al primer arranque se crea la cuenta base `admin` / `marqueo1` con rol administrador,
-  `base: true` y `claveInicial: true`. La interfaz avisa que debe cambiarse la contraseña
-  inicial; no se obliga en el primer ingreso para no romper el acceso de campo existente.
+1. Al abrir la app se carga `cloud-config.json` (URL del proyecto, clave pública y espacio
+   por omisión). El archivo se incluye en la caché del service worker.
+2. La pantalla de ingreso pide **Usuario o correo** y contraseña y **no muestra credenciales ni pista de primer acceso**: las cuentas se asignan desde Supabase. Si se escribe un usuario,
+   la RPC pública `rodal_usuario_email(p_usuario)` devuelve el correo de su perfil; si se
+   escribe un correo se usa directamente.
+3. La app autentica en **Supabase Auth** (`/auth/v1/token?grant_type=password`) y llama a
+   `rodal_acceso_actual()`. Esta RPC devuelve `ok`, `rol`, `owner_id`, `workspace`,
+   `predios` y `prediosTodos`, y valida que la cuenta siga activa:
+   - Si al administrador lo creó como miembro y su membresía está inactiva o fue retirada,
+     devuelve `CUENTA_INACTIVA` y no permite entrar.
+   - Una cuenta de Supabase sin perfil previo se registra como propietaria de su propio
+     espacio (comportamiento multiespacio anterior).
+4. La sesión se guarda en `localStorage['rodal.cloud.v1']` (`token`, `refresh`, `userId`,
+   `ownerId`, `workspace`, `role`, `usuario`, `nombre`, `email`) y se abre la app.
+5. `cloudVerifyAccess()` revalida la sesión al arrancar: si el administrador desactivó o
+   retiró la cuenta, se cierra la sesión y se muestra el aviso correspondiente.
 
-### 3.2 Criterios de seguridad aplicados
+**Regla de autoridad en línea:** si el usuario existe en Supabase, una contraseña
+incorrecta, una cuenta desactivada o una cuenta retirada **no** caen al acceso local
+aunque exista un espejo en el dispositivo. La cuenta base local `admin` / `marqueo1` deja
+de aceptarse en línea cuando `rodal_hay_perfiles()` indica que el proyecto ya tiene
+perfiles; solo sirve como arranque inicial o en modo sin conexión.
 
-1. **Contraseñas nunca en claro:** PBKDF2-HMAC-SHA256 con sal aleatoria de 16 bytes
-   (`crypto.subtle`, 120,000 iteraciones en HTTPS/localhost; respaldo JS puro con 20,000
-   iteraciones en contextos sin WebCrypto). El registro guarda
-   `pbkdf2$sha256$<iteraciones>$<sal>$<hash>`.
-2. **Política de contraseña:** mínimo 8 caracteres (máximo 128), al menos una letra y un
-   número; rechaza contraseñas comunes; no puede ser igual a la anterior al cambiarla.
-3. **Usuario único y válido:** normalizado a minúsculas, 3 a 32 caracteres
-   `[a-z0-9._-]`; sin distinguir mayúsculas.
-4. **Bloqueo por fuerza bruta:** a los 5 intentos fallidos la cuenta se bloquea 5 minutos
-   con mensaje genérico; la contraseña correcta tampoco entra mientras dure el bloqueo.
-   El administrador puede restablecer la contraseña para desbloquear de inmediato.
-5. **Gestión solo para administradores:** las funciones de alta, edición, baja y
-   restablecimiento verifican que la sesión local sea de un administrador activo, además
-   de que la interfaz oculte las acciones a los demás roles.
-6. **Protección de cuentas críticas:** no se puede eliminar ni desactivar la propia
-   cuenta; el administrador no puede quitarse su propio rol; siempre debe quedar al menos
-   un administrador activo. La cuenta base no cambia su nombre de usuario.
-7. **Mínimo privilegio en predios:** un rol distinto de administrador solo ve los predios
-   asignados. Si no tiene ninguno, la app muestra el estado vacío y bloquea rutas directas
-   a predios no asignados (`getPredio` comprueba el permiso).
-8. **Cambio de contraseña propio:** desde Ajustes → Mi cuenta con la contraseña actual.
-9. **Cierre de sesión completo:** al cerrar sesión local se limpian también el token,
-   espacio y equipo de Supabase para no heredar la nube al siguiente usuario del
-   dispositivo.
-10. **Auditoría:** altas, cambios de rol/estado, asignación de predios, restablecimientos,
-    bloqueos, ingresos fallidos, inicios de sesión y cambios de contraseña quedan en la
-    bitácora visible para el administrador.
+### 3.2 Espejo local y uso sin conexión
 
-### 3.3 API `window.FOREST_USERS`
+Tras un inicio de sesión exitoso en Supabase, la app guarda un espejo en
+`localStorage['rodal.usuarios.v1']` mediante `FOREST_USERS.upsertCloudUser()`:
 
-`ensure()`, `list()`, `find(id)`, `findByUsername(usuario)`, `create(datos, opts)`,
-`update(id, cambios, opts)`, `remove(id, opts)`, `setPassword(id, clave, opts)`,
-`authenticate(usuario, clave)`, `changeOwnPassword(id, actual, nueva)`,
-`assignCreatedPredio(id)`, `validateUsername`, `validatePassword`, `hashPassword`,
-`verifyPassword`, `audit(accion, detalle, actor)`, `auditList()`, `reset()`.
+- conserva `cloudUserId`, `cloudOwnerId`, `cloudWorkspace`, usuario, nombre, correo, rol,
+  estado y predios;
+- guarda la contraseña como hash **PBKDF2-HMAC-SHA256 con sal** (nunca en claro);
+- permite iniciar sesión **sin conexión** en ese mismo dispositivo con el usuario o correo
+  y la contraseña del último acceso válido;
+- se actualiza cuando el administrador edita el rol/estado/predios/contraseña de esa
+  persona en este dispositivo, o cuando `cloudVerifyAccess()` / `refreshCloudTeam()`
+  reciben la lista actualizada.
+
+**Límite conocido:** una desactivación hecha en otro equipo aplica en cuanto el dispositivo
+recupera internet e inicia sesión o revalida la sesión; mientras permanezca sin conexión,
+el espejo local puede seguir permitiendo el ingreso con la última contraseña válida
+guardada en ese dispositivo. Para equipos compartidos, cierra sesión al terminar.
+
+### 3.3 Cierre de sesión
+
+`logoutLocal()` elimina la sesión de la pestaña, limpia token, refresh, espacio y equipo de
+Supabase (`clearCloudSessionData()`), y conserva el espejo local cifrado para permitir el
+siguiente ingreso sin conexión. El botón **Cerrar sesión** está en **Ajustes → General →
+Mi cuenta** y en **Ajustes → App**.
+
+### 3.4 Cambio de contraseña propio
+
+- **Con sesión Supabase:** se pide la contraseña actual, se reautentica contra
+  `/auth/v1/token`, se actualiza con `PUT /auth/v1/user` (`{ password }`) y se actualiza el
+  hash del espejo local. Requiere conexión.
+- **Solo local (modo legacy o sin sesión Supabase):** se usa `FOREST_USERS.changeOwnPassword`
+  como antes.
 
 ## 4. Panel de administración (Ajustes → Panel de control de usuarios)
 
-Para un administrador muestra:
+### 4.1 Modo Supabase (cuando hay sesión de Supabase activa)
 
-1. **Usuarios de la app** (`#local-users-card`): resumen por rol y activos; lista con
-   avatar, nombre, `@usuario`, correo, rol, estado, predios asignados, último acceso y
-   acciones **Editar**, **Contraseña**, **Desactivar/Activar**, **Eliminar**; formulario
-   **Registrar un usuario nuevo** con usuario, nombre, correo opcional, rol, contraseña y
-   confirmación, y casillas de predios (con opción **Todos los predios**); aviso de
-   seguridad si la cuenta base conserva la contraseña inicial; bitácora desplegable.
-2. **Equipo en Supabase** (si hay sesión): lista de miembros con rol, estado y predios;
-   cambio de rol, activar/desactivar, quitar, botón **Predios** para editar la asignación,
-   formulario para agregar una cuenta existente por correo y formulario para **registrar
-   un usuario nuevo en Supabase** mediante la función `admin-usuario`.
-3. **Permisos por rol**: matriz de referencia.
+`viewUsuarios()` muestra `#cloud-users-card` con las cuentas que devuelve
+`rodal_miembros_listar`:
 
-Los usuarios no administradores que abran la ruta ven únicamente la matriz y el aviso de
-que se requiere un administrador. En Ajustes el botón del panel solo aparece a
-administradores o cuando hay sesión de Supabase (modo lectura para el equipo).
+- **Resumen:** Usuarios, Activos, Administradores y Predios.
+- **Lista:** avatar, nombre, `@usuario`, correo, rol, estado, predios, cuenta propietaria y
+  acciones **Editar**, **Contraseña**, **Desactivar/Activar** y **Eliminar**.
+- **Crear usuario** (`data-form="usuario-cloud"`): usuario, nombre, correo obligatorio, rol,
+  contraseña inicial con confirmación y predios. Llama a la Edge Function `admin-usuario`
+  con `action: "crear"`. Si el correo o el usuario ya existen recibe un error claro.
+- **Editar** (`data-form="usuario-cloud-editar"`): usuario, nombre, rol, activo y predios.
+  La cuenta propietaria no se edita desde aquí; un administrador no puede cambiarse su
+  propio rol ni desactivarse.
+- **Restablecer contraseña** (`data-form="cloud-reset-pass"`): cambia la contraseña en
+  Supabase Auth y en el espejo local; no aplica a la cuenta propietaria.
+- **Desactivar/Activar** y **Eliminar**: ejecutan `action: "actualizar"` y
+  `action: "eliminar"` en la Edge Function. Si la cuenta fue creada por este
+  administrador, al eliminarla se borra también de Supabase Auth; si solo se había
+  agregado por correo, se conserva su cuenta Auth y se le retira la membresía.
+- **Búsqueda y filtros:** `#user-search` y chips **Todos, Admin, Técnicos, Campo,
+  Inactivos**, con contador y estado vacío.
+- **Matriz de privilegios** de referencia al final del panel.
 
-### 4.1 Edición y hojas
+Los usuarios no administradores que lleguen a la ruta ven únicamente el aviso de acceso
+restringido y no ven el botón del panel ni la pestaña Nube.
 
-- **Editar usuario** (`data-form="usuario-editar"`): usuario (excepto cuenta base o a sí
-  mismo), nombre, correo, rol, activo y predios. Los cambios de rol a administrador
-  fuerzan todos los predios.
-- **Restablecer contraseña** (`data-form="reset-user-pass"`): nueva contraseña y
-  confirmación; limpia intentos fallidos y bloqueo.
-- **Mi cuenta** (`data-form="mi-password"`): contraseña actual, nueva y confirmación.
-- **Predios del miembro en Supabase** (`data-form="miembro-predios"`): casillas de
-  predios y opción todos; llama a `rodal_miembro_actualizar` con `p_predios`/`p_todos`.
+### 4.2 Cuentas locales pendientes de migrar
 
-## 4.3 Panel amigable (v3.33)
+Mientras existan cuentas en el registro local sin `cloudUserId` (por ejemplo la cuenta base
+`admin` o usuarios creados en versiones anteriores), el panel muestra
+`#local-pending-card` con **Migrar a Supabase** (`data-form="usuario-importar"`):
 
-- **Ajustes con pestañas:** el panel de usuarios se abre desde **Ajustes → General** o
-  desde **Nube → Equipo**; Ajustes separa General, Marqueo, Datos, Nube y App.
-- **Encabezado y estadísticas:** bloque `panel-hero` con sesión y rol; 4 indicadores
-  visuales (Admin, Responsable Técnico, Auxiliar, Activos) en `#local-users-card`.
-- **Búsqueda y filtros:** `#user-search` filtra en vivo por nombre, usuario, correo, rol
-  y predios (sin acentos); los chips **Todos, Admin, Técnicos, Campo, Inactivos** aplican
-  filtros combinables con la búsqueda y muestran el contador y un estado vacío.
-- **Tarjetas táctiles:** avatar, nombre/@usuario, rol, punto de estado, predios
-  destacados, último acceso y acciones en cuadrícula (2 columnas en móvil, 4 en
-  pantallas mayores). El formulario de alta se mantiene desplegable dentro de la tarjeta.
+1. Pide un correo obligatorio y una contraseña inicial.
+2. Crea la cuenta en Supabase Auth, su perfil, membresía y predios mediante `admin-usuario`.
+3. Enlaza la cuenta local con el `user_id` devuelto y reemplaza su hash por la nueva
+   contraseña, para que desde ese momento el control sea central.
 
-## 4.4 Panel solo de la app y nube solo administrador (v3.35)
+También se puede **Eliminar local** una cuenta pendiente sin afectar a Supabase.
 
-- El **panel de control de usuarios** administra **únicamente las cuentas locales de la
-  aplicación**; ya no muestra el equipo de Supabase dentro del panel. Cabecera
-  `root-hero`, banner de **Acceso de administrador**, 4 indicadores (Usuarios, Activos,
-  Administradores, Predios), botón **Crear nuevo usuario** que abre un formulario
-  desplegable (`ui.userFormOpen`, `data-action="toggle-user-form"`), búsqueda, filtros,
-  tarjetas y matriz de privilegios.
-- Los roles no administradores solo ven un aviso de **acceso restringido** si llegan a
-  la ruta; no ven el botón del panel ni cuentas locales.
-- **Nube y Supabase solo administrador:** la pestaña **Nube** de Ajustes solo se muestra
-  al administrador y concentra Supabase y el equipo (`teamCardBody`). Para otros roles
-  hay 4 pestañas (General, Marqueo, Datos, App). `cloudSignIn`, `runCloudSync`,
-  sincronización automática y las acciones de nube se bloquean fuera de admin; al
-  iniciar sesión local un no administrador se limpia una sesión de nube heredada.
-- **Privilegios conservados:** Admin, Responsable Técnico y Auxiliar de campo con sus
-  permisos, predios asignados, PBKDF2-SHA256, bloqueo, bitácora, cambio de contraseña
-  propio y protección del último administrador.
+### 4.3 Modo local (sin sesión Supabase)
+
+Si no hay sesión de Supabase activa (por ejemplo, uso sin conexión o proyecto sin
+configurar), el panel mantiene el registro local seguro de la v3.35: `#local-users-card`,
+indicadores, búsqueda, filtros, formulario desplegable `data-form="usuario-local"`,
+edición, contraseña, activar/desactivar, eliminar, bloqueo tras 5 intentos, protecciones del
+último administrador y bitácora. Este modo es el respaldo offline; la fuente central de
+cuentas es Supabase.
+
+### 4.4 Ajustes y equipo
+
+- **Ajustes → General:** muestra la sesión (Supabase o local), Mi cuenta, cambio de
+  contraseña y acceso al panel de usuarios.
+- **Ajustes → Nube (solo administrador):** configuración del proyecto, sincronización,
+  espacios y tarjeta de **Equipo** (`teamCardBody`). El equipo permite además agregar por
+  correo a una cuenta ya existente en Supabase Auth (`rodal_miembro_agregar`, que crea o
+  enlaza su perfil) y registrar una cuenta nueva con `admin-usuario`.
 
 ## 5. Predios asignados en la app
 
-- `allowedPredioSet()` combina la restricción local con la del miembro en Supabase cuando
-  corresponde (intersección). `null` significa todos.
+- `allowedPredioSet()` usa el rol y los predios del espejo local (sincronizados desde
+  `rodal_acceso_actual`) y los del miembro en Supabase cuando hay sesión, intersectando
+  restricciones. `null` significa todos.
 - `visiblePredios()` alimenta listados, inicio, mapa, marqueo, biodiversidad, sanidad,
   opciones de autorizaciones, descarga de mapas y exportaciones. `getPredio()` devuelve
   `undefined` para predios no permitidos y las rutas directas se redirigen a Predios.
 - Las autorizaciones visibles se filtran por `predioId` asignado.
-- Si un Responsable Técnico local crea un predio nuevo, se le asigna automáticamente para
-  no perder el acceso; no puede reasignarse predios existentes por esa vía.
+- Si un Responsable Técnico crea un predio nuevo, se le asigna automáticamente en su
+  espejo local para no perder el acceso mientras el administrador actualiza Supabase.
 
-## 6. Supabase: tabla, RPC, RLS y Edge Function
+## 6. Supabase: tablas, RPC, RLS y Edge Function
 
-### 6.1 Esquema aditivo (v3.31)
+### 6.1 Esquema aditivo (v3.36)
+
+Además de `rodal_miembros` y `rodal_miembro_predios` (v3.31), `supabase/schema.sql` agrega:
 
 ```sql
-alter table public.rodal_miembros add column if not exists predios_todos boolean not null default true;
-
-create table if not exists public.rodal_miembro_predios (
-  owner_id uuid not null,
-  workspace text not null default 'principal',
-  user_id uuid not null,
-  predio_id text not null,
-  created_at timestamptz not null default now(),
-  primary key (owner_id, workspace, user_id, predio_id),
-  foreign key (owner_id, workspace, user_id)
-    references public.rodal_miembros (owner_id, workspace, user_id) on delete cascade
+create table if not exists public.rodal_perfiles (
+  user_id    uuid        primary key references auth.users (id) on delete cascade,
+  usuario    text        not null,
+  nombre     text        not null default '',
+  email      text        not null default '',
+  owner_id   uuid        references auth.users (id) on delete set null,
+  creada_por_admin boolean not null default false,
+  creado     timestamptz not null default now(),
+  actualizado timestamptz not null default now()
 );
+create unique index if not exists rodal_perfiles_usuario_idx
+  on public.rodal_perfiles (lower(usuario));
 ```
 
-`predios_todos = true` (valor heredado) mantiene el comportamiento anterior: el miembro
-ve todos los predios. Al asignar predios explícitamente se guarda `predios_todos = false`
-y las filas de `rodal_miembro_predios` (puede quedar vacío = sin predios). El alta o
-actualización sin `p_predios`/`p_todos` conserva compatibilidad.
+- `usuario` es único sin distinguir mayúsculas y se usa para iniciar sesión.
+- `owner_id` identifica al administrador que invitó/creó la cuenta; sirve para bloquear el
+  acceso si se le retira la membresía.
+- `creada_por_admin = true` solo para cuentas creadas por `admin-usuario`; al eliminarlas
+  se borra también su cuenta Auth. Las cuentas invitadas por correo conservan su Auth.
+- RLS de `rodal_perfiles`: cada usuario ve su propio perfil y el propietario ve los perfiles
+  de su equipo; sin DML directo para `anon`/`authenticated`.
 
-### 6.2 Funciones y RLS
+### 6.2 Funciones y RPC nuevas
 
-- `rodal_predios_permitidos(owner, workspace)` devuelve `null` (todos) para propietario,
-  admin o `predios_todos = true`, o el arreglo de predios asignados. Es `security definer`
-  y de solo lectura.
-- `rodal_puede_predio`, `rodal_puede_autorizacion` y `rodal_filtrar_estado` aplican la
-  restricción en RLS y en las RPC.
-- `rodal_estado` devuelve la copia filtrada: solo predios asignados y autorizaciones
-  ligadas a esos predios. `rodal_sync`:
-  - **admin/propietario o miembro con todos los predios:** estado completo como antes;
-  - **técnico con predios restringidos:** conserva los predios y autorizaciones ajenas
-    existentes y aplica solo los predios asignados presentes en el payload; puede
-    actualizar configuración;
-  - **campo:** conserva predios, configuración y autorizaciones del administrador; solo
-    inyecta rodales de predios permitidos presentes en el payload (los ajenos quedan
-    intactos).
-- RLS: el snapshot JSON completo solo lo leen administradores directamente; los miembros
-  usan la RPC filtrada. Las tablas normalizadas (`rodal_predios`, `rodal_rodales`,
-  `rodal_marqueos`, `rodal_marcas`, `rodal_fauna`, `rodal_sanidad`,
-  `rodal_autorizaciones`, anualidades y vértices) filtran por predio asignado.
-  `rodal_miembro_predios` solo es visible para el propio miembro o un administrador.
-- `rodal_miembros_listar` devuelve `predios[]` y `prediosTodos` de cada miembro.
-- `rodal_miembro_agregar` y `rodal_miembro_actualizar` aceptan `p_predios text[]` y
-  `p_todos boolean`; validan administrador del espacio, rol y propiedad del espacio.
-  Al degradar un admin a otro rol sin indicar predios, se aplica mínimo privilegio (sin
-  predios) hasta que el administrador los asigne.
+- `rodal_perfil_actual()`: devuelve el perfil del usuario autenticado; si no existe lo crea
+  a partir de su correo/metadatos de Auth.
+- `rodal_acceso_actual(p_owner uuid, p_workspace text)`: resuelve espacio, rol, predios y
+  perfil para el inicio de sesión; aplica `CUENTA_INACTIVA` a miembros desactivados o
+  retirados. Si una cuenta retirada también es propietaria de su propio espacio con datos,
+  se le permite trabajar en ese espacio propio.
+- `rodal_usuario_email(p_usuario text)`: RPC pública (solo lectura) que traduce usuario a
+  correo para el ingreso por nombre de usuario.
+- `rodal_hay_perfiles()`: indicador público para permitir el arranque inicial con la cuenta
+  base local solo antes de que existan perfiles en Supabase.
+- `rodal_miembro_agregar(...)`: ahora crea o enlaza el perfil del invitado con
+  `owner_id = administrador` y `creada_por_admin = false`; así una cuenta agregada por
+  correo queda bloqueada si se le retira la membresía.
+- `rodal_miembros_listar(...)`: incluye `usuario` y `nombre` de cada perfil.
+- Se conservan `rodal_predios_permitidos`, `rodal_puede_predio`, `rodal_estado`,
+  `rodal_sync`, `rodal_miembros_listar`, `rodal_miembro_actualizar` y
+  `rodal_miembro_quitar` con sus reglas de rol y predios.
 
-### 6.3 Registro de usuarios en Supabase (`admin-usuario`)
+### 6.3 Edge Function `admin-usuario`
 
-`supabase/functions/admin-usuario/index.ts`:
+`supabase/functions/admin-usuario/index.ts` valida el JWT del llamador con
+`/auth/v1/user`, comprueba con la clave de servicio que sea propietario o administrador
+activo del espacio y expone:
 
-1. Valida el JWT del llamador con `/auth/v1/user` usando la clave anónima.
-2. Comprueba con la clave de servicio que el llamador sea propietario o miembro activo
-   con rol `admin` del espacio.
-3. Valida correo, contraseña (misma política que local) y rol.
-4. Rechaza correos ya registrados (evita duplicados; para existentes se usa “Agregar por
-   correo”).
-5. Crea la cuenta en Supabase Auth (`email_confirm: true`) y la agrega a
-   `rodal_miembros` con `predios_todos` y, si corresponde, a `rodal_miembro_predios` con
-   los predios válidos del espacio.
-6. Si falla la membresía o la asignación, revierte la cuenta recién creada.
+| Acción | Uso |
+| --- | --- |
+| `crear` | Crea la cuenta en Supabase Auth (`email_confirm: true`), su perfil (`creada_por_admin: true`), la membresía y los predios. Valida correo, usuario (`3–32`, `[a-z0-9._-]`), contraseña (`≥8` con letra y número, no comunes) y rol. Revierte si falla un paso posterior. |
+| `actualizar` | Cambia usuario, nombre, rol, activo y/o predios de un miembro. Rechaza modificar al propietario. Actualiza metadatos de Auth. |
+| `password` | Restablece la contraseña de un miembro en Supabase Auth (nunca del propietario). |
+| `eliminar` | Quita la membresía y los predios; si la cuenta fue creada por este administrador (`creada_por_admin`) borra perfil y cuenta Auth; si era invitada, conserva Auth y deja su perfil ligado al administrador para bloquear su ingreso. |
 
-La clave de servicio nunca llega al navegador. La función se despliega una vez:
+La clave de servicio nunca llega al navegador. Después de actualizar el proyecto hay que
+ejecutar el `supabase/schema.sql` completo y desplegar la función:
 
 ```bash
 supabase functions deploy admin-usuario
 ```
 
-Si la función no está desplegada, la app muestra un aviso y permite seguir usando el
-registro local y el alta por correo de cuentas ya existentes. Si el proyecto ya tenía
-miembros con el esquema anterior, quedan con `predios_todos = true` (todos los predios)
-hasta que un administrador les asigne predios explícitos.
+> Sin el esquema actualizado, el login por Supabase responde que falta ejecutar
+> `supabase/schema.sql`. Sin la función desplegada, el panel de Supabase muestra el aviso
+> correspondiente y el modo local sigue disponible.
 
 ## 7. Pruebas
 
-- **`usuarios-admin-test.mjs`** (nueva, Edge/Playwright 390 × 844): alta local con
-  contraseña cifrada, política de contraseña, usuario duplicado, edición de rol y predios,
-  login de usuario restringido, filtrado de listado y bloqueo de ruta directa, panel
-  oculto para no administradores, rechazo de altas sin sesión admin, bloqueo tras 5
-  intentos, restablecimiento y desbloqueo por administrador, usuario sin predios, cambio
-  de contraseña propio, protecciones de último administrador y bitácora.
-- **`schema-usuarios-test.mjs`** (PGlite): idempotencia del esquema, asignación explícita
-  de predios, filtrado de `rodal_estado` para técnico y campo, conservación de predios y
-  autorizaciones ajenas en `rodal_sync`, RLS por predio y por snapshot, y rechazo de
-  gestión para rol campo.
-- Regresiones existentes: `roles-panel-test.mjs`, `login-test.mjs`,
-  `cloud-sync-test.mjs`, `nuevas-funciones-test.mjs`, `no-programado-test.mjs`,
-  `descarga-githubpages-test.mjs` y la suite completa de 28 pruebas Playwright.
+- **`usuarios-supabase-test.mjs`** (nueva, Edge/Playwright ~412 × 915 con Supabase
+  simulado): login de administrador por usuario (resolución de correo + Auth), creación del
+  espejo local, panel `#cloud-users-card`, alta/edición/contraseña/desactivación/eliminación
+  mediante `admin-usuario`, migración de cuenta local, rechazo de cuenta desactivada,
+  cambio de contraseña propio en Supabase, rechazo de contraseña incorrecta sin caer al
+  espejo, ingreso sin conexión con el espejo cifrado y rol de campo sin pestaña Nube.
+- **`schema-acceso-test.mjs`** (PGlite): perfil automático del propietario, resolución de
+  usuario a correo, perfil creado al agregar miembro, acceso con rol/predios, bloqueo de
+  miembro desactivado y retirado, `rodal_hay_perfiles` y cuenta nueva sin perfil.
+- **`edge-admin-usuario-test.mjs`** (Node con Supabase simulado): validaciones y seguridad
+  de las acciones `crear`, `actualizar`, `password` y `eliminar`, protección del
+  propietario, rechazo de miembro no administrador, cuentas creadas por admin vs.
+  invitadas y rechazo de JWT inválido.
+- **`usuarios-admin-test.mjs`** (regresión del modo local): PBKDF2, bloqueo tras 5
+  intentos, roles, predios, último administrador, cambio de contraseña y bitácora.
+- **`roles-panel-test.mjs`**, **`ajustes-panel-test.mjs`**, **`login-test.mjs`**,
+  **`cloud-sync-test.mjs`** y **`schema-usuarios-test.mjs`** actualizados para el panel
+  Supabase y la versión 3.36.
 
-## 8. Límites del modelo local
+## 8. Límites y migración
 
-El registro local es un control de acceso **en el dispositivo** para que la app sea
-usable sin conexión y para separar la experiencia de cada rol. En un navegador, los datos
-locales (incluido el hash) viven en el almacenamiento del usuario del dispositivo; una
-persona con acceso técnico al navegador podría inspeccionarlos. Para separación real
-entre varias personas y equipos, usa Supabase con el esquema actualizado y la función
-`admin-usuario`: ahí las reglas de rol y predios se aplican en el servidor con RLS y
-RPC `security definer`. No reutilices contraseñas importantes en cuentas locales y
-cambia la contraseña inicial de `admin`.
+- La contraseña **no** se guarda en claro: en Supabase vive en Supabase Auth; en el
+  dispositivo solo queda un hash PBKDF2 del último acceso válido para uso sin conexión.
+- El control central aplica en cuanto el equipo tiene internet; sin conexión manda el
+  espejo local. Una persona con acceso técnico al navegador de un dispositivo puede
+  inspeccionar los datos locales de ese dispositivo, por lo que conviene cerrar sesión en
+  equipos compartidos.
+- Las cuentas locales antiguas siguen disponibles hasta migrarlas desde el panel; al
+  migrarlas se crea su cuenta Supabase y se enlaza el espejo local.
+- Para una instalación nueva: ejecuta `supabase/schema.sql`, despliega `admin-usuario`,
+  inicia sesión con una cuenta de Supabase Auth (creada en el panel de Supabase o la
+  primera cuenta propietaria) y desde el panel crea las demás cuentas.

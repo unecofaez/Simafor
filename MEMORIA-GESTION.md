@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.49 · 30 de diciembre de 2026  
+**Versión del documento:** 1.50 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.36** traslada el **control de usuarios a Supabase** para permitir el ingreso desde cualquier equipo. La pantalla de ingreso acepta **usuario o correo** y contraseña: si se escribe un usuario, la RPC pública `rodal_usuario_email()` obtiene su correo y la app autentica en **Supabase Auth**; después `rodal_acceso_actual()` resuelve espacio, rol, predios y estado activo (`CUENTA_INACTIVA` si fue desactivado o retirado) usando la nueva tabla **`rodal_perfiles`** (usuario único, nombre, correo, `owner_id`, `creada_por_admin`). Tras un acceso válido se guarda un **espejo local cifrado** con PBKDF2-HMAC-SHA256 que permite volver a entrar **sin conexión** en ese dispositivo; en línea, Supabase es la autoridad y una contraseña incorrecta o una cuenta desactivada no caen al espejo. El **panel de control de usuarios** (`#cloud-users-card`) administra las cuentas de Supabase mediante la Edge Function `admin-usuario` (acciones `crear`, `actualizar`, `password` y `eliminar`), muestra las **cuentas locales pendientes de migrar** (`#local-pending-card`, `usuario-importar`) y conserva el panel local como respaldo. El cambio de contraseña propio usa Supabase Auth; la sincronización con Supabase queda disponible para todos los roles con sesión iniciada en el ingreso y la pestaña Nube sigue siendo solo del administrador. La ficha detallada está en `MODULO-USUARIOS.md`.
 
 La versión **3.35** reorganiza el control de accesos: el **panel de usuarios** administra únicamente las cuentas locales de la aplicación (cabecera de administrador, 4 indicadores, botón **Crear nuevo usuario** con formulario desplegable, búsqueda, filtros, tarjetas y matriz de privilegios), sin mezclar Supabase. La **nube y Supabase** (inicio de sesión, sincronización, espacios y equipo) son **exclusivas del administrador** en **Ajustes → Nube**; la pestaña Nube se oculta a otros roles, las acciones de nube se bloquean y las sesiones heredadas se limpian al iniciar como no administrador. Se conservan roles, predios, PBKDF2-SHA256, bloqueo, auditoría y protección del último administrador. `app.js?v=3.35`, `styles.css?v=3.35`; caché `controlforestal-v83`; sin cambios de esquema.
 
@@ -1146,6 +1148,52 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.26 Control de usuarios en Supabase para acceso desde cualquier equipo (v3.36)
+
+- **Ingreso (`attemptLogin`, `cloudLoginEmail`, `cloudVerifyAccess`):** la pantalla
+  `#login-screen` pide usuario o correo y contraseña. En línea y con `cloud-config.json`
+  cargado, `rodal_usuario_email()` traduce usuario→correo y `/auth/v1/token?grant_type=password`
+  valida en Supabase Auth. `rodal_acceso_actual()` devuelve rol, espacio, predios y
+  `ok=false` con `CUENTA_INACTIVA` para miembros desactivados o retirados; el inicio de
+  sesión guarda token, refresh, `userId`, `ownerId`, `workspace`, rol y perfil en
+  `rodal.cloud.v1`, y `cloudVerifyAccess()` revalida la sesión al arrancar la app.
+- **Espejo local sin conexión (`FOREST_USERS.upsertCloudUser`, `updateCloudMirror`,
+  `removeCloudMirror`):** después de un acceso válido se guarda la cuenta con
+  `cloudUserId`, rol, estado, predios y hash PBKDF2 de la contraseña validada (nunca en
+  claro). Sin internet se autentica contra ese espejo; en línea, una cuenta Supabase con
+  contraseña incorrecta no cae al espejo local. `syncMirrorsFromTeam()` actualiza los
+  espejos con la lista de Supabase. La cuenta base `admin` / `marqueo1` solo se acepta en
+  línea si `rodal_hay_perfiles()` indica que aún no hay perfiles (arranque inicial).
+- **Esquema (`supabase/schema.sql`):** nueva tabla `rodal_perfiles` con RLS de lectura del
+  propio perfil y del propietario; funciones `rodal_perfil_actual()`,
+  `rodal_acceso_actual(p_owner, p_workspace)`, `rodal_usuario_email(p_usuario)` y
+  `rodal_hay_perfiles()`. `rodal_miembro_agregar()` crea o enlaza el perfil del invitado
+  (`owner_id = administrador`, `creada_por_admin = false`) y `rodal_miembros_listar()`
+  incluye `usuario` y `nombre`. `rodal_acceso_actual()` permite a una cuenta retirada de
+  otro espacio seguir administrando su espacio propio si tiene datos propios.
+- **Panel de usuarios (`viewUsuarios`, `cloudUsersSectionHTML`, `localPendingSectionHTML`):**
+  con sesión Supabase muestra `#cloud-users-card` con indicadores, búsqueda, filtros,
+  matriz de privilegios y acciones **Editar**, **Contraseña**, **Desactivar/Activar** y
+  **Eliminar**; el formulario `usuario-cloud` crea cuentas y `usuario-importar` migra
+  cuentas locales pendientes (`#local-pending-card`). La cuenta propietaria y la propia no
+  se degradan ni eliminan. Sin sesión Supabase se conserva el panel local v3.35
+  (`#local-users-card`) como respaldo offline.
+- **Edge Function `admin-usuario`:** amplía `crear` (perfil con `creada_por_admin: true`,
+  usuario y nombre), `actualizar` (usuario, nombre, rol, activo, predios y metadatos de
+  Auth), `password` y `eliminar` (borra Auth solo si la cuenta fue creada por el
+  administrador; al invitado lo conserva y liga su perfil al admin para bloquear su
+  ingreso). Protege al propietario en todas las acciones.
+- **Contraseña y sincronización:** `cloudChangePassword()` reautentica la contraseña actual
+  y actualiza `/auth/v1/user`; al cerrar sesión `logoutLocal()` limpia el token/espacio y
+  conserva el espejo local. `runCloudSync` y la sincronización automática dejan de exigir
+  rol administrador para que los miembros con sesión de Supabase sincronicen; la pestaña
+  **Nube** sigue siendo solo del administrador.
+- **Validación:** nuevas pruebas `usuarios-supabase-test.mjs`,
+  `edge-admin-usuario-test.mjs` y `schema-acceso-test.mjs`; se actualizaron `login-test.mjs`,
+  `roles-panel-test.mjs`, `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs`,
+  `cloud-sync-test.mjs` y `net-test.mjs`. `app.js?v=3.36`, `styles.css?v=3.36`; caché
+  `controlforestal-v84` con `cloud-config.json` precargado.
+
 ### 5.25 Panel de accesos solo app y nube solo administrador (v3.35)
 
 - **Panel de usuarios (`viewUsuarios`, `localUsersSectionHTML`):** dedicado a cuentas
@@ -1627,10 +1675,15 @@ Buenas prácticas:
 
 ## 11. Seguridad, privacidad y respaldo
 
-- Antes de entrar, la app exige un **acceso local** por usuario y contraseña (primer
-  acceso: `admin` / `marqueo1`). La sesión se guarda por pestaña/app y se cierra desde
-  **Ajustes → Aplicación → Cerrar sesión**. Es una compuerta local al dispositivo; la
-  seguridad de la nube la siguen dando Supabase Auth, el RLS y las RPC.
+- Antes de entrar, la app exige usuario o correo y contraseña. Con Supabase configurado
+  (escenario recomendado) la validación se hace en **Supabase Auth** y el acceso, rol y
+  predios se resuelven en el servidor con `rodal_acceso_actual()`; así una persona entra
+  desde cualquier equipo y una cuenta desactivada o retirada queda bloqueada en línea.
+  Después del primer acceso, el dispositivo guarda un espejo local cifrado (PBKDF2) para
+  poder ingresar sin conexión. Sin Supabase o antes de tener perfiles, el acceso local de
+  arranque es `admin` / `marqueo1`. La sesión se cierra desde **Ajustes → Mi cuenta** o
+  **Ajustes → App → Cerrar sesión**; en equipos compartidos conviene cerrarla al terminar.
+  El RLS y las RPC de Supabase siguen filtrando qué ve y qué puede escribir cada rol.
 - Los datos permanecen en el dispositivo salvo que se configure Supabase.
 - Si `localStorage` agota su cuota, el estado se respalda en IndexedDB y se hidrata antes de
   abrir la app; el modo de almacenamiento activo se muestra en **Ajustes → Aplicación**.
@@ -1856,6 +1909,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.50 | 30 dic 2026 | **Control de usuarios en Supabase para acceso desde cualquier equipo** (v3.36, caché `controlforestal-v84`): login con usuario/correo contra Supabase Auth (`rodal_usuario_email` + `rodal_acceso_actual`), tabla `rodal_perfiles`, bloqueo de cuentas desactivadas/retiradas, espejo local PBKDF2 para ingreso sin conexión, panel `#cloud-users-card` con alta/edición/contraseña/desactivación/eliminación vía `admin-usuario`, migración de cuentas locales pendientes, cambio de contraseña propio en Supabase y sincronización para todos los roles con sesión; pestaña Nube sigue solo admin; pruebas nuevas `usuarios-supabase-test.mjs`, `edge-admin-usuario-test.mjs` y `schema-acceso-test.mjs`. |
 | 1.49 | 30 dic 2026 | **Panel de accesos solo app y nube solo administrador** (v3.35, caché `controlforestal-v83`): panel de usuarios dedicado a cuentas locales con estadísticas, botón Crear nuevo usuario y formulario desplegable; pestaña Nube y equipo Supabase solo admin; bloqueo de login/sync/acciones de nube para otros roles y limpieza de sesión heredada; pruebas de roles/usuarios/ajustes actualizadas y suite 32 en verde |\n| 1.48 | 30 dic 2026 | **Caminos OSM y ruta sin conexión** (v3.34, caché `controlforestal-v82`): descarga previa de vías OpenStreetMap por predio desde Ajustes → Datos a IndexedDB, ruteo local con Dijkstra sin internet, integración en mapa/Marqueo/panel, borrado/actualización y pruebas; `rutas-offline-test.mjs` y suite 32 en verde; sin cambios de esquema |\n| 1.47 | 30 dic 2026 | **Ajustes con pestañas, panel amigable y ruta por caminos** (v3.33, caché `controlforestal-v81`): pestañas General/Marqueo/Datos/Nube/App; panel con estadísticas, búsqueda y filtros; ruta OSRM/OpenStreetMap por carretera con caché, recálculo y respaldo en línea directa; 31 pruebas en verde; sin cambios de esquema |\n| 1.46 | 29 dic 2026 | **Exportación del informe a Excel** (v3.32, caché `controlforestal-v80`): botón Exportar Excel en el informe, `informe-xlsx.js` con JSZip, hojas por sección + Índice, estilos y números, descarga para rodal/marqueo/anualidad/consolidado; `informe-excel-test.mjs` y suite 29 en verde; sin cambios de esquema |\n| 1.45 | 29 dic 2026 | **Control de usuarios, privilegios y predios** (v3.31, caché `controlforestal-v79`): `usuarios.js` con PBKDF2-SHA256, bloqueo, auditoría y sesión; panel solo admin con alta, rol, predios, edición, baja protegida y contraseñas; filtrado de predios para no administradores; Supabase con `rodal_miembro_predios`, RLS/RPC y Edge Function `admin-usuario`; pruebas nuevas y suite 28 en verde |\n| 1.44 | 29 dic 2026 | **Esquemas de tratamientos, apartado de selección y captura optimizada** (v3.30, caché `controlforestal-v78`): `manejo-arte.js` con 15 SVG; `#manejo-seleccion` (>80 % de predios, semáforo, ejemplo de 8 árboles, De Liocourt, selección en grupos); popup del mapa con Tratamiento silvícola; captura del marqueo reordenada con diámetros en la primera pantalla; `manejo-forestal-test.mjs`, suite de 27 y PGlite en verde |
 | 1.43 | 29 dic 2026 | **Manejo forestal del rodal y nueva identidad Control Forestal MX** (v3.29, caché `controlforestal-v77`): renombre visible de la app y subtítulo; `manejo-forestal.js` con métodos MMOBI/MDS/SICODESI/SICOSUP/SISISE/SISCOMA/mixto y tratamientos; campos `metodoManejo`/`tratamientoSilvicola` en rodal, formulario, ficha, listado e informe; Guía con 5 pestañas y resumen de campo (SiPlaFor, qué marcar y qué dejar, NOM-152); columnas `rodal_rodales.metodo_manejo`/`tratamiento_silvicola`, manifiesto corregido con campos de predio y rodal; `manejo-forestal-test.mjs`, suite de 27 y PGlite en verde |
 | 1.42 | 29 dic 2026 | **UMAFOR del predio, SiBiFor en Guía y cálculo del volumen marcado** (v3.28, caché `rodal-v76`): `umafor-geo.js` con 224 polígonos de `UMAFORES_2013` detecta y guarda `umafor`/`umaforNombre`/`umaforEntidad` y `volModo` en el predio; SiBiFor pasa de Ajustes a la cuarta pestaña de Guía; 16 modelos Vf/Vta de la UMAFOR 1005 (Quiñonez-Barraza, INIFAP 2015) sembrados una vez; en Marqueo se elige fórmula + coeficiente o modelos SiBiFor por especie (Vf; si no hay, Vta; respaldo fórmula con aviso) y se recalcula el volumen de las marcas al cambiar de modo; matriz de libreta, CSV, control de anualidades e `informe.html` integrados; esquema aditivo (`rodal_predios.umafor/umafor_nombre/vol_modo`, `rodal_marcas.especie`); pruebas `umafor-sibifor-test.mjs`, `sibifor-test.mjs`, `nuevas-funciones-test.mjs`, `biodiversidad-test.mjs`, PGlite y suite completa de 26 en verde |

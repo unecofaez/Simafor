@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.35, 25 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.36, 26 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -43,17 +43,21 @@ sin certificado el navegador no entrega la ubicación.
 
 En el navegador: menú → **Instalar app**. Queda a pantalla completa y funciona sin señal.
 
-Antes de entrar, la app pide **usuario y contraseña** en una pantalla de acceso local.
-El primer acceso es con **usuario `admin`** y **contraseña `marqueo1`**. La sesión se
-mantiene mientras la pestaña o app instalada siga abierta; en **Ajustes → Aplicación**
-está el botón **Cerrar sesión**. La verificación es local al dispositivo (no sustituye
-la autenticación de Supabase).
+Antes de entrar, la app pide **usuario o correo** y contraseña. Con Supabase configurado
+(archivo `cloud-config.json`), la app resuelve el usuario a correo con
+`rodal_usuario_email()`, valida en **Supabase Auth** y obtiene rol, espacio y predios de
+`rodal_acceso_actual()`; así una persona puede ingresar **desde cualquier equipo** y una
+cuenta desactivada o retirada queda bloqueada en línea. Después del primer acceso válido en
+un dispositivo se guarda un espejo local cifrado (PBKDF2) para volver a entrar **sin
+conexión**. Sin Supabase o antes de tener perfiles, el acceso local de arranque es
+**`admin`** / **`marqueo1`**. La sesión se mantiene mientras la pestaña o app instalada siga
+abierta; se cierra desde **Ajustes → Mi cuenta** o **Ajustes → App → Cerrar sesión**.
 
 ## Flujo implementado
 
 | Etapa | Dónde | Qué hace |
 |---|---|---|
-| Acceso | Pantalla de ingreso | Usuario `admin` · contraseña `marqueo1` en el primer acceso; bloquea la app hasta autenticar |
+| Acceso | Pantalla de ingreso | Usuario o correo + contraseña validados en Supabase Auth (espejo local sin conexión; `admin`/`marqueo1` solo como arranque local); bloquea la app hasta autenticar |
 | Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos entradas: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**. Ambas abren la **misma ficha unificada** (datos generales, límite del predio y sección opcional de oficio/autorización). El límite del predio se importa en KML, KMZ, SHP o GeoJSON, se pega por vértices o se toma del polígono del oficio, y se dibuja en el mapa |
 | Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, **método de manejo** (MMOBI, MDS, SICODESI, SICOSUP, etc.) y **tratamiento silvícola** (selección, regeneración con árboles padres, liberación, aclareos, saneamiento, matarrasa…), volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
@@ -397,19 +401,19 @@ ruta. En la **v3.27** se agregan **10 ilustraciones SVG de apoyo** en `guia-arte
 **UMAFOR** detectada del límite con `umafor-geo.js` (capa `UMAFORES_2013`), el módulo
 **SiBiFor** pasa a **Guía** (cuarta pestaña) y **Marqueo** elige entre fórmula + coeficiente
 o modelos SiBiFor de la UMAFOR (con los 16 modelos Vf/Vta de la UMAFOR 1005 incluidos).
-`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`. En la **v3.29** la app se
+`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`. En la **v3.30** se añade
+`manejo-arte.js` con **15 esquemas SVG** (uno por cada tratamiento y cuatro piezas
+específicas de **corta de selección**, el tratamiento de más del 80 % de los predios) y la
+Guía incluye el apartado `#manejo-seleccion`; el **popup del mapa** muestra **Tratamiento
+silvícola** y la **captura del marqueo** se reordena para dejar especies, diámetro y altura
+en la primera pantalla, con las tarjetas de volumen/UMAFOR, geometría, sanidad y manejo
+después. `manejo-arte.js` se precachea; `styles.css?v=3.30`, `app.js?v=3.30`; caché
+`controlforestal-v78`. En la **v3.29** la app se
 llama **Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado**
 (se conservan las claves internas `rodal.*`), cada rodal guarda `metodoManejo` y
 `tratamientoSilvicola`, la Guía suma la pestaña **Manejo forestal** y el informe muestra
 método y tratamiento. `manejo-forestal.js` se carga antes de `app.js`; `styles.css?v=3.29`,
-`app.js?v=3.29`; caché `controlforestal-v77`. En la **v3.30** se añade `manejo-arte.js`
-con los **esquemas SVG de los 11 tratamientos** y **cuatro ilustraciones de la corta de
-selección**; la Guía incluye el apartado **Selección (>80 % de los predios)** con ejemplos,
-semáforo de decisión, ejemplo de 8 árboles y estructura De Liocourt. El **popup del mapa**
-muestra **Tratamiento silvícola** y la **captura del marqueo** se reordena para mostrar
-especies, diámetro y altura en la primera pantalla, dejando las tarjetas de volumen,
-UMAFOR, geometría, sanidad y manejo después de la captura. `manejo-arte.js` se precachea;
-`styles.css?v=3.30`, `app.js?v=3.30`; caché `controlforestal-v78`. En la **v3.31** se añade `usuarios.js` (`window.FOREST_USERS`): registro local de usuarios con PBKDF2-SHA256 con sal, política de contraseña, bloqueo temporal tras 5 fallos, roles, asignación de predios, auditoría y sesión local; el panel de control de usuarios (solo admin) registra, edita, desactiva, elimina y restablece contraseñas, y Ajustes → Mi cuenta permite cambiar la contraseña propia. Los usuarios no admin quedan limitados a sus predios en todas las vistas y rutas. En Supabase se agrega `rodal_miembro_predios`, `predios_todos`, RLS/RPC filtradas por predio y la Edge Function `admin-usuario`; `usuarios.js` se precachea; `styles.css?v=3.31`, `app.js?v=3.31`; caché `controlforestal-v79`. Detalle en `../MODULO-USUARIOS.md`. En la **v3.32** el **Informe MRV** agrega **Exportar Excel** (`#excelbtn`): `informe-xlsx.js` (con JSZip precacheado) convierte el informe renderizado en un libro `.xlsx` real con una hoja por sección, hoja **Índice**, estilos, celdas combinadas y números; funciona para rodal, marqueo parcial, anualidad y consolidado por anualidades, sin conexión y sin cambios de esquema. `informe-xlsx.js` se precachea; `styles.css?v=3.32`, `app.js?v=3.32`; caché `controlforestal-v80`. En la **v3.33** **Ajustes** se organiza en 5 pestañas (General, Marqueo, Datos, Nube y App) y el **panel de usuarios** añade indicadores, búsqueda, filtros y tarjetas más táctiles. La **ruta al rodal más cercano** se traza por vías de comunicación con OSRM/OpenStreetMap (geometría real, distancia y tiempo), caché local de rutas, recálculo y respaldo en línea directa sin conexión. `styles.css?v=3.33`, `app.js?v=3.33`; caché `controlforestal-v81`; sin cambios de esquema. En la **v3.34** se añade `rutas-offline.js` (`window.RUTAS_OFFLINE`) para descargar previamente vías OpenStreetMap (Overpass) por predio en IndexedDB y calcular la ruta por caminos sin internet con Dijkstra; Ajustes → Datos incluye la tarjeta de descarga/actualización/borrado. `rutas-offline.js` se precachea; `styles.css?v=3.34`, `app.js?v=3.34`; caché `controlforestal-v82`. En la **v3.35** el panel de usuarios queda dedicado a los accesos locales de la app (estadísticas, botón Crear nuevo usuario con formulario desplegable, búsqueda/filtros, tarjetas); la nube/Supabase (Ajustes → Nube, equipo, sincronización) es solo para el administrador; `visibleAjustesTabs()` oculta Nube a otros roles y las acciones de nube se bloquean. `styles.css?v=3.35`, `app.js?v=3.35`; caché `controlforestal-v83`.
+`app.js?v=3.29`; caché `controlforestal-v77`.
 
 **Guía con pestañas de apoyo y Registros por predio (v3.26).** **Guía** tiene tres
 pestañas: **Guía general**, **Registro de fauna** y **Sanidad forestal**; las dos nuevas
@@ -449,31 +453,31 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
 
-**Panel de accesos solo app y nube solo administrador (v3.35).** `viewUsuarios()` muestra solo el acceso local a la aplicación con `root-banner`, 4 indicadores (`localUsersSectionHTML`), botón `toggle-user-form` (`ui.userFormOpen`), búsqueda y filtros; los no administradores ven acceso restringido. `visibleAjustesTabs()` excluye **Nube** para no administradores; `ajustesNubeHTML` concentra Supabase y el equipo (`teamCardBody`) solo para admin. `cloudSignIn`, `runCloudSync`, `maybeRefreshCloudData`, la sincronización automática y `ADMIN_ACTIONS` de nube bloquean el acceso a no administradores; `startApp` limpia una sesión de nube heredada si la cuenta local no es admin. Pruebas: `roles-panel-test.mjs`, `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs`.
+**Control de usuarios en Supabase desde cualquier equipo (v3.36).** La pantalla de ingreso autentica en Supabase Auth con usuario o correo y resuelve rol, espacio y predios con `rodal_acceso_actual()` usando `rodal_perfiles`; el panel de usuarios (`#cloud-users-card`) crea, edita, restablece contraseña, desactiva y elimina cuentas con la Edge Function `admin-usuario`, muestra las cuentas locales pendientes para migrarlas y conserva el panel local como respaldo sin sesión. Cada dispositivo guarda un espejo local con PBKDF2 de la última contraseña válida para entrar sin conexión; `cloudVerifyAccess()` revalida la sesión. El cambio de contraseña propio se hace en Supabase Auth y la sincronización queda disponible para todos los roles con sesión; la pestaña Nube sigue siendo solo del administrador. Versión 3.36, caché `controlforestal-v84`.
 
-**Caminos OSM y ruta sin conexión (v3.34).** `rutas-offline.js` expone `window.RUTAS_OFFLINE` (`downloadPredio`, `getStatuses`, `getStatus`, `deletePredio`, `routeOffline`, `bboxForPredio`, `buildQuery`, `parseOverpass`). Descarga vías `highway` por Overpass para el bbox del predio/rodales + margen, construye un grafo compacto (nodos, aristas con longitud y velocidad) y lo guarda en IndexedDB `rodal-rutas-offline` (con respaldo localStorage). Ajustes → Datos muestra `#roads-offline-card` con estado por predio, descargar/actualizar/borrar y descargar todos. Al rutear sin red, `resolveRoadRoute` intenta OSRM si hay conexión y luego usa `RUTAS_OFFLINE.routeOffline`; si no hay grafo muestra aviso y línea directa. Prueba: `rutas-offline-test.mjs`.
+**Panel de accesos solo app y nube solo administrador (v3.35).** El panel de usuarios administra únicamente cuentas locales de la aplicación, con 4 indicadores, botón Crear nuevo usuario (formulario desplegable), búsqueda, filtros, tarjetas y matriz de privilegios. Nube/Supabase y el equipo se gestionan solo en Ajustes → Nube para el administrador; la pestaña se oculta y las acciones/sincronización se bloquean para otros roles. Se conservan roles, predios, PBKDF2, bloqueo y auditoría.
 
-**Ajustes con pestañas, panel amigable y ruta por vías de comunicación (v3.33).** `AJUSTES_TABS` y `viewAjustes()` dividen Ajustes en General, Marqueo, Datos, Nube y App; General muestra `myAccountCardHTML()`, accesos rápidos y estado. El panel de usuarios (`localUsersSectionHTML`, `applyUserFilter`) agrega indicadores, búsqueda `#user-search`, filtros `data-action="user-filter"` y tarjetas. La ruta (`ensureRoadRoute`, `fetchRoadRoute`, `roadRouteForInfo`, `routeDisplay`) consulta `router.project-osrm.org` y `routing.openstreetmap.de` por carretera, guarda `rodal.rutas.v1` y dibuja la polilínea en `renderMapRoute`; sin red o con error muestra línea directa y aviso, con botón `route-refresh`. Pruebas: `ajustes-panel-test.mjs`, `ruta-caminos-test.mjs`.
+**Caminos OSM y ruta sin conexión (v3.34).** Ajustes → Datos → Caminos para ruta sin conexión descarga vías OpenStreetMap por Overpass y las guarda en IndexedDB; sin internet la app rutea localmente con Dijkstra por esos caminos (distancia, tiempo, rumbo y polilínea reales) y avisa si falta el grafo. Prueba: `rutas-offline-test.mjs`.
 
-**Exportación del informe a Excel (v3.32).** `informe.html` carga `vendor/shpjs/jszip.min.js` e `informe-xlsx.js` y muestra el botón **Exportar Excel** (`#excelbtn`) en la barra del informe. `window.INFORME_XLSX` (`buildWorkbook`, `exportReport`) recorre `#report .sheet`, extrae títulos, subtítulos, tarjetas KPI, tablas (incluidas celdas con colspan y totales), pares clave/valor, listados, firmas, textos de gráficas SVG y datos del croquis, y genera un `.xlsx` OOXML válido con hojas nombradas según cada sección (máx. 31 caracteres, únicas), más una hoja **Índice** con metadatos y listado de hojas. Aplica estilos (encabezados verdes, totales, textos con ajuste, números con formato), anchos de columna, combinación de títulos y configuración de impresión horizontal; el archivo se descarga como `Informe_MRV_<predio>_<tipo>_<fecha>.xlsx`. Funciona offline; sin cambios de esquema. Pruebas: `informe-excel-test.mjs`.
+**Ajustes con pestañas, panel amigable y ruta por caminos (v3.33).** Ajustes se organiza en General, Marqueo, Datos, Nube y App; el panel de usuarios incorpora encabezado, 4 indicadores, búsqueda instantánea, filtros por rol/inactivos, tarjetas y estado vacío. La ruta al rodal más cercano consulta OSRM/OpenStreetMap por carretera, dibuja la polilínea real, muestra distancia/tiempo/rumbo, usa caché local (`rodal.rutas.v1`), permite recalcular y cae a línea directa con aviso sin conexión. Pruebas: `ajustes-panel-test.mjs`, `ruta-caminos-test.mjs`.
 
-**Control de usuarios, privilegios y predios (v3.31).** `usuarios.js` define `window.FOREST_USERS` con altas, edición, baja, bloqueo, cambio de contraseña, verificación y bitácora; las contraseñas se guardan como `pbkdf2$sha256$<iter>$<sal>$<hash>` y nunca en claro. `viewUsuarios()` muestra a los administradores el registro local (`#local-users-card`) y, con sesión de Supabase, el equipo de la nube con predios y alta de cuentas por la función `admin-usuario`. `effectiveRole()` aplica el rol más restrictivo entre la cuenta local y Supabase; `allowedPredioSet()` / `visiblePredios()` / `getPredio()` limitan listados, mapa, marqueo, biodiversidad, sanidad, autorizaciones y exportaciones a los predios asignados. `logoutLocal()` limpia también la sesión de nube. En Supabase, `rodal_predios_permitidos`, `rodal_puede_predio`, `rodal_puede_autorizacion` y `rodal_filtrar_estado` filtran RLS, `rodal_estado` y `rodal_sync`; `rodal_miembros_listar/agregar/actualizar` manejan `p_predios` y `p_todos`; `supabase/functions/admin-usuario/index.ts` registra cuentas nuevas verificando que el llamador sea administrador. `usuarios.js` se precachea en `controlforestal-v79`.
+**Exportación del informe a Excel (v3.32).** El informe (`informe.html`) agrega el botón **Exportar Excel** (`#excelbtn`); `informe-xlsx.js` recorre las secciones renderizadas y genera un `.xlsx` OOXML real con JSZip, una hoja por sección más **Índice**, estilos, celdas combinadas, formato numérico y anchos de columna. Funciona sin conexión para rodal, marqueo parcial, anualidad y consolidado por anualidades; descarga `Informe_MRV_<predio>_<tipo>_<fecha>.xlsx`. Validado con `informe-excel-test.mjs` y LibreOffice Calc.
+
+**Control de usuarios, privilegios y predios (v3.31).** `usuarios.js` (`FOREST_USERS`) implementa el registro local con contraseñas cifradas PBKDF2-SHA256 con sal, política de 8+ con letras y números, bloqueo de 5 minutos tras 5 fallos, protección del último administrador y bitácora. El panel de control de usuarios (solo admin) permite alta, edición, rol, predios, activar/desactivar, eliminar, restablecer contraseña y cambiar la propia; los no administradores solo ven los predios asignados. En Supabase: `rodal_miembro_predios`, `predios_todos`, helpers y RLS por predio, `rodal_estado`/`rodal_sync` filtrados y Edge Function `admin-usuario`. `usuarios.js` se precachea en `controlforestal-v79`.
 
 **Esquemas de tratamientos, selección y captura optimizada (v3.30).** `manejo-arte.js`
 define `window.MANEJO_ARTE` con 15 SVG offline: uno por cada tratamiento (`seleccion`,
 `regeneracion_arboles_padres`, `liberacion_preaclareo`, `aclareo_1`…`aclareo_4`,
-`saneamiento`, `matarrasa`, `no_corta`, `otro`) y tres piezas adicionales de selección
-(`seleccion_semaforo`, `seleccion_ejemplo`, `seleccion_estructura`) además del esquema base.
-`guiaManejoHTML()` inserta cada esquema dentro de la tarjeta del tratamiento (`.manejo-fig`)
-y crea el apartado específico `#manejo-seleccion` con el contexto de que la selección se
-aplica en más del 80 % de los predios forestales, criterios de SiPlaFor (pendiente, `ide`,
-`idr`, calidad, composición, edad), semáforo marcar/dejar/no marcar, ejemplo numerado de 8
-árboles, estructura diamétrica de De Liocourt y errores frecuentes. `popupHTML()` agrega
-la fila **Tratamiento silvícola** (`data-pop-tratamiento`) en el popup del rodal programado
-y no programado. `tabMarqueo()` reordena la captura: modo, panel, especies, diámetro y
-altura primero; `marqueoVolCardHTML`, `geoHTML`, `sanidadEntry` y `manejoRodalCardHTML`
-después, de modo que las categorías diamétricas quedan visibles en la primera pantalla
-móvil. `manejo-arte.js` se precachea en `controlforestal-v78`.
+`saneamiento`, `matarrasa`, `no_corta`, `otro`) y cuatro piezas de selección
+(`seleccion_semaforo`, `seleccion_ejemplo`, `seleccion_estructura`, `seleccion_grupos`). La
+Guía inserta cada esquema en la tarjeta del tratamiento (`.manejo-fig`) y crea el apartado
+`#manejo-seleccion` con >80 % de los predios, semáforo marcar/dejar/no marcar, ejemplo de 8
+árboles, estructura De Liocourt, criterios de SiPlaFor, selección en grupos y errores
+frecuentes. `popupHTML()` agrega **Tratamiento silvícola** (`data-pop-tratamiento`) en
+rodales programados y no programados. `tabMarqueo()` reordena la captura para mostrar
+especies, diámetro y altura en la primera pantalla; `marqueoVolCardHTML`, `geoHTML`,
+`sanidadEntry` y `manejoRodalCardHTML` van después. `manejo-arte.js` se precachea en
+`controlforestal-v78`.
 
 **Manejo forestal del rodal y nueva identidad (v3.29).** `manejo-forestal.js` define
 `window.MANEJO_FORESTAL` con 8 métodos (`mmobi`, `mds`, `sicodesi`, `sicosup`, `sisise`,
@@ -602,13 +606,17 @@ La app incluye un mosaico de ejemplo para los predios sembrados (El Cajón y La 
 en `vendor/offline/`. En producción conviene usar una fuente de imágenes licenciada;
 el uso de Esri/OSM/OpenTopoMap queda sujeto a sus términos.
 
-### Nube (Supabase, opcional)
+### Nube (Supabase, recomendado para usuarios y sincronización)
 
-La app sigue siendo local-first. En **Ajustes → Nube · Supabase** puedes trabajar en un
-espacio compartido en Supabase:
+La app sigue siendo local-first. `cloud-config.json` define la URL del proyecto, la clave
+pública y el espacio (`principal`). El **inicio de sesión de la app** se hace en la pantalla
+de ingreso con una cuenta de Supabase (usuario o correo y contraseña); la pestaña
+**Ajustes → Nube** (solo administrador) queda para revisar la configuración, probar la
+conexión, sincronizar y administrar el equipo.
 
-- URL del proyecto + clave `anon` + espacio de trabajo.
-- Inicio de sesión con correo y contraseña (Supabase Auth).
+- **Control de usuarios en Supabase:** el panel **Ajustes → General → Panel de control de
+  usuarios** crea, edita, restablece contraseña, desactiva y elimina cuentas mediante la
+  Edge Function `admin-usuario`; las cuentas locales antiguas se migran desde el mismo panel.
 - **Sincronizar ahora** publica tus cambios y trae los de los demás. **Sincronización
   automática** (activada por defecto): guarda unos segundos después de cada cambio y
   sincroniza al recuperar internet.
@@ -620,11 +628,13 @@ espacio compartido en Supabase:
   retroceso ante errores transitorios (hasta 3 en modo manual) y los cambios hechos durante
   una sincronización en curso quedan marcados como pendientes y se reenvían solos al
   terminar.
-- **Roles por espacio (3 niveles):** panel **Ajustes → Panel de control de usuarios**.
+- **Roles por espacio (3 niveles):** se asignan en **Ajustes → General → Panel de control
+  de usuarios** y se guardan en `rodal_perfiles` y `rodal_miembros`.
   - **Admin** (`admin`): control total; además administra usuarios y equipo.
   - **Responsable Técnico** (`tecnico`): predios, autorizaciones, configuración, importación de geometrías y todo lo de campo; no administra usuarios ni reemplaza la nube.
   - **Auxiliar de campo** (`campo`): marca árboles, rodales existentes, marqueos, fauna, mapas y reportes.
-  Los miembros se agregan por correo y se guardan en `rodal_miembros`.
+  Los miembros se crean desde el panel o se agregan por correo; su rol, estado y predios se
+  validan en el servidor.
 - **Colaboración segura:** la copia remota lleva una revisión; si otro usuario publicó
   antes, el servidor responde `CONFLICTO_REVISION` y no escribe. La app baja, mezcla en
   tres vías (base, local, nube) y reintenta. Dos personas pueden marcar rodales distintos
@@ -642,7 +652,9 @@ espacio compartido en Supabase:
 > Supabase responde `permission denied` porque el RLS exige un usuario autenticado.
 
 > Después de actualizar la app, vuelve a ejecutar `supabase/schema.sql` completo en el
-> SQL Editor: es idempotente y agrega roles, equipo y control de revisión sin borrar datos.
+> SQL Editor (es idempotente) y despliega la Edge Function `admin-usuario`. El esquema
+> v3.36 agrega `rodal_perfiles` y las RPC de inicio de sesión (`rodal_perfil_actual`,
+> `rodal_acceso_actual`, `rodal_usuario_email`, `rodal_hay_perfiles`) sin borrar datos.
 
 El esquema y las instrucciones están en `supabase/schema.sql` y
 `DESPLIEGUE-GITHUB-SUPABASE.md`.
@@ -823,10 +835,7 @@ mixto** y los tratamientos **selección, regeneración con árboles padres, libe
 preaclareo, aclareos 1.º–4.º, saneamiento, matarrasa y no corta**, con descripción, qué
 marcar, qué dejar y fuentes. La pestaña **Manejo forestal** de Guía (segunda de cinco)
 explica SiPlaFor, cada método y cada tratamiento, y cierra con un resumen de campo.
-La pestaña incluye esquemas para los 11 tratamientos y un apartado específico de la
-**corta de selección** (más del 80 % de los predios forestales) con ejemplos, semáforo de
-decisión, estructura De Liocourt y errores frecuentes. Detalle en
-[`../MODULO-MANEJO-FORESTAL.md`](../MODULO-MANEJO-FORESTAL.md).
+Detalle en [`../MODULO-MANEJO-FORESTAL.md`](../MODULO-MANEJO-FORESTAL.md).
 
 ## Módulo SiBiFor
 

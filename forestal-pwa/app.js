@@ -4191,13 +4191,15 @@ function loadCloudCfg() {
       userId: String(c.userId || ''),
       ownerId: String(c.ownerId || ''),
       role: c.role ? normalizeRole(c.role) : 'admin',
+      usuario: String(c.usuario || ''),
+      nombre: String(c.nombre || ''),
       rev: Number(c.rev) || 0,
       lastSync: c.lastSync || null,
       lastSyncBy: String(c.lastSyncBy || ''),
       auto: c.auto !== false
     };
   } catch (e) {
-    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', ownerId: '', role: 'admin', rev: 0, lastSync: null, lastSyncBy: '', auto: true };
+    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', ownerId: '', role: 'admin', usuario: '', nombre: '', rev: 0, lastSync: null, lastSyncBy: '', auto: true };
   }
 }
 
@@ -4668,6 +4670,13 @@ function cloudErrorText(e) {
   if (code === 'CORREO_YA_EXISTE') return detail || 'Ya existe una cuenta con ese correo.';
   if (code === 'PASSWORD_DEBIL') return detail || 'La contraseña debe tener al menos 8 caracteres con letras y números.';
   if (code === 'SESION_INVALIDA') return detail || 'La sesión de Supabase no es válida; vuelve a iniciar sesión.';
+  if (code === 'CUENTA_INACTIVA') return detail || 'Tu cuenta está desactivada o fue retirada del equipo. Contacta al administrador.';
+  if (code === 'USUARIO_INVALIDO') return detail || 'El usuario debe tener de 3 a 32 caracteres: letras, números, punto, guion o guion bajo.';
+  if (code === 'USUARIO_YA_EXISTE') return detail || 'Ese nombre de usuario ya está en uso; elige otro.';
+  if (code === 'PERFIL_ERROR') return detail || 'No se pudo guardar el perfil de acceso.';
+  if (code === 'MEMBRESIA_ERROR') return detail || 'No se pudo actualizar la membresía del espacio.';
+  if (code === 'PREDIO_ERROR') return detail || 'No se pudieron guardar los predios asignados.';
+  if (code === 'AUTH_ERROR') return detail || 'Supabase Auth rechazó la operación.';
   if (/invalid login credentials|invalid_grant/i.test(raw)) return 'Correo o contraseña incorrectos.';
   if (/expected 3 parts in jwt|invalid jwt|jwt expired/i.test(raw)) {
     return 'La sesión guardada no es válida. Cierra sesión y vuelve a iniciarla.';
@@ -4707,6 +4716,174 @@ async function cloudRefresh() {
   return false;
 }
 
+function clearCloudSessionData() {
+  cloudCfg.token = '';
+  cloudCfg.refresh = '';
+  cloudCfg.userId = '';
+  cloudCfg.ownerId = '';
+  cloudCfg.role = 'admin';
+  cloudCfg.rev = 0;
+  cloudCfg.lastSyncBy = '';
+  cloudCfg.usuario = '';
+  cloudCfg.nombre = '';
+  cloudSpaces = [];
+  cloudTeam = null;
+  cloudTeamAt = 0;
+  cloudFirstDismissed = '';
+  clearCloudBase();
+  saveCloudCfg();
+}
+
+function isNetworkFailure(e) {
+  return /failed to fetch|fetch failed|networkerror|load failed|network request failed|tiempo de espera|timeout|aborted|abort|offline/i.test(String(e && e.message ? e.message : e || ''));
+}
+
+/* Inicio de sesión en Supabase Auth (pantalla de ingreso). Resuelve el perfil
+   y el acceso del usuario (rol, espacio, predios) desde la base y guarda un
+   espejo local cifrado para permitir el ingreso sin conexión en este equipo. */
+async function cloudLoginEmail(email, password) {
+  const body = await cloudRequest('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    noAuth: true,
+    body: JSON.stringify({ email: email, password: password }),
+    timeoutMs: 25000
+  });
+  if (!body || !body.access_token) throw new Error('Usuario o contraseña incorrectos.');
+  const newUser = (body.user && body.user.id) || '';
+  if (cloudCfg.userId && cloudCfg.userId !== newUser) {
+    cloudCfg.ownerId = '';
+    cloudCfg.role = 'admin';
+    cloudCfg.rev = 0;
+    cloudCfg.usuario = '';
+    cloudCfg.nombre = '';
+    clearCloudBase();
+    cloudTeam = null;
+    cloudTeamAt = 0;
+  }
+  cloudCfg.token = body.access_token;
+  cloudCfg.refresh = body.refresh_token || '';
+  cloudCfg.userId = newUser;
+  cloudCfg.email = email;
+  cloudCfg.lastSyncBy = '';
+  cloudFirstDismissed = '';
+  saveCloudCfg();
+
+  const acc = await cloudRpc('rodal_acceso_actual', { p_owner: null, p_workspace: null }, { timeoutMs: 25000 });
+  if (!acc || acc.ok !== true) {
+    const msg = (acc && acc.message) || 'Tu cuenta está desactivada o fue retirada del equipo. Contacta al administrador.';
+    clearCloudSessionData();
+    const err = new Error('CUENTA_INACTIVA|' + msg);
+    err.code = 'CUENTA_INACTIVA';
+    throw err;
+  }
+  applyActiveSpace(acc.owner_id, acc.workspace, acc.rol, false);
+  cloudCfg.usuario = String(acc.usuario || '');
+  cloudCfg.nombre = String(acc.nombre || '');
+  cloudCfg.email = String(acc.email || email);
+  cloudCfg.role = normalizeRole(acc.rol);
+  cloudCfg.ownerId = String(acc.owner_id || '');
+  cloudCfg.workspace = String(acc.workspace || 'principal');
+  saveCloudCfg();
+
+  let mirror = null;
+  try {
+    mirror = await FOREST_USERS.upsertCloudUser({
+      cloudUserId: acc.user_id || newUser,
+      cloudOwnerId: acc.owner_id || '',
+      cloudWorkspace: acc.workspace || 'principal',
+      usuario: acc.usuario || email.split('@')[0],
+      nombre: acc.nombre || acc.usuario || email.split('@')[0],
+      email: acc.email || email,
+      rol: acc.rol || 'campo',
+      activo: true,
+      predios: acc.predios || [],
+      prediosTodos: acc.prediosTodos === true || acc.rol === 'admin',
+      clave: password
+    }, { actor: 'Supabase' });
+    if (mirror) {
+      try {
+        sessionStorage.setItem(ACCESS_SESSION_KEY, mirror.usuario);
+        localStorage.setItem(ACCESS_SEEN_KEY, '1');
+      } catch (e) {}
+    }
+  } catch (e) {
+    console.warn('No se pudo guardar el espejo local de la cuenta', e);
+  }
+  cloudFetchSpaces().catch(() => {});
+  return { ok: true, user: mirror, access: acc };
+}
+
+/* Revalida la sesión de Supabase al abrir la app: si el administrador
+   desactivó o retiró la cuenta, se cierra la sesión en este dispositivo. */
+async function cloudVerifyAccess() {
+  if (!cloudSignedIn() || !navigator.onLine || !cloudReady()) return { ok: true };
+  let acc;
+  try {
+    acc = await cloudRpc('rodal_acceso_actual', { p_owner: null, p_workspace: null }, { timeoutMs: 20000 });
+  } catch (e) {
+    return { ok: true, error: cloudErrorText(e) };
+  }
+  if (acc && acc.ok === false) {
+    const userId = cloudCfg.userId;
+    if (typeof FOREST_USERS !== 'undefined' && userId) {
+      try { await FOREST_USERS.updateCloudMirror(userId, { activo: false }, { actor: 'sistema' }); } catch (e) {}
+    }
+    const msg = acc.message || 'Tu cuenta está desactivada o fue retirada del equipo. Contacta al administrador.';
+    clearCloudSessionData();
+    return { ok: false, message: msg };
+  }
+  if (acc && acc.ok === true) {
+    if (typeof FOREST_USERS !== 'undefined' && cloudCfg.userId) {
+      try {
+        await FOREST_USERS.updateCloudMirror(acc.user_id || cloudCfg.userId, {
+          usuario: acc.usuario, nombre: acc.nombre, email: acc.email, rol: acc.rol,
+          activo: true, predios: acc.predios || [],
+          prediosTodos: acc.prediosTodos === true || acc.rol === 'admin'
+        }, { actor: 'sistema' });
+      } catch (e) {}
+    }
+    const prevRole = cloudCfg.role;
+    cloudCfg.role = normalizeRole(acc.rol);
+    cloudCfg.ownerId = String(acc.owner_id || cloudCfg.ownerId || '');
+    cloudCfg.workspace = String(acc.workspace || cloudCfg.workspace || 'principal');
+    cloudCfg.usuario = String(acc.usuario || cloudCfg.usuario || '');
+    cloudCfg.nombre = String(acc.nombre || cloudCfg.nombre || '');
+    cloudCfg.email = String(acc.email || cloudCfg.email || '');
+    saveCloudCfg();
+    if (prevRole !== cloudCfg.role && appStarted) render();
+  }
+  return { ok: true };
+}
+
+/* Cambio de contraseña propio para cuentas de Supabase. Verifica la
+   contraseña actual reautenticando y actualiza la contraseña en Auth. */
+async function cloudChangePassword(current, next) {
+  if (!cloudSignedIn()) throw new Error('Inicia sesión con tu cuenta de Supabase');
+  if (!navigator.onLine) throw new Error('Necesitas conexión a internet para cambiar tu contraseña en Supabase.');
+  const email = cloudCfg.email || (localCurrentUser() && localCurrentUser().email) || '';
+  if (!email) throw new Error('No se encontró el correo de tu cuenta de Supabase.');
+  let body;
+  try {
+    body = await cloudRequest('/auth/v1/token?grant_type=password', {
+      method: 'POST', noAuth: true,
+      body: JSON.stringify({ email: email, password: current })
+    });
+  } catch (e) {
+    throw new Error('La contraseña actual no coincide.');
+  }
+  if (!body || !body.access_token) throw new Error('La contraseña actual no coincide.');
+  cloudCfg.token = body.access_token;
+  if (body.refresh_token) cloudCfg.refresh = body.refresh_token;
+  if (body.user && body.user.id) cloudCfg.userId = body.user.id;
+  saveCloudCfg();
+  await cloudRequest('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: next }) });
+  const u = localCurrentUser();
+  if (u && u.cloudUserId && typeof FOREST_USERS !== 'undefined') {
+    try { await FOREST_USERS.updateCloudMirror(u.cloudUserId, { clave: next }, { actor: u.usuario }); } catch (e) {}
+  }
+  return true;
+}
+
 async function cloudSignIn(email, password) {
   const actor = localCurrentUser();
   if (actor && normalizeRole(actor.rol) !== 'admin') throw new Error('Solo un administrador puede acceder a la nube y Supabase');
@@ -4722,6 +4899,8 @@ async function cloudSignIn(email, password) {
     cloudCfg.ownerId = '';
     cloudCfg.role = 'admin';
     cloudCfg.rev = 0;
+    cloudCfg.usuario = '';
+    cloudCfg.nombre = '';
     clearCloudBase();
     cloudTeam = null;
   }
@@ -4732,6 +4911,15 @@ async function cloudSignIn(email, password) {
   cloudCfg.lastSyncBy = '';
   cloudFirstDismissed = '';
   saveCloudCfg();
+  try {
+    const acc = await cloudRpc('rodal_acceso_actual', { p_owner: null, p_workspace: null });
+    if (acc && acc.ok === true) {
+      cloudCfg.usuario = String(acc.usuario || '');
+      cloudCfg.nombre = String(acc.nombre || '');
+      cloudCfg.email = String(acc.email || email);
+      saveCloudCfg();
+    }
+  } catch (e) {}
   try { await cloudDiscoverSpace(); } catch (e) { console.warn('No se pudieron consultar los espacios', e); }
   return body;
 }
@@ -4742,18 +4930,7 @@ async function cloudSignOut() {
       await cloudRequest('/auth/v1/logout', { method: 'POST', body: '' });
     }
   } catch (e) {}
-  cloudCfg.token = '';
-  cloudCfg.refresh = '';
-  cloudCfg.userId = '';
-  cloudCfg.ownerId = '';
-  cloudCfg.role = 'admin';
-  cloudCfg.rev = 0;
-  cloudCfg.lastSyncBy = '';
-  cloudSpaces = [];
-  cloudTeam = null;
-  cloudFirstDismissed = '';
-  clearCloudBase();
-  saveCloudCfg();
+  clearCloudSessionData();
 }
 
 async function cloudCreateMember(payload) {
@@ -4795,6 +4972,44 @@ let cloudSpacesBusy = false;
 let cloudTeam = null;
 let cloudTeamAt = 0;
 let cloudTeamBusy = false;
+const CLOUD_TEAM_KEY = 'rodal.team.v1';
+
+function saveCloudTeamCache(team) {
+  if (!team || !team.key) return;
+  try {
+    localStorage.setItem(CLOUD_TEAM_KEY, JSON.stringify({
+      key: team.key, ownerId: team.ownerId || '', rol: team.rol || '',
+      miembros: team.miembros || [], at: Date.now()
+    }));
+  } catch (e) {}
+}
+function loadCloudTeamCache(key) {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLOUD_TEAM_KEY) || 'null');
+    if (c && c.key === key && Array.isArray(c.miembros)) {
+      return { key: c.key, ownerId: c.ownerId || '', rol: c.rol || '', miembros: c.miembros, at: c.at || 0, cached: true };
+    }
+  } catch (e) {}
+  return null;
+}
+function syncMirrorsFromTeam(team) {
+  if (!team || !Array.isArray(team.miembros) || typeof FOREST_USERS === 'undefined') return;
+  team.miembros.forEach((m) => {
+    if (!m || !m.user_id) return;
+    const local = FOREST_USERS.findByCloudUserId(m.user_id);
+    if (!local) return;
+    const todos = !!m.propietario || normalizeRole(m.rol) === 'admin' || m.prediosTodos === true;
+    FOREST_USERS.updateCloudMirror(m.user_id, {
+      usuario: m.usuario || local.usuario,
+      nombre: m.nombre || local.nombre,
+      email: m.email || local.email,
+      rol: m.rol,
+      activo: m.activo !== false,
+      predios: m.predios || [],
+      prediosTodos: todos
+    }, { actor: 'Supabase' }).catch(() => {});
+  });
+}
 
 async function cloudFetchSpaces() {
   if (!cloudSignedIn()) { cloudSpaces = []; return []; }
@@ -4865,18 +5080,32 @@ function updateSpacesDOM() {
 }
 
 async function refreshCloudTeam(force) {
-  if (!cloudSignedIn() || !navigator.onLine) return;
-  if (cloudTeamBusy) return;
+  if (!cloudSignedIn()) return;
   const key = currentSpaceKey();
+  if (!navigator.onLine) {
+    if (!cloudTeam || cloudTeam.key !== key) {
+      const cache = loadCloudTeamCache(key);
+      if (cache) cloudTeam = cache;
+    }
+    return;
+  }
+  if (cloudTeamBusy) return;
   if (!force && cloudTeam && cloudTeam.key === key && Date.now() - cloudTeamAt < 12000) return;
+  if (!cloudTeam || cloudTeam.key !== key) {
+    const cache = loadCloudTeamCache(key);
+    if (cache) cloudTeam = cache;
+  }
   cloudTeamBusy = true;
   cloudTeamAt = Date.now();
   try {
     const res = await cloudRpc('rodal_miembros_listar', { p_workspace: cloudCfg.workspace || 'principal', p_owner: cloudCfg.ownerId || null });
-    cloudTeam = { key, ownerId: res.owner_id, rol: res.rol, miembros: res.miembros || [] };
+    cloudTeam = { key, ownerId: res.owner_id, rol: res.rol, miembros: res.miembros || [], cached: false, at: Date.now() };
+    saveCloudTeamCache(cloudTeam);
     if (res.rol && cloudCfg.role !== normalizeRole(res.rol)) { cloudCfg.role = normalizeRole(res.rol); saveCloudCfg(); }
+    syncMirrorsFromTeam(cloudTeam);
   } catch (e) {
-    cloudTeam = { key, error: cloudErrorText(e), miembros: [] };
+    const cache = loadCloudTeamCache(key);
+    cloudTeam = cache ? Object.assign({}, cache, { error: cloudErrorText(e) }) : { key, error: cloudErrorText(e), miembros: [] };
   } finally {
     cloudTeamAt = Date.now();
     cloudTeamBusy = false;
@@ -5110,7 +5339,7 @@ function openResetLocalPassSheet(id) {
     '<form data-form="reset-user-pass" data-id="' + esc(u.id) + '" autocomplete="off" novalidate>' +
       '<label class="field"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
       '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label>' +
-      '<p class="micro-help" style="text-align:left">La contraseña anterior deja de funcionar de inmediato. Se guarda cifrada en este dispositivo.</p>' +
+      '<p class="micro-help" style="text-align:left">' + (cloudSignedIn() ? 'La contraseña anterior deja de funcionar de inmediato en todos los equipos. Se guarda en Supabase Auth.' : 'La contraseña anterior deja de funcionar de inmediato. Se guarda cifrada en este dispositivo.') + '</p>' +
       '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
       '<button type="submit" class="btn primary">Guardar contraseña</button></div>' +
     '</form>'
@@ -5119,9 +5348,11 @@ function openResetLocalPassSheet(id) {
 function openMyPasswordSheet() {
   const u = localCurrentUser();
   if (!u) { toast('Inicia sesión para cambiar tu contraseña'); return; }
+  const cloud = cloudSignedIn() && (!!u.cloudUserId || !!cloudCfg.email);
   openSheet(
     sheetHead('Mi cuenta', '@' + u.usuario + ' · ' + roleLabel(u.rol)) +
     '<form data-form="mi-password" autocomplete="off" novalidate>' +
+      '<p class="micro-help" style="text-align:left;margin:0 0 8px">' + (cloud ? 'Tu contraseña se guarda en <strong>Supabase Auth</strong> y aplica en todos los equipos.' : 'Tu contraseña se guarda cifrada en este dispositivo.') + '</p>' +
       '<label class="field"><span>Contraseña actual</span><input name="actual" type="password" required autocomplete="current-password"></label>' +
       '<label class="field"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
       '<label class="field"><span>Confirmar contraseña nueva</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password"></label>' +
@@ -5146,7 +5377,7 @@ function openCloudMemberPrediosSheet(userId, email) {
   );
 }
 function teamCardBody() {
-  if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión en Supabase (solo administrador) para ver y administrar el equipo en la nube. Las cuentas locales de la app se gestionan en el Panel de control de usuarios.</p>';
+  if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión con tu cuenta de Supabase para ver y administrar el equipo. Las cuentas de acceso a la app se gestionan en el Panel de control de usuarios.</p>';
   const key = currentSpaceKey();
   if (!cloudTeam || cloudTeam.key !== key) return '<p class="hint-text" style="margin:0">Cargando equipo…</p>';
   if (cloudTeam.error) return '<p class="conflict-note">' + esc(cloudTeam.error) + '</p>';
@@ -5578,7 +5809,6 @@ function resolveConflictsAndSync() {
 
 /* ---------------- ejecución y estado de la sincronización ---------------- */
 async function runCloudSync(opts) {
-  { const actor = localCurrentUser(); if (actor && normalizeRole(actor.rol) !== 'admin') { if ((opts || {}).manual) toast('Solo un administrador puede acceder a la nube y Supabase'); return null; } }
   opts = opts || {};
   if (!cloudSignedIn()) { if (opts.manual) toast('Inicia sesión en Supabase primero'); return null; }
   if (!navigator.onLine) { if (opts.manual) toast('Sin conexión: los cambios quedan guardados en este dispositivo'); return null; }
@@ -9749,7 +9979,7 @@ function topbarUsuarios() {
   const local = localCurrentUser();
   return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver">' + ICON.back + '</button>' +
     '<div class="titles"><h1>Usuarios</h1><p>' + (local ? esc(local.usuario) + ' · ' + esc(roleLabel(effectiveRole())) : 'Sin sesión') +
-      (cloudSignedIn() ? ' · ' + esc(cloudCfg.workspace || 'principal') : ' · local') + '</p></div>';
+      (cloudSignedIn() ? ' · Supabase · ' + esc(cloudCfg.workspace || 'principal') : ' · modo local') + '</p></div>';
 }
 
 function rolePermissionMatrix() {
@@ -9776,9 +10006,228 @@ function rolePermissionMatrix() {
   '</table></div>';
 }
 
+function cloudMemberModel(m) {
+  const email = String((m && m.email) || '');
+  const rol = normalizeRole(m && m.rol);
+  return {
+    id: String((m && m.user_id) || ''),
+    usuario: String((m && m.usuario) || (email ? email.split('@')[0] : 'usuario')),
+    nombre: String((m && m.nombre) || ''),
+    email,
+    rol,
+    activo: !m || m.activo !== false,
+    propietario: !!(m && m.propietario),
+    predios: Array.isArray(m && m.predios) ? m.predios.map(String) : [],
+    prediosTodos: !!(m && m.propietario) || rol === 'admin' || !!(m && m.prediosTodos === true),
+    creado: (m && m.creado) || '',
+    cloud: true
+  };
+}
+function cloudMembersView() {
+  return ((cloudTeam && cloudTeam.miembros) || []).map(cloudMemberModel).sort((a, b) =>
+    (Number(b.propietario) - Number(a.propietario)) ||
+    (Number(b.rol === 'admin') - Number(a.rol === 'admin')) ||
+    String(a.usuario).localeCompare(String(b.usuario), 'es'));
+}
+function localPendingUsers() {
+  if (typeof FOREST_USERS === 'undefined') return [];
+  return FOREST_USERS.list().filter((u) => !u.cloudUserId).sort((a, b) =>
+    (Number(b.rol === 'admin') - Number(a.rol === 'admin')) ||
+    String(a.usuario).localeCompare(String(b.usuario), 'es'));
+}
+function cloudUserRowHTML(m, meCloudId) {
+  const admin = m.rol === 'admin';
+  const isMe = !!meCloudId && m.id === meCloudId;
+  const prediosTxt = admin || m.prediosTodos ? 'Todos los predios' : prediosLabelForList(m.predios, false);
+  const last = m.propietario ? 'Propietario del espacio' : (m.creado ? 'Cuenta Supabase · ' + fechaCorta(m.creado) : 'Cuenta Supabase');
+  let actions = '';
+  if (!m.propietario) {
+    actions = '<div class="user-actions">' +
+      '<button type="button" class="btn small" data-action="edit-cloud-user" data-id="' + esc(m.id) + '">' + ICON.edit + ' Editar</button>' +
+      (isMe ? '' : '<button type="button" class="btn small" data-action="reset-cloud-pass" data-id="' + esc(m.id) + '">Contraseña</button>') +
+      (isMe ? '' : '<button type="button" class="btn small" data-action="toggle-cloud-user" data-id="' + esc(m.id) + '" data-activo="' + (m.activo ? 'false' : 'true') + '">' + (m.activo ? 'Desactivar' : 'Activar') + '</button>') +
+      (isMe ? '' : '<button type="button" class="btn small danger" data-action="del-cloud-user" data-id="' + esc(m.id) + '" data-usuario="' + esc(m.usuario) + '">Eliminar</button>') +
+      '</div>';
+  }
+  return '<div class="user-row' + (m.activo ? '' : ' inactive') + (isMe ? ' me' : '') + '" data-cloud-user-id="' + esc(m.id) + '" data-rol="' + esc(m.rol) + '" data-activo="' + (m.activo ? 'true' : 'false') + '" data-search="' + esc(userSearchText(m)) + '">' +
+    '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((m.nombre || m.usuario).slice(0, 1).toUpperCase()) + '</span>' +
+      '<span class="user-main"><strong>' + esc(m.nombre || m.usuario) + (isMe ? ' · tú' : '') + '</strong>' +
+        '<small>@' + esc(m.usuario) + (m.email ? ' · ' + esc(m.email) : '') + (m.propietario ? ' · Propietario' : '') + '</small></span>' +
+      '<span class="user-side">' + roleBadge(m.rol) + '<span class="user-state-dot ' + (m.activo ? 'ok' : 'off') + '" title="' + (m.activo ? 'Activo' : 'Desactivado') + '"></span></span></div>' +
+    '<div class="user-meta"><span class="tag ' + (m.activo ? 'ok' : 'bad') + '">' + (m.activo ? 'Activo' : 'Desactivado') + '</span>' +
+      '<span class="user-predios"><b>Predios:</b> ' + esc(prediosTxt) + '</span>' +
+      '<span class="user-last">' + esc(last) + '</span></div>' + actions + '</div>';
+}
+function cloudUsersSectionHTML() {
+  const members = cloudMembersView();
+  const meCloudId = cloudCfg.userId || '';
+  const counts = { admin: 0, tecnico: 0, campo: 0, activos: 0 };
+  members.forEach((u) => { counts[u.rol]++; if (u.activo) counts.activos++; });
+  const visibleCount = members.filter(userMatchesFilter).length;
+  const prediosCount = visiblePredios().length;
+  const filters = [
+    ['todos', 'Todos', members.length],
+    ['admin', 'Admin', counts.admin],
+    ['tecnico', 'Técnicos', counts.tecnico],
+    ['campo', 'Campo', counts.campo],
+    ['inactivos', 'Inactivos', members.filter((u) => !u.activo).length]
+  ];
+  const rows = members.map((u) => cloudUserRowHTML(u, meCloudId)).join('');
+  const checks = predioChecksHTML({ selected: [], todos: false, allowTodos: true });
+  const formOpen = !!ui.userFormOpen;
+  const formHtml = formOpen
+    ? '<div class="user-form-card" id="user-form-card">' +
+        '<div class="user-form-head"><div><span class="panel-kicker">Nuevo acceso · Supabase</span><b>Crear usuario</b></div>' +
+          '<button type="button" class="icon-btn ghost" data-action="toggle-user-form" aria-label="Cerrar formulario">' + ICON.close + '</button></div>' +
+        '<form class="team-add user-add" data-form="usuario-cloud" autocomplete="off" novalidate>' +
+          '<div class="field-row"><label class="field"><span>Usuario *</span><input name="usuario" required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="ej. jperez"></label>' +
+          '<label class="field"><span>Nombre completo</span><input name="nombre" placeholder="Juan Pérez"></label></div>' +
+          '<label class="field"><span>Correo (inicio de sesión) *</span><input name="email" type="email" required autocomplete="off" placeholder="jperez@ejemplo.mx"></label>' +
+          '<label class="field"><span>Rol y privilegios</span><select name="rol">' +
+            '<option value="campo">Auxiliar de campo · marqueo, rodales, fauna, mapas y reportes</option>' +
+            '<option value="tecnico">Responsable Técnico · también predios, autorizaciones y configuración</option>' +
+            '<option value="admin">Administrador · control total y gestión de usuarios</option>' +
+          '</select></label>' +
+          '<div class="field-row"><label class="field"><span>Contraseña inicial *</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+          '<label class="field"><span>Confirmar contraseña *</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
+          '<p class="micro-help" style="text-align:left;margin:0 0 6px">La cuenta se crea en <strong>Supabase Auth</strong> y podrá ingresar desde cualquier equipo con su usuario/correo y contraseña. En este dispositivo se guarda solo un espejo cifrado para uso sin conexión. El administrador siempre ve todos los predios.</p>' +
+          '<details class="predio-assign" open><summary>Predios asignados</summary>' + checks + '</details>' +
+          '<div class="sheet-actions user-form-actions"><button type="button" class="btn" data-action="toggle-user-form">Cancelar</button><button type="submit" class="btn primary">' + ICON.check + ' Guardar en Supabase</button></div>' +
+        '</form>' +
+      '</div>'
+    : '';
+  const notice = cloudTeam && (cloudTeam.cached || cloudTeam.error)
+    ? '<div class="notice-card" style="margin-bottom:10px">' + (cloudTeam.error ? 'No se pudo consultar Supabase ahora: ' + esc(cloudTeam.error) + '. Se muestra la última lista guardada en este dispositivo.' : 'Sin conexión: se muestra la última lista guardada en este dispositivo. Los cambios se podrán guardar al recuperar internet.') + '</div>'
+    : '';
+  return '<div class="user-panel-head"><div class="section-head" style="margin:0"><h2>Usuarios registrados</h2><span class="hint">' + members.length + ' cuentas en Supabase · acceso desde cualquier equipo</span></div>' +
+      '<button type="button" class="btn primary user-new-btn" data-action="toggle-user-form" aria-expanded="' + (formOpen ? 'true' : 'false') + '" aria-controls="user-form-card">' + ICON.plus + (formOpen ? ' Cerrar formulario' : ' Crear nuevo usuario') + '</button></div>' +
+    '<div class="card user-panel" id="cloud-users-card">' +
+      notice +
+      '<div class="user-summary user-stat-grid">' +
+        '<div class="user-stat total"><span class="user-stat-ico">' + ICON.users + '</span><b>' + members.length + '</b><span>Usuarios</span></div>' +
+        '<div class="user-stat activos"><span class="user-stat-ico">' + ICON.check + '</span><b>' + counts.activos + '</b><span>Activos</span></div>' +
+        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + counts.admin + '</b><span>Administradores</span></div>' +
+        '<div class="user-stat predios"><span class="user-stat-ico">' + ICON.tree + '</span><b>' + prediosCount + '</b><span>Predios</span></div>' +
+      '</div>' +
+      formHtml +
+      '<div class="user-toolbar">' +
+        '<label class="search-field user-search"><span aria-hidden="true">' + ICON.search + '</span>' +
+          '<input id="user-search" type="search" inputmode="search" placeholder="Buscar usuario, nombre o predio…" value="' + esc(ui.userQuery || '') + '" aria-label="Buscar usuarios"></label>' +
+        '<div class="user-filter-bar">' +
+          '<div class="user-filter-chips" role="group" aria-label="Filtrar usuarios por rol o estado">' + filters.map((f) =>
+            '<button type="button" class="filter-chip' + ((ui.userFilter || 'todos') === f[0] ? ' on' : '') + '" data-action="user-filter" data-filter="' + f[0] + '" aria-pressed="' + ((ui.userFilter || 'todos') === f[0] ? 'true' : 'false') + '">' + esc(f[1]) + ' <b>' + f[2] + '</b></button>'
+          ).join('') + '</div>' +
+          '<span class="user-filter-count" id="user-filter-count">' + visibleCount + ' de ' + members.length + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="user-list">' + rows + '</div>' +
+      '<p class="empty-inline" id="user-filter-empty"' + (visibleCount ? ' hidden' : '') + '>No hay usuarios que coincidan con el filtro o la búsqueda.</p>' +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Control centralizado:</b> las cuentas, roles, contraseñas y predios se guardan en Supabase. Para desactivar o retirar a alguien, usa las acciones de su fila; el cambio aplica al siguiente inicio de sesión en cualquier equipo.</p>' +
+    '</div>';
+}
+function localPendingRowHTML(u) {
+  return '<div class="user-row" data-local-id="' + esc(u.id) + '">' +
+    '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
+      '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + (u.base ? ' · Cuenta base' : '') + '</strong>' +
+        '<small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + ' · solo local</small></span>' +
+      '<span class="user-side">' + roleBadge(u.rol) + '</span></div>' +
+    '<div class="user-meta"><span class="tag ' + (u.activo ? 'ok' : 'bad') + '">' + (u.activo ? 'Activo' : 'Desactivado') + '</span>' +
+      '<span class="user-predios"><b>Predios:</b> ' + esc(normalizeRole(u.rol) === 'admin' || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false)) + '</span></div>' +
+    '<div class="user-actions">' +
+      '<button type="button" class="btn small primary" data-action="import-local-user" data-id="' + esc(u.id) + '">' + ICON.up + ' Migrar a Supabase</button>' +
+      '<button type="button" class="btn small danger" data-action="del-local-pending" data-id="' + esc(u.id) + '" data-usuario="' + esc(u.usuario) + '">Eliminar local</button>' +
+    '</div></div>';
+}
+function localPendingSectionHTML() {
+  const pending = localPendingUsers();
+  if (!pending.length) return '';
+  return '<div class="section-head" style="margin-top:20px"><h2>Cuentas locales pendientes</h2><span class="hint">solo este dispositivo</span></div>' +
+    '<div class="card user-panel" id="local-pending-card">' +
+      '<p class="hint-text" style="margin:0 0 10px">Estas cuentas todavía existen solo en este dispositivo. Migrarlas a Supabase permite que la persona ingrese desde cualquier equipo; se pedirá un correo y una contraseña inicial para crear su cuenta en Supabase Auth.</p>' +
+      '<div class="user-list">' + pending.map(localPendingRowHTML).join('') + '</div>' +
+    '</div>';
+}
+function openEditCloudUserSheet(userId) {
+  if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); return; }
+  const m = cloudMembersView().find((x) => x.id === userId);
+  if (!m) { toast('Usuario no encontrado en Supabase'); return; }
+  if (m.propietario) { toast('La cuenta propietaria se administra desde Mi cuenta'); return; }
+  const isMe = cloudCfg.userId === m.id;
+  const checks = predioChecksHTML({ selected: m.predios, todos: m.prediosTodos, allowTodos: true });
+  openSheet(
+    sheetHead('Editar usuario', '@' + m.usuario + ' · ' + roleLabel(m.rol)) +
+    '<form data-form="usuario-cloud-editar" data-id="' + esc(m.id) + '" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Usuario</span><input name="usuario" value="' + esc(m.usuario) + '"' + (isMe ? ' disabled' : '') + ' required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none"></label>' +
+      '<label class="field"><span>Nombre completo</span><input name="nombre" value="' + esc(m.nombre) + '"></label>' +
+      '<label class="field"><span>Correo (cuenta Supabase Auth)</span><input type="email" value="' + esc(m.email) + '" disabled></label>' +
+      '<label class="field"><span>Rol y privilegios</span><select name="rol"' + (isMe ? ' disabled' : '') + '>' +
+        '<option value="campo"' + (m.rol === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
+        '<option value="tecnico"' + (m.rol === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
+        '<option value="admin"' + (m.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+      '</select></label>' +
+      '<label class="check-row"><input type="checkbox" name="activo"' + (m.activo ? ' checked' : '') + (isMe ? ' disabled' : '') + '> Cuenta activa (puede iniciar sesión)</label>' +
+      '<div class="form-sub">Predios asignados</div>' + checks +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + (isMe ? 'No puedes cambiar tu propio rol ni desactivar tu cuenta.' : 'Si desactivas la cuenta, no podrá ingresar desde ningún equipo.') + '</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Guardar cambios</button></div>' +
+    '</form>'
+  );
+}
+function openResetCloudPassSheet(userId) {
+  if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); return; }
+  const m = cloudMembersView().find((x) => x.id === userId);
+  if (!m) { toast('Usuario no encontrado en Supabase'); return; }
+  if (m.propietario) { toast('La contraseña del propietario se cambia desde Mi cuenta'); return; }
+  openSheet(
+    sheetHead('Restablecer contraseña', '@' + m.usuario + ' · ' + (m.nombre || roleLabel(m.rol))) +
+    '<form data-form="cloud-reset-pass" data-id="' + esc(m.id) + '" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+      '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label>' +
+      '<p class="micro-help" style="text-align:left">La contraseña anterior deja de funcionar de inmediato en todos los equipos. Se guarda en Supabase Auth.</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Guardar contraseña</button></div>' +
+    '</form>'
+  );
+}
+function openImportLocalUserSheet(localId) {
+  if (!isAdminRole()) { toast('Solo un administrador puede migrar usuarios'); return; }
+  if (!cloudSignedIn()) { toast('Inicia sesión en Supabase para migrar usuarios'); return; }
+  const u = FOREST_USERS.find(localId);
+  if (!u) { toast('Usuario local no encontrado'); return; }
+  const checks = predioChecksHTML({ selected: u.predios, todos: u.prediosTodos, allowTodos: true });
+  openSheet(
+    sheetHead('Migrar cuenta local a Supabase', '@' + u.usuario + ' · ' + roleLabel(u.rol)) +
+    '<form data-form="usuario-importar" data-id="' + esc(u.id) + '" autocomplete="off" novalidate>' +
+      '<p class="micro-help" style="text-align:left;margin:0 0 8px">Se creará una cuenta nueva en Supabase Auth con el correo indicado. La persona podrá ingresar desde cualquier equipo con ese correo y la contraseña inicial.</p>' +
+      '<div class="field-row"><label class="field"><span>Usuario *</span><input name="usuario" value="' + esc(u.usuario) + '" required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none"></label>' +
+      '<label class="field"><span>Nombre completo</span><input name="nombre" value="' + esc(u.nombre) + '"></label></div>' +
+      '<label class="field"><span>Correo de la cuenta *</span><input name="email" type="email" required value="' + esc(u.email) + '" placeholder="usuario@ejemplo.mx"></label>' +
+      '<label class="field"><span>Rol y privilegios</span><select name="rol">' +
+        '<option value="campo"' + (u.rol === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
+        '<option value="tecnico"' + (u.rol === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
+        '<option value="admin"' + (u.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+      '</select></label>' +
+      '<div class="field-row"><label class="field"><span>Contraseña inicial *</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+      '<label class="field"><span>Confirmar contraseña *</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
+      '<div class="form-sub">Predios asignados</div>' + checks +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">' + ICON.up + ' Crear en Supabase</button></div>' +
+    '</form>'
+  );
+}
+function openCloudUsersPanel() {
+  const key = currentSpaceKey();
+  if (cloudSignedIn() && navigator.onLine) {
+    refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); }).catch(() => {});
+  } else if (cloudSignedIn()) {
+    const cache = loadCloudTeamCache(key);
+    if (cache) cloudTeam = cache;
+  }
+}
 function viewUsuarios() {
   const admin = isAdminRole();
   const local = localCurrentUser();
+  const cloudMode = cloudSignedIn() && cloudReady();
   if (!admin) {
     return '<section class="panel-hero root-denied">' +
         '<div class="panel-hero-main"><span class="panel-kicker">Acceso restringido</span>' +
@@ -9786,21 +10235,63 @@ function viewUsuarios() {
           '<p>Solo un administrador puede gestionar los accesos a la aplicación.</p></div>' +
         '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
       '</section>' +
-      '<div class="card"><div class="root-banner denied"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Área exclusiva del administrador</b><p>Tu rol actual es <strong>' + esc(local ? roleLabel(effectiveRole()) : 'sin sesión') + '</strong>. Los usuarios, contraseñas, privilegios y predios de la aplicación los administra únicamente el administrador.</p></div></div></div>';
+      '<div class="card"><div class="root-banner denied"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Área exclusiva del administrador</b><p>Tu rol actual es <strong>' + esc(local ? roleLabel(effectiveRole()) : 'sin sesión') + '</strong>. El panel de usuarios solo está disponible para administradores.</p></div></div></div>';
+  }
+  if (cloudMode) {
+    const key = currentSpaceKey();
+    if (navigator.onLine && !cloudTeamBusy && (!cloudTeam || cloudTeam.key !== key || Date.now() - cloudTeamAt > 12000)) {
+      setTimeout(() => { openCloudUsersPanel(); }, 0);
+    } else if (!cloudTeam) {
+      const cache = loadCloudTeamCache(key);
+      if (cache) cloudTeam = cache;
+    }
+    if (!cloudTeam || cloudTeam.key !== key) {
+      return '<section class="panel-hero root-hero">' +
+          '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase</span>' +
+            '<h2>Panel de control de usuarios</h2>' +
+            '<p>Cuentas de la aplicación administradas en Supabase. Sesión de <strong>@' + esc(local ? local.usuario : (cloudCfg.usuario || 'admin')) + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · ' + esc(cloudCfg.workspace || 'principal') + '</p></div>' +
+          '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
+        '</section>' +
+        '<div class="card user-panel" id="cloud-users-card"><p class="hint-text" style="margin:0">Cargando usuarios de Supabase…</p>' +
+          '<div class="row-actions" style="margin-top:10px"><button type="button" class="btn" data-action="refresh-team">Actualizar</button></div></div>';
+    }
+    const team = cloudTeam || {};
+    if (team.error && !(team.miembros || []).length) {
+      return '<section class="panel-hero root-hero">' +
+          '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase</span>' +
+            '<h2>Panel de control de usuarios</h2>' +
+            '<p>Cuentas de la aplicación administradas en Supabase.</p></div>' +
+          '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
+        '</section>' +
+        '<div class="card user-panel" id="cloud-users-card"><p class="conflict-note" style="margin:0 0 10px">' + esc(team.error) + '</p>' +
+          '<p class="hint-text" style="margin:0 0 10px">Revisa la conexión y vuelve a intentar. Si el esquema de Supabase aún no está actualizado, ejecuta <code>supabase/schema.sql</code>.</p>' +
+          '<button type="button" class="btn primary" data-action="refresh-team">Reintentar</button></div>';
+    }
+    return '<section class="panel-hero root-hero">' +
+        '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase · solo administrador</span>' +
+          '<h2>Panel de control de usuarios</h2>' +
+          '<p>Cuentas, roles, contraseñas y predios centralizados en <strong>Supabase</strong>. Sesión de <strong>@' + esc(local ? local.usuario : (cloudCfg.usuario || 'admin')) + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · espacio ' + esc(cloudCfg.workspace || 'principal') + '</p></div>' +
+        '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
+      '</section>' +
+      '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso centralizado</b><p>Los usuarios creados aquí se guardan en <strong>Supabase Auth</strong> y su perfil en <strong>rodal_perfiles</strong>. Pueden iniciar sesión desde cualquier equipo con internet; este dispositivo conserva un espejo cifrado para ingresar sin conexión después de su primer acceso.</p></div></div>' +
+      cloudUsersSectionHTML() +
+      localPendingSectionHTML() +
+      '<div class="section-head" style="margin-top:20px"><h2>Privilegios por rol</h2><span class="hint">referencia</span></div>' +
+      rolePermissionMatrix() +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">El administrador siempre ve todos los predios. En Supabase, los cambios de rol, estado o contraseña aplican al siguiente inicio de sesión de la persona en cualquier equipo.</p>';
   }
   return '<section class="panel-hero root-hero">' +
-      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · solo administrador</span>' +
+      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · modo local</span>' +
         '<h2>Panel de control de usuarios</h2>' +
         '<p>Cuentas locales que pueden iniciar sesión en la aplicación. Sesión de <strong>@' + esc(local ? local.usuario : 'admin') + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · dispositivo local.</p></div>' +
       '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
     '</section>' +
-    '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso de administrador</b><p>Este panel administra <strong>únicamente los accesos locales a la aplicación</strong> (usuario, contraseña, rol y predios). Los accesos a la nube y Supabase se configuran aparte en <strong>Ajustes → Nube</strong> y son exclusivos del administrador.</p></div></div>' +
+    '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso de administrador</b><p>Sin sesión de Supabase activa, este panel administra <strong>únicamente los accesos locales</strong> a la aplicación. Para administrar las cuentas centralizadas, inicia sesión con tu cuenta de Supabase.</p></div></div>' +
     localUsersSectionHTML() +
     '<div class="section-head" style="margin-top:20px"><h2>Privilegios por rol</h2><span class="hint">referencia</span></div>' +
     rolePermissionMatrix() +
     '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. La asignación de predios limita lo que cada usuario no administrador puede ver y trabajar.</p>';
 }
-
 const AJUSTES_TABS = [
   { id: 'general', label: 'General' },
   { id: 'marqueo', label: 'Marqueo' },
@@ -9824,18 +10315,21 @@ function myAccountCardHTML() {
   const u = localCurrentUser();
   if (!u) return '';
   const admin = isAdminRole();
-  return '<div class="section-head" style="margin-top:18px"><h2>Mi cuenta</h2><span class="hint">acceso local</span></div>' +
+  const cloud = cloudSignedIn() && !!u.cloudUserId;
+  return '<div class="section-head" style="margin-top:18px"><h2>Mi cuenta</h2><span class="hint">' + (cloud ? 'Supabase · acceso en cualquier equipo' : 'acceso local') + '</span></div>' +
     '<div class="card account-card">' +
       '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
         '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + '</strong><small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + '</small></span>' +
         roleBadge(effectiveRole()) + '</div>' +
       '<div class="kv"><span>Predios visibles</span><strong>' + esc(admin || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false)) + '</strong></div>' +
+      (cloud ? '<div class="kv"><span>Cuenta</span><strong>Supabase · ' + esc(cloudCfg.workspace || 'principal') + '</strong></div>' : '') +
       '<div class="row-actions" style="margin-top:10px"><button class="btn" data-action="my-password">Cambiar mi contraseña</button><button class="btn" data-action="logout-local">Cerrar sesión</button></div>' +
-      (u.claveInicial ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Contraseña inicial:</b> cambia la contraseña de la cuenta base antes de usar la app en campo.</p>' : '') +
-      '<p class="micro-help" style="text-align:left;margin:8px 0 0">La sesión local se guarda en este navegador hasta cerrar sesión. Ciérrala al terminar en dispositivos compartidos.</p>' +
+      (u.claveInicial && !cloud ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Contraseña inicial:</b> cambia la contraseña de la cuenta base antes de usar la app en campo.</p>' : '') +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + (cloud
+        ? 'Tu contraseña se valida en Supabase. En este dispositivo se guarda un espejo cifrado para poder ingresar sin conexión; cierra la sesión al terminar en equipos compartidos.'
+        : 'La sesión local se guarda en este navegador hasta cerrar sesión. Ciérrala al terminar en dispositivos compartidos.') + '</p>' +
     '</div>';
 }
-
 function ajustesGeneralHTML() {
   const admin = isAdminRole();
   const signed = cloudSignedIn();
@@ -9845,15 +10339,15 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.35' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.36' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
       '<div class="settings-hero-main">' +
         '<span class="user-avatar big" aria-hidden="true">' + esc((u ? (u.nombre || u.usuario) : 'A').slice(0, 1).toUpperCase()) + '</span>' +
-        '<div class="settings-hero-text"><span class="panel-kicker">Sesión local</span>' +
+        '<div class="settings-hero-text"><span class="panel-kicker">' + (signed && u && u.cloudUserId ? 'Sesión Supabase' : 'Sesión local') + '</span>' +
           '<h2>' + esc(u ? (u.nombre || u.usuario) : 'Usuario') + '</h2>' +
-          '<p>@' + esc(u ? u.usuario : 'admin') + (u && u.email ? ' · ' + esc(u.email) : '') + ' · ' + esc(roleLabel(effectiveRole())) + '</p>' +
+          '<p>@' + esc(u ? u.usuario : 'admin') + (u && u.email ? ' · ' + esc(u.email) : '') + ' · ' + esc(roleLabel(effectiveRole())) + (signed ? ' · Supabase (' + esc(cloudCfg.workspace || 'principal') + ')' : '') + '</p>' +
         '</div>' +
         roleBadge(effectiveRole()) +
       '</div>' +
@@ -9931,7 +10425,7 @@ function ajustesDatosHTML() {
 function ajustesNubeHTML() {
   if (!isAdminRole()) return '<div class="card"><p class="hint-text" style="margin:0">Solo un administrador puede configurar la nube y Supabase.</p></div>';
   const signed = cloudSignedIn();
-  return '<div class="settings-intro"><b>Solo administrador.</b> La nube es opcional: la app sigue funcionando sin señal. Conecta Supabase para respaldar y compartir el espacio de trabajo con tu equipo.</div>' +
+  return '<div class="settings-intro"><b>Solo administrador.</b> La sesión de Supabase se inicia en la pantalla de ingreso de la app y es la fuente de las cuentas de usuario. Esta pestaña sirve para revisar la conexión, el espacio de trabajo, la sincronización y el equipo.</div>' +
     '<div class="section-head"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (signed ? roleLabel(cloudCfg.role).toLowerCase() + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
     cloudSettingsCard() +
     '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (signed ? roleLabel(effectiveRole()) : 'sin sesión') + '</span></div>' +
@@ -9946,8 +10440,8 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Acceso local</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.35</strong></div>' +
+      '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.36</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -9983,17 +10477,20 @@ function cloudSettingsCard() {
       (c.rev ? ' · rev ' + fmt(c.rev, 0) : '') + (c.lastSyncBy ? ' · ' + c.lastSyncBy : '')
     : 'Aún no se ha sincronizado este dispositivo con el espacio.';
   return '<div class="card">' +
-    '<p class="hint-text" style="margin:0 0 12px">Opcional. Guarda y comparte el estado en tu proyecto de Supabase. Varios usuarios pueden trabajar a la vez: los cambios en rodales distintos se combinan solos y, si dos editan el mismo dato, la app pregunta antes de reemplazar. La app sigue funcionando sin conexión.</p>' +
+    '<p class="hint-text" style="margin:0 0 12px">' + (signed
+      ? 'Sesión activa como <strong>' + esc(c.usuario || c.email || 'usuario') + '</strong>' + (c.email ? ' (' + esc(c.email) + ')' : '') + '. La cuenta y su rol vienen de Supabase; las cuentas se administran en el Panel de control de usuarios.'
+      : 'Proyecto de Supabase para respaldar y compartir el espacio de trabajo. La sesión de la app se inicia en la pantalla de ingreso con una cuenta de Supabase; aquí puedes configurar el proyecto y probar la conexión.') + '</p>' +
     '<label class="field"><span>URL del proyecto (sin /rest/v1/)</span><input id="cloud-url" data-cloud="url" inputmode="url" placeholder="https://xxxx.supabase.co" value="' + esc(c.url) + '"></label>' +
     '<label class="field"><span>Clave anon (pública)</span><input id="cloud-key" data-cloud="key" type="password" autocomplete="off" placeholder="eyJhbGciOi…" value="' + esc(c.key) + '"></label>' +
     '<div class="field-row">' +
       '<label class="field"><span>Espacio de trabajo</span><input id="cloud-workspace" data-cloud="workspace" placeholder="principal" value="' + esc(c.workspace) + '"></label>' +
       '<label class="field"><span>Tu rol en el espacio</span><div class="role-field" id="cloud-role-badge">' + (signed ? roleBadge(c.role) : '') + '</div></label>' +
     '</div>' +
+    (signed ? '' :
     '<div class="field-row">' +
       '<label class="field"><span>Correo</span><input id="cloud-email" data-cloud="email" type="email" autocomplete="username" placeholder="campo@ejemplo.mx" value="' + esc(c.email) + '"></label>' +
       '<label class="field"><span>Contraseña</span><input id="cloud-pass" type="password" autocomplete="current-password" placeholder="••••••••"></label>' +
-    '</div>' +
+    '</div>') +
     '<div class="row-actions" style="margin-top:10px">' +
       (signed
         ? '<button class="btn" data-action="cloud-signout">Cerrar sesión</button>'
@@ -14634,7 +15131,7 @@ function onAction(action, el) {
       break;
     }
     case 'logout-local': logoutLocal(); break;
-    case 'refresh-team': refreshCloudTeam(true); toast('Actualizando equipo…'); break;
+    case 'refresh-team': refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); }); toast('Actualizando equipo…'); break;
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'open-rodal': {
       const p = getPredio(predioId);
@@ -15428,7 +15925,8 @@ function onAction(action, el) {
       break;
     }
     case 'cloud-signout': {
-      cloudSignOut().then(() => { closeSheet(); render(); toast('Sesión cerrada · los datos locales siguen en este dispositivo'); });
+      logoutLocal();
+      toast('Sesión cerrada · los datos locales siguen en este dispositivo');
       break;
     }
     case 'cloud-test': {
@@ -15494,6 +15992,84 @@ function onAction(action, el) {
     }
     case 'conflict-apply': {
       resolveConflictsAndSync();
+      break;
+    }
+    case 'edit-cloud-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); break; }
+      openEditCloudUserSheet(id);
+      break;
+    }
+    case 'reset-cloud-pass': {
+      if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); break; }
+      openResetCloudPassSheet(id);
+      break;
+    }
+    case 'toggle-cloud-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede cambiar usuarios'); break; }
+      const activo = el.dataset.activo === 'true';
+      if (cloudBusy) break;
+      cloudBusy = true;
+      cloudCreateMember({ action: 'actualizar', user_id: id, activo })
+        .then(async () => {
+          try { await FOREST_USERS.updateCloudMirror(id, { activo }, { actor: currentActorName() }); } catch (e) {}
+          toast(activo ? 'Usuario activado' : 'Usuario desactivado');
+          refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); });
+        })
+        .catch((e) => toast('No se pudo actualizar: ' + cloudErrorText(e)))
+        .then(() => { cloudBusy = false; });
+      break;
+    }
+    case 'del-cloud-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede eliminar usuarios'); break; }
+      confirmSheet({
+        title: 'Eliminar usuario',
+        body: 'Se quitará el acceso de <strong>@' + esc(el.dataset.usuario || '') + '</strong>. Si la cuenta fue creada desde este espacio, también se eliminará de Supabase Auth; si ya existía, solo se le retirará el acceso. Los datos de predios y rodales no se borran.',
+        label: 'Eliminar usuario',
+        action: 'confirm-del-cloud-user',
+        id: id
+      });
+      break;
+    }
+    case 'confirm-del-cloud-user': {
+      if (!isAdminRole() || !id) break;
+      if (cloudBusy) break;
+      cloudBusy = true;
+      cloudCreateMember({ action: 'eliminar', user_id: id })
+        .then(async (res) => {
+          try {
+            if (res && res.cuenta_eliminada) FOREST_USERS.removeCloudMirror(id);
+            else await FOREST_USERS.updateCloudMirror(id, { activo: false }, { actor: currentActorName() });
+          } catch (e) {}
+          closeSheet();
+          toast('Usuario eliminado del acceso');
+          refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); });
+        })
+        .catch((e) => { closeSheet(); toast('No se pudo eliminar: ' + cloudErrorText(e)); })
+        .then(() => { cloudBusy = false; });
+      break;
+    }
+    case 'import-local-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede migrar usuarios'); break; }
+      openImportLocalUserSheet(id);
+      break;
+    }
+    case 'del-local-pending': {
+      if (!isAdminRole()) { toast('Solo un administrador puede eliminar usuarios locales'); break; }
+      confirmSheet({
+        title: 'Eliminar cuenta local',
+        body: 'Se eliminará la cuenta local de <strong>@' + esc(el.dataset.usuario || '') + '</strong> de este dispositivo. No afecta cuentas de Supabase.',
+        label: 'Eliminar cuenta local',
+        action: 'confirm-del-local-pending',
+        id: id
+      });
+      break;
+    }
+    case 'confirm-del-local-pending': {
+      if (!isAdminRole() || !id) break;
+      const me = localCurrentUser();
+      FOREST_USERS.remove(id, { selfId: me && me.id, actor: currentActorName() })
+        .then(() => { closeSheet(); render(); toast('Cuenta local eliminada'); })
+        .catch((err) => { closeSheet(); toast(err.message || 'No se pudo eliminar la cuenta local'); });
       break;
     }
     case 'edit-local-user': {
@@ -15654,6 +16230,152 @@ function onSubmit(e) {
     return;
   }
 
+  if (type === 'usuario-cloud') {
+    if (!isAdminRole()) { toast('Solo un administrador puede registrar usuarios'); return; }
+    if (!cloudSignedIn()) { toast('Inicia sesión en Supabase para registrar usuarios'); return; }
+    const usuario = String(data.get('usuario') || '').trim();
+    const nombre = String(data.get('nombre') || '').trim();
+    const email = String(data.get('email') || '').trim().toLowerCase();
+    const rol = normalizeRole(data.get('rol'));
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    const errU = FOREST_USERS.validateUsername(usuario);
+    if (errU) { toast(errU); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast('Escribe un correo válido para la cuenta'); return; }
+    const errP = FOREST_USERS.validatePassword(clave);
+    if (errP) { toast(errP); return; }
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    if (cloudBusy) return;
+    const pred = readPredioChecks(form);
+    cloudBusy = true;
+    cloudCreateMember({
+      action: 'crear', email, password: clave, usuario, nombre, rol,
+      predios: pred.todos ? [] : pred.predios, todos: rol === 'admin' ? true : pred.todos
+    })
+      .then(() => {
+        ui.userFormOpen = false;
+        toast('Usuario registrado en Supabase · @' + usuario);
+        form.reset();
+        refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); });
+      })
+      .catch((e) => {
+        const raw = String(e && e.message ? e.message : e);
+        toast(/404|not found|Failed to fetch|no encontrada/i.test(raw)
+          ? 'Despliega la función admin-usuario en Supabase (ver guía de despliegue)'
+          : 'No se pudo registrar: ' + cloudErrorText(e));
+      })
+      .then(() => { cloudBusy = false; });
+    return;
+  }
+
+  if (type === 'usuario-cloud-editar') {
+    if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); return; }
+    const targetId = String(id || '');
+    const prev = cloudMembersView().find((x) => x.id === targetId);
+    if (!prev) { toast('Usuario no encontrado en Supabase'); return; }
+    if (prev.propietario) { toast('La cuenta propietaria se administra desde Mi cuenta'); return; }
+    const isMe = cloudCfg.userId === targetId;
+    const usuario = isMe ? prev.usuario : String(data.get('usuario') || '').trim();
+    const errU = FOREST_USERS.validateUsername(usuario);
+    if (errU) { toast(errU); return; }
+    const nombre = String(data.get('nombre') || '').trim();
+    const rol = isMe ? prev.rol : normalizeRole(data.get('rol'));
+    const activo = isMe ? prev.activo : !!data.get('activo');
+    const pred = readPredioChecks(form);
+    const todos = rol === 'admin' ? true : pred.todos;
+    const predios = todos ? [] : pred.predios;
+    if (cloudBusy) return;
+    cloudBusy = true;
+    cloudCreateMember({ action: 'actualizar', user_id: targetId, usuario, nombre, rol, activo, predios, todos })
+      .then(async () => {
+        try {
+          await FOREST_USERS.updateCloudMirror(targetId, {
+            usuario, nombre, rol, activo, predios, prediosTodos: todos
+          }, { actor: currentActorName() });
+        } catch (e) {}
+        closeSheet();
+        toast('Usuario actualizado · @' + usuario);
+        refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); });
+      })
+      .catch((e) => toast('No se pudo actualizar: ' + cloudErrorText(e)))
+      .then(() => { cloudBusy = false; });
+    return;
+  }
+
+  if (type === 'cloud-reset-pass') {
+    if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); return; }
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    const errP = FOREST_USERS.validatePassword(clave);
+    if (errP) { toast(errP); return; }
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    if (cloudBusy) return;
+    cloudBusy = true;
+    cloudCreateMember({ action: 'password', user_id: String(id || ''), password: clave })
+      .then(async () => {
+        try { await FOREST_USERS.updateCloudMirror(String(id || ''), { clave }, { actor: currentActorName() }); } catch (e) {}
+        closeSheet();
+        toast('Contraseña actualizada en Supabase');
+      })
+      .catch((e) => toast('No se pudo cambiar la contraseña: ' + cloudErrorText(e)))
+      .then(() => { cloudBusy = false; });
+    return;
+  }
+
+  if (type === 'usuario-importar') {
+    if (!isAdminRole()) { toast('Solo un administrador puede migrar usuarios'); return; }
+    if (!cloudSignedIn()) { toast('Inicia sesión en Supabase para migrar usuarios'); return; }
+    const usuario = String(data.get('usuario') || '').trim();
+    const nombre = String(data.get('nombre') || '').trim();
+    const email = String(data.get('email') || '').trim().toLowerCase();
+    const rol = normalizeRole(data.get('rol'));
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    const errU = FOREST_USERS.validateUsername(usuario);
+    if (errU) { toast(errU); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast('Escribe un correo válido para la cuenta'); return; }
+    const errP = FOREST_USERS.validatePassword(clave);
+    if (errP) { toast(errP); return; }
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    if (cloudBusy) return;
+    const pred = readPredioChecks(form);
+    const todos = rol === 'admin' ? true : pred.todos;
+    const predios = todos ? [] : pred.predios;
+    cloudBusy = true;
+    cloudCreateMember({ action: 'crear', email, password: clave, usuario, nombre, rol, predios, todos })
+      .then(async (res) => {
+        const cloudId = (res && (res.user_id || res.id)) || '';
+        if (cloudId) {
+          try {
+            await FOREST_USERS.upsertCloudUser({
+              cloudUserId: cloudId,
+              cloudOwnerId: cloudCfg.ownerId || cloudCfg.userId || '',
+              cloudWorkspace: cloudCfg.workspace || 'principal',
+              usuario: (res && res.usuario) || usuario,
+              nombre: (res && res.nombre) || nombre || usuario,
+              email: (res && res.email) || email,
+              rol: (res && res.rol) || rol,
+              activo: true,
+              predios: Array.isArray(res && res.predios) ? res.predios : predios,
+              prediosTodos: (res && res.prediosTodos === true) || rol === 'admin',
+              clave
+            }, { actor: currentActorName() });
+          } catch (e) { console.warn('No se pudo enlazar el espejo local', e); }
+        }
+        closeSheet();
+        toast('Cuenta migrada a Supabase · @' + usuario);
+        refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); });
+      })
+      .catch((e) => {
+        const raw = String(e && e.message ? e.message : e);
+        toast(/404|not found|Failed to fetch|no encontrada/i.test(raw)
+          ? 'Despliega la función admin-usuario en Supabase (ver guía de despliegue)'
+          : 'No se pudo migrar: ' + cloudErrorText(e));
+      })
+      .then(() => { cloudBusy = false; });
+    return;
+  }
+
   if (type === 'usuario-local') {
     if (!isAdminRole()) { toast('Solo un administrador puede registrar usuarios'); return; }
     const usuario = String(data.get('usuario') || '').trim();
@@ -15717,7 +16439,20 @@ function onSubmit(e) {
     const actual = String(data.get('actual') || '');
     const clave = String(data.get('clave') || '');
     const clave2 = String(data.get('clave2') || '');
+    const errP = FOREST_USERS.validatePassword(clave);
+    if (errP) { toast(errP); return; }
     if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    if (clave === actual) { toast('La nueva contraseña debe ser diferente a la actual'); return; }
+    if (cloudSignedIn() && (me.cloudUserId || cloudCfg.email)) {
+      if (!navigator.onLine) { toast('Necesitas conexión a internet para cambiar tu contraseña en Supabase'); return; }
+      if (cloudBusy) return;
+      cloudBusy = true;
+      cloudChangePassword(actual, clave)
+        .then(() => { closeSheet(); toast('Contraseña actualizada en Supabase'); })
+        .catch((err) => toast(err.message || 'No se pudo cambiar la contraseña'))
+        .then(() => { cloudBusy = false; });
+      return;
+    }
     FOREST_USERS.changeOwnPassword(me.id, actual, clave)
       .then(() => { closeSheet(); toast('Contraseña actualizada'); })
       .catch((err) => toast(err.message || 'No se pudo cambiar la contraseña'));
@@ -16935,7 +17670,7 @@ function refreshInstall() {
 
 /* Al recuperar internet, sube automáticamente si el usuario lo activó. */
 window.addEventListener('online', () => {
-  if (cloudCfg.auto && cloudSignedIn() && isAdminRole()) {
+  if (cloudCfg.auto && cloudSignedIn()) {
     toast('Conexión restablecida · sincronizando…');
     runCloudSync({});
   }
@@ -16988,17 +17723,18 @@ function setLoginError(message) {
   err.hidden = !message;
 }
 
+function updateLoginHint() {
+  /* Sin credenciales visibles: las cuentas se asignan desde Supabase. */
+  const hint = $('#login-hint');
+  if (hint) { hint.textContent = ''; hint.hidden = true; }
+}
+
 function showLoginScreen(message) {
   const app = document.querySelector('.app');
   const gate = $('#login-screen');
   if (app) app.hidden = true;
   if (gate) gate.hidden = false;
-  const hint = $('#login-hint');
-  if (hint) {
-    let seen = false;
-    try { seen = localStorage.getItem(ACCESS_SEEN_KEY) === '1'; } catch (e) {}
-    hint.hidden = seen;
-  }
+  updateLoginHint();
   const pass = $('#login-pass');
   if (pass) pass.value = '';
   setLoginError(message || '');
@@ -17013,26 +17749,80 @@ function hideLoginScreen() {
   if (app) app.hidden = false;
 }
 
-async function attemptLogin(user, pass) {
+async function attemptLogin(identifier, pass) {
+  const id = String(identifier || '').trim();
+  const online = navigator.onLine !== false;
+  let cloudReachable = false;
+  if (online && cloudReady()) {
+    let email = '';
+    try {
+      if (id.includes('@')) email = id.toLowerCase();
+      else {
+        const res = await cloudRpc('rodal_usuario_email', { p_usuario: id }, { noAuth: true, timeoutMs: 15000 });
+        if (typeof res === 'string' && res) email = res.toLowerCase();
+      }
+      cloudReachable = true;
+    } catch (e) {
+      if (isNetworkFailure(e)) {
+        cloudReachable = false;
+      } else if (/could not find the function|PGRST202|schema cache/i.test(String(e && e.message || ''))) {
+        cloudReachable = false;
+      } else {
+        cloudReachable = true;
+        if (id.includes('@')) email = id.toLowerCase();
+        else return { ok: false, error: cloudErrorText(e) };
+      }
+    }
+    if (email) {
+      try {
+        return await cloudLoginEmail(email, pass);
+      } catch (e) {
+        if (isNetworkFailure(e)) {
+          cloudReachable = false;
+        } else {
+          return { ok: false, error: cloudErrorText(e) };
+        }
+      }
+    }
+  }
   if (typeof FOREST_USERS === 'undefined') return { ok: false, error: 'Usuario o contraseña incorrectos.' };
-  const res = await FOREST_USERS.authenticate(user, pass);
+  let localName = id;
+  if (!FOREST_USERS.findByUsername(localName) && id.includes('@')) {
+    const byMail = FOREST_USERS.list().find((x) => String(x.email || '').toLowerCase() === id.toLowerCase());
+    if (byMail) localName = byMail.usuario;
+  }
+  const res = await FOREST_USERS.authenticate(localName, pass);
   if (!res.ok) return res;
+  const u = res.user;
+  if (cloudReachable && online && cloudReady()) {
+    if (u.cloudUserId) {
+      return { ok: false, error: 'Tu cuenta de Supabase ya no está disponible. Contacta al administrador.' };
+    }
+    if (u.base) {
+      let hasProfiles = true;
+      try {
+        const r = await cloudRpc('rodal_hay_perfiles', {}, { noAuth: true, timeoutMs: 12000 });
+        hasProfiles = r === true || r === 'true';
+      } catch (e) {
+        if (isNetworkFailure(e) || /could not find the function|PGRST202|schema cache/i.test(String(e && e.message || ''))) hasProfiles = false;
+      }
+      if (hasProfiles) {
+        return { ok: false, error: 'La cuenta base local ya no está habilitada. Ingresa con tu cuenta de Supabase.' };
+      }
+    }
+  }
+  if (cloudSignedIn() && (!u.cloudUserId || cloudCfg.userId !== u.cloudUserId)) clearCloudSessionData();
   try {
-    sessionStorage.setItem(ACCESS_SESSION_KEY, res.user.usuario);
+    sessionStorage.setItem(ACCESS_SESSION_KEY, u.usuario);
     localStorage.setItem(ACCESS_SEEN_KEY, '1');
   } catch (e) {}
-  return res;
+  return { ok: true, user: u, offline: true };
 }
 
 function logoutLocal() {
   try { sessionStorage.removeItem(ACCESS_SESSION_KEY); } catch (e) {}
-  /* Al cambiar de usuario local no se hereda la sesión de nube ni el espacio. */
-  try {
-    cloudCfg.token = ''; cloudCfg.refresh = ''; cloudCfg.userId = ''; cloudCfg.ownerId = '';
-    cloudCfg.role = 'admin'; cloudCfg.rev = 0; cloudCfg.lastSyncBy = '';
-    cloudSpaces = []; cloudTeam = null; cloudTeamAt = 0; cloudFirstDismissed = '';
-    clearCloudBase(); saveCloudCfg();
-  } catch (e) {}
+  /* Al cambiar de usuario se limpia la sesión de Supabase y el espacio. */
+  try { clearCloudSessionData(); } catch (e) {}
   appStarted = false;
   route = { name: 'predios' };
   ui.editId = null;
@@ -17056,14 +17846,21 @@ function startApp() {
     probeInternet();
     refreshInstall();
     loadCloudDefaults();
-    if (cloudSignedIn() && !isAdminRole() && localCurrentUser() && normalizeRole(localCurrentUser().rol) !== 'admin') {
-      cloudCfg.token = ''; cloudCfg.refresh = ''; cloudCfg.userId = ''; cloudCfg.ownerId = '';
-      cloudCfg.role = 'admin'; cloudCfg.rev = 0; cloudCfg.lastSyncBy = '';
-      cloudSpaces = []; cloudTeam = null; clearCloudBase(); saveCloudCfg();
-      toast('Los accesos a la nube son exclusivos del administrador');
+    if (cloudSignedIn() && cloudCfg.auto && navigator.onLine) {
+      setTimeout(() => { if (cloudSignedIn() && navigator.onLine) runCloudSync({}); }, 900);
     }
-    if (cloudSignedIn() && isAdminRole() && navigator.onLine) {
-      setTimeout(() => { if (cloudSignedIn() && isAdminRole() && navigator.onLine) runCloudSync({}); }, 900);
+    if (cloudSignedIn() && navigator.onLine) {
+      setTimeout(() => {
+        cloudVerifyAccess().then((r) => {
+          if (r && r.ok === false) {
+            logoutLocal();
+            setLoginError(r.message || 'Tu cuenta ya no tiene acceso activo.');
+            toast(r.message || 'Tu cuenta ya no tiene acceso activo.');
+          } else if (appStarted && r && r.ok) {
+            render();
+          }
+        }).catch(() => {});
+      }, 600);
     }
     setTimeout(() => { seedBundledTiles(); }, 1200);
   };
@@ -17082,11 +17879,13 @@ function startApp() {
 
 let loginBusy = false;
 async function initAccess() {
+  try { await loadCloudDefaults(); } catch (e) {}
   try {
     if (typeof FOREST_USERS !== 'undefined') await FOREST_USERS.ensure();
   } catch (e) {
     console.warn('No se pudo inicializar el registro de usuarios', e);
   }
+  updateLoginHint();
   const form = $('#login-form');
   if (form) {
     form.addEventListener('submit', async (e) => {

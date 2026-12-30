@@ -50,7 +50,7 @@ Al terminar tendrás:
 | Navegador | Chrome, Edge o Safari actualizado |
 | Python | 3.10 o superior, solo para servir la app en local |
 | Cuenta GitHub | Para publicar con HTTPS |
-| Cuenta Supabase | Opcional, para respaldo en la nube |
+| Cuenta Supabase | Recomendada: control de usuarios en la app, respaldo y sincronización en la nube |
 | Teléfono | GPS y espacio libre para mapas offline |
 | Conexión | Necesaria para instalar, actualizar y descargar teselas |
 
@@ -92,15 +92,15 @@ http://127.0.0.1:8123
 
 ### Lista de comprobación local
 
-- [ ] La app abre en la pantalla de ingreso y no deja entrar sin usuario y contraseña.
-- [ ] El primer acceso entra con usuario `admin` y contraseña `marqueo1`.
-- [ ] Una contraseña incorrecta muestra “Usuario o contraseña incorrectos”.
+- [ ] La app abre en la pantalla de ingreso y no deja entrar sin usuario o correo y contraseña.
+- [ ] Con Supabase configurado, entra con la cuenta de Supabase (usuario o correo y contraseña); sin Supabase o antes de crear perfiles, el acceso local de arranque es `admin` / `marqueo1`.
+- [ ] Una contraseña incorrecta muestra “Usuario o contraseña incorrectos” y no entra.
 - [ ] Tras entrar se ve “Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado”; **Ajustes → Cerrar sesión** regresa al ingreso.
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v83` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.35` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v84` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.36` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -155,9 +155,9 @@ El flujo `.github/workflows/pages.yml` publica únicamente `forestal-pwa`.
 
 ---
 
-## 4. Configurar Supabase (opcional)
+## 4. Configurar Supabase (recomendado)
 
-Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincronización.
+Sin Supabase la app funciona completa en local. Con Supabase se agregan el **control central de usuarios** (ingreso desde cualquier equipo), el respaldo y la sincronización.
 
 ### 4.1 Crear el proyecto
 
@@ -175,22 +175,22 @@ Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincr
 
 > Si ya existía una versión anterior, vuelve a ejecutar el script completo. Es idempotente y agrega:
 > `nombre`, `existencias`, `exist_total`, `validacion`, `clas_sup`, `tratamiento` y
-> `subclas` a `rodal_rodales`, la tabla `rodal_miembros`, las columnas `revision`,
+> `subclas` a `rodal_rodales`, la tabla `rodal_miembros`, la tabla **`rodal_perfiles`**
+> (usuario, nombre, correo, `owner_id`, `creada_por_admin`), las columnas `revision`,
 > `updated_by` y `updated_by_email` en `rodal_snapshots`, las políticas de solo lectura,
-> la RPC ligera `rodal_estado_meta` y las demás RPC de equipo y sincronización, sin borrar
-> datos. La app funciona aunque falte `rodal_estado_meta` (usa el flujo completo de
-> sincronización), pero conviene ejecutarlo para aprovechar la ruta rápida y conservar la
-> clasificación del shapefile en la nube.
+> la RPC ligera `rodal_estado_meta`, las RPC de acceso **`rodal_perfil_actual`**,
+> **`rodal_acceso_actual`**, **`rodal_usuario_email`** y **`rodal_hay_perfiles`**, y las
+> demás RPC de equipo y sincronización, sin borrar datos. La app funciona aunque falte
+> `rodal_estado_meta` (usa el flujo completo de sincronización), pero el inicio de sesión
+> con Supabase y el panel de usuarios sí requieren el esquema actualizado.
 
 > **Cambio importante:** las tablas ya no aceptan escrituras directas. La app escribe solo
 > por las RPC (`rodal_sync`, `rodal_miembro_*`), que validan rol y revisión. Si el esquema
 > no está actualizado, la app avisa “Falta ejecutar el supabase/schema.sql actualizado”.
 
-### 4.3 Crear usuarios y conectar la app
+### 4.3 Crear usuarios y conectar la app (v3.36)
 
-1. **Authentication → Users → Add user**: crea al **administrador** y a cada técnico de
-   campo. Marca **Auto Confirm User** (la app no tiene pantalla de registro).
-2. Edita `forestal-pwa/cloud-config.json`:
+1. Edita `forestal-pwa/cloud-config.json` con la URL y la clave pública del proyecto:
 
 ```json
 {
@@ -200,20 +200,38 @@ Sin Supabase la app funciona completa en local. Supabase agrega respaldo y sincr
 }
 ```
 
-3. En la app: **Ajustes → Nube · Supabase**, escribe correo y contraseña del
-   administrador → **Iniciar sesión** → **Sincronizar ahora**.
-4. En **Ajustes → Panel de control de usuarios**, agrega a cada usuario por correo y
-   elige su rol: **Auxiliar de campo**, **Responsable Técnico** o **Admin**.
+2. Publica `forestal-pwa/` (GitHub Pages o Vercel) o abre la app local.
+3. En **Supabase → Edge Functions**, despliega la función que crea/administra cuentas:
+   `supabase functions deploy admin-usuario` (o pega `supabase/functions/admin-usuario/index.ts`
+   en **Edge Functions → Deploy a new function** con el nombre `admin-usuario`).
+4. En la app abre la pantalla de ingreso e inicia sesión con una cuenta de **Supabase Auth**:
+   - Si ya tienes una cuenta confirmada en **Authentication → Users** (por ejemplo la del
+     propietario del proyecto), escribe su correo y contraseña. En el primer acceso se crea
+     su perfil en `rodal_perfiles`.
+   - Si no existe, créala en **Authentication → Users → Add user** con **Auto Confirm User**.
+5. Entra a **Ajustes → General → Panel de control de usuarios**. El panel muestra las
+   cuentas de Supabase (`#cloud-users-card`) y, si existen, las **cuentas locales pendientes
+   de migrar** (`#local-pending-card`).
+6. Crea cada usuario con **Crear nuevo usuario** (usuario, nombre, correo, rol, contraseña
+   inicial y predios) o migra las cuentas locales con **Migrar a Supabase**. Elige su rol:
+   **Auxiliar de campo**, **Responsable Técnico** o **Admin**. La función `admin-usuario`
+   crea la cuenta en Supabase Auth, su perfil, la membresía y los predios.
+7. La persona ya puede ingresar desde cualquier equipo con su usuario o correo y contraseña;
+   tras su primer acceso en un dispositivo podrá entrar sin conexión con el espejo local.
+8. Para asignar o cambiar predios de un miembro existente, usa **Editar** en el panel o la
+   tarjeta **Equipo** de **Ajustes → Nube**.
 
-La clave `anon` es pública; la seguridad real la dan el RLS y las RPC.
+La clave `anon` es pública; la seguridad real la dan Supabase Auth, el RLS, las RPC y la
+función `admin-usuario` (que usa la clave de servicio solo en el servidor).
 
 > **La URL no lleva `/rest/v1/`.** Debe ser `https://TU-PROYECTO.supabase.co`. Si pegas
 > `https://TU-PROYECTO.supabase.co/rest/v1/`, la app falla con
 > `Invalid path specified in request URL`. La versión actual corrige ese sufijo sola,
 > pero es mejor escribirla bien desde el inicio.
 
-> Para leer o escribir datos también debes **Iniciar sesión** con un usuario creado en
-> **Authentication → Users**. Sin sesión, Supabase responde `permission denied` por el RLS.
+> El inicio de sesión de la app ya abre la sesión de Supabase; sin sesión activa Supabase
+> responde `permission denied` por el RLS. En un dispositivo sin conexión se usa el espejo
+> local del último acceso válido y los cambios se sincronizan al recuperar internet.
 
 **Roles:**
 
@@ -226,15 +244,17 @@ La clave `anon` es pública; la seguridad real la dan el RLS y las RPC.
 
 ### 4.4 Verificar
 
-- [ ] La app muestra la nube conectada y tu **rol**.
-- [ ] Solo un **Admin** puede agregar, cambiar rol, desactivar o quitar usuarios en el Panel de control de usuarios.
-- [ ] **Responsable Técnico** edita predios y autorizaciones, pero no gestiona usuarios.
+- [ ] La app muestra la sesión de Supabase y tu **rol**.
+- [ ] Un administrador crea, edita, desactiva, elimina y restablece contraseñas desde el Panel de control de usuarios; los cambios quedan en Supabase.
+- [ ] **Responsable Técnico** edita predios y autorizaciones, pero no gestiona usuarios ni ve la pestaña Nube.
 - [ ] Un **Auxiliar de campo** solo ve operación de campo: sin alta de predios, autorizaciones ni configuración editable.
-- [ ] La URL del proyecto no incluye `/rest/v1/` y la sesión está iniciada.
+- [ ] La URL del proyecto no incluye `/rest/v1/` y `schema.sql` + `admin-usuario` están actualizados.
 - [ ] **Sincronizar ahora** publica una revisión nueva en `rodal_snapshots`.
 - [ ] Si no hubo cambios, la sincronización usa la ruta rápida (`rodal_estado_meta`) sin bajar todo el estado.
-- [ ] En otro dispositivo, inicia sesión en el mismo espacio y baja los datos.
-- [ ] Equipo / Panel de control de usuarios lista al propietario y a los miembros agregados.
+- [ ] En otro dispositivo (navegador nuevo), inicia sesión con el mismo usuario o correo, ve su rol y sus predios, y baja los datos.
+- [ ] El Panel de control de usuarios lista al propietario y a los miembros creados o migrados.
+- [ ] Una cuenta desactivada en Supabase no puede entrar desde otro equipo; una cuenta con contraseña incorrecta no entra aunque exista un espejo local.
+- [ ] Sin conexión, un usuario que ya había entrado en ese dispositivo puede volver a entrar con su contraseña y sincroniza al recuperar internet.
 - [ ] Con un Auxiliar de campo, desaparecen las opciones de predios y autorizaciones.
 - [ ] Dos usuarios marcan rodales distintos del mismo predio y ambos cambios se conservan.
 
@@ -931,6 +951,42 @@ internet en campo:
 4. **Validación:** `roles-panel-test.mjs`, `usuarios-admin-test.mjs` y
    `ajustes-panel-test.mjs`; suite completa de 32 pruebas Playwright en verde.
 
+## 10-I. Control de usuarios en Supabase desde cualquier equipo (v3.36)
+
+1. **Actualiza Supabase.** Ejecuta completo `supabase/schema.sql` en **SQL Editor** (crea
+   `rodal_perfiles` y las RPC `rodal_perfil_actual`, `rodal_acceso_actual`,
+   `rodal_usuario_email`, `rodal_hay_perfiles`) y despliega `admin-usuario`
+   (`supabase functions deploy admin-usuario`).
+2. **Inicia sesión con tu cuenta de Supabase.** En la pantalla de ingreso escribe tu
+   **usuario o correo** y contraseña. La app autentica en Supabase Auth y obtiene rol,
+   espacio y predios de `rodal_acceso_actual`. Si ya tenías una cuenta Auth confirmada,
+   entra directo; su perfil se crea en el primer acceso. Si el proyecto aún no tiene
+   perfiles, la cuenta base local `admin` / `marqueo1` sigue sirviendo como arranque.
+3. **Administra las cuentas.** En **Ajustes → General → Panel de control de usuarios**:
+   - **Crear nuevo usuario** (usuario, nombre, correo, rol, contraseña inicial y predios).
+   - **Editar** usuario, nombre, rol, estado y predios.
+   - **Contraseña** para restablecerla en Supabase Auth.
+   - **Desactivar/Activar** y **Eliminar** (si la cuenta fue creada desde tu panel también
+     se borra de Auth; si solo se invitó por correo, conserva Auth y pierde la membresía).
+   - **Migrar a Supabase** para cada cuenta local pendiente (pide correo y contraseña
+     inicial). La cuenta local queda enlazada y deja de aparecer como pendiente.
+4. **Ingreso desde otros equipos.** Comparte el enlace de la app; cada persona escribe su
+   usuario o correo y contraseña. No hace falta configurar nada en el dispositivo: toma
+   `cloud-config.json`. En ese primer acceso se crea su espejo local.
+5. **Uso sin conexión.** Después del primer acceso válido en un dispositivo, la persona
+   puede entrar sin internet con el mismo usuario/correo y contraseña (hash PBKDF2 local).
+   En línea, Supabase manda: una cuenta desactivada o retirada no entra y una contraseña
+   incorrecta no cae al espejo local. Al recuperar internet se sincronizan los cambios.
+6. **Cambio de contraseña propio.** En **Ajustes → Mi cuenta → Cambiar mi contraseña** se
+   pide la contraseña actual y se actualiza en Supabase Auth (requiere conexión). En modo
+   local sin Supabase se conserva el cambio PBKDF2 del dispositivo.
+7. **Cierre de sesión.** En **Ajustes → Mi cuenta** o **Ajustes → App**; limpia el token y
+   el espacio de Supabase del dispositivo y conserva el espejo local.
+8. **Validación:** `usuarios-supabase-test.mjs`, `edge-admin-usuario-test.mjs`,
+   `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
+   `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
+   Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
 ---
 
 ## 11. Generar informes
@@ -1031,7 +1087,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.35` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.36` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.
@@ -1057,12 +1113,14 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.
 
-### Nube (si se usa)
+### Nube (recomendado para usuarios y sincronización)
 
 - [ ] `cloud-config.json` con URL y clave.
-- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_estado_meta`, columnas `clas_sup`, `tratamiento`, `subclas` y columnas de biodiversidad en `rodal_fauna`: `subtipo`, `cantidad`, `sexo`, `edad`, `hora`, `lat`, `lng`, `precision_m`).
-- [ ] Sesión iniciada y rol visible.
-- [ ] Equipo agregado por correo (Auxiliar de campo, Responsable Técnico o Admin).
+- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_perfiles`, `rodal_estado_meta`, RPC de acceso y columnas de biodiversidad en `rodal_fauna`).
+- [ ] Edge Function `admin-usuario` desplegada.
+- [ ] Sesión de Supabase iniciada desde la pantalla de ingreso y rol visible.
+- [ ] Cuentas creadas o migradas en el Panel de control de usuarios (Auxiliar de campo, Responsable Técnico o Admin).
+- [ ] Ingreso probado desde otro equipo/navegador y, tras el primer acceso, también sin conexión.
 - [ ] Sincronización probada con dos usuarios.
 - [ ] Conflictos del mismo dato resueltos en la hoja de la app.
 - [ ] Columnas de revisión y autor en `rodal_snapshots`.

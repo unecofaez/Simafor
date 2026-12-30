@@ -85,6 +85,25 @@ comment on table public.rodal_miembros is
 comment on table public.rodal_miembro_predios is
   'Predios asignados a un miembro cuando predios_todos = false. Controla lectura RPC y RLS por predio.';
 
+-- 1d. Perfiles de acceso a la aplicación (v3.36).
+--     usuario es el nombre de acceso visible; email es la cuenta de Supabase Auth.
+--     owner_id identifica al administrador que creó la cuenta como miembro; si la
+--     membresía se desactiva o elimina, el acceso a la app queda bloqueado.
+create table if not exists public.rodal_perfiles (
+  user_id    uuid        primary key references auth.users (id) on delete cascade,
+  usuario    text        not null,
+  nombre     text        not null default '',
+  email      text        not null default '',
+  owner_id   uuid        references auth.users (id) on delete set null,
+  creada_por_admin boolean not null default false,
+  creado     timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create unique index if not exists rodal_perfiles_usuario_idx
+  on public.rodal_perfiles (lower(usuario));
+comment on table public.rodal_perfiles is
+  'Perfil de acceso a la app: usuario, nombre, correo y administrador creador (owner_id).';
+
 create index if not exists rodal_miembros_user_idx
   on public.rodal_miembros (user_id, activo);
 
@@ -566,6 +585,7 @@ alter table public.rodal_autorizacion_anualidades  enable row level security;
 alter table public.rodal_autorizacion_vertices     enable row level security;
 alter table public.rodal_miembros                  enable row level security;
 alter table public.rodal_miembro_predios           enable row level security;
+alter table public.rodal_perfiles                  enable row level security;
 
 drop policy if exists "rodal_snapshots_own" on public.rodal_snapshots;
 drop policy if exists "rodal_predios_own" on public.rodal_predios;
@@ -637,6 +657,12 @@ create policy "rodal_miembro_predios_select" on public.rodal_miembro_predios
     auth.uid() = user_id or public.rodal_es_admin(owner_id, workspace)
   );
 
+drop policy if exists "rodal_perfiles_select" on public.rodal_perfiles;
+create policy "rodal_perfiles_select" on public.rodal_perfiles
+  for select to authenticated using (
+    auth.uid() = user_id or owner_id = auth.uid()
+  );
+
 -- Sin DML directo: aunque alguien llame a PostgREST con su JWT, solo podrá
 -- escribir a través de las RPC (que validan rol y revisión).
 revoke all on table public.rodal_snapshots                    from public, anon, authenticated;
@@ -652,6 +678,7 @@ revoke all on table public.rodal_autorizacion_anualidades     from public, anon,
 revoke all on table public.rodal_autorizacion_vertices        from public, anon, authenticated;
 revoke all on table public.rodal_miembros                     from public, anon, authenticated;
 revoke all on table public.rodal_miembro_predios              from public, anon, authenticated;
+revoke all on table public.rodal_perfiles                     from public, anon, authenticated;
 
 grant select on public.rodal_snapshots                to authenticated;
 grant select on public.rodal_predios                  to authenticated;
@@ -666,6 +693,7 @@ grant select on public.rodal_autorizacion_anualidades to authenticated;
 grant select on public.rodal_autorizacion_vertices    to authenticated;
 grant select on public.rodal_miembros                 to authenticated;
 grant select on public.rodal_miembro_predios          to authenticated;
+grant select on public.rodal_perfiles                 to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 4. Utilidades
@@ -860,6 +888,8 @@ begin
     select jsonb_build_object(
       'user_id', u.id,
       'email', coalesce(u.email, ''),
+      'usuario', coalesce(p.usuario, split_part(coalesce(u.email, ''), '@', 1)),
+      'nombre', coalesce(p.nombre, ''),
       'rol', 'admin',
       'activo', true,
       'propietario', true,
@@ -868,11 +898,14 @@ begin
       'prediosTodos', true
     ) as x
     from auth.users u
+    left join public.rodal_perfiles p on p.user_id = u.id
     where u.id = v_owner
     union all
     select jsonb_build_object(
       'user_id', m.user_id,
       'email', coalesce(u.email, m.email, ''),
+      'usuario', coalesce(p.usuario, split_part(coalesce(u.email, m.email, ''), '@', 1)),
+      'nombre', coalesce(p.nombre, ''),
       'rol', m.rol,
       'activo', m.activo,
       'propietario', false,
@@ -886,6 +919,7 @@ begin
     ) as x
     from public.rodal_miembros m
     left join auth.users u on u.id = m.user_id
+    left join public.rodal_perfiles p on p.user_id = m.user_id
     where m.owner_id = v_owner and m.workspace = v_ws
   ) t;
 
@@ -918,6 +952,8 @@ declare
   v_temail text;
   v_todos  boolean;
   v_predios jsonb;
+  v_usuario text;
+  v_nombre text;
 begin
   if v_uid is null then
     raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
@@ -941,6 +977,24 @@ begin
   if v_target = v_owner then
     raise exception 'ES_PROPIETARIO|El propietario del espacio ya es administrador';
   end if;
+
+  -- Perfil de acceso a la app: si la cuenta se agrega por correo, queda ligada
+  -- al administrador que la invitó para poder bloquear su ingreso si se quita.
+  v_usuario := lower(regexp_replace(split_part(coalesce(v_temail, v_email), '@', 1), '[^a-zA-Z0-9._-]', '', 'g'));
+  if length(v_usuario) < 3 then
+    v_usuario := 'user_' || substr(replace(v_target::text, '-', ''), 1, 6);
+  end if;
+  v_usuario := left(v_usuario, 28);
+  if exists (select 1 from public.rodal_perfiles p where lower(p.usuario) = lower(v_usuario) and p.user_id <> v_target) then
+    v_usuario := left(v_usuario, 23) || '_' || substr(replace(v_target::text, '-', ''), 1, 4);
+  end if;
+  v_nombre := v_usuario;
+  insert into public.rodal_perfiles (user_id, usuario, nombre, email, owner_id, creada_por_admin)
+  values (v_target, v_usuario, v_nombre, coalesce(v_temail, v_email), v_owner, false)
+  on conflict (user_id) do update set
+    owner_id = v_owner,
+    email = excluded.email,
+    actualizado = now();
 
   -- Compatibilidad: sin lista explícita ni bandera, el miembro conserva acceso
   -- a todos los predios (comportamiento anterior). La app siempre envía la
@@ -1098,6 +1152,223 @@ begin
   return jsonb_build_object('ok', true, 'user_id', p_user_id);
 end;
 $$;
+
+-- 5.2.1 Perfil y acceso a la aplicación desde Supabase (v3.36) ----------------
+-- Devuelve el perfil del usuario autenticado; si no existe lo crea a partir de
+-- su correo de Auth. El nombre de usuario es único (sin distinguir mayúsculas).
+drop function if exists public.rodal_perfil_actual();
+create function public.rodal_perfil_actual()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_email  text;
+  v_nombre text;
+  v_usuario text;
+  v_owner  uuid;
+  v_prof   record;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
+  end if;
+  select * into v_prof from public.rodal_perfiles where user_id = v_uid;
+  if found then
+    return jsonb_build_object(
+      'user_id', v_prof.user_id, 'usuario', v_prof.usuario, 'nombre', v_prof.nombre,
+      'email', v_prof.email, 'owner_id', v_prof.owner_id
+    );
+  end if;
+  select lower(coalesce(
+    auth.jwt() ->> 'email',
+    (select u.email from auth.users u where u.id = v_uid),
+    ''
+  )) into v_email;
+  v_nombre := coalesce(
+    nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'nombre'), ''),
+    nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'name'), ''),
+    split_part(v_email, '@', 1)
+  );
+  v_usuario := lower(regexp_replace(
+    coalesce(nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'usuario'), ''), split_part(v_email, '@', 1)),
+    '[^a-zA-Z0-9._-]', '', 'g'
+  ));
+  if length(v_usuario) < 3 then
+    v_usuario := 'user_' || substr(replace(v_uid::text, '-', ''), 1, 6);
+  end if;
+  v_usuario := left(v_usuario, 28);
+  if exists (select 1 from public.rodal_perfiles p where lower(p.usuario) = lower(v_usuario)) then
+    v_usuario := left(v_usuario, 23) || '_' || substr(replace(v_uid::text, '-', ''), 1, 4);
+  end if;
+  begin
+    v_owner := nullif(auth.jwt() -> 'user_metadata' ->> 'owner_id', '')::uuid;
+  exception when others then
+    v_owner := null;
+  end;
+  insert into public.rodal_perfiles (user_id, usuario, nombre, email, owner_id, creada_por_admin)
+  values (v_uid, v_usuario, v_nombre, v_email, v_owner, false)
+  on conflict (user_id) do nothing;
+  select * into v_prof from public.rodal_perfiles where user_id = v_uid;
+  return jsonb_build_object(
+    'user_id', v_prof.user_id, 'usuario', v_prof.usuario, 'nombre', v_prof.nombre,
+    'email', v_prof.email, 'owner_id', v_prof.owner_id
+  );
+end;
+$$;
+
+-- Resuelve el espacio, rol, predios y perfil del usuario autenticado para el
+-- inicio de sesión desde cualquier equipo. Si la cuenta fue creada como
+-- miembro por un administrador y su membresía está inactiva o eliminada,
+-- devuelve ok=false con CUENTA_INACTIVA.
+drop function if exists public.rodal_acceso_actual(uuid, text);
+create function public.rodal_acceso_actual(p_owner uuid default null, p_workspace text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_ws     text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_prof   jsonb;
+  v_member record;
+  v_owner  uuid;
+  v_rol    text;
+  v_todos  boolean;
+  v_predios jsonb;
+  v_prof_owner uuid;
+  v_own_ws text;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
+  end if;
+  v_prof := public.rodal_perfil_actual();
+  v_prof_owner := nullif(v_prof ->> 'owner_id', '')::uuid;
+
+  select m.owner_id, m.workspace, m.rol, m.predios_todos
+    into v_member
+  from public.rodal_miembros m
+  where m.user_id = v_uid
+    and m.activo = true
+    and (p_owner is null or m.owner_id = p_owner)
+    and (nullif(btrim(p_workspace), '') is null or m.workspace = v_ws)
+  order by (m.owner_id = p_owner) desc nulls last, m.created_at asc
+  limit 1;
+
+  if found then
+    v_owner := v_member.owner_id;
+    v_ws := v_member.workspace;
+    v_rol := v_member.rol;
+    v_todos := coalesce(v_member.predios_todos, true);
+    select coalesce(jsonb_agg(mp.predio_id order by mp.predio_id), '[]'::jsonb)
+      into v_predios
+    from public.rodal_miembro_predios mp
+    where mp.owner_id = v_owner and mp.workspace = v_ws and mp.user_id = v_uid;
+    return jsonb_build_object(
+      'ok', true,
+      'user_id', v_uid,
+      'email', v_prof ->> 'email',
+      'usuario', v_prof ->> 'usuario',
+      'nombre', v_prof ->> 'nombre',
+      'owner_id', v_owner,
+      'workspace', v_ws,
+      'rol', v_rol,
+      'propio', false,
+      'activo', true,
+      'predios', v_predios,
+      'prediosTodos', v_todos
+    );
+  end if;
+
+  if p_owner is not null and p_owner <> v_uid then
+    return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta no tiene acceso activo a este espacio de trabajo.');
+  end if;
+  if v_prof_owner is not null and v_prof_owner <> v_uid then
+    -- Si la cuenta también es propietaria de su propio espacio con datos,
+    -- se le permite seguir trabajando en él; si no, fue retirada del equipo.
+    if exists (select 1 from public.rodal_snapshots s where s.user_id = v_uid)
+       or exists (select 1 from public.rodal_predios pr where pr.user_id = v_uid) then
+      select coalesce(
+        (select s.workspace from public.rodal_snapshots s where s.user_id = v_uid order by s.updated_at desc nulls last limit 1),
+        (select pr.workspace from public.rodal_predios pr where pr.user_id = v_uid order by pr.created_at limit 1),
+        'principal'
+      ) into v_own_ws;
+      return jsonb_build_object(
+        'ok', true,
+        'user_id', v_uid,
+        'email', v_prof ->> 'email',
+        'usuario', v_prof ->> 'usuario',
+        'nombre', v_prof ->> 'nombre',
+        'owner_id', v_uid,
+        'workspace', coalesce(nullif(btrim(p_workspace), ''), v_own_ws),
+        'rol', 'admin',
+        'propio', true,
+        'activo', true,
+        'predios', '[]'::jsonb,
+        'prediosTodos', true
+      );
+    end if;
+    return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta está desactivada o fue retirada del equipo. Contacta al administrador.');
+  end if;
+  return jsonb_build_object(
+    'ok', true,
+    'user_id', v_uid,
+    'email', v_prof ->> 'email',
+    'usuario', v_prof ->> 'usuario',
+    'nombre', v_prof ->> 'nombre',
+    'owner_id', v_uid,
+    'workspace', v_ws,
+    'rol', 'admin',
+    'propio', true,
+    'activo', true,
+    'predios', '[]'::jsonb,
+    'prediosTodos', true
+  );
+end;
+$$;
+
+revoke all on function public.rodal_perfil_actual() from public;
+revoke all on function public.rodal_acceso_actual(uuid, text) from public;
+grant execute on function public.rodal_perfil_actual() to authenticated;
+grant execute on function public.rodal_acceso_actual(uuid, text) to authenticated;
+
+-- 5.2.2 Resolución de cuenta para el ingreso desde cualquier equipo (v3.36) --
+-- Devuelve el correo de Supabase Auth a partir del nombre de usuario del
+-- perfil. Se usa antes de autenticar en la pantalla de ingreso.
+drop function if exists public.rodal_usuario_email(text);
+create function public.rodal_usuario_email(p_usuario text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.email
+  from public.rodal_perfiles p
+  where lower(p.usuario) = lower(btrim(coalesce(p_usuario, '')))
+  limit 1;
+$$;
+
+-- Indica si el proyecto ya tiene perfiles de acceso. Sirve para permitir el
+-- primer acceso de instalación con la cuenta base local solo antes de que el
+-- administrador cree/migre cuentas a Supabase.
+drop function if exists public.rodal_hay_perfiles();
+create function public.rodal_hay_perfiles()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.rodal_perfiles);
+$$;
+
+revoke all on function public.rodal_usuario_email(text) from public;
+revoke all on function public.rodal_hay_perfiles() from public;
+grant execute on function public.rodal_usuario_email(text) to anon, authenticated;
+grant execute on function public.rodal_hay_perfiles() to anon, authenticated;
 
 -- 5.3 Estado remoto con revisión ---------------------------------------------
 drop function if exists public.rodal_estado(text);
@@ -1882,6 +2153,8 @@ revoke all on function public.rodal_miembro_quitar(text, uuid, uuid) from public
 revoke all on function public.rodal_estado(text, uuid) from public, anon;
 revoke all on function public.rodal_estado_meta(text, uuid) from public, anon;
 revoke all on function public.rodal_sync(jsonb, text, text, uuid, bigint) from public, anon;
+revoke all on function public.rodal_perfil_actual() from public, anon;
+revoke all on function public.rodal_acceso_actual(uuid, text) from public, anon;
 
 grant execute on function public.rodal_mis_espacios() to authenticated;
 grant execute on function public.rodal_miembros_listar(text, uuid) to authenticated;
@@ -1891,6 +2164,8 @@ grant execute on function public.rodal_miembro_quitar(text, uuid, uuid) to authe
 grant execute on function public.rodal_estado(text, uuid) to authenticated;
 grant execute on function public.rodal_estado_meta(text, uuid) to authenticated;
 grant execute on function public.rodal_sync(jsonb, text, text, uuid, bigint) to authenticated;
+grant execute on function public.rodal_perfil_actual() to authenticated;
+grant execute on function public.rodal_acceso_actual(uuid, text) to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 6. Vistas para reportes (leen las tablas normalizadas y respetan RLS)

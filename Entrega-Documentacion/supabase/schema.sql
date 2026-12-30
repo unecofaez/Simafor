@@ -6,13 +6,15 @@
 -- Qué hace:
 --   • Guarda una copia exacta del estado (rodal_snapshots) para "Bajar de la nube".
 --   • Desglosa todo en tablas normales (predios, rodales, marqueos parciales,
---     marcas, fauna, config) para consultas y reportes SQL.
+--     marcas, fauna con fotografía de evidencia, sanidad forestal CONAFOR, config)
+--     para consultas y reportes SQL.
 --   • Expone la función RPC public.rodal_sync(...) que la app llama al recuperar
 --     internet: inserta/actualiza lo nuevo y elimina lo que ya no existe.
 --   • Privilegios por espacio de trabajo (rodal_miembros) con tres niveles:
 --     admin (control total, incluido el panel de usuarios), tecnico
 --     (Responsable Técnico: predios, autorizaciones, rodales y configuración)
---     y campo (Auxiliar de campo: rodales, marqueo, fauna, mapas y reportes).
+--     y campo (Auxiliar de campo: rodales, marqueo, fauna con foto, sanidad
+--     forestal, mapas y reportes).
 --   • Sincronización colaborativa con bloqueo optimista por revisión: cada
 --     escritura exige la revisión base y falla con CONFLICTO_REVISION si otro
 --     usuario ya publicó; la app hace mezcla de tres vías y reintenta.
@@ -50,10 +52,28 @@ create table if not exists public.rodal_miembros (
   email      text        not null default '',
   rol        text        not null default 'campo' check (rol in ('admin', 'tecnico', 'campo')),
   activo     boolean     not null default true,
+  predios_todos boolean  not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (owner_id, workspace, user_id)
 );
+alter table public.rodal_miembros add column if not exists predios_todos boolean not null default true;
+
+-- 1c. Predios asignados por miembro (v3.31).
+--     predios_todos = true (valor heredado) significa todos los predios;
+--     false significa únicamente los ids listados aquí (puede ser ninguno).
+create table if not exists public.rodal_miembro_predios (
+  owner_id   uuid        not null,
+  workspace  text        not null default 'principal',
+  user_id    uuid        not null,
+  predio_id  text        not null,
+  created_at timestamptz not null default now(),
+  primary key (owner_id, workspace, user_id, predio_id),
+  foreign key (owner_id, workspace, user_id)
+    references public.rodal_miembros (owner_id, workspace, user_id) on delete cascade
+);
+create index if not exists rodal_miembro_predios_user_idx
+  on public.rodal_miembro_predios (owner_id, workspace, user_id);
 
 -- Migración para proyectos ya creados: amplía la restricción de rol a tres niveles.
 alter table public.rodal_miembros drop constraint if exists rodal_miembros_rol_check;
@@ -61,7 +81,28 @@ alter table public.rodal_miembros add constraint rodal_miembros_rol_check
   check (rol in ('admin', 'tecnico', 'campo'));
 
 comment on table public.rodal_miembros is
-  'Equipo autorizado por espacio de trabajo. rol: admin (control total), tecnico (Responsable Técnico) o campo (Auxiliar de campo).';
+  'Equipo autorizado por espacio de trabajo. rol: admin (control total), tecnico (Responsable Técnico) o campo (Auxiliar de campo). predios_todos restringe o habilita predios asignados.';
+comment on table public.rodal_miembro_predios is
+  'Predios asignados a un miembro cuando predios_todos = false. Controla lectura RPC y RLS por predio.';
+
+-- 1d. Perfiles de acceso a la aplicación (v3.36).
+--     usuario es el nombre de acceso visible; email es la cuenta de Supabase Auth.
+--     owner_id identifica al administrador que creó la cuenta como miembro; si la
+--     membresía se desactiva o elimina, el acceso a la app queda bloqueado.
+create table if not exists public.rodal_perfiles (
+  user_id    uuid        primary key references auth.users (id) on delete cascade,
+  usuario    text        not null,
+  nombre     text        not null default '',
+  email      text        not null default '',
+  owner_id   uuid        references auth.users (id) on delete set null,
+  creada_por_admin boolean not null default false,
+  creado     timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create unique index if not exists rodal_perfiles_usuario_idx
+  on public.rodal_perfiles (lower(usuario));
+comment on table public.rodal_perfiles is
+  'Perfil de acceso a la app: usuario, nombre, correo y administrador creador (owner_id).';
 
 create index if not exists rodal_miembros_user_idx
   on public.rodal_miembros (user_id, activo);
@@ -79,10 +120,17 @@ create table if not exists public.rodal_predios (
   anualidad     integer,
   superficie_ha numeric,
   autorizacion_id text,
+  umafor        text,
+  umafor_nombre text,
+  vol_modo      text,
   updated_at    timestamptz not null default now(),
   primary key (user_id, workspace, id)
 );
 alter table public.rodal_predios add column if not exists autorizacion_id text;
+-- UMAFOR detectada del limite del predio y modo de calculo de volumen (v3.28).
+alter table public.rodal_predios add column if not exists umafor text;
+alter table public.rodal_predios add column if not exists umafor_nombre text;
+alter table public.rodal_predios add column if not exists vol_modo text;
 
 create table if not exists public.rodal_rodales (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -94,6 +142,8 @@ create table if not exists public.rodal_rodales (
   anualidad     integer,
   superficie_ha numeric,
   intensidad    numeric,
+  metodo_manejo text,
+  tratamiento_silvicola text,
   autorizado    jsonb       not null default '{}'::jsonb,
   existencias   jsonb       not null default '{}'::jsonb,
   exist_total   numeric,
@@ -113,6 +163,9 @@ alter table public.rodal_rodales add column if not exists validacion jsonb;
 alter table public.rodal_rodales add column if not exists clas_sup text;
 alter table public.rodal_rodales add column if not exists tratamiento text;
 alter table public.rodal_rodales add column if not exists subclas text;
+-- Manejo forestal del rodal (v3.29): método y tratamiento silvícola.
+alter table public.rodal_rodales add column if not exists metodo_manejo text;
+alter table public.rodal_rodales add column if not exists tratamiento_silvicola text;
 
 create table if not exists public.rodal_marqueos (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -138,6 +191,7 @@ create table if not exists public.rodal_marcas (
   predio_id     text,
   marqueo_id    text,
   grupo         text,
+  especie       text,
   diametro_cm   numeric,
   altura_m      numeric,
   volumen_m3    numeric,
@@ -150,6 +204,7 @@ create table if not exists public.rodal_marcas (
   primary key (user_id, workspace, id)
 );
 alter table public.rodal_marcas add column if not exists marqueo_id text;
+alter table public.rodal_marcas add column if not exists especie text;
 
 create table if not exists public.rodal_fauna (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -170,6 +225,7 @@ create table if not exists public.rodal_fauna (
   lat           double precision,
   lng           double precision,
   precision_m   numeric,
+  foto          text,
   updated_at    timestamptz not null default now(),
   primary key (user_id, workspace, id)
 );
@@ -182,6 +238,48 @@ alter table public.rodal_fauna add column if not exists hora text;
 alter table public.rodal_fauna add column if not exists lat double precision;
 alter table public.rodal_fauna add column if not exists lng double precision;
 alter table public.rodal_fauna add column if not exists precision_m numeric;
+-- Fotografía de evidencia (v3.25).
+alter table public.rodal_fauna add column if not exists foto text;
+
+create table if not exists public.rodal_sanidad (
+  user_id               uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  workspace             text        not null default 'principal',
+  id                    text        not null,
+  rodal_id              text        not null,
+  predio_id             text,
+  fecha                 timestamptz,
+  hora                  text,
+  tecnico               text,
+  categoria             text,
+  agente                text,
+  nombre_agente         text,
+  especie_afectada      text,
+  estrato               text,
+  metodologia           text,
+  sitios                integer,
+  sitio_tipo            text,
+  sitio_radio_m         numeric,
+  arboles_evaluados     integer,
+  arboles_afectados     integer,
+  incidencia_pct        numeric,
+  superficie_afectada_ha numeric,
+  severidad             text,
+  defoliacion_pct       numeric,
+  distribucion          text,
+  sintomas              jsonb       not null default '[]'::jsonb,
+  evidencia             text,
+  especimen             text,
+  accion                text,
+  recomendaciones       text,
+  observaciones         text,
+  lat                   double precision,
+  lng                   double precision,
+  precision_m           numeric,
+  altitud               numeric,
+  foto                  text,
+  updated_at            timestamptz not null default now(),
+  primary key (user_id, workspace, id)
+);
 
 create table if not exists public.rodal_config (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -279,6 +377,8 @@ create index if not exists rodal_marcas_marqueo_idx
   on public.rodal_marcas (user_id, workspace, marqueo_id);
 create index if not exists rodal_fauna_rodal_idx
   on public.rodal_fauna (user_id, workspace, rodal_id);
+create index if not exists rodal_sanidad_rodal_idx
+  on public.rodal_sanidad (user_id, workspace, rodal_id);
 create index if not exists rodal_predios_autorizacion_idx
   on public.rodal_predios (user_id, workspace, autorizacion_id);
 create index if not exists rodal_autorizaciones_predio_idx
@@ -356,6 +456,121 @@ grant execute on function public.rodal_rol(uuid, text) to authenticated;
 grant execute on function public.rodal_es_miembro(uuid, text) to authenticated;
 grant execute on function public.rodal_es_admin(uuid, text) to authenticated;
 
+-- 3.1.1 Predios permitidos por rol y asignación -------------------------------
+-- Devuelve NULL cuando el usuario ve todos los predios (propietario/admin o
+-- miembro con predios_todos=true) o un arreglo con los predios asignados.
+-- Un arreglo vacío significa que el miembro no tiene predios asignados.
+create or replace function public.rodal_predios_permitidos(p_owner uuid, p_workspace text)
+returns text[]
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_uid   uuid := auth.uid();
+  v_rol   text;
+  v_todos boolean;
+begin
+  if v_uid is null or p_owner is null then
+    return '{}'::text[];
+  end if;
+  if v_uid = p_owner then
+    return null;
+  end if;
+  select m.rol, m.predios_todos into v_rol, v_todos
+  from public.rodal_miembros m
+  where m.owner_id = p_owner
+    and m.workspace = v_ws
+    and m.user_id = v_uid
+    and m.activo = true
+  limit 1;
+  if v_rol is null then
+    return '{}'::text[];
+  end if;
+  if v_rol = 'admin' or coalesce(v_todos, true) then
+    return null;
+  end if;
+  return coalesce((
+    select array_agg(mp.predio_id order by mp.predio_id)
+    from public.rodal_miembro_predios mp
+    where mp.owner_id = p_owner and mp.workspace = v_ws and mp.user_id = v_uid
+  ), '{}'::text[]);
+end;
+$$;
+
+create or replace function public.rodal_puede_predio(p_owner uuid, p_workspace text, p_predio_id text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.rodal_es_miembro(p_owner, p_workspace)
+    and (
+      public.rodal_predios_permitidos(p_owner, p_workspace) is null
+      or (
+        p_predio_id is not null
+        and p_predio_id = any(public.rodal_predios_permitidos(p_owner, p_workspace))
+      )
+    );
+$$;
+
+create or replace function public.rodal_puede_autorizacion(p_owner uuid, p_workspace text, p_auth_id text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.rodal_es_miembro(p_owner, p_workspace)
+    and (
+      public.rodal_predios_permitidos(p_owner, p_workspace) is null
+      or exists (
+        select 1 from public.rodal_autorizaciones a
+        where a.user_id = p_owner
+          and a.workspace = coalesce(nullif(btrim(p_workspace), ''), 'principal')
+          and a.id = p_auth_id
+          and a.predio_id = any(public.rodal_predios_permitidos(p_owner, p_workspace))
+      )
+    );
+$$;
+
+create or replace function public.rodal_filtrar_estado(p_data jsonb, p_owner uuid, p_workspace text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_all text[] := public.rodal_predios_permitidos(p_owner, p_workspace);
+  v_predios jsonb;
+  v_aut jsonb;
+begin
+  if v_all is null or p_data is null then
+    return p_data;
+  end if;
+  select coalesce(jsonb_agg(p order by ord), '[]'::jsonb) into v_predios
+  from jsonb_array_elements(coalesce(p_data -> 'predios', '[]'::jsonb)) with ordinality as t(p, ord)
+  where coalesce(p ->> 'id', '') = any(v_all);
+  select coalesce(jsonb_agg(a order by ord), '[]'::jsonb) into v_aut
+  from jsonb_array_elements(coalesce(p_data -> 'autorizaciones', '[]'::jsonb)) with ordinality as t(a, ord)
+  where coalesce(a ->> 'predioId', '') = any(v_all);
+  return jsonb_set(jsonb_set(p_data, '{predios}', v_predios, true), '{autorizaciones}', v_aut, true);
+end;
+$$;
+
+revoke all on function public.rodal_predios_permitidos(uuid, text) from public;
+revoke all on function public.rodal_puede_predio(uuid, text, text) from public;
+revoke all on function public.rodal_puede_autorizacion(uuid, text, text) from public;
+revoke all on function public.rodal_filtrar_estado(jsonb, uuid, text) from public;
+grant execute on function public.rodal_predios_permitidos(uuid, text) to authenticated;
+grant execute on function public.rodal_puede_predio(uuid, text, text) to authenticated;
+grant execute on function public.rodal_puede_autorizacion(uuid, text, text) to authenticated;
+grant execute on function public.rodal_filtrar_estado(jsonb, uuid, text) to authenticated;
+
 -- 3.2 RLS: solo lectura para miembros activos; escritura vía RPC -------------
 alter table public.rodal_snapshots enable row level security;
 alter table public.rodal_predios    enable row level security;
@@ -363,11 +578,14 @@ alter table public.rodal_rodales    enable row level security;
 alter table public.rodal_marqueos   enable row level security;
 alter table public.rodal_marcas     enable row level security;
 alter table public.rodal_fauna      enable row level security;
+alter table public.rodal_sanidad    enable row level security;
 alter table public.rodal_config     enable row level security;
 alter table public.rodal_autorizaciones            enable row level security;
 alter table public.rodal_autorizacion_anualidades  enable row level security;
 alter table public.rodal_autorizacion_vertices     enable row level security;
 alter table public.rodal_miembros                  enable row level security;
+alter table public.rodal_miembro_predios           enable row level security;
+alter table public.rodal_perfiles                  enable row level security;
 
 drop policy if exists "rodal_snapshots_own" on public.rodal_snapshots;
 drop policy if exists "rodal_predios_own" on public.rodal_predios;
@@ -375,34 +593,41 @@ drop policy if exists "rodal_rodales_own" on public.rodal_rodales;
 drop policy if exists "rodal_marqueos_own" on public.rodal_marqueos;
 drop policy if exists "rodal_marcas_own" on public.rodal_marcas;
 drop policy if exists "rodal_fauna_own" on public.rodal_fauna;
+drop policy if exists "rodal_sanidad_own" on public.rodal_sanidad;
 drop policy if exists "rodal_config_own" on public.rodal_config;
 drop policy if exists "rodal_autorizaciones_own" on public.rodal_autorizaciones;
 drop policy if exists "rodal_auto_anualidades_own" on public.rodal_autorizacion_anualidades;
 drop policy if exists "rodal_auto_vertices_own" on public.rodal_autorizacion_vertices;
 
+-- La copia JSON completa solo se lee directamente por administradores; los
+-- miembros usan la RPC rodal_estado, que filtra por predios asignados.
 drop policy if exists "rodal_snapshots_miembro" on public.rodal_snapshots;
 create policy "rodal_snapshots_miembro" on public.rodal_snapshots
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_es_admin(user_id, workspace));
 
 drop policy if exists "rodal_predios_miembro" on public.rodal_predios;
 create policy "rodal_predios_miembro" on public.rodal_predios
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, id));
 
 drop policy if exists "rodal_rodales_miembro" on public.rodal_rodales;
 create policy "rodal_rodales_miembro" on public.rodal_rodales
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, predio_id));
 
 drop policy if exists "rodal_marqueos_miembro" on public.rodal_marqueos;
 create policy "rodal_marqueos_miembro" on public.rodal_marqueos
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, predio_id));
 
 drop policy if exists "rodal_marcas_miembro" on public.rodal_marcas;
 create policy "rodal_marcas_miembro" on public.rodal_marcas
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, predio_id));
 
 drop policy if exists "rodal_fauna_miembro" on public.rodal_fauna;
 create policy "rodal_fauna_miembro" on public.rodal_fauna
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, predio_id));
+
+drop policy if exists "rodal_sanidad_miembro" on public.rodal_sanidad;
+create policy "rodal_sanidad_miembro" on public.rodal_sanidad
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, predio_id));
 
 drop policy if exists "rodal_config_miembro" on public.rodal_config;
 create policy "rodal_config_miembro" on public.rodal_config
@@ -410,20 +635,32 @@ create policy "rodal_config_miembro" on public.rodal_config
 
 drop policy if exists "rodal_autorizaciones_miembro" on public.rodal_autorizaciones;
 create policy "rodal_autorizaciones_miembro" on public.rodal_autorizaciones
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_predio(user_id, workspace, predio_id));
 
 drop policy if exists "rodal_auto_anualidades_miembro" on public.rodal_autorizacion_anualidades;
 create policy "rodal_auto_anualidades_miembro" on public.rodal_autorizacion_anualidades
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_autorizacion(user_id, workspace, autorizacion_id));
 
 drop policy if exists "rodal_auto_vertices_miembro" on public.rodal_autorizacion_vertices;
 create policy "rodal_auto_vertices_miembro" on public.rodal_autorizacion_vertices
-  for select to authenticated using (public.rodal_es_miembro(user_id, workspace));
+  for select to authenticated using (public.rodal_puede_autorizacion(user_id, workspace, autorizacion_id));
 
 drop policy if exists "rodal_miembros_select" on public.rodal_miembros;
 create policy "rodal_miembros_select" on public.rodal_miembros
   for select to authenticated using (
     auth.uid() = owner_id or auth.uid() = user_id or public.rodal_es_admin(owner_id, workspace)
+  );
+
+drop policy if exists "rodal_miembro_predios_select" on public.rodal_miembro_predios;
+create policy "rodal_miembro_predios_select" on public.rodal_miembro_predios
+  for select to authenticated using (
+    auth.uid() = user_id or public.rodal_es_admin(owner_id, workspace)
+  );
+
+drop policy if exists "rodal_perfiles_select" on public.rodal_perfiles;
+create policy "rodal_perfiles_select" on public.rodal_perfiles
+  for select to authenticated using (
+    auth.uid() = user_id or owner_id = auth.uid()
   );
 
 -- Sin DML directo: aunque alguien llame a PostgREST con su JWT, solo podrá
@@ -434,11 +671,14 @@ revoke all on table public.rodal_rodales                      from public, anon,
 revoke all on table public.rodal_marqueos                     from public, anon, authenticated;
 revoke all on table public.rodal_marcas                       from public, anon, authenticated;
 revoke all on table public.rodal_fauna                        from public, anon, authenticated;
+revoke all on table public.rodal_sanidad                      from public, anon, authenticated;
 revoke all on table public.rodal_config                       from public, anon, authenticated;
 revoke all on table public.rodal_autorizaciones               from public, anon, authenticated;
 revoke all on table public.rodal_autorizacion_anualidades     from public, anon, authenticated;
 revoke all on table public.rodal_autorizacion_vertices        from public, anon, authenticated;
 revoke all on table public.rodal_miembros                     from public, anon, authenticated;
+revoke all on table public.rodal_miembro_predios              from public, anon, authenticated;
+revoke all on table public.rodal_perfiles                     from public, anon, authenticated;
 
 grant select on public.rodal_snapshots                to authenticated;
 grant select on public.rodal_predios                  to authenticated;
@@ -446,11 +686,14 @@ grant select on public.rodal_rodales                  to authenticated;
 grant select on public.rodal_marqueos                 to authenticated;
 grant select on public.rodal_marcas                   to authenticated;
 grant select on public.rodal_fauna                    to authenticated;
+grant select on public.rodal_sanidad                  to authenticated;
 grant select on public.rodal_config                   to authenticated;
 grant select on public.rodal_autorizaciones           to authenticated;
 grant select on public.rodal_autorizacion_anualidades to authenticated;
 grant select on public.rodal_autorizacion_vertices    to authenticated;
 grant select on public.rodal_miembros                 to authenticated;
+grant select on public.rodal_miembro_predios          to authenticated;
+grant select on public.rodal_perfiles                 to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 4. Utilidades
@@ -498,6 +741,11 @@ create trigger rodal_marcas_touch
 drop trigger if exists rodal_fauna_touch on public.rodal_fauna;
 create trigger rodal_fauna_touch
   before update on public.rodal_fauna
+  for each row execute function public.rodal_touch_updated_at();
+
+drop trigger if exists rodal_sanidad_touch on public.rodal_sanidad;
+create trigger rodal_sanidad_touch
+  before update on public.rodal_sanidad
   for each row execute function public.rodal_touch_updated_at();
 
 drop trigger if exists rodal_config_touch on public.rodal_config;
@@ -640,24 +888,38 @@ begin
     select jsonb_build_object(
       'user_id', u.id,
       'email', coalesce(u.email, ''),
+      'usuario', coalesce(p.usuario, split_part(coalesce(u.email, ''), '@', 1)),
+      'nombre', coalesce(p.nombre, ''),
       'rol', 'admin',
       'activo', true,
       'propietario', true,
-      'creado', null
+      'creado', null,
+      'predios', null,
+      'prediosTodos', true
     ) as x
     from auth.users u
+    left join public.rodal_perfiles p on p.user_id = u.id
     where u.id = v_owner
     union all
     select jsonb_build_object(
       'user_id', m.user_id,
       'email', coalesce(u.email, m.email, ''),
+      'usuario', coalesce(p.usuario, split_part(coalesce(u.email, m.email, ''), '@', 1)),
+      'nombre', coalesce(p.nombre, ''),
       'rol', m.rol,
       'activo', m.activo,
       'propietario', false,
-      'creado', m.created_at
+      'creado', m.created_at,
+      'predios', coalesce((
+        select jsonb_agg(mp.predio_id order by mp.predio_id)
+        from public.rodal_miembro_predios mp
+        where mp.owner_id = m.owner_id and mp.workspace = m.workspace and mp.user_id = m.user_id
+      ), '[]'::jsonb),
+      'prediosTodos', coalesce(m.predios_todos, true)
     ) as x
     from public.rodal_miembros m
     left join auth.users u on u.id = m.user_id
+    left join public.rodal_perfiles p on p.user_id = m.user_id
     where m.owner_id = v_owner and m.workspace = v_ws
   ) t;
 
@@ -666,11 +928,14 @@ end;
 $$;
 
 drop function if exists public.rodal_miembro_agregar(text, text, text, uuid);
+drop function if exists public.rodal_miembro_agregar(text, text, text, uuid, text[], boolean);
 create function public.rodal_miembro_agregar(
   p_workspace text,
   p_email     text,
   p_rol       text default 'campo',
-  p_owner     uuid default null
+  p_owner     uuid default null,
+  p_predios   text[] default null,
+  p_todos     boolean default null
 )
 returns jsonb
 language plpgsql
@@ -685,6 +950,10 @@ declare
   v_rol    text := lower(btrim(coalesce(p_rol, 'campo')));
   v_target uuid;
   v_temail text;
+  v_todos  boolean;
+  v_predios jsonb;
+  v_usuario text;
+  v_nombre text;
 begin
   if v_uid is null then
     raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
@@ -709,25 +978,69 @@ begin
     raise exception 'ES_PROPIETARIO|El propietario del espacio ya es administrador';
   end if;
 
-  insert into public.rodal_miembros (owner_id, workspace, user_id, email, rol, activo, updated_at)
-  values (v_owner, v_ws, v_target, coalesce(v_temail, v_email), v_rol, true, now())
-  on conflict (owner_id, workspace, user_id) do update set
-    email      = excluded.email,
-    rol        = excluded.rol,
-    activo     = true,
-    updated_at = now();
+  -- Perfil de acceso a la app: si la cuenta se agrega por correo, queda ligada
+  -- al administrador que la invitó para poder bloquear su ingreso si se quita.
+  v_usuario := lower(regexp_replace(split_part(coalesce(v_temail, v_email), '@', 1), '[^a-zA-Z0-9._-]', '', 'g'));
+  if length(v_usuario) < 3 then
+    v_usuario := 'user_' || substr(replace(v_target::text, '-', ''), 1, 6);
+  end if;
+  v_usuario := left(v_usuario, 28);
+  if exists (select 1 from public.rodal_perfiles p where lower(p.usuario) = lower(v_usuario) and p.user_id <> v_target) then
+    v_usuario := left(v_usuario, 23) || '_' || substr(replace(v_target::text, '-', ''), 1, 4);
+  end if;
+  v_nombre := v_usuario;
+  insert into public.rodal_perfiles (user_id, usuario, nombre, email, owner_id, creada_por_admin)
+  values (v_target, v_usuario, v_nombre, coalesce(v_temail, v_email), v_owner, false)
+  on conflict (user_id) do update set
+    owner_id = v_owner,
+    email = excluded.email,
+    actualizado = now();
 
-  return jsonb_build_object('ok', true, 'user_id', v_target, 'email', coalesce(v_temail, v_email), 'rol', v_rol, 'activo', true);
+  -- Compatibilidad: sin lista explícita ni bandera, el miembro conserva acceso
+  -- a todos los predios (comportamiento anterior). La app siempre envía la
+  -- asignación explícita.
+  v_todos := case when v_rol = 'admin' then true else coalesce(p_todos, p_predios is null) end;
+
+  insert into public.rodal_miembros (owner_id, workspace, user_id, email, rol, activo, predios_todos, updated_at)
+  values (v_owner, v_ws, v_target, coalesce(v_temail, v_email), v_rol, true, v_todos, now())
+  on conflict (owner_id, workspace, user_id) do update set
+    email        = excluded.email,
+    rol          = excluded.rol,
+    activo       = true,
+    predios_todos = excluded.predios_todos,
+    updated_at   = now();
+
+  delete from public.rodal_miembro_predios
+   where owner_id = v_owner and workspace = v_ws and user_id = v_target;
+  if not v_todos and p_predios is not null then
+    insert into public.rodal_miembro_predios (owner_id, workspace, user_id, predio_id)
+    select distinct v_owner, v_ws, v_target, pid
+    from unnest(p_predios) as pid
+    where exists (
+      select 1 from public.rodal_predios rp
+      where rp.user_id = v_owner and rp.workspace = v_ws and rp.id = pid
+    )
+    on conflict do nothing;
+  end if;
+  select coalesce(jsonb_agg(mp.predio_id order by mp.predio_id), '[]'::jsonb)
+    into v_predios
+  from public.rodal_miembro_predios mp
+  where mp.owner_id = v_owner and mp.workspace = v_ws and mp.user_id = v_target;
+
+  return jsonb_build_object('ok', true, 'user_id', v_target, 'email', coalesce(v_temail, v_email), 'rol', v_rol, 'activo', true, 'predios', v_predios, 'prediosTodos', v_todos);
 end;
 $$;
 
 drop function if exists public.rodal_miembro_actualizar(text, uuid, text, boolean, uuid);
+drop function if exists public.rodal_miembro_actualizar(text, uuid, text, boolean, uuid, text[], boolean);
 create function public.rodal_miembro_actualizar(
   p_workspace text,
   p_user_id   uuid,
   p_rol       text default null,
   p_activo    boolean default null,
-  p_owner     uuid default null
+  p_owner     uuid default null,
+  p_predios   text[] default null,
+  p_todos     boolean default null
 )
 returns jsonb
 language plpgsql
@@ -735,10 +1048,15 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid   uuid := auth.uid();
-  v_owner uuid := coalesce(p_owner, auth.uid());
-  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
-  v_rol   text := nullif(lower(btrim(coalesce(p_rol, ''))), '');
+  v_uid     uuid := auth.uid();
+  v_owner   uuid := coalesce(p_owner, auth.uid());
+  v_ws      text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_rol     text := nullif(lower(btrim(coalesce(p_rol, ''))), '');
+  v_old_rol text;
+  v_old_todos boolean;
+  v_next_rol text;
+  v_todos   boolean;
+  v_predios jsonb;
 begin
   if v_uid is null then
     raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
@@ -752,16 +1070,52 @@ begin
   if v_rol is not null and v_rol not in ('admin', 'tecnico', 'campo') then
     raise exception 'ROL_INVALIDO|El rol debe ser admin, tecnico o campo';
   end if;
-
-  update public.rodal_miembros
-     set rol = coalesce(v_rol, rol),
-         activo = coalesce(p_activo, activo),
-         updated_at = now()
-   where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
+  select m.rol, m.predios_todos into v_old_rol, v_old_todos
+  from public.rodal_miembros m
+  where m.owner_id = v_owner and m.workspace = v_ws and m.user_id = p_user_id
+  for update;
   if not found then
     raise exception 'MIEMBRO_NO_ENCONTRADO|El usuario ya no pertenece al equipo';
   end if;
-  return jsonb_build_object('ok', true, 'user_id', p_user_id);
+
+  v_next_rol := coalesce(v_rol, v_old_rol);
+  if p_predios is not null or p_todos is not null then
+    v_todos := case when v_next_rol = 'admin' then true else coalesce(p_todos, false) end;
+  elsif v_rol is not null and v_next_rol <> 'admin' and v_old_rol = 'admin' then
+    -- Al retirar el rol admin se aplica mínimo privilegio: sin predios hasta
+    -- que el administrador los asigne explícitamente.
+    v_todos := false;
+  else
+    v_todos := coalesce(v_old_todos, true);
+  end if;
+
+  update public.rodal_miembros
+     set rol = v_next_rol,
+         activo = coalesce(p_activo, activo),
+         predios_todos = v_todos,
+         updated_at = now()
+   where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
+
+  if p_predios is not null or p_todos is not null or (v_rol is not null and v_next_rol <> 'admin' and v_old_rol = 'admin') then
+    delete from public.rodal_miembro_predios
+     where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
+    if not v_todos and p_predios is not null then
+      insert into public.rodal_miembro_predios (owner_id, workspace, user_id, predio_id)
+      select distinct v_owner, v_ws, p_user_id, pid
+      from unnest(p_predios) as pid
+      where exists (
+        select 1 from public.rodal_predios rp
+        where rp.user_id = v_owner and rp.workspace = v_ws and rp.id = pid
+      )
+      on conflict do nothing;
+    end if;
+  end if;
+  select coalesce(jsonb_agg(mp.predio_id order by mp.predio_id), '[]'::jsonb)
+    into v_predios
+  from public.rodal_miembro_predios mp
+  where mp.owner_id = v_owner and mp.workspace = v_ws and mp.user_id = p_user_id;
+
+  return jsonb_build_object('ok', true, 'user_id', p_user_id, 'rol', v_next_rol, 'predios', v_predios, 'prediosTodos', v_todos);
 end;
 $$;
 
@@ -799,6 +1153,223 @@ begin
 end;
 $$;
 
+-- 5.2.1 Perfil y acceso a la aplicación desde Supabase (v3.36) ----------------
+-- Devuelve el perfil del usuario autenticado; si no existe lo crea a partir de
+-- su correo de Auth. El nombre de usuario es único (sin distinguir mayúsculas).
+drop function if exists public.rodal_perfil_actual();
+create function public.rodal_perfil_actual()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_email  text;
+  v_nombre text;
+  v_usuario text;
+  v_owner  uuid;
+  v_prof   record;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
+  end if;
+  select * into v_prof from public.rodal_perfiles where user_id = v_uid;
+  if found then
+    return jsonb_build_object(
+      'user_id', v_prof.user_id, 'usuario', v_prof.usuario, 'nombre', v_prof.nombre,
+      'email', v_prof.email, 'owner_id', v_prof.owner_id
+    );
+  end if;
+  select lower(coalesce(
+    auth.jwt() ->> 'email',
+    (select u.email from auth.users u where u.id = v_uid),
+    ''
+  )) into v_email;
+  v_nombre := coalesce(
+    nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'nombre'), ''),
+    nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'name'), ''),
+    split_part(v_email, '@', 1)
+  );
+  v_usuario := lower(regexp_replace(
+    coalesce(nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'usuario'), ''), split_part(v_email, '@', 1)),
+    '[^a-zA-Z0-9._-]', '', 'g'
+  ));
+  if length(v_usuario) < 3 then
+    v_usuario := 'user_' || substr(replace(v_uid::text, '-', ''), 1, 6);
+  end if;
+  v_usuario := left(v_usuario, 28);
+  if exists (select 1 from public.rodal_perfiles p where lower(p.usuario) = lower(v_usuario)) then
+    v_usuario := left(v_usuario, 23) || '_' || substr(replace(v_uid::text, '-', ''), 1, 4);
+  end if;
+  begin
+    v_owner := nullif(auth.jwt() -> 'user_metadata' ->> 'owner_id', '')::uuid;
+  exception when others then
+    v_owner := null;
+  end;
+  insert into public.rodal_perfiles (user_id, usuario, nombre, email, owner_id, creada_por_admin)
+  values (v_uid, v_usuario, v_nombre, v_email, v_owner, false)
+  on conflict (user_id) do nothing;
+  select * into v_prof from public.rodal_perfiles where user_id = v_uid;
+  return jsonb_build_object(
+    'user_id', v_prof.user_id, 'usuario', v_prof.usuario, 'nombre', v_prof.nombre,
+    'email', v_prof.email, 'owner_id', v_prof.owner_id
+  );
+end;
+$$;
+
+-- Resuelve el espacio, rol, predios y perfil del usuario autenticado para el
+-- inicio de sesión desde cualquier equipo. Si la cuenta fue creada como
+-- miembro por un administrador y su membresía está inactiva o eliminada,
+-- devuelve ok=false con CUENTA_INACTIVA.
+drop function if exists public.rodal_acceso_actual(uuid, text);
+create function public.rodal_acceso_actual(p_owner uuid default null, p_workspace text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_ws     text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_prof   jsonb;
+  v_member record;
+  v_owner  uuid;
+  v_rol    text;
+  v_todos  boolean;
+  v_predios jsonb;
+  v_prof_owner uuid;
+  v_own_ws text;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
+  end if;
+  v_prof := public.rodal_perfil_actual();
+  v_prof_owner := nullif(v_prof ->> 'owner_id', '')::uuid;
+
+  select m.owner_id, m.workspace, m.rol, m.predios_todos
+    into v_member
+  from public.rodal_miembros m
+  where m.user_id = v_uid
+    and m.activo = true
+    and (p_owner is null or m.owner_id = p_owner)
+    and (nullif(btrim(p_workspace), '') is null or m.workspace = v_ws)
+  order by (m.owner_id = p_owner) desc nulls last, m.created_at asc
+  limit 1;
+
+  if found then
+    v_owner := v_member.owner_id;
+    v_ws := v_member.workspace;
+    v_rol := v_member.rol;
+    v_todos := coalesce(v_member.predios_todos, true);
+    select coalesce(jsonb_agg(mp.predio_id order by mp.predio_id), '[]'::jsonb)
+      into v_predios
+    from public.rodal_miembro_predios mp
+    where mp.owner_id = v_owner and mp.workspace = v_ws and mp.user_id = v_uid;
+    return jsonb_build_object(
+      'ok', true,
+      'user_id', v_uid,
+      'email', v_prof ->> 'email',
+      'usuario', v_prof ->> 'usuario',
+      'nombre', v_prof ->> 'nombre',
+      'owner_id', v_owner,
+      'workspace', v_ws,
+      'rol', v_rol,
+      'propio', false,
+      'activo', true,
+      'predios', v_predios,
+      'prediosTodos', v_todos
+    );
+  end if;
+
+  if p_owner is not null and p_owner <> v_uid then
+    return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta no tiene acceso activo a este espacio de trabajo.');
+  end if;
+  if v_prof_owner is not null and v_prof_owner <> v_uid then
+    -- Si la cuenta también es propietaria de su propio espacio con datos,
+    -- se le permite seguir trabajando en él; si no, fue retirada del equipo.
+    if exists (select 1 from public.rodal_snapshots s where s.user_id = v_uid)
+       or exists (select 1 from public.rodal_predios pr where pr.user_id = v_uid) then
+      select coalesce(
+        (select s.workspace from public.rodal_snapshots s where s.user_id = v_uid order by s.updated_at desc nulls last limit 1),
+        (select pr.workspace from public.rodal_predios pr where pr.user_id = v_uid order by pr.created_at limit 1),
+        'principal'
+      ) into v_own_ws;
+      return jsonb_build_object(
+        'ok', true,
+        'user_id', v_uid,
+        'email', v_prof ->> 'email',
+        'usuario', v_prof ->> 'usuario',
+        'nombre', v_prof ->> 'nombre',
+        'owner_id', v_uid,
+        'workspace', coalesce(nullif(btrim(p_workspace), ''), v_own_ws),
+        'rol', 'admin',
+        'propio', true,
+        'activo', true,
+        'predios', '[]'::jsonb,
+        'prediosTodos', true
+      );
+    end if;
+    return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta está desactivada o fue retirada del equipo. Contacta al administrador.');
+  end if;
+  return jsonb_build_object(
+    'ok', true,
+    'user_id', v_uid,
+    'email', v_prof ->> 'email',
+    'usuario', v_prof ->> 'usuario',
+    'nombre', v_prof ->> 'nombre',
+    'owner_id', v_uid,
+    'workspace', v_ws,
+    'rol', 'admin',
+    'propio', true,
+    'activo', true,
+    'predios', '[]'::jsonb,
+    'prediosTodos', true
+  );
+end;
+$$;
+
+revoke all on function public.rodal_perfil_actual() from public;
+revoke all on function public.rodal_acceso_actual(uuid, text) from public;
+grant execute on function public.rodal_perfil_actual() to authenticated;
+grant execute on function public.rodal_acceso_actual(uuid, text) to authenticated;
+
+-- 5.2.2 Resolución de cuenta para el ingreso desde cualquier equipo (v3.36) --
+-- Devuelve el correo de Supabase Auth a partir del nombre de usuario del
+-- perfil. Se usa antes de autenticar en la pantalla de ingreso.
+drop function if exists public.rodal_usuario_email(text);
+create function public.rodal_usuario_email(p_usuario text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.email
+  from public.rodal_perfiles p
+  where lower(p.usuario) = lower(btrim(coalesce(p_usuario, '')))
+  limit 1;
+$$;
+
+-- Indica si el proyecto ya tiene perfiles de acceso. Sirve para permitir el
+-- primer acceso de instalación con la cuenta base local solo antes de que el
+-- administrador cree/migre cuentas a Supabase.
+drop function if exists public.rodal_hay_perfiles();
+create function public.rodal_hay_perfiles()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.rodal_perfiles);
+$$;
+
+revoke all on function public.rodal_usuario_email(text) from public;
+revoke all on function public.rodal_hay_perfiles() from public;
+grant execute on function public.rodal_usuario_email(text) to anon, authenticated;
+grant execute on function public.rodal_hay_perfiles() to anon, authenticated;
+
 -- 5.3 Estado remoto con revisión ---------------------------------------------
 drop function if exists public.rodal_estado(text);
 drop function if exists public.rodal_estado(text, uuid);
@@ -834,7 +1405,7 @@ begin
   return jsonb_build_object(
     'owner_id', v_row.user_id,
     'workspace', v_row.workspace,
-    'data', v_row.data,
+    'data', public.rodal_filtrar_estado(v_row.data, v_owner, v_ws),
     'revision', v_row.revision,
     'updated_at', v_row.updated_at,
     'device_id', coalesce(v_row.device_id, ''),
@@ -939,6 +1510,7 @@ declare
   v_marqueos integer := 0;
   v_marcas   integer := 0;
   v_fauna    integer := 0;
+  v_sanidad  integer := 0;
   v_autores  integer := 0;
   v_aut_anios integer := 0;
   v_aut_verts integer := 0;
@@ -947,7 +1519,11 @@ declare
   v_marqueo_ids text[] := '{}';
   v_marca_ids  text[] := '{}';
   v_fauna_ids  text[] := '{}';
+  v_sanidad_ids text[] := '{}';
   v_auth_ids   text[] := '{}';
+  v_permitidos text[];
+  v_predios_filtrados jsonb;
+  v_aut_filtradas jsonb;
 begin
   if v_uid is null then
     raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
@@ -979,13 +1555,46 @@ begin
     raise exception 'CONFLICTO_REVISION|%', v_cur_rev using errcode = '40001';
   end if;
 
-  -- Construye el estado final permitido según el rol.
-  if v_rol in ('admin', 'tecnico') then
+  -- Construye el estado final permitido según el rol y predios asignados.
+  v_permitidos := public.rodal_predios_permitidos(v_owner, v_ws);
+
+  if v_rol in ('admin', 'tecnico') and v_permitidos is null then
+    -- Propietario/admin o miembro con todos los predios: estado completo.
     v_final := jsonb_build_object(
-      'version', coalesce(payload -> 'version', '4'::jsonb),
+      'version', coalesce(payload -> 'version', '5'::jsonb),
       'config', coalesce(payload -> 'config', '{}'::jsonb),
       'predios', coalesce(payload -> 'predios', '[]'::jsonb),
       'autorizaciones', coalesce(payload -> 'autorizaciones', '[]'::jsonb),
+      'workspace', v_ws
+    );
+  elsif v_rol = 'tecnico' then
+    -- Técnico con predios asignados: puede editar esos predios, su
+    -- configuración y autorizaciones; el resto del espacio queda intacto.
+    select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_predios_filtrados
+    from (
+      select p as item, 0 as ord
+      from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) p
+      where not (coalesce(p ->> 'id', '') = any(v_permitidos))
+      union all
+      select p as item, 1 as ord
+      from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) p
+      where coalesce(p ->> 'id', '') = any(v_permitidos)
+    ) q;
+    select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_aut_filtradas
+    from (
+      select a as item, 0 as ord
+      from jsonb_array_elements(coalesce(v_existing -> 'autorizaciones', '[]'::jsonb)) a
+      where not (coalesce(a ->> 'predioId', '') = any(v_permitidos))
+      union all
+      select a as item, 1 as ord
+      from jsonb_array_elements(coalesce(payload -> 'autorizaciones', '[]'::jsonb)) a
+      where coalesce(a ->> 'predioId', '') = any(v_permitidos)
+    ) q;
+    v_final := jsonb_build_object(
+      'version', coalesce(payload -> 'version', v_existing -> 'version', '5'::jsonb),
+      'config', coalesce(payload -> 'config', v_existing -> 'config', '{}'::jsonb),
+      'predios', v_predios_filtrados,
+      'autorizaciones', v_aut_filtradas,
       'workspace', v_ws
     );
   else
@@ -1000,8 +1609,9 @@ begin
                  select lp -> 'rodales'
                  from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) lp
                  where lp ->> 'id' = rp ->> 'id'
+                   and (v_permitidos is null or coalesce(rp ->> 'id', '') = any(v_permitidos))
                  limit 1
-               ), '[]'::jsonb),
+               ), rp -> 'rodales', '[]'::jsonb),
                true
              )
            ), '[]'::jsonb)
@@ -1009,7 +1619,7 @@ begin
     from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) rp;
 
     v_final := jsonb_build_object(
-      'version', coalesce(v_existing -> 'version', '4'::jsonb),
+      'version', coalesce(v_existing -> 'version', '5'::jsonb),
       'config', coalesce(v_existing -> 'config', '{}'::jsonb),
       'predios', v_predios_final,
       'autorizaciones', coalesce(v_existing -> 'autorizaciones', '[]'::jsonb),
@@ -1025,7 +1635,8 @@ begin
 
   -- 5.4.1 Predios ------------------------------------------------------------
   insert into public.rodal_predios
-    (user_id, workspace, id, nombre, municipio, estado, anualidad, superficie_ha, autorizacion_id, updated_at)
+    (user_id, workspace, id, nombre, municipio, estado, anualidad, superficie_ha, autorizacion_id,
+     umafor, umafor_nombre, vol_modo, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(p ->> 'id', ''), md5(p::text)),
@@ -1035,6 +1646,9 @@ begin
     nullif(p ->> 'anualidad', '')::integer,
     nullif(p ->> 'superficieHa', '')::numeric,
     nullif(p ->> 'autorizacionId', ''),
+    nullif(p ->> 'umafor', ''),
+    nullif(p ->> 'umaforNombre', ''),
+    nullif(p ->> 'volModo', ''),
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
   on conflict (user_id, workspace, id) do update set
@@ -1044,12 +1658,16 @@ begin
     anualidad       = excluded.anualidad,
     superficie_ha   = excluded.superficie_ha,
     autorizacion_id = excluded.autorizacion_id,
+    umafor          = excluded.umafor,
+    umafor_nombre   = excluded.umafor_nombre,
+    vol_modo        = excluded.vol_modo,
     updated_at      = excluded.updated_at;
   get diagnostics v_predios = row_count;
 
   -- 5.4.2 Rodales ------------------------------------------------------------
   insert into public.rodal_rodales
     (user_id, workspace, id, predio_id, numero, nombre, anualidad, superficie_ha, intensidad,
+     metodo_manejo, tratamiento_silvicola,
      autorizado, existencias, exist_total, validacion, clas_sup, tratamiento, subclas, geometria, updated_at)
   select
     v_owner, v_ws,
@@ -1060,6 +1678,8 @@ begin
     nullif(r ->> 'anualidad', '')::integer,
     nullif(r ->> 'superficieHa', '')::numeric,
     nullif(r ->> 'intensidad', '')::numeric,
+    nullif(r ->> 'metodoManejo', ''),
+    nullif(r ->> 'tratamientoSilvicola', ''),
     coalesce(r -> 'autorizado', '{}'::jsonb),
     coalesce(r -> 'existencias', '{}'::jsonb),
     nullif(r ->> 'existTotal', '')::numeric,
@@ -1078,6 +1698,8 @@ begin
     anualidad     = excluded.anualidad,
     superficie_ha = excluded.superficie_ha,
     intensidad    = excluded.intensidad,
+    metodo_manejo = excluded.metodo_manejo,
+    tratamiento_silvicola = excluded.tratamiento_silvicola,
     autorizado    = excluded.autorizado,
     existencias   = excluded.existencias,
     exist_total   = excluded.exist_total,
@@ -1121,7 +1743,7 @@ begin
 
   -- 5.4.4 Marcas de marqueo --------------------------------------------------
   insert into public.rodal_marcas
-    (user_id, workspace, id, rodal_id, predio_id, marqueo_id, grupo, diametro_cm, altura_m,
+    (user_id, workspace, id, rodal_id, predio_id, marqueo_id, grupo, especie, diametro_cm, altura_m,
      volumen_m3, lat, lng, precision_m, marcador, fecha, updated_at)
   select
     v_owner, v_ws,
@@ -1130,6 +1752,7 @@ begin
     coalesce(nullif(p ->> 'id', ''), md5(p::text)),
     nullif(m ->> 'marqueoId', ''),
     m ->> 'grupo',
+    nullif(m ->> 'especie', ''),
     nullif(m ->> 'diametro', '')::numeric,
     nullif(m ->> 'altura', '')::numeric,
     nullif(m ->> 'vol', '')::numeric,
@@ -1147,6 +1770,7 @@ begin
     predio_id   = excluded.predio_id,
     marqueo_id  = excluded.marqueo_id,
     grupo       = excluded.grupo,
+    especie     = excluded.especie,
     diametro_cm = excluded.diametro_cm,
     altura_m    = excluded.altura_m,
     volumen_m3  = excluded.volumen_m3,
@@ -1161,7 +1785,7 @@ begin
   -- 5.4.5 Fauna / biodiversidad ----------------------------------------------
   insert into public.rodal_fauna
     (user_id, workspace, id, rodal_id, predio_id, grupo, tipo, subtipo, especie,
-     cantidad, sexo, edad, nota, fecha, hora, lat, lng, precision_m, updated_at)
+     cantidad, sexo, edad, nota, fecha, hora, lat, lng, precision_m, foto, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(f ->> 'id', ''), md5(f::text)),
@@ -1180,6 +1804,7 @@ begin
     nullif(f ->> 'lat', '')::double precision,
     nullif(f ->> 'lng', '')::double precision,
     nullif(f ->> 'acc', '')::numeric,
+    nullif(f ->> 'foto', ''),
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
   cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
@@ -1200,8 +1825,92 @@ begin
     lat         = excluded.lat,
     lng         = excluded.lng,
     precision_m = excluded.precision_m,
+    foto        = excluded.foto,
     updated_at  = excluded.updated_at;
   get diagnostics v_fauna = row_count;
+
+  -- 5.4.5b Sanidad forestal (plagas y enfermedades CONAFOR) ---------------
+  insert into public.rodal_sanidad
+    (user_id, workspace, id, rodal_id, predio_id, fecha, hora, tecnico, categoria,
+     agente, nombre_agente, especie_afectada, estrato, metodologia, sitios, sitio_tipo,
+     sitio_radio_m, arboles_evaluados, arboles_afectados, incidencia_pct,
+     superficie_afectada_ha, severidad, defoliacion_pct, distribucion, sintomas,
+     evidencia, especimen, accion, recomendaciones, observaciones, lat, lng, precision_m,
+     altitud, foto, updated_at)
+  select
+    v_owner, v_ws,
+    coalesce(nullif(s ->> 'id', ''), md5(s::text)),
+    coalesce(nullif(r ->> 'id', ''), md5(r::text)),
+    coalesce(nullif(p ->> 'id', ''), md5(p::text)),
+    public.rodal_ts(s ->> 'fecha'),
+    nullif(s ->> 'hora', ''),
+    nullif(s ->> 'tecnico', ''),
+    nullif(s ->> 'categoria', ''),
+    nullif(s ->> 'agente', ''),
+    nullif(s ->> 'nombreAgente', ''),
+    nullif(s ->> 'especieAfectada', ''),
+    nullif(s ->> 'estrato', ''),
+    nullif(s ->> 'metodologia', ''),
+    nullif(s ->> 'sitios', '')::integer,
+    nullif(s ->> 'sitioTipo', ''),
+    nullif(s ->> 'sitioRadioM', '')::numeric,
+    nullif(s ->> 'arbolesEvaluados', '')::integer,
+    nullif(s ->> 'arbolesAfectados', '')::integer,
+    nullif(s ->> 'incidenciaPct', '')::numeric,
+    nullif(s ->> 'superficieAfectadaHa', '')::numeric,
+    nullif(s ->> 'severidad', ''),
+    nullif(s ->> 'defoliacionPct', '')::numeric,
+    nullif(s ->> 'distribucion', ''),
+    case when jsonb_typeof(s -> 'sintomas') = 'array' then s -> 'sintomas' else '[]'::jsonb end,
+    nullif(s ->> 'evidencia', ''),
+    nullif(s ->> 'especimen', ''),
+    nullif(s ->> 'accion', ''),
+    nullif(s ->> 'recomendaciones', ''),
+    nullif(s ->> 'observaciones', ''),
+    nullif(s ->> 'lat', '')::double precision,
+    nullif(s ->> 'lng', '')::double precision,
+    nullif(s ->> 'acc', '')::numeric,
+    nullif(s ->> 'altitud', '')::numeric,
+    nullif(s ->> 'foto', ''),
+    v_now
+  from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
+  cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
+  cross join lateral jsonb_array_elements(coalesce(r -> 'sanidad', '[]'::jsonb)) s
+  on conflict (user_id, workspace, id) do update set
+    rodal_id                = excluded.rodal_id,
+    predio_id               = excluded.predio_id,
+    fecha                   = excluded.fecha,
+    hora                    = excluded.hora,
+    tecnico                 = excluded.tecnico,
+    categoria               = excluded.categoria,
+    agente                  = excluded.agente,
+    nombre_agente           = excluded.nombre_agente,
+    especie_afectada        = excluded.especie_afectada,
+    estrato                 = excluded.estrato,
+    metodologia             = excluded.metodologia,
+    sitios                  = excluded.sitios,
+    sitio_tipo              = excluded.sitio_tipo,
+    sitio_radio_m           = excluded.sitio_radio_m,
+    arboles_evaluados       = excluded.arboles_evaluados,
+    arboles_afectados       = excluded.arboles_afectados,
+    incidencia_pct          = excluded.incidencia_pct,
+    superficie_afectada_ha  = excluded.superficie_afectada_ha,
+    severidad               = excluded.severidad,
+    defoliacion_pct         = excluded.defoliacion_pct,
+    distribucion            = excluded.distribucion,
+    sintomas                = excluded.sintomas,
+    evidencia               = excluded.evidencia,
+    especimen               = excluded.especimen,
+    accion                  = excluded.accion,
+    recomendaciones         = excluded.recomendaciones,
+    observaciones           = excluded.observaciones,
+    lat                     = excluded.lat,
+    lng                     = excluded.lng,
+    precision_m             = excluded.precision_m,
+    altitud                 = excluded.altitud,
+    foto                    = excluded.foto,
+    updated_at              = excluded.updated_at;
+  get diagnostics v_sanidad = row_count;
 
   -- 5.4.6 Configuración ------------------------------------------------------
   insert into public.rodal_config (user_id, workspace, config, updated_at)
@@ -1361,6 +2070,12 @@ begin
   cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
   cross join lateral jsonb_array_elements(coalesce(r -> 'fauna', '[]'::jsonb)) f;
 
+  select coalesce(array_agg(distinct coalesce(nullif(s ->> 'id', ''), md5(s::text))), '{}')
+    into v_sanidad_ids
+  from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
+  cross join lateral jsonb_array_elements(coalesce(p -> 'rodales', '[]'::jsonb)) r
+  cross join lateral jsonb_array_elements(coalesce(r -> 'sanidad', '[]'::jsonb)) s;
+
   select coalesce(array_agg(distinct coalesce(nullif(a ->> 'id', ''), md5(a::text))), '{}')
     into v_auth_ids
   from jsonb_array_elements(coalesce(v_final -> 'autorizaciones', '[]'::jsonb)) a;
@@ -1368,6 +2083,10 @@ begin
   delete from public.rodal_fauna t
   where t.user_id = v_owner and t.workspace = v_ws
     and not (t.id = any(v_fauna_ids));
+
+  delete from public.rodal_sanidad t
+  where t.user_id = v_owner and t.workspace = v_ws
+    and not (t.id = any(v_sanidad_ids));
 
   delete from public.rodal_marcas t
   where t.user_id = v_owner and t.workspace = v_ws
@@ -1397,6 +2116,13 @@ begin
   where t.user_id = v_owner and t.workspace = v_ws
     and not (t.id = any(v_predio_ids));
 
+  delete from public.rodal_miembro_predios mp
+  where mp.owner_id = v_owner and mp.workspace = v_ws
+    and not exists (
+      select 1 from public.rodal_predios rp
+      where rp.user_id = v_owner and rp.workspace = v_ws and rp.id = mp.predio_id
+    );
+
   return jsonb_build_object(
     'ok', true,
     'workspace', v_ws,
@@ -1410,6 +2136,7 @@ begin
     'marqueos', v_marqueos,
     'marcas', v_marcas,
     'fauna', v_fauna,
+    'sanidad', v_sanidad,
     'autorizaciones', v_autores,
     'autorizacion_anualidades', v_aut_anios,
     'autorizacion_vertices', v_aut_verts
@@ -1420,21 +2147,25 @@ $$;
 -- 5.5 Permisos de ejecución de RPC -------------------------------------------
 revoke all on function public.rodal_mis_espacios() from public, anon;
 revoke all on function public.rodal_miembros_listar(text, uuid) from public, anon;
-revoke all on function public.rodal_miembro_agregar(text, text, text, uuid) from public, anon;
-revoke all on function public.rodal_miembro_actualizar(text, uuid, text, boolean, uuid) from public, anon;
+revoke all on function public.rodal_miembro_agregar(text, text, text, uuid, text[], boolean) from public, anon;
+revoke all on function public.rodal_miembro_actualizar(text, uuid, text, boolean, uuid, text[], boolean) from public, anon;
 revoke all on function public.rodal_miembro_quitar(text, uuid, uuid) from public, anon;
 revoke all on function public.rodal_estado(text, uuid) from public, anon;
 revoke all on function public.rodal_estado_meta(text, uuid) from public, anon;
 revoke all on function public.rodal_sync(jsonb, text, text, uuid, bigint) from public, anon;
+revoke all on function public.rodal_perfil_actual() from public, anon;
+revoke all on function public.rodal_acceso_actual(uuid, text) from public, anon;
 
 grant execute on function public.rodal_mis_espacios() to authenticated;
 grant execute on function public.rodal_miembros_listar(text, uuid) to authenticated;
-grant execute on function public.rodal_miembro_agregar(text, text, text, uuid) to authenticated;
-grant execute on function public.rodal_miembro_actualizar(text, uuid, text, boolean, uuid) to authenticated;
+grant execute on function public.rodal_miembro_agregar(text, text, text, uuid, text[], boolean) to authenticated;
+grant execute on function public.rodal_miembro_actualizar(text, uuid, text, boolean, uuid, text[], boolean) to authenticated;
 grant execute on function public.rodal_miembro_quitar(text, uuid, uuid) to authenticated;
 grant execute on function public.rodal_estado(text, uuid) to authenticated;
 grant execute on function public.rodal_estado_meta(text, uuid) to authenticated;
 grant execute on function public.rodal_sync(jsonb, text, text, uuid, bigint) to authenticated;
+grant execute on function public.rodal_perfil_actual() to authenticated;
+grant execute on function public.rodal_acceso_actual(uuid, text) to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 6. Vistas para reportes (leen las tablas normalizadas y respetan RLS)

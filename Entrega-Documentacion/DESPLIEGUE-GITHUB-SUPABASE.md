@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 29 de diciembre de 2026 (v3.31, control de usuarios y predios) · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 30 de diciembre de 2026 (v3.36, control de usuarios en Supabase y acceso desde cualquier equipo) · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.
@@ -202,7 +202,12 @@ predio, autorización, las 20 filas de volumen por anualidad y los 9 vértices.
 
 ### B.3 Crear usuarios y roles (Admin / Responsable Técnico / Auxiliar de campo)
 
-La app usa autenticación por correo y contraseña. No necesitas pantalla de registro.
+Desde la v3.36 la app usa **Supabase Auth** también para entrar a la aplicación: la
+pantalla de ingreso pide **usuario o correo** y contraseña, y el rol, espacio y predios se
+resuelven en el servidor con `rodal_acceso_actual()`. El panel de control de usuarios crea
+las cuentas en Supabase Auth mediante la Edge Function `admin-usuario` (ver B.6.2), por lo
+que no necesitas crear cada cuenta a mano, aunque sí debes tener al menos una cuenta
+confirmada para el primer acceso de administrador.
 
 1. **Authentication → Providers → Email**: activado.
 2. Para pruebas, en **Authentication → Sign In / Providers** puedes desactivar
@@ -228,14 +233,21 @@ La app usa autenticación por correo y contraseña. No necesitas pantalla de reg
   autorizaciones, configuración ni usuarios; el servidor rechaza esos cambios aunque se
   fuerce la petición.
 
-**Agregar al equipo (desde la app):**
+**Crear o migrar usuarios (desde la app, v3.36):**
 
-1. Inicia sesión como administrador/propietario.
-2. **Ajustes → Panel de control de usuarios**.
-3. Escribe el correo **exactamente como está en Authentication → Users**, elige el rol
-   (**Auxiliar de campo**, **Responsable Técnico** o **Admin**) y pulsa **Agregar al equipo**.
-4. El miembro verá el espacio compartido al iniciar sesión. Desde el mismo panel puedes
-   cambiar su rol, desactivarlo temporalmente o quitarlo.
+1. Inicia sesión en la pantalla de ingreso con tu cuenta de **Supabase Auth** (propietario
+   o administrador).
+2. **Ajustes → General → Panel de control de usuarios**. La tarjeta `#cloud-users-card`
+   lista las cuentas de Supabase y muestra el botón **Crear nuevo usuario**.
+3. Llena usuario, nombre, correo, rol (**Auxiliar de campo**, **Responsable Técnico** o
+   **Admin**), contraseña inicial y predios. Pulsa **Guardar en Supabase**: la Edge Function
+   crea la cuenta en Supabase Auth, su perfil (`rodal_perfiles`), la membresía y los predios.
+4. Las cuentas locales antiguas aparecen en **Cuentas locales pendientes**; pulsa **Migrar a
+   Supabase**, escribe el correo y la contraseña inicial para enlazarlas.
+5. Desde la misma tarjeta puedes **Editar** (usuario, nombre, rol, activo y predios),
+   restablecer **Contraseña**, **Desactivar/Activar** y **Eliminar**. La persona entra desde
+   cualquier equipo con su usuario o correo y contraseña; tras su primer acceso en un
+   dispositivo también puede entrar sin conexión.
 
 > El rol se guarda en `rodal_miembros` y se valida en el servidor en cada sincronización.
 > El propietario del espacio no se puede quitar ni degradar. Un miembro desactivado deja
@@ -267,19 +279,27 @@ select * from public.rodal_miembros;
 
 ### B.5 Configurar la app
 
-1. Abre la app → pestaña **Ajustes**.
-2. Sección **Nube · Supabase**:
-   - **URL del proyecto**: `https://xxxx.supabase.co` (sin `/rest/v1/`)
-   - **Clave anon**: pega la clave pública.
-   - **Espacio de trabajo**: `principal` (o el nombre del predio/equipo).
-   - **Correo** y **Contraseña** del usuario creado.
-3. **Iniciar sesión**. La app consulta tus espacios y muestra tu **rol** (Admin,
-   Responsable Técnico o Auxiliar de campo) junto al nombre del espacio.
-4. **Probar conexión** → debe decir “Conexión correcta con Supabase”.
-5. **Sincronizar ahora** → publica tus cambios y trae los de los demás usuarios. La
+1. Edita `forestal-pwa/cloud-config.json` con la URL y la clave pública del proyecto y
+   publica la app (o ábrela en local):
+   ```json
+   {
+     "url": "https://xxxx.supabase.co",
+     "key": "TU_CLAVE_ANON_PUBLICA",
+     "workspace": "principal"
+   }
+   ```
+   La app carga este archivo al abrir, así que un equipo nuevo queda conectado sin capturar
+   nada.
+2. En la pantalla de ingreso escribe tu **usuario o correo** y contraseña de Supabase. La
+   app autentica en Supabase Auth y muestra tu **rol** (Admin, Responsable Técnico o
+   Auxiliar de campo) y tu espacio.
+3. La pestaña **Ajustes → Nube** (solo administrador) sirve para revisar la URL/clave del
+   proyecto, **Probar conexión**, **Sincronizar ahora** y administrar el **Equipo**. La
+   sesión de la app no se inicia desde ahí.
+4. **Sincronizar ahora** → publica tus cambios y trae los de los demás usuarios. La
    primera vez puede pedirte cómo unir los datos del dispositivo con los de la nube
    (ver B.6).
-6. La **sincronización automática** viene activada: guarda unos segundos después de cada
+5. La **sincronización automática** viene activada: guarda unos segundos después de cada
    cambio y sincroniza al recuperar internet. Desactívala si prefieres hacerlo a mano.
 
 En la misma sección puedes cambiar de **espacio disponible** (propio o compartido). Al
@@ -406,29 +426,38 @@ Requiere `supabase login` y el proyecto vinculado. No es obligatorio para usar l
    Supabase configurado en **Ajustes → Nube**. Mientras tanto, pulsa **Abrir PDF oficial**
    y carga el oficio en la pestaña **PDF** (o pega su texto en **Texto**).
 
-### B.6.2 Registrar usuarios y asignar predios (Edge Function `admin-usuario`)
+### B.6.2 Administrar usuarios de la app desde Supabase (Edge Function `admin-usuario`)
 
-El **panel de control de usuarios** (Ajustes → Panel de control de usuarios) permite al
-administrador registrar usuarios locales en el dispositivo y, con sesión de Supabase,
-registrar cuentas nuevas en la nube con rol y predios. Para esto último el repositorio
-incluye la Edge Function `supabase/functions/admin-usuario/index.ts`.
+El **panel de control de usuarios** (Ajustes → General → Panel de control de usuarios)
+administra las cuentas de acceso a la app en Supabase: rol, estado, contraseña y predios.
+Para ello usa la Edge Function `supabase/functions/admin-usuario/index.ts`.
 
-**Qué hace**
+**Qué hace (v3.36)**
 
-- Valida el JWT del llamador con `/auth/v1/user` y comprueba que sea propietario o
-  administrador activo del espacio.
-- Valida correo, contraseña (8+ caracteres con letras y números) y rol (`admin`,
-  `tecnico`, `campo`).
-- Rechaza correos ya registrados (para cuentas existentes usa *Agregar por correo*).
-- Crea la cuenta en Supabase Auth con la clave de servicio (nunca en el navegador), la
-  agrega a `rodal_miembros` con `predios_todos` y guarda los predios elegidos en
-  `rodal_miembro_predios`. Si falla la membresía o la asignación, revierte la cuenta.
-- La clave de servicio se toma de las variables de entorno que Supabase asigna a toda
-  Edge Function (`SUPABASE_SERVICE_ROLE_KEY`); no hay que escribirla en el código.
+- Valida el JWT del llamador con `/auth/v1/user` y comprueba con la clave de servicio que
+  sea propietario o administrador activo del espacio.
+- Acción `crear`: valida correo, usuario (3–32, `[a-z0-9._-]`), contraseña (8+ con letra y
+  número, no comunes) y rol (`admin`, `tecnico`, `campo`); rechaza correos o usuarios
+  duplicados; crea la cuenta en Supabase Auth (`email_confirm: true`), su perfil en
+  `rodal_perfiles` con `owner_id` y `creada_por_admin = true`, la membresía en
+  `rodal_miembros` y los predios en `rodal_miembro_predios`. Si algo falla después de crear
+  la cuenta, revierte todo.
+- Acción `actualizar`: cambia usuario, nombre, rol, activo y predios de un miembro; rechaza
+  modificar al propietario y actualiza metadatos de Auth.
+- Acción `password`: restablece la contraseña de un miembro en Supabase Auth (no aplica al
+  propietario, que la cambia desde **Mi cuenta**).
+- Acción `eliminar`: quita membresía, predios y, si la cuenta fue creada por este
+  administrador (`creada_por_admin = true`), borra también perfil y cuenta Auth. Si la
+  cuenta solo se había agregado por correo, conserva Auth y su perfil queda ligado al
+  administrador para bloquear su ingreso.
+- La clave de servicio se toma de las variables de entorno que Supabase asigna a la Edge
+  Function (`SUPABASE_SERVICE_ROLE_KEY`); nunca se publica en la app.
 
 **Desplegar (una sola vez)**
 
-1. Ejecuta primero el `supabase/schema.sql` actualizado (v3.31) en SQL Editor.
+1. Ejecuta primero el `supabase/schema.sql` actualizado (v3.36) en SQL Editor: crea
+   `rodal_perfiles` y las RPC `rodal_perfil_actual`, `rodal_acceso_actual`,
+   `rodal_usuario_email` y `rodal_hay_perfiles`.
 2. En el Dashboard: **Edge Functions → Deploy a new function → Via Editor**.
 3. Nombre: `admin-usuario` (sin acentos ni mayúsculas).
 4. Deja **Verify JWT** activado.
@@ -442,15 +471,17 @@ supabase functions deploy admin-usuario
 
 **Probar**
 
-1. Inicia sesión en Supabase como administrador (**Ajustes → Nube**).
-2. Abre **Panel de control de usuarios** y despliega *Registrar usuario nuevo en Supabase*.
-3. Escribe correo, contraseña inicial, rol y predios; pulsa **Registrar en Supabase**.
-4. El nuevo usuario debe aparecer en el equipo; en **Authentication → Users** figura la
-   cuenta confirmada y en **Predios** del miembro se muestra la asignación.
-5. Cierra sesión e inicia como el nuevo usuario: solo verá los predios asignados. Si no
-   se asignó ninguno, verá el estado vacío.
-6. Si la función no está desplegada, la app avisa y el alta puede hacerse como antes
-   (crear en Authentication → Users y *Agregar por correo* en el panel).
+1. Inicia sesión en la pantalla de ingreso con tu cuenta de Supabase administradora.
+2. Abre **Ajustes → General → Panel de control de usuarios** y pulsa **Crear nuevo usuario**.
+3. Llena usuario, nombre, correo, rol, contraseña inicial y predios; pulsa **Guardar en Supabase**.
+4. El nuevo usuario debe aparecer en la lista; en **Authentication → Users** figura la
+   cuenta confirmada y en **Supabase → Table Editor → rodal_perfiles** su perfil con
+   `usuario`, `owner_id` y `creada_por_admin`.
+5. Cierra sesión e inicia como el nuevo usuario desde este u otro equipo: verá su rol y
+   solo sus predios asignados. Si no se asignó ninguno, verá el estado vacío.
+6. Prueba **Editar**, **Contraseña**, **Desactivar** (la cuenta no debe poder entrar en
+   línea) y **Eliminar**. Si la función no está desplegada, la app avisa y el modo local
+   sigue disponible.
 
 ### B.7 Configuración opcional para todos los dispositivos
 
@@ -691,7 +722,7 @@ Haz esta lista después del despliegue:
 ### D.1 GitHub Pages
 
 - [ ] La URL `https://unecofaez.github.io/Simafor/` abre la pantalla de ingreso.
-- [ ] El primer acceso entra con usuario `admin` y contraseña `marqueo1`.
+- [ ] Con Supabase configurado, el acceso entra con la cuenta de Supabase (usuario o correo y contraseña); sin perfiles aún, el arranque local es `admin` / `marqueo1`.
 - [ ] **Ajustes → Cerrar sesión** regresa a la pantalla de ingreso.
 - [ ] El candado HTTPS está presente.
 - [ ] “Instalar app” funciona y abre a pantalla completa.
@@ -721,13 +752,15 @@ Haz esta lista después del despliegue:
 
 ### D.5 Supabase
 
-- [ ] “Iniciar sesión” funciona y muestra tu rol (Admin, Responsable Técnico o Auxiliar de campo).
-- [ ] “Probar conexión” responde correctamente.
+- [ ] El ingreso con usuario o correo de Supabase funciona y muestra tu rol (Admin, Responsable Técnico o Auxiliar de campo).
+- [ ] “Probar conexión” responde correctamente en **Ajustes → Nube**.
 - [ ] “Sincronizar ahora” crea/actualiza la fila en `rodal_snapshots` con `revision` y autor.
 - [ ] `rodal_marcas` tiene una fila por árbol.
 - [ ] Marca un árbol sin internet, recupera internet y confirma que se subió.
-- [ ] En otro dispositivo, inicia sesión en el mismo espacio y confirma que baja los datos.
-- [ ] Agrega un miembro en **Ajustes → Panel de control de usuarios** y confirma que puede iniciar sesión y ve el espacio.
+- [ ] En otro dispositivo o navegador nuevo inicia sesión con la misma cuenta y confirma que baja los datos.
+- [ ] Crea o migra un miembro en **Ajustes → Panel de control de usuarios** y confirma que puede iniciar sesión desde otro equipo y ve el espacio.
+- [ ] Tras el primer acceso, el mismo equipo puede entrar sin conexión con usuario/correo y contraseña.
+- [ ] Al desactivar la cuenta, ya no puede iniciar sesión en línea; una contraseña incorrecta no entra aunque exista espejo local.
 - [ ] Con la cuenta de Auxiliar de campo, confirma que **no** aparecen “Nuevo predio”, edición de predios ni autorizaciones.
 - [ ] Con la cuenta de Responsable Técnico, confirma que puede editar predios y autorizaciones, pero no gestionar usuarios.
 - [ ] Con la cuenta Admin, confirma que puede agregar, cambiar rol, desactivar y quitar usuarios.
