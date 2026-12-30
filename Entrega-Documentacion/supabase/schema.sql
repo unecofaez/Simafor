@@ -2306,3 +2306,19 @@ join public.rodal_autorizaciones a
   on a.user_id = y.user_id and a.workspace = y.workspace and a.id = y.autorizacion_id;
 
 grant select on public.rodal_autorizacion_anualidades_v to authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 7. Privilegios del rol service_role (solo Edge Functions del servidor)
+--    Las tablas nuevas se crean sin privilegios para PUBLIC; este bloque
+--    garantiza que la Edge Function admin-usuario pueda leer/escribir con su
+--    clave de servicio sin exponer permisos a anon o authenticated.
+-- ----------------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant usage on schema public to service_role';
+    execute 'grant all on all tables in schema public to service_role';
+    execute 'grant all on all sequences in schema public to service_role';
+    execute 'grant all on all functions in schema public to service_role';
+  end if;
+end $$;

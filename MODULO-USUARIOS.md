@@ -206,6 +206,9 @@ create unique index if not exists rodal_perfiles_usuario_idx
   se borra también su cuenta Auth. Las cuentas invitadas por correo conservan su Auth.
 - RLS de `rodal_perfiles`: cada usuario ve su propio perfil y el propietario ve los perfiles
   de su equipo; sin DML directo para `anon`/`authenticated`.
+- Al final del esquema se otorgan permisos explícitos al rol `service_role` sobre tablas,
+  secuencias y funciones de `public` (solo lo usa la Edge Function en el servidor); sin
+  estos permisos `admin-usuario` responde `permission denied for table rodal_perfiles`.
 
 ### 6.2 Funciones y RPC nuevas
 
