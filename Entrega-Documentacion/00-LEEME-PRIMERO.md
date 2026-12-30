@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.29 · formato de datos v5 · caché `controlforestal-v77`)  
+**Aplicación:** `forestal-pwa/` (versión 3.30 · formato de datos v5 · caché `controlforestal-v78`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 23 diapositivas para capacitación (v3.29) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 24 diapositivas para capacitación (v3.30) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -21,7 +21,7 @@
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
 | `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos, sincronización y límites |
 | `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable (categorías, MER, texto íntegro y 362 referencias), Lista de 2,759 taxa, ficha NOM, match territorial GBIF, 21 fichas regionales y cruce con la Guía |
-| `MODULO-MANEJO-FORESTAL.md` | Manejo forestal del rodal: método y tratamiento silvícola, catálogo de métodos (MMOBI, MDS, SICODESI, SICOSUP…), resumen de Guía, informe y sincronización |
+| `MODULO-MANEJO-FORESTAL.md` | Manejo forestal del rodal: método y tratamiento silvícola, catálogo de métodos (MMOBI, MDS, SICODESI, SICOSUP…), selección con ejemplos e ilustraciones, resumen de Guía, informe y sincronización |
 | `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, campos por UMAFOR, fórmulas, validaciones, selección en Marqueo, cita y límites |
 | `MODULO-MARQUEO-SANIDAD.md` | Menú Marqueo (predio, anualidad, rodales autorizados, ruta GPS con distancia y rumbo), fotografía de evidencia de fauna y ficha de sanidad forestal CONAFOR |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
@@ -36,6 +36,8 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.30:** la **Guía → Manejo forestal** incluye **15 esquemas SVG** (`manejo-arte.js`): uno por cada uno de los 11 tratamientos y un **apartado específico de la corta de selección** (>80 % de los predios forestales) con semáforo de decisión, ejemplo de 8 árboles, estructura De Liocourt, selección en grupos, criterios de SiPlaFor y errores frecuentes. El **popup del mapa** del rodal muestra **Tratamiento silvícola** y la **captura del marqueo** se optimiza con especies/diámetro/altura visibles en la primera pantalla y tarjetas de apoyo después. `manejo-arte.js` se precachea; `app.js?v=3.30`, `styles.css?v=3.30`; caché `controlforestal-v78`; sin cambios de esquema.
+>
 > **Novedades de la versión 3.29:** la aplicación se llama ahora **Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado** (se conservan las claves internas `rodal.*`). Cada rodal guarda su **manejo forestal**: `metodoManejo` (MMOBI, MDS, SICODESI, SICOSUP, SISISE, SISCOMA, mixto u otro) y `tratamientoSilvicola` (selección, regeneración con árboles padres, liberación con preaclareo, aclareos 1.º–4.º, saneamiento, matarrasa, no corta u otro), con ayuda de qué marcar y qué dejar en el formulario, tarjeta del rodal, listado e informe. La **Guía** tiene ahora cinco pestañas y suma **Manejo forestal** con el resumen de SiPlaFor, métodos y tratamientos aplicados en México, citando el Manual CONAFOR (2017), SiPlaFor v2.0 (2015) y NOM-152-SEMARNAT-2006. `manejo-forestal.js` se precachea; `app.js?v=3.29`, `styles.css?v=3.29`; esquema aditivo (`rodal_rodales.metodo_manejo`, `tratamiento_silvicola`); caché `controlforestal-v77`.
 >
 > **Novedades de la versión 3.28:** el módulo **SiBiFor** se mueve de **Ajustes** a la
@@ -354,7 +356,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.29).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.30).
 
 ---
 
@@ -371,7 +373,7 @@
 8. Revisar el control de cada clave: la suma de volúmenes no debe exceder el autorizado del periodo
 9. Validar los rodales contra la poligonal y vincular el listado con el mapa (**Ver en mapa**)
 10. Registrar avistamientos e indicios en **Biodiversidad** durante el recorrido (aves, mamíferos y reptiles por rodal, con GPS opcional), apoyarse en **Guía** (26 fichas, identificador guiado), **Territorio** (coordenadas/DMS/UTM, especies probables, pisos, regiones y cuencas) y **NOM-059** (norma 2026, Lista de 2,759 taxa, ficha NOM con referencias y match territorial), y revisar la riqueza de especies y el CSV
-11. Registra en **Editar rodal** el **método de manejo** y el **tratamiento silvícola** del rodal y consulta su resumen en **Guía → Manejo forestal**
+11. Registra en **Editar rodal** el **método de manejo** y el **tratamiento silvícola** del rodal y consulta su resumen en **Guía → Manejo forestal** (con esquemas por tratamiento y el apartado específico de **selección**)
 12. Abrir **Guía → SiBiFor** para consultar los 3 ejemplos del manual (0801) y los 16 modelos regionales Vf/Vta de la UMAFOR 1005, o capturar los parámetros oficiales de las UMAFOR que uses; en el predio revisa la UMAFOR detectada y en **Marqueo → Cálculo de volumen** elige **Fórmula + coeficiente** o **Modelos SiBiFor**
 13. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
 14. Sincronizar, generar informes, respaldar y archivar

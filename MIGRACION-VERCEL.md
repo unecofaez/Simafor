@@ -32,7 +32,7 @@ desde la carpeta `forestal-pwa/`.
 - `forestal-pwa/app.js`: la descarga del PDF intenta primero `/api/descargar-resolutivo`
   en Vercel; en GitHub Pages u otro sitio estático usa la Edge Function de Supabase y,
   si ninguna función está disponible, guía a **Abrir PDF oficial** y la pestaña **PDF**.
-- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v77` (v3.29, **Control Forestal MX**, manejo forestal del rodal en `manejo-forestal.js`, UMAFOR del predio con `umafor-geo.js`, SiBiFor en Guía y cálculo del volumen marcado; `guia-arte.js`, `umafor-geo.js` y `manejo-forestal.js` precacheados).
+- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v78` (v3.30, **Control Forestal MX**, manejo forestal del rodal y esquemas en `manejo-arte.js`, UMAFOR del predio con `umafor-geo.js`, SiBiFor en Guía y cálculo del volumen marcado; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js` y `manejo-arte.js` precacheados).
 - `supabase/schema.sql` (v3.29): además de `rodal_fauna.foto`, `rodal_sanidad` (v3.25), `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie` (v3.28), agrega `rodal_rodales.metodo_manejo` y `rodal_rodales.tratamiento_silvicola` (aditivo, con RPC `rodal_sync` actualizado); vuelve a ejecutarlo en instalaciones existentes.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
@@ -225,7 +225,7 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `controlforestal-v77`.
+  sitio; la versión actual del service worker es `controlforestal-v78`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|

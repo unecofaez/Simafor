@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v77` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.29` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v78` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.30` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -697,7 +697,7 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v77`) las
+  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v78`) las
   precachea.
 - Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
   no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
@@ -756,7 +756,7 @@ arbolado marcado. El detalle técnico está en [`MODULO-SIBIFOR.md`](MODULO-SIBI
 
 ---
 
-## 10-C. Manejo forestal del rodal y nueva identidad Control Forestal MX (v3.29)
+## 10-C. Manejo forestal del rodal y nueva identidad Control Forestal MX (v3.29–v3.30)
 
 La app se llama ahora **Control Forestal MX** y su subtítulo es **Sistema de Trazabilidad
 para el marqueo de arbolado** (se conservan las claves internas `rodal.*` para no perder
@@ -798,6 +798,15 @@ y su tratamiento silvícola.
 5. **Base de datos:** `supabase/schema.sql` agrega `rodal_rodales.metodo_manejo` y
    `tratamiento_silvicola`; el manifiesto incluye esos campos y los de UMAFOR/modo del
    predio. Detalle en [`MODULO-MANEJO-FORESTAL.md`](MODULO-MANEJO-FORESTAL.md).
+6. **Guía de campo (v3.30):** la pestaña **Manejo forestal** muestra un **esquema SVG por
+   cada uno de los 11 tratamientos** (`manejo-arte.js`, 15 SVG en total) y un apartado
+   específico **Corte de selección: el tratamiento más usado** (`#manejo-seleccion`, >80 %
+   de los predios forestales) con semáforo marcar/dejar/no marcar, ejemplo de 8 árboles,
+   estructura De Liocourt, selección en grupos, criterios de SiPlaFor y errores frecuentes.
+7. **Popup del mapa y captura optimizada (v3.30):** el popup del rodal muestra
+   **Tratamiento silvícola**; al abrir un rodal, las categorías diamétricas y de altura
+   quedan visibles en la primera pantalla y las tarjetas de volumen/UMAFOR, geometría,
+   sanidad y manejo aparecen después de la captura.
 
 ---
 
@@ -899,7 +908,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.29` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.30` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

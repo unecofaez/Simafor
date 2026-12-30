@@ -1,7 +1,7 @@
 # Módulo NOM-059-SEMARNAT-2026 · norma amigable, especies, fichas y match territorial
 
 **Fecha de incorporación:** 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.29** (caché `controlforestal-v77`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.30** (caché `controlforestal-v78`)  
 **Fuente normativa:** `forestal-pwa/Samples/2026_12_21_MAT_semarnat.doc` — NOM-059-SEMARNAT-2026, *Protección Ambiental-Especies Nativas de México de flora y fauna silvestres-Categorías de riesgo y especificaciones para su inclusión, exclusión o cambio* (SEMARNAT).  
 **Fuente de coincidencias por entidad:** API pública de GBIF (registros de México con `country=MX`, faceta `stateProvince`) y API de categoría UICN de GBIF, consultadas el 28 de diciembre de 2026.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato ni software oficial de la SEMARNAT, CONAFOR ni SiMarFor.** El texto oficial del DOF es la referencia legal.
@@ -125,7 +125,7 @@ Subgrupos de plantas: Briofitas 6, Pteridofitas 31, Gimnospermas 89, Angiosperma
 | `forestal-pwa/nom059-2026-norma.js` | `NOM_NORMA`: metadatos, resumen amigable, categorías, 12 apartados con texto íntegro, 21 definiciones, tabla del Anexo II, 362 referencias, considerandos y prefacio | 186 KB |
 | `forestal-pwa/nom059-2026-especies.js` | `NOM_ESTADOS` (32 entidades), `NOM_ESPECIES` (2,759 taxa con estados GBIF e IUCN), `NOM_META` (conteos), `NOM_FICHAS` (21 fichas regionales) | 1.52 MB |
 
-Ambos se cargan como scripts clásicos antes de `app.js` y se precachean en el service worker (`controlforestal-v77`; introducidos en `rodal-v65`). No requieren red.
+Ambos se cargan como scripts clásicos antes de `app.js` y se precachean en el service worker (`controlforestal-v78`; introducidos en `rodal-v65`). No requieren red.
 
 ### 5.2 Extracción de la norma
 
@@ -196,5 +196,5 @@ Cada ficha regional se elaboró a partir de la categoría y datos de la NOM, la 
 | Acciones | `app.js` `onAction`: `nom-open`, `nom-view`, `nom-grupo`, `nom-cat`, `nom-zona`, `nom-endemic`, `nom-clear`, `nom-more`, `nom-ficha`, `nom-guia-open`, `nom-registrar`, `nom-zona-estado`, `nom-zona-cat`, `nom-zona-clear`, `nom-zona-more`, `nom-bib-more`, `nom-bib-clear` |
 | Entradas | `#nom-search`, `#nom-zone-search`, `#nom-biblio-search` |
 | Estilos | `styles.css` · bloque `NOM-059-SEMARNAT-2026` |
-| Caché | `sw.js` · `CACHE = 'controlforestal-v77'` |
+| Caché | `sw.js` · `CACHE = 'controlforestal-v78'` |
 | Pruebas | `test_nom_ui.mjs` (navegador, 412 × 915) |

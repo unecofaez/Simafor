@@ -1015,6 +1015,26 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .guide-fig figcaption { padding: 9px 11px; font-size: .74rem; line-height: 1.45; color: var(--muted); background: var(--surface-2); }
 .guide-fig figcaption b { display: block; color: var(--ink); font-size: .78rem; margin-bottom: 2px; }
 
+
+.manejo-selection { margin: 12px 0 16px; border-left: 4px solid var(--accent); }
+.manejo-selection-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 8px; }
+.manejo-selection-head h3 { margin: 0; font-size: 1.02rem; }
+.manejo-selection h4 { margin: 14px 0 6px; font-size: .9rem; color: var(--accent-strong); }
+.manejo-selection p { font-size: .88rem; line-height: 1.45; margin: 6px 0; }
+.manejo-selection ul { padding-left: 20px; margin: 6px 0 10px; }
+.manejo-selection li { font-size: .84rem; line-height: 1.42; margin-bottom: 5px; }
+.manejo-selection .manejo-fig { margin: 0; }
+.manejo-selection-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 8px 0 10px; }
+.manejo-selection-grid.manejo-selection-single { grid-template-columns: 1fr; }
+.manejo-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 6px 0 10px; }
+.manejo-table { width: 100%; border-collapse: collapse; font-size: .78rem; min-width: 300px; }
+.manejo-table th, .manejo-table td { border: 1px solid var(--line); padding: 6px 7px; text-align: left; vertical-align: top; }
+.manejo-table thead th { background: var(--surface-2); font-weight: 700; color: var(--ink); }
+.manejo-errors li::marker { color: var(--danger); }
+@media (min-width: 700px) {
+  .manejo-selection-grid { grid-template-columns: 1fr 1fr; }
+  .manejo-selection-grid.manejo-selection-single { grid-template-columns: 1fr; }
+}
 .manejo-card { margin: 10px 0 12px; padding: 12px 14px; }
 .manejo-card.missing { border-left: 4px solid var(--gold); }
 .manejo-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1042,6 +1062,11 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .manejo-guide-card .micro-help { font-size: .74rem; }
 .manejo-steps { margin: 8px 0 12px; padding-left: 20px; }
 .manejo-steps li { font-size: .87rem; line-height: 1.45; margin-bottom: 6px; }
+
+.manejo-fig { margin: 8px 0 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #f5f8f4; }
+.manejo-fig svg { display: block; width: 100%; height: auto; }
+.manejo-fig figcaption { padding: 5px 9px; font-size: .7rem; color: var(--muted); background: var(--surface-2); line-height: 1.35; }
+.pop-trat b { max-width: 64%; text-align: right; line-height: 1.2; }
 .umafor-box { margin: 8px 0 10px; }
 .umafor-status { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: .78rem; line-height: 1.4; color: var(--ink); }
 .umafor-status span { color: var(--muted); }

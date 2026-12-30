@@ -6987,7 +6987,8 @@ function viewRodal(p, r) {
   else if (ui.tab === 'sanidad') body = tabSanidad(p, r, s);
   else body = tabFauna(p, r, s);
 
-  return '<div class="segmented five" role="tablist">' + tabs + '</div>' + manejoRodalCardHTML(p, r) + marqueoBar(p, r) +
+  return '<div class="segmented five" role="tablist">' + tabs + '</div>' +
+    (ui.tab === 'marqueo' ? '' : manejoRodalCardHTML(p, r)) + marqueoBar(p, r) +
     (noprog ? noprogBanner(r) : '') +
     (r.observaciones ? '<div class="auth-note" style="margin-bottom:10px"><b>Observación:</b> ' + esc(r.observaciones).replace(/\n/g, '<br>') + '</div>' : '') +
     body;
@@ -7114,7 +7115,7 @@ function tabMarqueo(p, r, s) {
         '<div class="kv"><span>Anualidad</span><strong>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</strong></div>' +
         '<div class="kv"><span>Existencias reales</span><strong>' + fmt(s.exist, 0) + ' m³</strong></div>' +
         '<p class="micro-help" style="text-align:left;margin:8px 0 0">Solo visualización. Para habilitar el marqueo, edita el rodal y asigna volumen autorizado y anualidad.</p>' +
-      '</section>' + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry;
+      '</section>' + geoHTML + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r);
   }
 
   const modeHTML =
@@ -7197,7 +7198,7 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return modeHTML + panel + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + resumenBody;
+    return modeHTML + panel + resumenBody + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + manejoRodalCardHTML(p, r);
   }
 
   const spHint = useSp
@@ -7231,7 +7232,7 @@ function tabMarqueo(p, r, s) {
       ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
       : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
-  return modeHTML + panel + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + treeBody;
+  return modeHTML + panel + treeBody + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + manejoRodalCardHTML(p, r);
 }
 
 /* ---------------- resumen ---------------- */
@@ -9003,6 +9004,55 @@ function guiaSanidadHTML() {
     '</div>';
 }
 
+function guiaSeleccionHTML() {
+  const art = (k) => {
+    const a = window.MANEJO_ARTE && window.MANEJO_ARTE[k];
+    if (!a) return '';
+    const cap = {
+      seleccion: 'Corta de selección en bosque irregular: se marcan maduros y mal formados; se dejan los mejores dominantes sanos.',
+      seleccion_semaforo: 'Semáforo de decisión: qué marcar/cortar, qué dejar y qué no marcar.',
+      seleccion_ejemplo: 'Ejemplo de 8 árboles numerados: 1, 3, 5 y 6 se marcan; 2, 4 y 7 se dejan; 8 está en protección y no se marca.',
+      seleccion_estructura: 'Estructura diamétrica De Liocourt: se cosecha el excedente por clases sin vaciar la estructura irregular.',
+      seleccion_grupos: 'Selección en grupos: claros pequeños para regenerar especies intolerantes, con árboles vecinos como semilla.'
+    }[k] || '';
+    return '<figure class="manejo-fig manejo-fig-seleccion" data-manejo-fig="' + esc(k) + '">' + a + '<figcaption>' + esc(cap) + '</figcaption></figure>';
+  };
+  return '<section class="card manejo-selection" id="manejo-seleccion">' +
+    '<div class="manejo-selection-head"><span class="tag ok">Selección · >80 % de los predios</span><h3>Corta de selección: el tratamiento más usado</h3></div>' +
+    '<p>La <b>corta de selección</b> es el tratamiento más extendido en México: se aplica en <b>más del 80 % de los predios forestales</b> bajo manejo, principalmente con el <b>MMOBI</b> y variantes como <b>SISISE</b>. Se corta árbol por árbol (o en pequeños grupos) para cosechar los árboles maduros y mejorar la masa sin perder la cubierta forestal ni la estructura irregular; se imita el disturbio natural de pequeños claros.</p>' +
+    '<div class="manejo-selection-grid">' + art('seleccion') + art('seleccion_semaforo') + '</div>' +
+    '<h4>Ejemplo práctico: 8 árboles en un rodal irregular</h4>' +
+    '<div class="manejo-selection-grid">' + art('seleccion_ejemplo') + art('seleccion_estructura') + '</div>' +
+    '<div class="manejo-table-wrap"><table class="manejo-table"><thead><tr><th>#</th><th>Situación observada</th><th>Acción</th></tr></thead><tbody>' +
+      '<tr><td><b>1</b></td><td>Pino dominante maduro o sobremaduro, fuste grueso</td><td><span class="tag bad">Marcar</span> cosecha</td></tr>' +
+      '<tr><td><b>2</b></td><td>Pino dominante sano, copa completa y buen fuste</td><td><span class="tag ok">Dejar</span> futura cosecha / semillero</td></tr>' +
+      '<tr><td><b>3</b></td><td>Árbol bifurcado, torcido o con fuste mal formado</td><td><span class="tag bad">Marcar</span> mejora de la masa</td></tr>' +
+      '<tr><td><b>4</b></td><td>Juvenil vigoroso bien distribuido</td><td><span class="tag ok">Dejar</span></td></tr>' +
+      '<tr><td><b>5</b></td><td>Suprimido o intermedio indeseable que compite</td><td><span class="tag bad">Marcar</span> corta por lo bajo</td></tr>' +
+      '<tr><td><b>6</b></td><td>Árbol plagado, con daño o muerto</td><td><span class="tag bad">Marcar</span> saneamiento · registrar Sanidad</td></tr>' +
+      '<tr><td><b>7</b></td><td>Árbol semillero de buena forma y copa</td><td><span class="tag ok">Dejar</span></td></tr>' +
+      '<tr><td><b>8</b></td><td>Árbol dentro de área de protección o exclusión</td><td><span class="tag warn">No marcar</span> respetar el plan</td></tr>' +
+    '</tbody></table></div>' +
+    '<h4>Cuándo y cómo marcar en selección</h4>' +
+    '<ul>' +
+      '<li><b>Da prioridad a:</b> árboles maduros/sobremaduros, dominantes de mala forma, bifurcados, plagados o con daño, y suprimidos o intermedios indeseables.</li>' +
+      '<li><b>Deja siempre:</b> los mejores dominantes sanos, árboles semilleros y arbolado de futura cosecha. <b>No cortes los mejores árboles</b>: son la base genética y productiva del siguiente ciclo.</li>' +
+      '<li><b>Estructura meta De Liocourt:</b> muchos árboles pequeños y pocos grandes; la cosecha se calcula por clases diamétricas y la posibilidad con interés compuesto (MMOBI). Para otros grupos de especies se usa una composición meta (en SiPlaFor, por ejemplo: 75 % pinos, 20 % encinos, 3 % otras coníferas y 2 % otras hojosas).</li>' +
+      '<li><b>Criterios de SiPlaFor:</b> propone <b>corta de selección</b> si la pendiente es > 70 %, el índice de deterioro edáfico (>15), el índice de Reineke (<310), la calidad de estación no es 1 ni 2, la composición de pináceas es ≤ 66.7 % o la edad > 100 años; si la pendiente ≥ 100 %, la altitud ≥ 3,000 m, el deterioro edáfico > 20 o el volumen < 30 m³/ha, propone <b>no corta</b>. El responsable técnico confirma la prescripción.</li>' +
+      '<li><b>Selección en grupos:</b> en especies intolerantes o unidades pequeñas corta algunos árboles grandes en grupos para abrir claros que permitan la regeneración; cuida que los árboles vecinos aporten semilla y que el claro se cultive.</li>' +
+      '<li><b>Respetar:</b> cupo autorizado por especie o grupo, diámetro mínimo, áreas de protección/exclusión y árboles de valor para fauna o semilla.</li>' +
+    '</ul>' +
+    '<div class="manejo-selection-grid manejo-selection-single">' + art('seleccion_grupos') + '</div>' +
+    '<h4>Errores frecuentes en selección</h4>' +
+    '<ul class="manejo-errors">' +
+      '<li>Cortar los mejores dominantes sanos: degrada la genética y la productividad de la masa.</li>' +
+      '<li>Dejar árboles plagados, mal formados o suprimidos que compiten con los buenos.</li>' +
+      '<li>Marcar sin abrir claros o abrir claros demasiado grandes sin plan de regeneración.</li>' +
+      '<li>Confundir la corta de selección con un aclareo: en selección se cosechan árboles maduros y se renueva la masa, no solo se regula densidad.</li>' +
+      '<li>No respetar el cupo, la especie autorizada, el diámetro mínimo o las áreas de protección.</li>' +
+    '</ul>' +
+  '</section>';
+}
 function guiaManejoHTML() {
   const c = manejoCatalog();
   const metodos = (c.ordenMetodos || []).map((k) => c.metodos[k]).filter(Boolean);
@@ -9019,14 +9069,18 @@ function guiaManejoHTML() {
         : '') +
       '<p class="micro-help">' + esc(m.fuente) + '</p>' +
     '</div>').join('');
-  const treatHtml = tratamientos.map((t) =>
-    '<div class="card manejo-guide-card manejo-treat-card" data-manejo-tratamiento="' + esc(t.id) + '">' +
+  const otrosTratamientos = tratamientos.filter((t) => t.id !== 'seleccion');
+  const treatHtml = otrosTratamientos.map((t) => {
+    const art = (window.MANEJO_ARTE && window.MANEJO_ARTE[t.id]) || '';
+    return '<div class="card manejo-guide-card manejo-treat-card" data-manejo-tratamiento="' + esc(t.id) + '">' +
       '<div class="manejo-guide-head"><span class="tag muted">' + esc(t.grupo) + '</span><h3>' + esc(t.nombre) + '</h3></div>' +
+      (art ? '<figure class="manejo-fig" data-manejo-fig="' + esc(t.id) + '">' + art + '<figcaption>Esquema · ' + esc(t.nombre) + '</figcaption></figure>' : '') +
       '<p>' + esc(t.descripcion) + '</p>' +
       '<p class="manejo-field-tip"><b>Marcar:</b> ' + esc(t.marcar) + '</p>' +
       '<p class="manejo-field-tip"><b>Dejar:</b> ' + esc(t.dejar) + '</p>' +
       (t.nota ? '<p class="micro-help"><b>Ojo:</b> ' + esc(t.nota) + '</p>' : '') +
-    '</div>').join('');
+    '</div>';
+  }).join('');
   return '<div class="card guide" id="guia-manejo">' +
     '<h3>Manejo forestal: base técnica y teórica del marqueo</h3>' +
     '<p>El marqueo no es solo contar árboles: es la aplicación en campo de los <b>tratamientos silvícolas</b> del programa de manejo. El <b>método de manejo</b> define la estructura que se busca (bosque irregular o regular) y el <b>tratamiento</b> indica qué árboles se cortan y cuáles se dejan. Antes de marcar, revisa en la ficha del rodal el método y el tratamiento registrados; si faltan, pídelos al responsable técnico y captúralos en <b>Editar rodal</b>.</p>' +
@@ -9040,6 +9094,8 @@ function guiaManejoHTML() {
 
     '<h3>Tratamientos silvícolas: qué marcar y qué dejar</h3>' +
     '<p>El tratamiento es la intervención concreta del ciclo. Marca solo los árboles que correspondan al tratamiento prescrito y respeta el cupo autorizado por especie o grupo.</p>' +
+    guiaSeleccionHTML() +
+    '<h3>Otros tratamientos silvícolas</h3>' +
     '<div class="manejo-guide-list">' + treatHtml + '</div>' +
 
     '<h3>Resumen para el marqueo en campo</h3>' +
@@ -9185,7 +9241,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.29</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.30</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -11420,6 +11476,8 @@ function refreshRodalGpsGates() {
 
 function popupHTML(p, r) {
   const s = stats(r);
+  const tratInfo = manejoTratamientoInfo(r && r.tratamientoSilvicola);
+  const tratPopup = tratInfo ? tratInfo.nombre : 'Sin especificar';
   if (!rodalProgramado(r)) {
     return '<div class="map-pop">' +
       '<div class="pop-kicker">' + esc(p.nombre) + '</div>' +
@@ -11427,6 +11485,7 @@ function popupHTML(p, r) {
       '<div class="pop-noprog"><span aria-hidden="true">' + ICON.info + '</span><b>No programado para aprovechamiento</b></div>' +
       '<div class="pop-row"><span>Superficie</span><b>' + fmt(r.superficieHa, 2) + ' ha</b></div>' +
       '<div class="pop-row"><span>Anualidad</span><b>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</b></div>' +
+      '<div class="pop-row pop-trat"><span>Tratamiento silvícola</span><b data-pop-tratamiento>' + esc(tratPopup) + '</b></div>' +
       '<div class="pop-row"><span>Volumen autorizado</span><b>' + fmt(s.aut, 2) + ' m³</b></div>' +
       (s.exist ? '<div class="pop-row"><span>Existencias reales</span><b>' + fmt(s.exist, 0) + ' m³</b></div>' : '') +
       '<p class="pop-noprog-help">Solo visualización: no permite capturar marqueo.</p>' +
@@ -11449,6 +11508,7 @@ function popupHTML(p, r) {
     '</div>' +
     '<div class="pop-row"><span>Superficie</span><b>' + fmt(r.superficieHa, 2) + ' ha</b></div>' +
     '<div class="pop-row"><span>Intensidad</span><b>' + fmt(r.intensidad, 0) + ' %</b></div>' +
+    '<div class="pop-row pop-trat"><span>Tratamiento silvícola</span><b data-pop-tratamiento>' + esc(tratPopup) + '</b></div>' +
     '<div class="pop-row"><span>Árboles</span><b>' + fmt(s.n) + '</b></div>' +
     grupos +
     popupGpsGateHTML(p, r) +

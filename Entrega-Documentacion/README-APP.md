@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.29).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.30, 24 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -397,7 +397,14 @@ ruta. En la **v3.27** se agregan **10 ilustraciones SVG de apoyo** en `guia-arte
 **UMAFOR** detectada del límite con `umafor-geo.js` (capa `UMAFORES_2013`), el módulo
 **SiBiFor** pasa a **Guía** (cuarta pestaña) y **Marqueo** elige entre fórmula + coeficiente
 o modelos SiBiFor de la UMAFOR (con los 16 modelos Vf/Vta de la UMAFOR 1005 incluidos).
-`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`. En la **v3.29** la app se
+`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`. En la **v3.30** se añade
+`manejo-arte.js` con **15 esquemas SVG** (uno por cada tratamiento y cuatro piezas
+específicas de **corta de selección**, el tratamiento de más del 80 % de los predios) y la
+Guía incluye el apartado `#manejo-seleccion`; el **popup del mapa** muestra **Tratamiento
+silvícola** y la **captura del marqueo** se reordena para dejar especies, diámetro y altura
+en la primera pantalla, con las tarjetas de volumen/UMAFOR, geometría, sanidad y manejo
+después. `manejo-arte.js` se precachea; `styles.css?v=3.30`, `app.js?v=3.30`; caché
+`controlforestal-v78`. En la **v3.29** la app se
 llama **Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado**
 (se conservan las claves internas `rodal.*`), cada rodal guarda `metodoManejo` y
 `tratamientoSilvicola`, la Guía suma la pestaña **Manejo forestal** y el informe muestra
@@ -441,6 +448,20 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Esquemas de tratamientos, selección y captura optimizada (v3.30).** `manejo-arte.js`
+define `window.MANEJO_ARTE` con 15 SVG offline: uno por cada tratamiento (`seleccion`,
+`regeneracion_arboles_padres`, `liberacion_preaclareo`, `aclareo_1`…`aclareo_4`,
+`saneamiento`, `matarrasa`, `no_corta`, `otro`) y cuatro piezas de selección
+(`seleccion_semaforo`, `seleccion_ejemplo`, `seleccion_estructura`, `seleccion_grupos`). La
+Guía inserta cada esquema en la tarjeta del tratamiento (`.manejo-fig`) y crea el apartado
+`#manejo-seleccion` con >80 % de los predios, semáforo marcar/dejar/no marcar, ejemplo de 8
+árboles, estructura De Liocourt, criterios de SiPlaFor, selección en grupos y errores
+frecuentes. `popupHTML()` agrega **Tratamiento silvícola** (`data-pop-tratamiento`) en
+rodales programados y no programados. `tabMarqueo()` reordena la captura para mostrar
+especies, diámetro y altura en la primera pantalla; `marqueoVolCardHTML`, `geoHTML`,
+`sanidadEntry` y `manejoRodalCardHTML` van después. `manejo-arte.js` se precachea en
+`controlforestal-v78`.
 
 **Manejo forestal del rodal y nueva identidad (v3.29).** `manejo-forestal.js` define
 `window.MANEJO_FORESTAL` con 8 métodos (`mmobi`, `mds`, `sicodesi`, `sicosup`, `sisise`,

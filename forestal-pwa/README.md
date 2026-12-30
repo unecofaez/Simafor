@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.29).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.30, 24 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -402,7 +402,14 @@ llama **Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbola
 (se conservan las claves internas `rodal.*`), cada rodal guarda `metodoManejo` y
 `tratamientoSilvicola`, la Guía suma la pestaña **Manejo forestal** y el informe muestra
 método y tratamiento. `manejo-forestal.js` se carga antes de `app.js`; `styles.css?v=3.29`,
-`app.js?v=3.29`; caché `controlforestal-v77`.
+`app.js?v=3.29`; caché `controlforestal-v77`. En la **v3.30** se añade `manejo-arte.js`
+con los **esquemas SVG de los 11 tratamientos** y **cuatro ilustraciones de la corta de
+selección**; la Guía incluye el apartado **Selección (>80 % de los predios)** con ejemplos,
+semáforo de decisión, ejemplo de 8 árboles y estructura De Liocourt. El **popup del mapa**
+muestra **Tratamiento silvícola** y la **captura del marqueo** se reordena para mostrar
+especies, diámetro y altura en la primera pantalla, dejando las tarjetas de volumen,
+UMAFOR, geometría, sanidad y manejo después de la captura. `manejo-arte.js` se precachea;
+`styles.css?v=3.30`, `app.js?v=3.30`; caché `controlforestal-v78`.
 
 **Guía con pestañas de apoyo y Registros por predio (v3.26).** **Guía** tiene tres
 pestañas: **Guía general**, **Registro de fauna** y **Sanidad forestal**; las dos nuevas
@@ -441,6 +448,22 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Esquemas de tratamientos, selección y captura optimizada (v3.30).** `manejo-arte.js`
+define `window.MANEJO_ARTE` con 15 SVG offline: uno por cada tratamiento (`seleccion`,
+`regeneracion_arboles_padres`, `liberacion_preaclareo`, `aclareo_1`…`aclareo_4`,
+`saneamiento`, `matarrasa`, `no_corta`, `otro`) y tres piezas adicionales de selección
+(`seleccion_semaforo`, `seleccion_ejemplo`, `seleccion_estructura`) además del esquema base.
+`guiaManejoHTML()` inserta cada esquema dentro de la tarjeta del tratamiento (`.manejo-fig`)
+y crea el apartado específico `#manejo-seleccion` con el contexto de que la selección se
+aplica en más del 80 % de los predios forestales, criterios de SiPlaFor (pendiente, `ide`,
+`idr`, calidad, composición, edad), semáforo marcar/dejar/no marcar, ejemplo numerado de 8
+árboles, estructura diamétrica de De Liocourt y errores frecuentes. `popupHTML()` agrega
+la fila **Tratamiento silvícola** (`data-pop-tratamiento`) en el popup del rodal programado
+y no programado. `tabMarqueo()` reordena la captura: modo, panel, especies, diámetro y
+altura primero; `marqueoVolCardHTML`, `geoHTML`, `sanidadEntry` y `manejoRodalCardHTML`
+después, de modo que las categorías diamétricas quedan visibles en la primera pantalla
+móvil. `manejo-arte.js` se precachea en `controlforestal-v78`.
 
 **Manejo forestal del rodal y nueva identidad (v3.29).** `manejo-forestal.js` define
 `window.MANEJO_FORESTAL` con 8 métodos (`mmobi`, `mds`, `sicodesi`, `sicosup`, `sisise`,
@@ -790,7 +813,10 @@ mixto** y los tratamientos **selección, regeneración con árboles padres, libe
 preaclareo, aclareos 1.º–4.º, saneamiento, matarrasa y no corta**, con descripción, qué
 marcar, qué dejar y fuentes. La pestaña **Manejo forestal** de Guía (segunda de cinco)
 explica SiPlaFor, cada método y cada tratamiento, y cierra con un resumen de campo.
-Detalle en [`../MODULO-MANEJO-FORESTAL.md`](../MODULO-MANEJO-FORESTAL.md).
+La pestaña incluye esquemas para los 11 tratamientos y un apartado específico de la
+**corta de selección** (más del 80 % de los predios forestales) con ejemplos, semáforo de
+decisión, estructura De Liocourt y errores frecuentes. Detalle en
+[`../MODULO-MANEJO-FORESTAL.md`](../MODULO-MANEJO-FORESTAL.md).
 
 ## Módulo SiBiFor
 

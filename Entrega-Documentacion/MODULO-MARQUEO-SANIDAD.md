@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.29** (caché `controlforestal-v77`)  
+**Estado:** implementado y validado en la versión **3.30** (caché `controlforestal-v78`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -158,7 +158,14 @@ predio…», se oculta la información, se limpia la anualidad/rodal y se detien
 - **Ficha del rodal (`manejoRodalCardHTML`, `#rodal-manejo-card`):** tarjeta visible en todas las pestañas del rodal con método, tratamiento, criterio resumido y botón a la guía; si faltan, invita a editar el rodal. El listado de rodales añade `Manejo: MDS · …` y `informe.html` muestra método y tratamiento en portada y sección 1.
 - **Guía:** la pestaña **Manejo forestal** (`guiaManejoHTML`, `#guia-manejo`) resume SiPlaFor, los métodos aplicados en México, los tratamientos (qué marcar y qué dejar) y pasos de campo. Detalle en [`MODULO-MANEJO-FORESTAL.md`](MODULO-MANEJO-FORESTAL.md).
 
-### 3.6 Estado y datos
+### 3.6 Captura de marqueo optimizada y popup con tratamiento (v3.30)
+
+- **Captura optimizada:** en `tabMarqueo()` el orden es modo de captura → panel de avance → cuerpo de captura (`treeBody`: especies/grupo, categoría diamétrica y altura; o matriz de resumen). Las tarjetas de apoyo (`marqueoVolCardHTML`, `geoHTML`, `sanidadEntry` y `manejoRodalCardHTML`) pasan después de la captura; en la vista del rodal la tarjeta de manejo se muestra en las demás pestañas y en Marqueo al final. Las categorías diamétricas quedan visibles en la primera pantalla móvil (390 × 844) y se reduce el desplazamiento para marcar.
+- **Popup del mapa (`popupHTML`):** la ficha del rodal en el mapa agrega la fila **Tratamiento silvícola** (`data-pop-tratamiento`) con el nombre del tratamiento guardado o «Sin especificar», tanto en rodales programados como no programados.
+- **Guía:** la pestaña **Manejo forestal** tiene 15 esquemas SVG (`manejo-arte.js`) y un apartado específico de selección (`#manejo-seleccion`) con ejemplos, semáforo, estructura De Liocourt y selección en grupos.
+- **Pruebas:** `manejo-forestal-test.mjs` verifica el popup, los 15 esquemas, el apartado de selección y que las categorías diamétricas estén antes de las tarjetas de apoyo y visibles en la primera pantalla.
+
+### 3.7 Estado y datos
 
 `ui.marqueoPredio`, `ui.marqueoAnualidad` y `ui.marqueoRodalId` conservan la selección;
 `route.rutaRodalId` identifica el destino en el mapa. `marqueoContext()` devuelve
@@ -307,7 +314,7 @@ la incidencia si faltó y descarta valores inválidos. Los catálogos están en
 
 ---
 
-## 6. Guía de campo y apoyo al personal (v3.26–v3.29)
+## 6. Guía de campo y apoyo al personal (v3.26–v3.30)
 
 El menú **Guía** tiene pestañas para el llenado en campo y para el cálculo de volumen:
 
@@ -324,7 +331,7 @@ El menú **Guía** tiene pestañas para el llenado en campo y para el cálculo d
   árboles evaluados/afectados, incidencia, superficie/severidad/defoliación, signos y
   síntomas, evidencia/espécimen, acción, recomendaciones, foto y guardado), guía rápida de
   metodologías, interpretación de severidad, errores frecuentes y buenas prácticas.
-- **Manejo forestal (v3.29):** segunda pestaña de Guía; explica SiPlaFor, MMOBI, MDS, SICODESI, SICOSUP, SISISE, SISCOMA y método mixto, los tratamientos con **Marcar / Dejar** y un resumen de 8 pasos para el marqueo; enlaza desde Guía general.
+- **Manejo forestal (v3.29–v3.30):** segunda pestaña de Guía; explica SiPlaFor, MMOBI, MDS, SICODESI, SICOSUP, SISISE, SISCOMA y método mixto, los tratamientos con **Marcar / Dejar** y un resumen de 8 pasos para el marqueo; enlaza desde Guía general. En la v3.30 añade **15 esquemas SVG** (`manejo-arte.js`: uno por cada tratamiento y el apartado específico **Corte de selección: el tratamiento más usado**, `#manejo-seleccion`, >80 % de los predios, con semáforo, ejemplo de 8 árboles, estructura De Liocourt, selección en grupos, criterios de SiPlaFor y errores frecuentes).
 - **SiBiFor (v3.28):** quinta pestaña de Guía; antes estaba en Ajustes. Consulta, captura y
   calcula parámetros biométricos por UMAFOR/especie, con 3 ejemplos del manual (0801) y 16
   modelos regionales Vf/Vta de la UMAFOR 1005; incluye buscador, filtros por estado,
@@ -364,8 +371,8 @@ en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
 - El esquema SQL es aditivo: `rodal_fauna.foto`, tabla `rodal_sanidad`, columnas
   `rodal_predios.umafor`, `rodal_predios.umafor_nombre`, `rodal_predios.vol_modo` y
   `rodal_marcas.especie`, `rodal_rodales.metodo_manejo` y `rodal_rodales.tratamiento_silvicola`, índices, RLS, triggers y RPC actualizados; `schema.sql` sigue
-  siendo idempotente. `umafor-geo.js`, `guia-arte.js` y `manejo-forestal.js` se precachean en `sw.js`
-  (`controlforestal-v77`).
+  siendo idempotente. `umafor-geo.js`, `guia-arte.js`, `manejo-forestal.js` y `manejo-arte.js` se precachean en `sw.js`
+  (`controlforestal-v78`).
 
 ---
 
@@ -387,7 +394,7 @@ en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
   `sanidadFoto`), todas SVG visibles y sin desborde; foto de fauna (captura, vista previa, guardado JPEG,
   miniatura y visor); ficha de sanidad (categoría derivada, incidencia 50/12 = 24 %,
   agente, metodología, síntomas, severidad y listado); sin errores JS.
-- `manejo-forestal-test.mjs` (v3.29): nueva identidad Control Forestal MX, Guía con 5 pestañas, resumen de SiPlaFor/métodos/tratamientos, formulario y ficha del rodal con método y tratamiento, informe y persistencia.
+- `manejo-forestal-test.mjs` (v3.29–v3.30): nueva identidad Control Forestal MX, Guía con 5 pestañas, resumen de SiPlaFor/métodos/tratamientos, formulario y ficha del rodal con método y tratamiento, informe y persistencia; v3.30 añade esquemas, selección, popup y captura optimizada.
 - `umafor-sibifor-test.mjs` (v3.28): detecta UMAFOR 1005/0802, crea predio dentro de 1005
   y verifica UMAFOR/modo SiBiFor; marca *Pinus durangensis* 45/25 = 2.216 m³ y *Quercus
   sideroxila* 30/20 = 0.618 m³ con Vf; *Pinus spp.* cae a fórmula (1.988 m³); la matriz de
@@ -396,6 +403,7 @@ en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
   campo no puede cambiar el modo; sin desbordes ni errores.
 - `sibifor-test.mjs` actualizado: módulo en **Guía** (no en Ajustes), 19 tarjetas iniciales
   (3 ejemplos + 16 modelos 1005), filtros, calculadoras, altas, persistencia y permisos.
+- `manejo-forestal-test.mjs` (v3.30): 15 esquemas SVG, apartado de selección, popup con tratamiento silvícola y captura optimizada.
 - Suite de regresión completa en verde (27 pruebas; incluye Biodiversidad, NOM-059, mapas,
   anualidades, informes, PDF, cámara/QR y roles). Los tests de barra principal y CSV
   se actualizaron a 6 accesos y a la columna `foto_evidencia`.

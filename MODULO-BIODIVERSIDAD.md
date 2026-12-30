@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
 **Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.29** (caché `controlforestal-v77`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.30** (caché `controlforestal-v78`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -589,7 +589,7 @@ Guía (Oso negro especie P, Carpintero bellotero solo subsp. *angustifrons* Pr, 
 listada); sin desbordes ni errores JS. Regresiones `biodiversidad-test.mjs`,
 `biodiversidad-guia-test.mjs` (actualizado a 4 sub-pestañas y NOM 2026), `net-test.mjs`,
 `sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` en verde con la
-versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24, 3.25, 3.26, 3.27, 3.28 y 3.29 (caché `controlforestal-v77`) se mantienen en verde,
+versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24, 3.25, 3.26, 3.27, 3.28, 3.29 y 3.30 (caché `controlforestal-v78`) se mantienen en verde,
 junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-test.mjs`,
 `camara-permisos-test.mjs`, `mapa-filtro-predio-rodal-test.mjs` y `nuevas-funciones-test.mjs` (foto de evidencia de fauna, gate de predio en Registros y pestañas de Guía). `biodiversidad-test.mjs` se actualizó en la v3.26 al flujo por predio: gate inicial sin `#bio-results`, selección de El Cajón (2 registros), cambio a La Ciénega (1 registro), alta/edición/eliminación, persistencia, CSV por predio y permisos de campo.
 
@@ -653,7 +653,7 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'controlforestal-v77'` y los archivos de datos/arte/geografía en `ASSETS` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'controlforestal-v78'` y los archivos de datos/arte/geografía en `ASSETS` |
 | Guía de campo (v3.26) | `GUIA_TABS`, `guiaTabsHTML()`, `guiaGeneralHTML()`, `guiaFaunaHTML()`, `guiaSanidadHTML()`, `viewGuia()`, acción `guia-tab` |
 | Supabase | `supabase/schema.sql` · `rodal_fauna` (incluye `foto` desde v3.25), `rodal_sanidad` y RPC `rodal_sync` |
 | Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

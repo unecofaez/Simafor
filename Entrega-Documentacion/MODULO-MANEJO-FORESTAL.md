@@ -1,7 +1,7 @@
 # Módulo Manejo forestal · base técnica del marqueo
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado en la versión **3.29** de `forestal-pwa` (caché `controlforestal-v77`)  
+**Estado:** implementado en la versión **3.30** de `forestal-pwa` (caché `controlforestal-v78`)  
 **Fuentes técnicas:**
 - Ramírez Maldonado, H. (2017). *Manual para la elaboración de programas de manejo forestal maderable en clima templado frío*. CONAFOR, §§ 11–14 (pp. 59–110) y § 17 (pp. 117–118).
 - UJED–CONAFOR (2015). *Sistema de Planeación Forestal para Bosque Templado (SiPlaFor). Manual de usuario v2.0*, enero de 2015.
@@ -85,6 +85,58 @@ predios, rodales y marcas existentes siguen funcionando aunque el campo esté va
 
 ---
 
+## 2.2 Selección: el tratamiento más extendido (>80 % de los predios)
+
+La **corta de selección** es el tratamiento más usado en México: se aplica en **más del
+80 % de los predios forestales** bajo manejo, junto con el MMOBI y sus variantes (SISISE).
+Por eso la Guía le dedica un apartado propio (`#manejo-seleccion`) con explicación,
+semáforo de decisión, ejemplo numerado, esquema de estructura diamétrica y una lista de
+errores frecuentes.
+
+- **Objetivo:** cosechar árboles maduros y mejorar la masa sin perder la cubierta forestal ni
+  la estructura irregular; se imita el disturbio natural de pequeños claros.
+- **Cómo se marca:** se elige árbol por árbol (o en pequeños grupos cuando la especie es
+  intolerante o la unidad es pequeña). Se da prioridad a árboles **maduros/sobremaduros**,
+  **dominantes de mala forma**, bifurcados, plagados o dañados y a **suprimidos e
+  intermedios indeseables**. Se **dejan** los mejores dominantes sanos, los árboles
+  semilleros y los individuos de futura cosecha. No se cortan los mejores árboles: son la
+  base genética y productiva del siguiente ciclo.
+- **Estructura meta:** el MMOBI usa la curva de **De Liocourt** (muchos árboles pequeños y
+  pocos grandes) y calcula la posibilidad con la fórmula de interés compuesto; para otros
+  grupos de especies se usa una composición meta (por ejemplo, en SiPlaFor: 75 % pinos,
+  20 % encinos, 3 % otras coníferas y 2 % otras hojosas).
+- **Criterios de SiPlaFor:** el árbol de decisión propone **corta de selección** cuando la
+  pendiente es > 70 %, el índice de deterioro edáfico `ide` > 15, el índice de Reineke
+  `idr` < 310, la calidad de estación no es 1 ni 2, la composición de pináceas es ≤ 66.7 %
+  o la edad es > 100 años; si la pendiente ≥ 100 %, la altitud ≥ 3,000 m, `ide` > 20 o el
+  volumen < 30 m³/ha, propone **no corta**. El responsable técnico confirma la prescripción.
+- **Selección en grupos:** en especies intolerantes o unidades pequeñas el manual recomienda
+  cortar algunos árboles grandes, a veces en grupos, para abrir claros suficientes para la
+  regeneración; esos claros deben cultivarse para evitar especies no deseadas.
+- **Errores frecuentes:** cortar los mejores dominantes sanos (degradación genética),
+  dejar árboles plagados o mal formados, marcar sin abrir claros o abrir claros excesivos,
+  no respetar el cupo/especie autorizada, confundir la selección con un aclareo o marcar
+  dentro de áreas de protección/exclusión.
+
+**Ejemplo de decisión en campo (8 árboles):**
+
+| # | Situación observada | Acción |
+| --- | --- | --- |
+| 1 | Pino dominante maduro/sobremaduro, fuste grueso | Marcar (cosecha) |
+| 2 | Pino dominante sano, copa completa, buen fuste | Dejar (futura cosecha / semillero) |
+| 3 | Árbol bifurcado o con fuste mal formado | Marcar (mejora de la masa) |
+| 4 | Juvenil vigoroso bien distribuido | Dejar |
+| 5 | Suprimido o intermedio indeseable que compite | Marcar (corta por lo bajo / selección) |
+| 6 | Árbol plagado, con daño o muerto | Marcar (saneamiento; registrar Sanidad) |
+| 7 | Árbol semillero de buena forma y copa | Dejar |
+| 8 | Árbol dentro de área de protección o exclusión | No marcar (respetar el plan) |
+
+La app incluye los esquemas SVG `seleccion` (esquema general), `seleccion_semaforo`
+(semáforo marcar/dejar/no marcar), `seleccion_ejemplo` (los 8 árboles numerados),
+`seleccion_estructura` (estructura diamétrica y cosecha por clases) y `seleccion_grupos`
+(selección en grupos con claros para regeneración), además de un esquema por cada uno de
+los otros 10 tratamientos (15 SVG en total, archivo `manejo-arte.js`).
+
 ## 3. Catálogo de tratamientos silvícolas
 
 Para cada tratamiento la guía muestra **descripción**, **qué marcar**, **qué dejar** y una
@@ -119,12 +171,16 @@ fauna**, **Sanidad forestal** y **SiBiFor**. La pestaña **Manejo forestal**
    irregular).
 3. Fichas de todos los **métodos** con tipo, descripción, criterio “En campo”, tratamientos
    frecuentes y fuente.
-4. Fichas de todos los **tratamientos** con descripción, **Marcar**, **Dejar** y nota de
-   campo.
-5. **Resumen para el marqueo en campo** en 8 pasos (confirmar método/tratamiento; identificar
+4. Apartado específico **Corte de selección: el tratamiento más usado** (`#manejo-seleccion`,
+   más del 80 % de los predios forestales) con 5 esquemas (`seleccion`, `seleccion_semaforo`,
+   `seleccion_ejemplo`, `seleccion_estructura`, `seleccion_grupos`), tabla de decisión de 8
+   árboles, criterios de SiPlaFor y errores frecuentes.
+5. Fichas de los otros **tratamientos** con esquema SVG, descripción, **Marcar**, **Dejar** y
+   nota de campo.
+6. **Resumen para el marqueo en campo** en 8 pasos (confirmar método/tratamiento; identificar
    objetivo; selección; regeneración/liberación/aclareos; saneamiento; matarrasa; cupo e
    identificación; ante duda no marcar).
-6. Fuentes de apoyo y aviso de prevalencia del programa de manejo autorizado.
+7. Fuentes de apoyo y aviso de prevalencia del programa de manejo autorizado.
 
 La Guía general enlaza esta pestaña desde la sección **Manejo forestal: base técnica del
 marqueo**. La barra marca **Guía**; el diseño se adapta a móvil (5 pestañas en dos columnas).
@@ -140,9 +196,12 @@ marqueo**. La barra marca **Guía**; el diseño se adapta a móvil (5 pestañas 
   `rodal_rodales.tratamiento_silvicola`; `rodal_sync` las inserta y actualiza (idempotente).
 - **Prueba nueva:** `manejo-forestal-test.mjs` (Edge/Playwright, 390 × 844) verifica la nueva
   identidad **Control Forestal MX**, las 5 pestañas de Guía, los contenidos de SiPlaFor y de
-  los métodos/tratamientos, la inferencia desde `TRAT_SILV` al importar, los selectores del
-  formulario de rodal, la ayuda dinámica, el guardado y persistencia de `mds` +
-  `regeneracion_arboles_padres`, la tarjeta y el listado del rodal y el informe con método y
-  tratamiento, sin desbordes ni errores JS.
+  los métodos/tratamientos, los **15 esquemas SVG** (11 tratamientos + 4 extra de selección),
+  el apartado `#manejo-seleccion` con >80 %, ejemplo de 8 árboles y criterios, la inferencia
+  desde `TRAT_SILV` al importar, los selectores del formulario de rodal, la ayuda dinámica,
+  el guardado y persistencia de `mds` + `regeneracion_arboles_padres`, la tarjeta, el listado
+  y el informe con método y tratamiento, el **popup del mapa con tratamiento silvícola** y la
+  **captura del marqueo optimizada** (diámetros visibles en la primera pantalla), sin
+  desbordes ni errores JS.
 - **Regresión:** suite completa de 27 pruebas Playwright en verde y validación de
   `supabase/schema.sql` en PGlite con las nuevas columnas.
