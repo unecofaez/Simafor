@@ -1307,7 +1307,7 @@ function recalcAllMarkVolumes(force) {
 function ensureUMAFORData() {
   if (!db || !Array.isArray(db.predios)) return false;
   let changed = false;
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     const prevModo = p.volModo;
     const u = predioUmafor(p);
     if (!u) continue;
@@ -2099,12 +2099,12 @@ function authAreaHa(a) {
 }
 
 function autorizacionById(id) {
-  return (db.autorizaciones || []).find((a) => a.id === id) || null;
+  return visibleAutorizaciones().find((a) => a.id === id) || null;
 }
 
 function authForPredio(p) {
   if (!p) return null;
-  const list = db.autorizaciones || [];
+  const list = visibleAutorizaciones();
   let a = list.find((x) => x.id === p.autorizacionId);
   if (!a) a = list.find((x) => x.predioId === p.id);
   if (!a) {
@@ -2117,7 +2117,7 @@ function authForPredio(p) {
 function predioForAuth(a) {
   if (!a) return null;
   let p = a.predioId ? getPredio(a.predioId) : null;
-  if (!p) p = (db.predios || []).find((x) => x.autorizacionId === a.id) || null;
+  if (!p) p = visiblePredios().find((x) => x.autorizacionId === a.id) || null;
   return p;
 }
 
@@ -3597,7 +3597,7 @@ function authForm(a) {
     '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';
 
   const predioOpts = ['<option value="">Sin vincular por ahora</option>']
-    .concat((db.predios || []).map((p) => '<option value="' + esc(p.id) + '"' + (p.id === selectedPredio ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + p.anualidad + '</option>'))
+    .concat(visiblePredios().map((p) => '<option value="' + esc(p.id) + '"' + (p.id === selectedPredio ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + p.anualidad + '</option>'))
     .concat(['<option value="__new"' + (selectedPredio === '__new' ? ' selected' : '') + '>➕ Crear un predio nuevo con estos datos</option>'])
     .join('');
 
@@ -3684,7 +3684,7 @@ function authForm(a) {
 }
 
 function setAuthPredio(rec, selected) {
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     if (p.autorizacionId === rec.id && p.id !== selected) p.autorizacionId = '';
   }
   let p = null;
@@ -3704,6 +3704,7 @@ function setAuthPredio(rec, selected) {
         rodales: []
       };
       db.predios.unshift(p);
+      assignNewPredioToCurrentLocalUser(p.id);
     }
   } else if (selected) {
     p = getPredio(selected);
@@ -3721,7 +3722,7 @@ function setAuthPredio(rec, selected) {
 function linkAuthSheet(predioId) {
   const p = getPredio(predioId);
   if (!p) return;
-  const list = db.autorizaciones || [];
+  const list = visibleAutorizaciones();
   const rows = list.map((a) => {
     const other = a.predioId && a.predioId !== p.id ? getPredio(a.predioId) : null;
     return '<button type="button" class="auth-item" data-action="link-auth-now" data-id="' + a.id + '" data-predio="' + p.id + '">' +
@@ -3757,7 +3758,7 @@ function linkAuthNow(authId, predioId) {
 function linkPredioSheet(authId) {
   const a = autorizacionById(authId);
   if (!a) return;
-  const rows = (db.predios || []).map((p) => '<button type="button" class="auth-item" data-action="link-auth-now" data-id="' + a.id + '" data-predio="' + p.id + '">' +
+  const rows = visiblePredios().map((p) => '<button type="button" class="auth-item" data-action="link-auth-now" data-id="' + a.id + '" data-predio="' + p.id + '">' +
     '<span class="plot-badge">' + esc(p.nombre.charAt(0)) + '</span>' +
     '<span class="auth-item-body"><strong>' + esc(p.nombre) + '</strong><small>' + esc(p.municipio || 'Sin municipio') + ' · ' + p.anualidad + ' · ' + fmt(p.superficieHa, 1) + ' ha</small></span>' +
     '<span class="chev">' + ICON.chev + '</span>' +
@@ -3973,13 +3974,88 @@ function normalizeRole(rol) {
 }
 function roleLabel(rol) { return ROLE_LABELS[normalizeRole(rol)]; }
 function roleCanEdit(rol) { const r = normalizeRole(rol); return r === 'admin' || r === 'tecnico'; }
-function isAdminRole() { return !cloudSignedIn() || normalizeRole(cloudCfg.role) === 'admin'; }
-function isTecnicoRole() { return cloudSignedIn() && normalizeRole(cloudCfg.role) === 'tecnico'; }
-function canManageData() { return !cloudSignedIn() || roleCanEdit(cloudCfg.role); }
-function isCampoRole() { return cloudSignedIn() && normalizeRole(cloudCfg.role) === 'campo'; }
+const ROLE_RANK = { campo: 1, tecnico: 2, admin: 3 };
+/* Usuario local autenticado en la pantalla de ingreso. */
+function localCurrentUser() {
+  if (typeof FOREST_USERS === 'undefined') return null;
+  const ses = accessSession();
+  if (!ses) return null;
+  const u = FOREST_USERS.findByUsername(ses);
+  return u && u.activo !== false ? u : null;
+}
+function currentActorName() {
+  const u = localCurrentUser();
+  if (u) return u.usuario;
+  if (cloudSignedIn()) return cloudCfg.email || cloudCfg.userId;
+  return 'sistema';
+}
+/* Rol efectivo: el más restrictivo entre la cuenta local y la sesión de Supabase.
+   Sin sesión de Supabase manda el rol del usuario local. */
+function effectiveRole() {
+  const local = localCurrentUser();
+  let r = local ? normalizeRole(local.rol) : 'campo';
+  if (cloudSignedIn()) {
+    const c = normalizeRole(cloudCfg.role);
+    if (ROLE_RANK[c] < ROLE_RANK[r]) r = c;
+  }
+  return r;
+}
+function isAdminRole() { return effectiveRole() === 'admin'; }
+function isTecnicoRole() { return effectiveRole() === 'tecnico'; }
+function canManageData() { return roleCanEdit(effectiveRole()); }
+function isCampoRole() { return effectiveRole() === 'campo'; }
 function roleBadge(rol) {
   const r = normalizeRole(rol);
   return '<span class="role-badge ' + r + '">' + roleLabel(r) + '</span>';
+}
+
+/* Predios permitidos para el usuario actual. null = todos. */
+function allowedPredioSet() {
+  if (effectiveRole() === 'admin') return null;
+  const sets = [];
+  const u = localCurrentUser();
+  if (u && normalizeRole(u.rol) !== 'admin' && u.prediosTodos !== true) {
+    sets.push(new Set((u.predios || []).map(String)));
+  }
+  if (cloudSignedIn() && normalizeRole(cloudCfg.role) !== 'admin') {
+    const member = ((cloudTeam && cloudTeam.miembros) || []).find((m) => m.user_id === cloudCfg.userId);
+    if (member && !member.propietario && Array.isArray(member.predios) && member.prediosTodos !== true) {
+      sets.push(new Set(member.predios.map(String)));
+    }
+  }
+  if (!sets.length) return null;
+  let out = sets[0];
+  for (let i = 1; i < sets.length; i++) {
+    const next = new Set();
+    for (const id of out) if (sets[i].has(id)) next.add(id);
+    out = next;
+  }
+  return out;
+}
+function canAccessPredio(id) {
+  const set = allowedPredioSet();
+  return !set || set.has(String(id || ''));
+}
+function visiblePredios() {
+  return (db && Array.isArray(db.predios) ? db.predios : []).filter((p) => canAccessPredio(p.id));
+}
+function visiblePredioIds() { return visiblePredios().map((p) => p.id); }
+function visibleAutorizaciones() {
+  const set = allowedPredioSet();
+  const list = (db && Array.isArray(db.autorizaciones) ? db.autorizaciones : []);
+  if (!set) return list;
+  return list.filter((a) => a.predioId && set.has(String(a.predioId)));
+}
+/* Si un usuario no administrador crea un predio, se le asigna para que pueda
+   seguir trabajando en él sin perder el acceso por el filtro de predios. */
+function assignNewPredioToCurrentLocalUser(predioId) {
+  if (!predioId || isAdminRole()) return;
+  const u = localCurrentUser();
+  if (!u || u.prediosTodos) return;
+  const list = Array.isArray(u.predios) ? u.predios.slice() : [];
+  if (list.includes(predioId)) return;
+  list.push(predioId);
+  FOREST_USERS.assignCreatedPredio(predioId).then(() => { if (route.name === 'predios' || route.name === 'ajustes') render(); }).catch(() => {});
 }
 
 function getDeviceId() {
@@ -4343,6 +4419,10 @@ function cloudErrorText(e) {
   if (code === 'SIN_ESPACIO') return detail || 'El espacio aún no tiene datos publicados por un administrador.';
   if (code === 'MIEMBRO_NO_ENCONTRADO') return detail || 'El usuario ya no pertenece al equipo.';
   if (code === 'CORREO_REQUERIDO') return detail || 'Escribe el correo del usuario.';
+  if (code === 'CORREO_INVALIDO') return detail || 'Escribe un correo válido.';
+  if (code === 'CORREO_YA_EXISTE') return detail || 'Ya existe una cuenta con ese correo.';
+  if (code === 'PASSWORD_DEBIL') return detail || 'La contraseña debe tener al menos 8 caracteres con letras y números.';
+  if (code === 'SESION_INVALIDA') return detail || 'La sesión de Supabase no es válida; vuelve a iniciar sesión.';
   if (/invalid login credentials|invalid_grant/i.test(raw)) return 'Correo o contraseña incorrectos.';
   if (/expected 3 parts in jwt|invalid jwt|jwt expired/i.test(raw)) {
     return 'La sesión guardada no es válida. Cierra sesión y vuelve a iniciarla.';
@@ -4427,6 +4507,20 @@ async function cloudSignOut() {
   cloudFirstDismissed = '';
   clearCloudBase();
   saveCloudCfg();
+}
+
+async function cloudCreateMember(payload) {
+  if (!cloudSignedIn()) throw new Error('Inicia sesión en Supabase');
+  if (!isAdminRole()) throw new Error('SIN_PERMISO|Solo un administrador puede registrar usuarios');
+  const body = await cloudRequest('/functions/v1/admin-usuario', {
+    method: 'POST',
+    body: JSON.stringify(Object.assign({
+      workspace: cloudCfg.workspace || 'principal',
+      owner_id: cloudCfg.ownerId || null
+    }, payload || {})),
+    timeoutMs: 30000
+  });
+  return body || { ok: true };
 }
 
 async function cloudTest() {
@@ -4558,8 +4652,190 @@ function roleCountsHTML(miembros) {
   '</div>';
 }
 
+function prediosLabelForList(ids, todos) {
+  if (todos) return 'Todos los predios';
+  const list = Array.isArray(ids) ? ids : [];
+  if (!list.length) return 'Sin predios asignados';
+  const names = list.map((id) => {
+    const p = (db.predios || []).find((x) => x.id === id);
+    return p ? p.nombre : id;
+  });
+  if (names.length <= 2) return names.join(', ');
+  return names.slice(0, 2).join(', ') + ' +' + (names.length - 2);
+}
+function predioChecksHTML(opts) {
+  opts = opts || {};
+  const selected = new Set((opts.selected || []).map(String));
+  const todos = opts.todos === true;
+  const list = visiblePredios();
+  if (!list.length) return '<p class="micro-help" style="text-align:left;margin:0">No hay predios registrados para asignar.</p>';
+  const rows = list.map((p) =>
+    '<label class="predio-check"><input type="checkbox" name="' + esc(opts.name || 'predios') + '" value="' + esc(p.id) + '"' +
+    ((selected.has(String(p.id)) || todos) ? ' checked' : '') + (!opts.disabled ? '' : ' disabled') + '>' +
+    '<span><b>' + esc(p.nombre || p.id) + '</b><small>' + esc(p.municipio || 'Sin municipio') + ' · ' + esc(p.anualidad || '') + ' · ' + ((p.rodales || []).length) + ' rodales</small></span></label>'
+  ).join('');
+  const todosInput = opts.allowTodos === false ? '' :
+    '<label class="predio-check predio-check-all"><input type="checkbox" name="todos" value="1"' + (todos ? ' checked' : '') + '>' +
+    '<span><b>Todos los predios</b><small>Incluye los predios que se creen después</small></span></label>';
+  return '<div class="predio-checks" data-predio-checks data-selected="' + esc(Array.from(selected).join(',')) + '">' + todosInput + rows + '</div>';
+}
+function readPredioChecks(form) {
+  const todos = !!(form.querySelector('input[name="todos"]') && form.querySelector('input[name="todos"]').checked);
+  const ids = $$('input[name="predios"]:checked', form).map((x) => x.value).filter(Boolean);
+  return { todos, predios: todos ? [] : ids };
+}
+function syncPredioChecks(form, changed) {
+  if (!form) return;
+  const todosBox = form.querySelector('input[name="todos"]');
+  const boxes = $$('input[name="predios"]', form);
+  if (changed && changed.name === 'todos' && todosBox) {
+    boxes.forEach((b) => { b.checked = todosBox.checked; b.disabled = todosBox.checked; });
+    return;
+  }
+  if (changed && changed.name === 'predios' && changed.checked && todosBox) todosBox.checked = false;
+}
+function localUsersSorted() {
+  return FOREST_USERS.list().sort((a, b) => (Number(b.rol === 'admin') - Number(a.rol === 'admin')) || String(a.usuario).localeCompare(String(b.usuario), 'es'));
+}
+function localUserRowHTML(u, me) {
+  const admin = normalizeRole(u.rol) === 'admin';
+  const base = !!u.base;
+  const isMe = me && me.id === u.id;
+  const prediosTxt = admin || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false);
+  const last = u.ultimoAcceso ? 'Último acceso ' + fechaCorta(u.ultimoAcceso) : 'Sin acceso aún';
+  const actions =
+    '<div class="user-actions">' +
+      '<button type="button" class="btn small" data-action="edit-local-user" data-id="' + esc(u.id) + '">' + ICON.edit + ' Editar</button>' +
+      '<button type="button" class="btn small" data-action="reset-local-pass" data-id="' + esc(u.id) + '">Contraseña</button>' +
+      (isMe ? '' : '<button type="button" class="btn small" data-action="toggle-local-user" data-id="' + esc(u.id) + '" data-activo="' + (u.activo ? 'false' : 'true') + '">' + (u.activo ? 'Desactivar' : 'Activar') + '</button>') +
+      (isMe ? '' : '<button type="button" class="btn small danger" data-action="del-local-user" data-id="' + esc(u.id) + '" data-usuario="' + esc(u.usuario) + '">Eliminar</button>') +
+    '</div>';
+  return '<div class="user-row' + (u.activo ? '' : ' inactive') + (isMe ? ' me' : '') + '" data-user-id="' + esc(u.id) + '">' +
+    '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
+      '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + (isMe ? ' · tú' : '') + '</strong>' +
+        '<small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + (base ? ' · Cuenta base' : '') + '</small></span>' +
+      roleBadge(u.rol) + '</div>' +
+    '<div class="user-meta"><span class="tag ' + (u.activo ? 'ok' : 'bad') + '">' + (u.activo ? 'Activo' : 'Desactivado') + '</span>' +
+      '<span class="user-predios"><b>Predios:</b> ' + esc(prediosTxt) + '</span>' +
+      '<span class="user-last">' + esc(last) + '</span></div>' + actions + '</div>';
+}
+function localAuditHTML() {
+  const items = FOREST_USERS.auditList().slice(0, 12);
+  if (!items.length) return '';
+  return '<details class="audit-details"><summary>Bitácora de actividad reciente (' + FOREST_USERS.auditList().length + ')</summary>' +
+    '<ul class="audit-list">' + items.map((x) =>
+      '<li><b>' + esc(x.accion) + '</b> · ' + esc(x.detalle) + '<small>' + esc((x.actor ? x.actor + ' · ' : '') + (x.ts ? new Date(x.ts).toLocaleString('es-MX') : '')) + '</small></li>'
+    ).join('') + '</ul></details>';
+}
+function localUsersSectionHTML() {
+  if (!isAdminRole()) return '';
+  const users = localUsersSorted();
+  const me = localCurrentUser();
+  const counts = { admin: 0, tecnico: 0, campo: 0, activos: 0 };
+  users.forEach((u) => { counts[normalizeRole(u.rol)]++; if (u.activo) counts.activos++; });
+  const rows = users.map((u) => localUserRowHTML(u, me)).join('');
+  const checks = predioChecksHTML({ selected: [], todos: false, allowTodos: true });
+  return '<div class="section-head" style="margin-top:0"><h2>Usuarios de la app</h2><span class="hint">' + users.length + ' cuentas · acceso local</span></div>' +
+    '<div class="card user-panel" id="local-users-card">' +
+      '<div class="user-summary">' +
+        '<span class="role-badge admin">' + counts.admin + ' Admin</span>' +
+        '<span class="role-badge tecnico">' + counts.tecnico + ' Resp. Técnico</span>' +
+        '<span class="role-badge campo">' + counts.campo + ' Auxiliar</span>' +
+        '<span class="tag ok">' + counts.activos + '/' + users.length + ' activos</span>' +
+      '</div>' +
+      '<div class="user-list">' + rows + '</div>' +
+      (users.some((u) => u.claveInicial) ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Seguridad:</b> la cuenta base aún usa la contraseña inicial. Cámbiala desde Mi cuenta o con el botón Contraseña.</p>' : '') +
+      '<details class="user-add-wrap" open><summary>Registrar un usuario nuevo</summary>' +
+        '<form class="team-add user-add" data-form="usuario-local" autocomplete="off" novalidate>' +
+          '<div class="field-row"><label class="field"><span>Usuario</span><input name="usuario" required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="ej. jperez"></label>' +
+          '<label class="field"><span>Nombre completo</span><input name="nombre" placeholder="Juan Pérez"></label></div>' +
+          '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" placeholder="jperez@ejemplo.mx"></label>' +
+          '<label class="field"><span>Rol y privilegios</span><select name="rol">' +
+            '<option value="campo">Auxiliar de campo · marqueo, rodales, fauna, mapas y reportes</option>' +
+            '<option value="tecnico">Responsable Técnico · también predios, autorizaciones y configuración</option>' +
+            '<option value="admin">Administrador · control total y gestión de usuarios</option>' +
+          '</select></label>' +
+          '<div class="field-row"><label class="field"><span>Contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+          '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
+          '<p class="micro-help" style="text-align:left;margin:0 0 6px">La contraseña se guarda cifrada (PBKDF2-SHA256 con sal) en este dispositivo; nunca en texto plano. El administrador siempre ve todos los predios.</p>' +
+          '<div class="form-sub">Predios asignados</div>' + checks +
+          '<button type="submit" class="btn primary block" style="margin-top:10px">' + ICON.plus + ' Registrar usuario</button>' +
+        '</form>' +
+      '</details>' +
+      localAuditHTML() +
+    '</div>';
+}
+function openEditLocalUserSheet(id) {
+  if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); return; }
+  const u = FOREST_USERS.find(id);
+  if (!u) { toast('Usuario no encontrado'); return; }
+  const me = localCurrentUser();
+  const isMe = me && me.id === u.id;
+  const checks = predioChecksHTML({ selected: u.predios, todos: u.prediosTodos, allowTodos: true });
+  openSheet(
+    sheetHead('Editar usuario', '@' + u.usuario + ' · ' + roleLabel(u.rol)) +
+    '<form data-form="usuario-editar" data-id="' + esc(u.id) + '" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Usuario</span><input name="usuario" value="' + esc(u.usuario) + '"' + ((u.base || isMe) ? ' disabled' : '') + ' required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none"></label>' +
+      '<label class="field"><span>Nombre completo</span><input name="nombre" value="' + esc(u.nombre) + '"></label>' +
+      '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" value="' + esc(u.email) + '"></label>' +
+      '<label class="field"><span>Rol y privilegios</span><select name="rol"' + (isMe ? ' disabled' : '') + '>' +
+        '<option value="campo"' + (u.rol === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
+        '<option value="tecnico"' + (u.rol === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
+        '<option value="admin"' + (u.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+      '</select></label>' +
+      '<label class="check-row"><input type="checkbox" name="activo"' + (u.activo ? ' checked' : '') + (isMe ? ' disabled' : '') + '> Cuenta activa (puede iniciar sesión)</label>' +
+      '<div class="form-sub">Predios asignados</div>' + checks +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Guardar cambios</button></div>' +
+    '</form>'
+  );
+}
+function openResetLocalPassSheet(id) {
+  if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); return; }
+  const u = FOREST_USERS.find(id);
+  if (!u) return;
+  openSheet(
+    sheetHead('Restablecer contraseña', '@' + u.usuario + ' · ' + (u.nombre || roleLabel(u.rol))) +
+    '<form data-form="reset-user-pass" data-id="' + esc(u.id) + '" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+      '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label>' +
+      '<p class="micro-help" style="text-align:left">La contraseña anterior deja de funcionar de inmediato. Se guarda cifrada en este dispositivo.</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Guardar contraseña</button></div>' +
+    '</form>'
+  );
+}
+function openMyPasswordSheet() {
+  const u = localCurrentUser();
+  if (!u) { toast('Inicia sesión para cambiar tu contraseña'); return; }
+  openSheet(
+    sheetHead('Mi cuenta', '@' + u.usuario + ' · ' + roleLabel(u.rol)) +
+    '<form data-form="mi-password" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Contraseña actual</span><input name="actual" type="password" required autocomplete="current-password"></label>' +
+      '<label class="field"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+      '<label class="field"><span>Confirmar contraseña nueva</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password"></label>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Cambiar contraseña</button></div>' +
+    '</form>'
+  );
+}
+function openCloudMemberPrediosSheet(userId, email) {
+  if (!isAdminRole()) { toast('Solo un administrador puede asignar predios'); return; }
+  const member = ((cloudTeam && cloudTeam.miembros) || []).find((m) => m.user_id === userId);
+  if (!member) { toast('Miembro no encontrado'); return; }
+  const checks = predioChecksHTML({ selected: member.predios || [], todos: member.prediosTodos === true || member.rol === 'admin', allowTodos: true });
+  openSheet(
+    sheetHead('Predios del miembro', (email || member.email || '') + ' · ' + roleLabel(member.rol)) +
+    '<form data-form="miembro-predios" data-id="' + esc(userId) + '">' +
+      '<p class="micro-help" style="text-align:left;margin:0 0 8px">El miembro solo verá y sincronizará los predios seleccionados. El propietario y los administradores del espacio siempre ven todos.</p>' +
+      checks +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Guardar predios</button></div>' +
+    '</form>'
+  );
+}
 function teamCardBody() {
-  if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión en Supabase para ver y administrar el equipo.</p>';
+  if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión en Supabase para ver y administrar el equipo en la nube. Los usuarios locales de este dispositivo se administran arriba.</p>';
   const key = currentSpaceKey();
   if (!cloudTeam || cloudTeam.key !== key) return '<p class="hint-text" style="margin:0">Cargando equipo…</p>';
   if (cloudTeam.error) return '<p class="conflict-note">' + esc(cloudTeam.error) + '</p>';
@@ -4576,31 +4852,46 @@ function teamCardBody() {
           '<option value="tecnico"' + (normalizeRole(m.rol) === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
           '<option value="campo"' + (normalizeRole(m.rol) === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
         '</select>' +
+        '<button type="button" class="btn small" data-action="edit-cloud-predios" data-user="' + esc(m.user_id) + '" data-email="' + esc(m.email) + '">Predios</button>' +
         '<button type="button" class="btn small" data-action="member-toggle" data-user="' + esc(m.user_id) + '" data-activo="' + (m.activo ? 'false' : 'true') + '">' + (m.activo ? 'Desactivar' : 'Activar') + '</button>' +
         '<button type="button" class="btn small danger" data-action="member-remove" data-user="' + esc(m.user_id) + '" data-email="' + esc(m.email) + '">Quitar</button>' +
       '</span>';
     }
+    const prediosTxt = m.propietario || normalizeRole(m.rol) === 'admin' ? 'Todos los predios' : prediosLabelForList(m.predios, m.prediosTodos === true);
     return '<div class="member-row' + (m.activo ? '' : ' inactive') + '">' +
       '<span class="member-main"><strong>' + esc(m.email || m.user_id) + (isMe ? ' · tú' : '') + '</strong>' +
-        '<small>' + (isOwner ? 'Propietario · ' : '') + (m.activo ? 'Activo' : 'Desactivado') + '</small></span>' +
+        '<small>' + (isOwner ? 'Propietario · ' : '') + (m.activo ? 'Activo' : 'Desactivado') + ' · Predios: ' + esc(prediosTxt) + '</small></span>' +
       roleBadge(m.rol) + actions + '</div>';
   }).join('');
+  const checksAdd = predioChecksHTML({ selected: [], todos: true, allowTodos: true });
+  const checksNew = predioChecksHTML({ selected: [], todos: false, allowTodos: true });
   const addForm = admin
     ? '<form class="team-add" data-form="miembro">' +
-        '<label class="field"><span>Agregar por correo</span><input name="email" type="email" placeholder="usuario@ejemplo.mx" required></label>' +
+        '<label class="field"><span>Agregar por correo (ya existe en Supabase Auth)</span><input name="email" type="email" placeholder="usuario@ejemplo.mx" required></label>' +
         '<label class="field"><span>Rol</span><select name="rol">' +
           '<option value="campo">Auxiliar de campo</option>' +
           '<option value="tecnico">Responsable Técnico</option>' +
           '<option value="admin">Administrador</option>' +
         '</select></label>' +
-        '<p class="micro-help" style="text-align:left;margin:0 0 8px">Campo: marqueo, rodales existentes, fauna, mapas y reportes. Técnico: también predios, autorizaciones y configuración. Admin: además usuarios y equipo.</p>' +
-        '<button type="submit" class="btn primary block" style="margin-top:4px">Agregar al equipo</button>' +
-      '</form>'
+        '<p class="micro-help" style="text-align:left;margin:0 0 6px">Campo: marqueo, rodales existentes, fauna, mapas y reportes. Técnico: también predios, autorizaciones y configuración. Admin: además usuarios y equipo.</p>' +
+        '<div class="form-sub">Predios permitidos</div>' + checksAdd +
+        '<button type="submit" class="btn primary block" style="margin-top:8px">Agregar al equipo</button>' +
+      '</form>' +
+      '<details class="user-add-wrap" style="margin-top:12px"><summary>Registrar usuario nuevo en Supabase</summary>' +
+        '<form class="team-add" data-form="miembro-crear" autocomplete="off" novalidate>' +
+          '<label class="field"><span>Correo del nuevo usuario</span><input name="email" type="email" required placeholder="nuevo@ejemplo.mx"></label>' +
+          '<div class="field-row"><label class="field"><span>Contraseña inicial</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+          '<label class="field"><span>Rol</span><select name="rol"><option value="campo">Auxiliar de campo</option><option value="tecnico">Responsable Técnico</option><option value="admin">Administrador</option></select></label></div>' +
+          '<div class="form-sub">Predios permitidos</div>' + checksNew +
+          '<p class="micro-help" style="text-align:left;margin:6px 0">Crea la cuenta en Supabase Auth y la agrega al espacio mediante la función `admin-usuario` (requiere desplegarla una vez; ver DESPLIEGUE-GITHUB-SUPABASE.md).</p>' +
+          '<button type="submit" class="btn primary block">Registrar en Supabase</button>' +
+        '</form>' +
+      '</details>'
     : '<p class="micro-help" style="text-align:left;margin:10px 0 0">Solo un administrador puede agregar, cambiar o quitar miembros.</p>';
   return roleCountsHTML(miembros) +
     (rows ? '<div class="member-list">' + rows + '</div>' : '<p class="hint-text" style="margin:0 0 10px">Aún no hay otros miembros en este espacio.</p>') +
     (admin ? addForm : '') +
-    '<p class="micro-help" style="text-align:left;margin:8px 0 0">El miembro debe existir primero en Supabase → Authentication → Users. El propietario del espacio siempre es administrador.</p>';
+    '<p class="micro-help" style="text-align:left;margin:8px 0 0">El miembro debe existir primero en Supabase → Authentication → Users o registrarse aquí con la función admin-usuario. El propietario del espacio siempre es administrador.</p>';
 }
 function updateTeamDOM() {
   const el = $('#team-body');
@@ -5639,7 +5930,7 @@ function ensureMarqueo(r, nombre) {
 }
 function predioForRodal(r) {
   if (!r) return null;
-  for (const p of (db && db.predios) || []) {
+  for (const p of visiblePredios()) {
     if ((p.rodales || []).some((x) => x === r || x.id === r.id)) return p;
   }
   return null;
@@ -5768,8 +6059,9 @@ function predioStats(p) {
 }
 
 function globalStats() {
-  const acc = { vol: 0, aut: 0, n: 0, predios: db.predios.length, rodales: 0 };
-  for (const p of db.predios) {
+  const list = visiblePredios();
+  const acc = { vol: 0, aut: 0, n: 0, predios: list.length, rodales: 0 };
+  for (const p of list) {
     acc.rodales += (p.rodales || []).length;
     for (const r of p.rodales || []) {
       const s = stats(r);
@@ -5781,7 +6073,7 @@ function globalStats() {
 }
 
 /* ---------------- navegación / estado ---------------- */
-function getPredio(id) { return db.predios.find((p) => p.id === id); }
+function getPredio(id) { return db.predios.find((p) => p.id === id && canAccessPredio(p.id)); }
 function getRodal(predioId, rodalId) {
   const p = getPredio(predioId);
   return p ? (p.rodales || []).find((r) => r.id === rodalId) : null;
@@ -6012,7 +6304,8 @@ function progressBar(pct, cls = '') {
 }
 
 function viewPredios() {
-  if (!db.predios.length) {
+  const predios = visiblePredios();
+  if (!predios.length) {
     const editor = canManageData();
     return '<div class="empty" style="margin-top:28px">' +
       '<div class="empty-ico">' + ICON.tree + '</div>' +
@@ -6026,7 +6319,7 @@ function viewPredios() {
       '</div>';
   }
 
-  const list = db.predios.map((p) => {
+  const list = predios.map((p) => {
     const s = predioStats(p);
     return '<button class="plot-item" data-action="open-predio" data-id="' + p.id + '">' +
       '<span class="plot-badge">' + esc((p.nombre || 'P').slice(0, 2).toUpperCase()) + '</span>' +
@@ -6041,14 +6334,14 @@ function viewPredios() {
 
   return '<div class="section-head" style="margin-top:0;align-items:center"><h2>Predios</h2>' +
     '<div class="section-side">' +
-      '<span class="hint">' + db.predios.length + ' registrados' + (isCampoRole() ? ' · solo lectura' : '') + '</span>' +
+      '<span class="hint">' + predios.length + ' registrados' + (isCampoRole() ? ' · solo lectura' : '') + '</span>' +
       (canManageData() ? '<button class="section-add" data-action="add-predio" aria-label="Agregar predio" title="Agregar predio">' + ICON.plus + '</button>' : '') +
     '</div></div>' +
     '<div class="card flush">' + list + '</div>';
 }
 
 function authModuleHTML() {
-  const list = db.autorizaciones || [];
+  const list = visibleAutorizaciones();
   const items = list.map((a) => {
     const p = predioForAuth(a);
     return '<button class="auth-item" data-action="open-autorizacion" data-id="' + a.id + '">' +
@@ -6083,7 +6376,7 @@ function authModuleHTML() {
 
 /* ---------------- Marqueo: predio, anualidad, rodales autorizados y ruta ---------------- */
 function marqueoPredios() {
-  return (db.predios || []).filter((p) => (p.rodales || []).length);
+  return visiblePredios().filter((p) => (p.rodales || []).length);
 }
 
 function marqueoYearsFor(p, auth) {
@@ -6538,7 +6831,7 @@ function rodalRowsHTML(p) {
 
 function predioAuthCard(p, auth, reportYear, authY) {
   if (!auth) {
-    const any = (db.autorizaciones || []).length;
+    const any = visibleAutorizaciones().length;
     return '<section class="card auth-mini" style="margin-top:10px">' +
       '<div class="auth-mini-row"><span class="auth-qr-ico">' + ICON.qr + '</span>' +
         '<div><strong>Autorización SEMARNAT</strong><span>' +
@@ -7468,7 +7761,7 @@ function tabMarqueos(p, r) {
 /* ---------------- fauna / biodiversidad ---------------- */
 function faunaAllRecords() {
   const out = [];
-  for (const p of db.predios || []) {
+  for (const p of visiblePredios()) {
     for (const r of p.rodales || []) {
       for (const f of r.fauna || []) out.push({ f, p, r });
     }
@@ -7478,7 +7771,7 @@ function faunaAllRecords() {
 
 function findFaunaById(fid) {
   if (!fid) return null;
-  for (const p of db.predios || []) {
+  for (const p of visiblePredios()) {
     for (const r of p.rodales || []) {
       const f = (r.fauna || []).find((x) => x.id === fid);
       if (f) return { f, p, r };
@@ -7712,7 +8005,7 @@ function bioTabsHTML(active) {
 }
 
 function bioRegistrosHTML() {
-  const predios = (db.predios || []).filter((p) => (p.rodales || []).length);
+  const predios = visiblePredios().filter((p) => (p.rodales || []).length);
   const sel = bioSelectedPredio();
   if (ui.bioPredio && !sel) { ui.bioPredio = ''; ui.bioRodal = ''; }
   const notice = '<div class="notice-card bio-notice">' +
@@ -7790,7 +8083,7 @@ function bioRegistrosHTML() {
 
 function viewBiodiversidad() {
   const tab = BIO_TABS.some((t) => t.id === ui.bioTab) ? ui.bioTab : 'registros';
-  const hasRodales = (db.predios || []).some((p) => (p.rodales || []).length);
+  const hasRodales = visiblePredios().some((p) => (p.rodales || []).length);
   let body = '';
   if (tab === 'guia') {
     body = bioGuiaHTML();
@@ -9132,10 +9425,10 @@ function viewGuia() {
 
 /* ---------------- ajustes ---------------- */
 function topbarUsuarios() {
+  const local = localCurrentUser();
   return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver">' + ICON.back + '</button>' +
-    '<div class="titles"><h1>Usuarios</h1><p>' + (cloudSignedIn()
-      ? esc(roleLabel(cloudCfg.role)) + ' · ' + esc(cloudCfg.workspace || 'principal')
-      : 'Sin sesión en Supabase') + '</p></div>';
+    '<div class="titles"><h1>Usuarios</h1><p>' + (local ? esc(local.usuario) + ' · ' + esc(roleLabel(effectiveRole())) : 'Sin sesión') +
+      (cloudSignedIn() ? ' · ' + esc(cloudCfg.workspace || 'principal') : ' · local') + '</p></div>';
 }
 
 function rolePermissionMatrix() {
@@ -9149,7 +9442,9 @@ function rolePermissionMatrix() {
     ['Sincronizar con Supabase', true, true, true],
     ['Importar respaldo o restablecer demo', true, false, false],
     ['Reemplazar la nube con los datos del dispositivo', true, false, false],
-    ['Agregar, cambiar rol, desactivar o quitar usuarios', true, false, false]
+    ['Agregar, cambiar rol, desactivar o quitar usuarios', true, false, false],
+    ['Registrar usuarios, asignar predios y restablecer contraseñas', true, false, false],
+    ['Ver solo los predios asignados a su cuenta', true, true, true]
   ];
   const cell = (ok) => '<td class="' + (ok ? 'perm-yes' : 'perm-no') + '">' + (ok ? '✓' : '—') + '</td>';
   return '<div class="card perm-card"><table class="perm-table">' +
@@ -9163,22 +9458,49 @@ function rolePermissionMatrix() {
 function viewUsuarios() {
   const admin = isAdminRole();
   const signed = cloudSignedIn();
+  const local = localCurrentUser();
   return '<div class="section-head" style="margin-top:0"><h2>Panel de control de usuarios</h2><span class="hint">' +
-      (signed ? esc(cloudCfg.workspace || 'principal') : 'sin sesión') + '</span></div>' +
+      (signed ? esc(cloudCfg.workspace || 'principal') : 'dispositivo local') + '</span></div>' +
+    (local
+      ? '<div class="notice-card">' + roleBadge(effectiveRole()) + ' <span>Sesión de <strong>@' + esc(local.usuario) + '</strong>. ' +
+          (admin ? 'Como administrador puedes registrar usuarios, asignar privilegios y predios.' : 'Solo un administrador puede modificar usuarios, roles o predios.') + '</span></div>'
+      : '') +
+    (admin
+      ? localUsersSectionHTML()
+      : '<div class="card"><p class="hint-text" style="margin:0">Solo un administrador puede ver y gestionar las cuentas de la app.</p></div>') +
+    '<div class="section-head" style="margin-top:20px"><h2>Equipo en Supabase</h2><span class="hint">nube opcional</span></div>' +
     (signed
       ? '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>'
-      : '<div class="card"><p class="hint-text" style="margin:0">Inicia sesión en Supabase (Ajustes → Nube) para ver el equipo del espacio y administrar sus roles.</p></div>') +
+      : '<div class="card"><p class="hint-text" style="margin:0">Inicia sesión en Supabase (Ajustes → Nube) para ver y administrar el equipo del espacio. Los usuarios locales de este dispositivo se administran arriba.</p></div>') +
     '<div class="section-head" style="margin-top:20px"><h2>Permisos por rol</h2><span class="hint">referencia</span></div>' +
     rolePermissionMatrix() +
     (signed && !admin
-      ? '<p class="micro-help" style="text-align:left;margin:10px 0 0">Tu rol es <strong>' + esc(roleLabel(cloudCfg.role)) + '</strong>. Solo un administrador puede agregar, cambiar de rol, desactivar o quitar usuarios.</p>'
+      ? '<p class="micro-help" style="text-align:left;margin:10px 0 0">Tu rol es <strong>' + esc(roleLabel(effectiveRole())) + '</strong>. Solo un administrador puede agregar, cambiar de rol, desactivar o quitar usuarios.</p>'
+      : '') +
+    (!admin
+      ? '<p class="micro-help" style="text-align:left;margin:10px 0 0">Solo un administrador puede gestionar usuarios, predios y contraseñas.</p>'
       : '') +
     (signed
       ? '<div class="row-actions" style="margin-top:14px"><button class="btn" data-action="refresh-team">' + ICON.undo + ' Actualizar lista</button></div>'
       : '') +
-    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios se crean primero en Supabase → Authentication → Users. Después se agregan aquí con su correo y rol.</p>';
+    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. Los usuarios en Supabase se crean aquí o en Authentication → Users y se asignan al espacio con su rol y predios.</p>';
 }
 
+function myAccountCardHTML() {
+  const u = localCurrentUser();
+  if (!u) return '';
+  const admin = isAdminRole();
+  return '<div class="section-head" style="margin-top:20px"><h2>Mi cuenta</h2><span class="hint">acceso local</span></div>' +
+    '<div class="card account-card">' +
+      '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
+        '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + '</strong><small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + '</small></span>' +
+        roleBadge(effectiveRole()) + '</div>' +
+      '<div class="kv"><span>Predios visibles</span><strong>' + esc(admin || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false)) + '</strong></div>' +
+      '<div class="row-actions" style="margin-top:10px"><button class="btn" data-action="my-password">Cambiar mi contraseña</button></div>' +
+      (u.claveInicial ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Contraseña inicial:</b> cambia la contraseña de la cuenta base antes de usar la app en campo.</p>' : '') +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">La sesión local se guarda en este navegador hasta cerrar sesión. Ciérrala al terminar en dispositivos compartidos.</p>' +
+    '</div>';
+}
 function viewAjustes() {
   const cfg = db.config;
   const admin = isAdminRole();
@@ -9201,7 +9523,7 @@ function viewAjustes() {
     '<div class="section-head" style="margin-top:20px"><h2>Coeficiente mórfico</h2><span class="hint">volumen por grupo</span></div>' +
     '<div class="card">' + grupos + '</div>' +
 
-    '<div class="section-head" style="margin-top:20px"><h2>Datos</h2><span class="hint">' + db.predios.length + ' predios</span></div>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Datos</h2><span class="hint">' + visiblePredios().length + ' predios</span></div>' +
     '<div class="card">' +
       '<div class="row-actions">' +
         '<button class="btn" data-action="export-all-json">' + ICON.down + ' Respaldo JSON</button>' +
@@ -9219,8 +9541,9 @@ function viewAjustes() {
     '<div class="section-head" style="margin-top:20px"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (cloudSignedIn() ? roleLabel(cloudCfg.role).toLowerCase() + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
     cloudSettingsCard() +
 
-    '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (cloudSignedIn() ? roleLabel(cloudCfg.role) : 'sin sesión') + '</span></div>' +
-    (cloudSignedIn()
+    myAccountCardHTML() +
+    '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (cloudSignedIn() ? roleLabel(effectiveRole()) : 'sin sesión') + '</span></div>' +
+    (isAdminRole() || cloudSignedIn()
       ? '<div class="row-actions" style="margin-bottom:10px"><button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button></div>'
       : '') +
     '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>' +
@@ -9240,8 +9563,8 @@ function viewAjustes() {
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
-      '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.30</strong></div>' +
+      '<div class="kv"><span>Acceso local</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + '</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.31</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -10647,7 +10970,7 @@ function fillFaunaGps(pos) {
 function faunaForm(p, r, f, prefill) {
   const rec = f ? normalizeFauna(f) : null;
   const pre = (!rec && prefill) ? prefill : {};
-  const withRodales = (db.predios || []).filter((x) => (x.rodales || []).length);
+  const withRodales = visiblePredios().filter((x) => (x.rodales || []).length);
   if (!withRodales.length) { toast('Primero crea un predio con rodales'); return; }
   let curPredio = p && (p.rodales || []).length ? p : null;
   if (!curPredio && !rec) {
@@ -10822,7 +11145,7 @@ function openEvidenceSheet(foto, title, meta) {
 /* ---------------- sanidad forestal (CONAFOR · plagas y enfermedades) ---------------- */
 function findSanidadById(sid) {
   if (!sid) return null;
-  for (const p of db.predios || []) {
+  for (const p of visiblePredios()) {
     for (const r of p.rodales || []) {
       const s = (r.sanidad || []).find((x) => x.id === sid);
       if (s) return { s, p, r };
@@ -11120,7 +11443,7 @@ let showTreeMarkers = false;
 
 function countGeoref(predioId) {
   let n = 0;
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     if (predioId && p.id !== predioId) continue;
     for (const r of p.rodales || []) if (r.geometria) n++;
   }
@@ -11129,7 +11452,7 @@ function countGeoref(predioId) {
 
 function collectRodales(predioId) {
   const out = [];
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     if (predioId && p.id !== predioId) continue;
     for (const r of p.rodales || []) if (r.geometria) out.push({ p, r });
   }
@@ -11145,7 +11468,7 @@ function mapFilterContext() {
   const pid = fixed || selected;
   let rid = ui.mapRodal || '';
   if (rid) {
-    const owner = (db.predios || []).find((p) => (p.rodales || []).some((r) => r.id === rid));
+    const owner = visiblePredios().find((p) => (p.rodales || []).some((r) => r.id === rid));
     if (!owner || (pid && owner.id !== pid)) rid = '';
   }
   return { fixed, pid, rid };
@@ -11164,7 +11487,7 @@ function mapPredioOptionsHTML(fixedPid, selectedPid) {
     return '<option value="' + esc(fixedPid) + '" selected>' + esc(p ? p.nombre : 'Predio') + '</option>';
   }
   const opts = ['<option value="">Todos los predios</option>'];
-  for (const p of db.predios || []) {
+  for (const p of visiblePredios()) {
     const n = mapRodalesOfPredio(p).length;
     opts.push('<option value="' + esc(p.id) + '"' + (p.id === selectedPid ? ' selected' : '') + '>' +
       esc(p.nombre) + (n ? ' · ' + n + ' rodal' + (n === 1 ? '' : 'es') : ' · sin rodales en el mapa') + '</option>');
@@ -11187,7 +11510,7 @@ function mapRodalOptionsHTML(pid, selectedRid, year) {
     if (!list.length) opts.push('<option value="" disabled>' + (y ? 'Sin rodales en la anualidad ' + y : 'Sin rodales georreferenciados') + '</option>');
     return opts.join('');
   }
-  for (const p of db.predios || []) {
+  for (const p of visiblePredios()) {
     const list = inYear(p);
     if (!list.length) continue;
     opts.push('<optgroup label="' + esc(p.nombre) + '">');
@@ -11208,7 +11531,7 @@ function mapVisibleRodales() {
 
 function mapRodalOwner(rodalId) {
   if (!rodalId) return null;
-  for (const p of db.predios || []) {
+  for (const p of visiblePredios()) {
     const r = (p.rodales || []).find((x) => x.id === rodalId);
     if (r) return { p, r };
   }
@@ -11271,7 +11594,7 @@ function viewMapa() {
     if (yearList.length) {
       for (const p of yearList) for (const y of predioYearKeys(p)) years.add(y);
     } else {
-      for (const p of db.predios || []) for (const r of p.rodales || []) if (r.anualidad) years.add(num(r.anualidad));
+      for (const p of visiblePredios()) for (const r of p.rodales || []) if (r.anualidad) years.add(num(r.anualidad));
     }
     const yList = Array.from(years).filter(Boolean).sort((a, b) => b - a);
     if (ui.rodalYear) yList.push(num(ui.rodalYear));
@@ -12076,7 +12399,7 @@ function centerOnGps() {
 }
 
 function findRodalAt(lat, lng) {
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     for (const r of p.rodales || []) {
       if (r.geometria && pointInGeometry(lng, lat, r.geometria)) {
         return { p, r, layer: mapState && mapState.rodalLayers.get(r.id) };
@@ -12088,7 +12411,7 @@ function findRodalAt(lat, lng) {
 
 function nearestRodal(lat, lng) {
   let best = null;
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     for (const r of p.rodales || []) {
       if (!r.geometria) continue;
       const d = distanceToGeometry(lat, lng, r.geometria);
@@ -12101,7 +12424,7 @@ function nearestRodal(lat, lng) {
 /* ---------------- marcadores de árboles ---------------- */
 function marksWithCoords() {
   const out = [];
-  for (const p of db.predios) for (const r of p.rodales || []) {
+  for (const p of visiblePredios()) for (const r of p.rodales || []) {
     for (const m of r.marcas || []) {
       if (m.lat && m.lng) {
         const mq = marqueoById(r, m.marqueoId);
@@ -12146,7 +12469,7 @@ function toggleTreeMarkers() {
 /* ---------------- dibujar polígono ---------------- */
 function drawPickerSheet() {
   const rows = [];
-  for (const p of db.predios) {
+  for (const p of visiblePredios()) {
     for (const r of p.rodales || []) {
       rows.push(
         '<button class="layer-row" data-action="draw-start" data-id="' + r.id + '" data-predio="' + p.id + '">' +
@@ -12615,8 +12938,8 @@ function geoImportSheet(predioId) {
   geoFiles = [];
   geoDraft = null;
   const allowNew = canManageData();
-  if (!allowNew && !db.predios.length) { toast('No hay predios; pide a un administrador o responsable técnico que cree uno'); return; }
-  const options = db.predios.map((p) =>
+  if (!allowNew && !visiblePredios().length) { toast('No hay predios; pide a un administrador o responsable técnico que cree uno'); return; }
+  const options = visiblePredios().map((p) =>
     '<option value="' + p.id + '"' + (p.id === predioId ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'
   ).join('');
   openSheet(
@@ -13094,6 +13417,7 @@ function commitGeoImport() {
       superficieHa: round(sum(sel, (f) => f.superficieHa), 2), rodales: []
     };
     db.predios.unshift(p);
+    assignNewPredioToCurrentLocalUser(p.id);
   }
   const usedYears = new Set();
   for (const f of sel) {
@@ -13327,7 +13651,7 @@ function downloadTilesSheetForRoute() {
     downloadTilesSheet({ areas: [{ bounds, ha, label: 'el rodal ' + items[0].r.numero }], label: 'el rodal ' + items[0].r.numero });
     return;
   }
-  const areas = areasForPredios(p ? [p] : db.predios);
+  const areas = areasForPredios(p ? [p] : visiblePredios());
   if (!areas.length) { toast('No hay rodales georreferenciados en esta vista'); return; }
   downloadTilesSheet({
     areas,
@@ -13336,7 +13660,7 @@ function downloadTilesSheetForRoute() {
 }
 
 function downloadAllTilesSheet() {
-  const areas = areasForPredios(db.predios);
+  const areas = areasForPredios(visiblePredios());
   if (!areas.length) { toast('No hay rodales georreferenciados'); return; }
   const rodales = collectRodales(null).length;
   downloadTilesSheet({ areas, label: 'todos los predios (' + areas.length + ' zonas, ' + rodales + ' rodales)' });
@@ -14578,7 +14902,7 @@ function onAction(action, el) {
     case 'export-all-csv': {
       const head = 'predio,anualidad,rodal,marqueo,municipio,superficie_ha,grupo,diametro_cm,altura_m,volumen_m3,lat,lon,precision_m,marcador,fecha,arboles,origen\n';
       const rows = [];
-      for (const p of db.predios) for (const r of p.rodales || []) {
+      for (const p of visiblePredios()) for (const r of p.rodales || []) {
         for (const m of r.marcas || []) {
           const mm = marqueoById(r, m.marqueoId);
           if (mm && marqueoModo(mm) === 'resumen') continue;
@@ -14714,6 +15038,50 @@ function onAction(action, el) {
       resolveConflictsAndSync();
       break;
     }
+    case 'edit-local-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); break; }
+      openEditLocalUserSheet(id);
+      break;
+    }
+    case 'reset-local-pass': {
+      if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); break; }
+      openResetLocalPassSheet(id);
+      break;
+    }
+    case 'toggle-local-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede cambiar usuarios'); break; }
+      const activo = el.dataset.activo === 'true';
+      const me = localCurrentUser();
+      FOREST_USERS.update(id, { activo: activo }, { selfId: me && me.id, actor: currentActorName() })
+        .then((u) => { render(); toast((activo ? 'Usuario activado · @' : 'Usuario desactivado · @') + u.usuario); })
+        .catch((err) => toast(err.message || 'No se pudo actualizar el usuario'));
+      break;
+    }
+    case 'del-local-user': {
+      if (!isAdminRole()) { toast('Solo un administrador puede eliminar usuarios'); break; }
+      confirmSheet({
+        title: 'Eliminar usuario',
+        body: 'Se eliminará la cuenta local de <strong>@' + esc(el.dataset.usuario || '') + '</strong>. No podrá iniciar sesión en este dispositivo. Los datos de predios y rodales no se borran.',
+        label: 'Eliminar usuario',
+        action: 'confirm-del-local-user',
+        id: id
+      });
+      break;
+    }
+    case 'confirm-del-local-user': {
+      if (!isAdminRole()) break;
+      const me = localCurrentUser();
+      FOREST_USERS.remove(id, { selfId: me && me.id, actor: currentActorName() })
+        .then(() => { closeSheet(); render(); toast('Usuario eliminado'); })
+        .catch((err) => { closeSheet(); toast(err.message || 'No se pudo eliminar el usuario'); });
+      break;
+    }
+    case 'my-password': openMyPasswordSheet(); break;
+    case 'edit-cloud-predios': {
+      if (!isAdminRole()) { toast('Solo un administrador puede asignar predios'); break; }
+      openCloudMemberPrediosSheet(el.dataset.user || '', el.dataset.email || '');
+      break;
+    }
     case 'member-remove': {
       if (!isAdminRole()) { toast('Solo un administrador puede quitar miembros'); break; }
       confirmSheet({
@@ -14813,7 +15181,11 @@ function onSubmit(e) {
     if (!email) { toast('Escribe el correo del usuario'); return; }
     if (cloudBusy) return;
     cloudBusy = true;
-    cloudRpc('rodal_miembro_agregar', { p_workspace: cloudCfg.workspace || 'principal', p_email: email, p_rol: rol, p_owner: cloudCfg.ownerId || null })
+    const pred = readPredioChecks(form);
+    cloudRpc('rodal_miembro_agregar', {
+      p_workspace: cloudCfg.workspace || 'principal', p_email: email, p_rol: rol, p_owner: cloudCfg.ownerId || null,
+      p_predios: pred.todos ? null : pred.predios, p_todos: pred.todos
+    })
       .then(() => {
         toast('Miembro agregado · ' + email);
         form.reset();
@@ -14821,6 +15193,116 @@ function onSubmit(e) {
       })
       .catch((e) => toast('No se pudo agregar: ' + cloudErrorText(e)))
       .then(() => { cloudBusy = false; });
+    return;
+  }
+
+  if (type === 'usuario-local') {
+    if (!isAdminRole()) { toast('Solo un administrador puede registrar usuarios'); return; }
+    const usuario = String(data.get('usuario') || '').trim();
+    const nombre = String(data.get('nombre') || '').trim();
+    const email = String(data.get('email') || '').trim();
+    const rol = normalizeRole(data.get('rol'));
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    const errU = FOREST_USERS.validateUsername(usuario);
+    if (errU) { toast(errU); return; }
+    const errP = FOREST_USERS.validatePassword(clave);
+    if (errP) { toast(errP); return; }
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    const pred = readPredioChecks(form);
+    FOREST_USERS.create({ usuario, nombre, email, rol, clave, predios: pred.predios, prediosTodos: rol === 'admin' ? true : pred.todos }, { actor: currentActorName() })
+      .then((u) => {
+        toast('Usuario registrado · @' + u.usuario);
+        render();
+      })
+      .catch((err) => toast(err.message || 'No se pudo registrar el usuario'));
+    return;
+  }
+
+  if (type === 'usuario-editar') {
+    if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); return; }
+    const targetId = String(id || '');
+    const prev = FOREST_USERS.find(targetId);
+    if (!prev) { toast('Usuario no encontrado'); return; }
+    const me = localCurrentUser();
+    const isMe = me && me.id === targetId;
+    const rol = isMe ? prev.rol : normalizeRole(data.get('rol'));
+    const activo = isMe ? prev.activo : !!data.get('activo');
+    const pred = readPredioChecks(form);
+    FOREST_USERS.update(targetId, {
+      usuario: data.get('usuario') != null && !prev.base && !isMe ? String(data.get('usuario') || '') : prev.usuario,
+      nombre: String(data.get('nombre') || ''),
+      email: String(data.get('email') || ''),
+      rol, activo,
+      predios: pred.predios, prediosTodos: rol === 'admin' ? true : pred.todos
+    }, { selfId: me && me.id, actor: currentActorName() })
+      .then((u) => { closeSheet(); render(); toast('Usuario actualizado · @' + u.usuario); })
+      .catch((err) => toast(err.message || 'No se pudo actualizar el usuario'));
+    return;
+  }
+
+  if (type === 'reset-user-pass') {
+    if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); return; }
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    FOREST_USERS.setPassword(String(id || ''), clave, { actor: currentActorName() })
+      .then(() => { closeSheet(); toast('Contraseña actualizada'); })
+      .catch((err) => toast(err.message || 'No se pudo cambiar la contraseña'));
+    return;
+  }
+
+  if (type === 'mi-password') {
+    const me = localCurrentUser();
+    if (!me) { toast('Inicia sesión para cambiar tu contraseña'); return; }
+    const actual = String(data.get('actual') || '');
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    FOREST_USERS.changeOwnPassword(me.id, actual, clave)
+      .then(() => { closeSheet(); toast('Contraseña actualizada'); })
+      .catch((err) => toast(err.message || 'No se pudo cambiar la contraseña'));
+    return;
+  }
+
+  if (type === 'miembro-crear') {
+    if (!isAdminRole()) { toast('Solo un administrador puede registrar usuarios'); return; }
+    if (!cloudSignedIn()) { toast('Inicia sesión en Supabase'); return; }
+    const email = String(data.get('email') || '').trim().toLowerCase();
+    const pass = String(data.get('clave') || '');
+    const rol = normalizeRole(data.get('rol'));
+    const errP = FOREST_USERS.validatePassword(pass);
+    if (!email) { toast('Escribe el correo del nuevo usuario'); return; }
+    if (errP) { toast(errP); return; }
+    const pred = readPredioChecks(form);
+    if (cloudBusy) return;
+    cloudBusy = true;
+    cloudCreateMember({ email, password: pass, rol, predios: pred.todos ? [] : pred.predios, todos: pred.todos })
+      .then(() => {
+        toast('Usuario registrado en Supabase · ' + email);
+        form.reset();
+        refreshCloudTeam(true);
+      })
+      .catch((e) => {
+        const raw = String(e && e.message ? e.message : e);
+        toast(/404|not found|Failed to fetch|no encontrada/i.test(raw)
+          ? 'Despliega la función admin-usuario en Supabase (ver guía de despliegue)'
+          : 'No se pudo registrar: ' + cloudErrorText(e));
+      })
+      .then(() => { cloudBusy = false; });
+    return;
+  }
+
+  if (type === 'miembro-predios') {
+    if (!isAdminRole()) { toast('Solo un administrador puede asignar predios'); return; }
+    const pred = readPredioChecks(form);
+    cloudRpc('rodal_miembro_actualizar', {
+      p_workspace: cloudCfg.workspace || 'principal', p_user_id: String(id || ''),
+      p_rol: null, p_activo: null, p_owner: cloudCfg.ownerId || null,
+      p_predios: pred.todos ? null : pred.predios, p_todos: pred.todos
+    })
+      .then(() => { closeSheet(); toast('Predios del miembro actualizados'); refreshCloudTeam(true); })
+      .catch((e) => toast('No se pudieron guardar los predios: ' + cloudErrorText(e)));
     return;
   }
 
@@ -14955,6 +15437,7 @@ function onSubmit(e) {
     } else {
       p = { id: uid(), rodales: [] };
       db.predios.unshift(p);
+      assignNewPredioToCurrentLocalUser(p.id);
     }
     p.nombre = nombre;
     p.municipio = municipio;
@@ -15460,6 +15943,10 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.form && t.form.dataset.form === 'sanidad' && /^san_(lat|lng|acc|altitud|arboles_evaluados|arboles_afectados)$/.test(t.name || '')) {
     updateSanidadFormCalc(t.form);
+    return;
+  }
+  if (t.form && ['usuario-local', 'usuario-editar', 'miembro', 'miembro-crear', 'miembro-predios'].includes(t.form.dataset.form) && (t.name === 'todos' || t.name === 'predios')) {
+    syncPredioChecks(t.form, t);
     return;
   }
   if (t.id === 'bio-search') {
@@ -16008,11 +16495,15 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 let appStarted = false;
 
 function getAccess() {
+  /* Compatibilidad: ya no se guardan contraseñas en claro. Devuelve el
+     usuario administrador activo para etiquetas de la interfaz. */
   try {
-    const a = JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null');
-    if (a && a.usuario && a.clave) return a;
+    if (typeof FOREST_USERS !== 'undefined') {
+      const admins = FOREST_USERS.list().filter((u) => u.rol === 'admin' && u.activo);
+      if (admins.length) return { usuario: admins[0].usuario, clave: '' };
+    }
   } catch (e) {}
-  return { ...DEFAULT_ACCESS };
+  return { usuario: DEFAULT_ACCESS.usuario, clave: '' };
 }
 
 function accessSession() {
@@ -16021,7 +16512,9 @@ function accessSession() {
 
 function accessGranted() {
   const ses = accessSession();
-  return !!ses && ses === getAccess().usuario;
+  if (!ses || typeof FOREST_USERS === 'undefined') return false;
+  const u = FOREST_USERS.findByUsername(ses);
+  return !!(u && u.activo !== false);
 }
 
 function setLoginError(message) {
@@ -16056,20 +16549,29 @@ function hideLoginScreen() {
   if (app) app.hidden = false;
 }
 
-function attemptLogin(user, pass) {
-  const a = getAccess();
-  if (String(user || '').trim() === a.usuario && String(pass || '') === a.clave) {
-    try {
-      sessionStorage.setItem(ACCESS_SESSION_KEY, a.usuario);
-      localStorage.setItem(ACCESS_SEEN_KEY, '1');
-    } catch (e) {}
-    return true;
-  }
-  return false;
+async function attemptLogin(user, pass) {
+  if (typeof FOREST_USERS === 'undefined') return { ok: false, error: 'Usuario o contraseña incorrectos.' };
+  const res = await FOREST_USERS.authenticate(user, pass);
+  if (!res.ok) return res;
+  try {
+    sessionStorage.setItem(ACCESS_SESSION_KEY, res.user.usuario);
+    localStorage.setItem(ACCESS_SEEN_KEY, '1');
+  } catch (e) {}
+  return res;
 }
 
 function logoutLocal() {
   try { sessionStorage.removeItem(ACCESS_SESSION_KEY); } catch (e) {}
+  /* Al cambiar de usuario local no se hereda la sesión de nube ni el espacio. */
+  try {
+    cloudCfg.token = ''; cloudCfg.refresh = ''; cloudCfg.userId = ''; cloudCfg.ownerId = '';
+    cloudCfg.role = 'admin'; cloudCfg.rev = 0; cloudCfg.lastSyncBy = '';
+    cloudSpaces = []; cloudTeam = null; cloudTeamAt = 0; cloudFirstDismissed = '';
+    clearCloudBase(); saveCloudCfg();
+  } catch (e) {}
+  appStarted = false;
+  route = { name: 'predios' };
+  ui.editId = null;
   if (sheetOpen) closeSheet();
   const user = $('#login-user');
   if (user) user.value = '';
@@ -16108,19 +16610,37 @@ function startApp() {
   }
 }
 
-function initAccess() {
+let loginBusy = false;
+async function initAccess() {
+  try {
+    if (typeof FOREST_USERS !== 'undefined') await FOREST_USERS.ensure();
+  } catch (e) {
+    console.warn('No se pudo inicializar el registro de usuarios', e);
+  }
   const form = $('#login-form');
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (loginBusy) return;
       const user = ($('#login-user') || {}).value || '';
       const pass = ($('#login-pass') || {}).value || '';
       if (!String(user).trim() || !String(pass)) {
         setLoginError('Escribe usuario y contraseña.');
         return;
       }
-      if (!attemptLogin(user, pass)) {
-        setLoginError('Usuario o contraseña incorrectos.');
+      loginBusy = true;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Entrando…'; }
+      let res;
+      try {
+        res = await attemptLogin(user, pass);
+      } catch (err) {
+        res = { ok: false, error: 'No se pudo validar el acceso en este navegador.' };
+      }
+      loginBusy = false;
+      if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Entrar'; }
+      if (!res || !res.ok) {
+        setLoginError((res && res.error) || 'Usuario o contraseña incorrectos.');
         const p = $('#login-pass');
         if (p) { p.value = ''; try { p.focus(); } catch (err) {} }
         return;

@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 20 de diciembre de 2026 · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 29 de diciembre de 2026 (v3.31, control de usuarios y predios) · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.
@@ -312,10 +312,14 @@ sin pisarse**:
 5. **Control de revisión:** si otro usuario publicó mientras editabas, el servidor
    responde `CONFLICTO_REVISION` y **no escribe nada**. La app vuelve a bajar, mezcla y
    reintenta automáticamente (hasta 6 intentos).
-6. **Reglas por rol:** los cambios de predios, autorizaciones y configuración los
-   acepta el servidor si quien publica es `admin` o `tecnico` (Responsable Técnico).
+6. **Reglas por rol y predios:** los cambios de predios, autorizaciones y configuración
+   los acepta el servidor si quien publica es `admin` o `tecnico` (Responsable Técnico).
    Un usuario de campo (`campo`) puede publicar rodales, marqueos, marcas, fauna,
    geometría de rodales y reportes. Solo `admin` administra usuarios y reemplaza la nube.
+   Desde la **v3.31** cada miembro puede tener **predios asignados** (`predios_todos =
+   false` + filas en `rodal_miembro_predios`): las RPC `rodal_estado`/`rodal_sync` y la
+   RLS solo exponen esos predios; los predios y autorizaciones ajenos se conservan
+   intactos al sincronizar. El propietario y los administradores siempre ven todos.
 7. **Ruta rápida y tolerancia a fallos:** antes de bajar todo el estado, la app consulta
    `rodal_estado_meta` (revisión, rol y autor). Si la revisión coincide y no hay cambios
    locales, no descarga nada; si hay cambios locales, publica directo con `rodal_sync`.
@@ -401,6 +405,52 @@ Requiere `supabase login` y el proyecto vinculado. No es obligatorio para usar l
    el nombre (`descargar-resolutivo` o `index`) y que esté en el mismo proyecto de
    Supabase configurado en **Ajustes → Nube**. Mientras tanto, pulsa **Abrir PDF oficial**
    y carga el oficio en la pestaña **PDF** (o pega su texto en **Texto**).
+
+### B.6.2 Registrar usuarios y asignar predios (Edge Function `admin-usuario`)
+
+El **panel de control de usuarios** (Ajustes → Panel de control de usuarios) permite al
+administrador registrar usuarios locales en el dispositivo y, con sesión de Supabase,
+registrar cuentas nuevas en la nube con rol y predios. Para esto último el repositorio
+incluye la Edge Function `supabase/functions/admin-usuario/index.ts`.
+
+**Qué hace**
+
+- Valida el JWT del llamador con `/auth/v1/user` y comprueba que sea propietario o
+  administrador activo del espacio.
+- Valida correo, contraseña (8+ caracteres con letras y números) y rol (`admin`,
+  `tecnico`, `campo`).
+- Rechaza correos ya registrados (para cuentas existentes usa *Agregar por correo*).
+- Crea la cuenta en Supabase Auth con la clave de servicio (nunca en el navegador), la
+  agrega a `rodal_miembros` con `predios_todos` y guarda los predios elegidos en
+  `rodal_miembro_predios`. Si falla la membresía o la asignación, revierte la cuenta.
+- La clave de servicio se toma de las variables de entorno que Supabase asigna a toda
+  Edge Function (`SUPABASE_SERVICE_ROLE_KEY`); no hay que escribirla en el código.
+
+**Desplegar (una sola vez)**
+
+1. Ejecuta primero el `supabase/schema.sql` actualizado (v3.31) en SQL Editor.
+2. En el Dashboard: **Edge Functions → Deploy a new function → Via Editor**.
+3. Nombre: `admin-usuario` (sin acentos ni mayúsculas).
+4. Deja **Verify JWT** activado.
+5. Pega completo `supabase/functions/admin-usuario/index.ts` y pulsa **Deploy**.
+
+Con CLI:
+
+```powershell
+supabase functions deploy admin-usuario
+```
+
+**Probar**
+
+1. Inicia sesión en Supabase como administrador (**Ajustes → Nube**).
+2. Abre **Panel de control de usuarios** y despliega *Registrar usuario nuevo en Supabase*.
+3. Escribe correo, contraseña inicial, rol y predios; pulsa **Registrar en Supabase**.
+4. El nuevo usuario debe aparecer en el equipo; en **Authentication → Users** figura la
+   cuenta confirmada y en **Predios** del miembro se muestra la asignación.
+5. Cierra sesión e inicia como el nuevo usuario: solo verá los predios asignados. Si no
+   se asignó ninguno, verá el estado vacío.
+6. Si la función no está desplegada, la app avisa y el alta puede hacerse como antes
+   (crear en Authentication → Users y *Agregar por correo* en el panel).
 
 ### B.7 Configuración opcional para todos los dispositivos
 

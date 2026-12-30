@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v78` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.30` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v79` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.31` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -697,7 +697,7 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v78`) las
+  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v79`) las
   precachea.
 - Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
   no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
@@ -808,6 +808,42 @@ y su tratamiento silvícola.
    quedan visibles en la primera pantalla y las tarjetas de volumen/UMAFOR, geometría,
    sanidad y manejo aparecen después de la captura.
 
+## 10-D. Control de usuarios, privilegios y predios (v3.31)
+
+El **panel de control de usuarios** vive en **Ajustes → Panel de control de usuarios** y
+solo lo puede operar un administrador. Los usuarios locales inician sesión en la pantalla
+de ingreso; los usuarios de Supabase inician sesión en Ajustes → Nube.
+
+1. **Registrar usuario local:** en el panel, llena usuario, nombre, correo opcional, rol
+   (Administrador, Responsable Técnico o Auxiliar de campo), contraseña y confirmación.
+   Marca los predios asignados o **Todos los predios**. La contraseña debe tener 8+
+   caracteres con letras y números y se guarda cifrada (PBKDF2-SHA256 con sal).
+2. **Asignar privilegios y predios:** con **Editar** cambia rol, estado y predios; el
+   administrador siempre ve todos. (v3.22 y anteriores usaban `admin`/`marqueo1` en
+   claro; ahora la cuenta base se crea cifrada y se avisa cambiar la contraseña inicial.)
+3. **Seguridad de la cuenta:** botones **Contraseña** (restablecer y desbloquear),
+   **Desactivar/Activar** y **Eliminar**. No se puede eliminar la propia cuenta, quitarse
+   el rol de administrador ni dejar el espacio sin administradores activos. Tras 5
+   intentos fallidos la cuenta se bloquea 5 minutos. **Ajustes → Mi cuenta** permite
+   cambiar la contraseña propia.
+4. **Filtrado por predios:** un usuario no administrador solo ve sus predios en inicio,
+   lista de predios, mapa, marqueo, biodiversidad, sanidad, autorizaciones, mapas offline
+   y exportaciones; las rutas directas a otros predios se redirigen. Sin predios
+   asignados ve el estado vacío.
+5. **Bitácora:** en el mismo panel, despliega *Bitácora de actividad reciente* para ver
+   altas, cambios, accesos, bloqueos y contraseñas restablecidas.
+6. **Supabase:** ejecuta de nuevo `supabase/schema.sql` (agrega `rodal_miembro_predios`,
+   `predios_todos`, RLS/RPC filtradas por predio) y despliega la función
+   `admin-usuario` (`supabase functions deploy admin-usuario`). En el equipo de Supabase,
+   **Predios** asigna la lista a cada miembro y *Registrar usuario nuevo en Supabase* crea
+   la cuenta y la membresía en un paso. Los miembros anteriores quedan con todos los
+   predios hasta que el administrador los restrinja.
+7. **Cierre de sesión:** **Ajustes → Aplicación → Cerrar sesión** limpia la sesión local
+   y también el token y espacio de Supabase del dispositivo.
+8. **Validación:** `usuarios-admin-test.mjs`, `schema-usuarios-test.mjs`, `login-test.mjs`,
+   `roles-panel-test.mjs`, `cloud-sync-test.mjs` y la suite completa de 28 pruebas
+   Playwright en verde. Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
 ---
 
 ## 11. Generar informes
@@ -908,7 +944,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.30` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.31` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

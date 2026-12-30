@@ -1,7 +1,7 @@
 # Módulo Manejo forestal · base técnica del marqueo
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado en la versión **3.30** de `forestal-pwa` (caché `controlforestal-v78`)  
+**Estado:** implementado en la versión **3.31** de `forestal-pwa` (caché `controlforestal-v79`)  
 **Fuentes técnicas:**
 - Ramírez Maldonado, H. (2017). *Manual para la elaboración de programas de manejo forestal maderable en clima templado frío*. CONAFOR, §§ 11–14 (pp. 59–110) y § 17 (pp. 117–118).
 - UJED–CONAFOR (2015). *Sistema de Planeación Forestal para Bosque Templado (SiPlaFor). Manual de usuario v2.0*, enero de 2015.
