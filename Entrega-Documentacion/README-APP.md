@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.31, 25 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.32, 25 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -448,6 +448,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Exportación del informe a Excel (v3.32).** El informe (`informe.html`) agrega el botón **Exportar Excel** (`#excelbtn`); `informe-xlsx.js` recorre las secciones renderizadas y genera un `.xlsx` OOXML real con JSZip, una hoja por sección más **Índice**, estilos, celdas combinadas, formato numérico y anchos de columna. Funciona sin conexión para rodal, marqueo parcial, anualidad y consolidado por anualidades; descarga `Informe_MRV_<predio>_<tipo>_<fecha>.xlsx`. Validado con `informe-excel-test.mjs` y LibreOffice Calc.
 
 **Control de usuarios, privilegios y predios (v3.31).** `usuarios.js` (`FOREST_USERS`) implementa el registro local con contraseñas cifradas PBKDF2-SHA256 con sal, política de 8+ con letras y números, bloqueo de 5 minutos tras 5 fallos, protección del último administrador y bitácora. El panel de control de usuarios (solo admin) permite alta, edición, rol, predios, activar/desactivar, eliminar, restablecer contraseña y cambiar la propia; los no administradores solo ven los predios asignados. En Supabase: `rodal_miembro_predios`, `predios_todos`, helpers y RLS por predio, `rodal_estado`/`rodal_sync` filtrados y Edge Function `admin-usuario`. `usuarios.js` se precachea en `controlforestal-v79`.
 

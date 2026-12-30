@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v79` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.31` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v80` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.32` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -697,7 +697,7 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v79`) las
+  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v80`) las
   precachea.
 - Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
   no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
@@ -844,6 +844,29 @@ de ingreso; los usuarios de Supabase inician sesión en Ajustes → Nube.
    `roles-panel-test.mjs`, `cloud-sync-test.mjs` y la suite completa de 28 pruebas
    Playwright en verde. Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-E. Exportar el informe a Excel (v3.32)
+
+Cualquier informe abierto en `informe.html` (por rodal, por marqueo parcial, por
+anualidad o el consolidado por anualidades) muestra el botón **Exportar Excel** en la
+barra superior, junto a **Imprimir / Guardar PDF**.
+
+1. Abre el informe desde el rodal (**Resumen → Informe SEMARNAT / MRV**), desde un
+   marqueo (**Gestionar → Ver informe**) o desde la anualidad (**Predio → Reporte de
+   anualidad** / **Resumen por anualidad**).
+2. Pulsa **Exportar Excel**. La app genera sin conexión un archivo
+   `Informe_MRV_<predio>_<tipo>_<fecha>.xlsx` y lo descarga.
+3. El libro trae una **hoja por cada sección** del informe (Portada, Datos generales,
+   Volumen autorizado, Matriz, Gráficas, MRV, Croquis, Sanidad si aplica, Respaldo de la
+   autorización si aplica y Anexos) más una hoja **Índice** con metadatos y el listado de
+   hojas. Incluye tablas, indicadores, textos, firmas, datos de gráficas y croquis, con
+   estilos, encabezados, celdas combinadas, formato numérico y anchos de columna.
+4. Las fotografías y el croquis como imagen se conservan en el informe HTML/PDF; en Excel
+   se incluyen sus datos, textos y coordenadas/etiquetas. Requiere `informe-xlsx.js` y
+   `vendor/shpjs/jszip.min.js`, ambos precacheados en `controlforestal-v80`.
+5. **Validación:** `informe-excel-test.mjs` verifica el paquete `.xlsx`, las hojas, los
+   contenidos y la descarga real en rodal y en el consolidado por anualidades; el archivo
+   se abre y convierte correctamente en LibreOffice Calc.
+
 ---
 
 ## 11. Generar informes
@@ -944,7 +967,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.31` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.32` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.31** (caché `controlforestal-v79`)  
+**Estado:** implementado y validado en la versión **3.32** (caché `controlforestal-v80`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -165,7 +165,18 @@ predio…», se oculta la información, se limpia la anualidad/rodal y se detien
 - **Guía:** la pestaña **Manejo forestal** tiene 15 esquemas SVG (`manejo-arte.js`) y un apartado específico de selección (`#manejo-seleccion`) con ejemplos, semáforo, estructura De Liocourt y selección en grupos.
 - **Pruebas:** `manejo-forestal-test.mjs` verifica el popup, los 15 esquemas, el apartado de selección y que las categorías diamétricas estén antes de las tarjetas de apoyo y visibles en la primera pantalla.
 
-### 3.7 Estado y datos
+### 3.7 Exportación del informe a Excel (v3.32)
+
+- El informe (`informe.html`) agrega el botón **Exportar Excel** (`#excelbtn`); el
+  generador `informe-xlsx.js` (JSZip precacheado) construye un `.xlsx` OOXML válido sin
+  conexión con una hoja por cada sección del informe más una hoja **Índice**.
+- Cubre informe por rodal, por marqueo parcial, por anualidad, consolidado por
+  anualidades y respaldo de la autorización; incluye tablas, KPI, textos, firmas, datos
+  de gráficas/croquis, estilos, celdas combinadas, formato numérico y anchos de columna.
+- Descarga como `Informe_MRV_<predio>_<tipo>_<fecha>.xlsx`. El archivo se validó con
+  `informe-excel-test.mjs` y se abrió en LibreOffice Calc. Sin cambios de esquema.
+
+### 3.8 Estado y datos
 
 `ui.marqueoPredio`, `ui.marqueoAnualidad` y `ui.marqueoRodalId` conservan la selección;
 `route.rutaRodalId` identifica el destino en el mapa. `marqueoContext()` devuelve

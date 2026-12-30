@@ -240,13 +240,16 @@
   <label class="muted" for="pick">Rodal</label>
   <select id="pick" aria-label="Elegir predio y rodal"></select>
   <span class="grow"></span>
+  <button type="button" id="excelbtn">Exportar Excel</button>
   <button type="button" id="printbtn">Imprimir / Guardar PDF</button>
   <button type="button" id="backbtn" style="background:rgba(255,255,255,.14)">Volver a la app</button>
 </div>
 
 <div class="doc" id="report"></div>
 
+<script src="vendor/shpjs/jszip.min.js"></script>
 <script src="manejo-forestal.js"></script>
+<script src="informe-xlsx.js"></script>
 <script>
 'use strict';
 var LS = 'rodal.marqueo.v1';
@@ -830,6 +833,7 @@ if(!db || !db.predios || !db.predios.length){
     '<p><a href="./index.html" style="color:#1f4e3d;font-weight:700">Ir a la aplicación →</a></p></div>';
   document.getElementById('pick').style.display='none';
   document.getElementById('printbtn').style.display='none';
+  var exb=document.getElementById('excelbtn'); if(exb) exb.style.display='none';
 }else{
   boot();
 }
@@ -901,6 +905,20 @@ function boot(){
     else location.search='?predio='+encodeURIComponent(v[1])+'&rodal='+encodeURIComponent(v[2]);
   };
   document.getElementById('printbtn').onclick=function(){ window.print(); };
+  var excelbtn=document.getElementById('excelbtn');
+  if(excelbtn){
+    excelbtn.onclick=function(){
+      if(excelbtn.disabled) return;
+      var meta={ tipo:sel.kind, predio:(sel.p&&sel.p.nombre)||'', rodal:(sel.r&&sel.r.numero)||'', anualidad:(sel.kind==='anualidad'?sel.y:(sel.r?(sel.r.anualidad||(sel.p&&sel.p.anualidad)||''):'')), marqueo:(sel.mq&&sel.mq.nombre)||'' };
+      if(sel.kind==='anualidades') meta.anualidad='Todas las anualidades';
+      var old=excelbtn.textContent;
+      excelbtn.disabled=true; excelbtn.textContent='Generando Excel…';
+      if(!window.INFORME_XLSX){ excelbtn.disabled=false; excelbtn.textContent=old; alert('No se pudo cargar el generador de Excel. Recarga la página e intenta de nuevo.'); return; }
+      window.INFORME_XLSX.exportReport(document.getElementById('report'), meta)
+        .then(function(out){ excelbtn.textContent='Excel descargado'; setTimeout(function(){ if(document.body.contains(excelbtn)){ excelbtn.disabled=false; excelbtn.textContent=old; } }, 900); })
+        .catch(function(err){ excelbtn.disabled=false; excelbtn.textContent=old; alert('No se pudo exportar el Excel: '+(err&&err.message?err.message:err)); });
+    };
+  }
   document.getElementById('backbtn').onclick=function(){ location.href='./index.html'; };
 
   if(sel.kind==='none'){ document.getElementById('report').innerHTML='<div class="sheet"><p>Este predio no tiene rodales.</p></div>'; return; }
