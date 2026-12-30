@@ -1,7 +1,7 @@
 # Módulo de control de usuarios, privilegios y predios
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado en la versión **3.32** de `forestal-pwa` (caché `controlforestal-v80`)  
+**Estado:** implementado en la versión **3.33** de `forestal-pwa` (caché `controlforestal-v81`)  
 **Archivos principales:** `forestal-pwa/usuarios.js`, `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo
@@ -129,6 +129,19 @@ administradores o cuando hay sesión de Supabase (modo lectura para el equipo).
 - **Mi cuenta** (`data-form="mi-password"`): contraseña actual, nueva y confirmación.
 - **Predios del miembro en Supabase** (`data-form="miembro-predios"`): casillas de
   predios y opción todos; llama a `rodal_miembro_actualizar` con `p_predios`/`p_todos`.
+
+## 4.3 Panel amigable (v3.33)
+
+- **Ajustes con pestañas:** el panel de usuarios se abre desde **Ajustes → General** o
+  desde **Nube → Equipo**; Ajustes separa General, Marqueo, Datos, Nube y App.
+- **Encabezado y estadísticas:** bloque `panel-hero` con sesión y rol; 4 indicadores
+  visuales (Admin, Responsable Técnico, Auxiliar, Activos) en `#local-users-card`.
+- **Búsqueda y filtros:** `#user-search` filtra en vivo por nombre, usuario, correo, rol
+  y predios (sin acentos); los chips **Todos, Admin, Técnicos, Campo, Inactivos** aplican
+  filtros combinables con la búsqueda y muestran el contador y un estado vacío.
+- **Tarjetas táctiles:** avatar, nombre/@usuario, rol, punto de estado, predios
+  destacados, último acceso y acciones en cuadrícula (2 columnas en móvil, 4 en
+  pantallas mayores). El formulario de alta se mantiene desplegable dentro de la tarjeta.
 
 ## 5. Predios asignados en la app
 

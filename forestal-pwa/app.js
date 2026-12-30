@@ -255,7 +255,7 @@ const SANIDAD_ACCIONES = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general' };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general', ajustesTab: 'general', userFilter: 'todos', userQuery: '' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -593,6 +593,164 @@ function rumboTexto(deg) {
 function distanciaTexto(m) {
   const d = Math.max(0, num(m));
   return d >= 1000 ? fmt(d / 1000, 2) + ' km' : fmt(d, 0) + ' m';
+}
+function duracionTexto(sec) {
+  const s = Math.max(0, Math.round(num(sec)));
+  if (!s) return '';
+  if (s < 60) return '< 1 min';
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? (h + ' h' + (m ? ' ' + m + ' min' : '')) : (m + ' min');
+}
+
+/* ---------------- Ruta por caminos (OSRM/OpenStreetMap) ---------------- */
+const ROAD_ROUTE_KEY = 'rodal.rutas.v1';
+const ROAD_ROUTE_MAX_AGE = 30 * 24 * 3600 * 1000;
+const ROAD_ROUTE_ENDPOINTS = [
+  'https://router.project-osrm.org/route/v1/driving/',
+  'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
+];
+let roadRouteState = { key: '', status: 'idle', data: null, error: '' };
+let roadRouteInflight = { key: '', promise: null };
+
+function roadRouteKey(lat1, lng1, lat2, lng2) {
+  return [lat1, lng1, lat2, lng2].map((x) => num(x).toFixed(3)).join(',') + '|driving';
+}
+function loadRoadRouteCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(ROAD_ROUTE_KEY) || '{}');
+    return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+  } catch (e) { return {}; }
+}
+function saveRoadRouteCache(cache) {
+  try {
+    const keys = Object.keys(cache).sort((a, b) => num(cache[b].ts) - num(cache[a].ts)).slice(0, 24);
+    const out = {};
+    for (const k of keys) out[k] = cache[k];
+    localStorage.setItem(ROAD_ROUTE_KEY, JSON.stringify(out));
+  } catch (e) {}
+}
+function cacheGetRoadRoute(key) {
+  const c = loadRoadRouteCache()[key];
+  if (c && Array.isArray(c.pts) && c.pts.length >= 2 && Date.now() - num(c.ts) < ROAD_ROUTE_MAX_AGE) return c;
+  return null;
+}
+function cachePutRoadRoute(key, data) {
+  const cache = loadRoadRouteCache();
+  cache[key] = Object.assign({}, data, { ts: Date.now() });
+  saveRoadRouteCache(cache);
+}
+async function fetchRoadRoute(start, end) {
+  const coord = num(start.lng).toFixed(6) + ',' + num(start.lat).toFixed(6) + ';' + num(end.lng).toFixed(6) + ',' + num(end.lat).toFixed(6);
+  const query = '?overview=full&geometries=geojson&alternatives=false&steps=false';
+  let lastErr = null;
+  for (const base of ROAD_ROUTE_ENDPOINTS) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+    try {
+      const res = await fetch(base + coord + query, { method: 'GET', headers: { Accept: 'application/json' }, signal: ctrl ? ctrl.signal : undefined });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const body = await res.json();
+      if (!body || body.code !== 'Ok' || !Array.isArray(body.routes) || !body.routes.length) throw new Error('Sin ruta por caminos');
+      const route = body.routes[0];
+      const geom = route.geometry && route.geometry.coordinates;
+      if (!Array.isArray(geom) || geom.length < 2) throw new Error('Ruta sin geometría');
+      const roadPts = geom.map((c) => [num(c[1]), num(c[0])]).filter((p) => isFinite(p[0]) && isFinite(p[1]));
+      if (roadPts.length < 2) throw new Error('Ruta sin geometría válida');
+      const pts = [[start.lat, start.lng]].concat(roadPts, [[end.lat, end.lng]]);
+      return {
+        pts: pts,
+        distance: num(route.distance),
+        duration: num(route.duration),
+        source: /openstreetmap\.de/.test(base) ? 'OpenStreetMap' : 'OSRM/OpenStreetMap',
+        straight: haversineMeters(start.lat, start.lng, end.lat, end.lng)
+      };
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('No se pudo calcular la ruta por caminos');
+}
+function ensureRoadRoute(info) {
+  if (!info || info.inside || !info.dest) return;
+  const key = roadRouteKey(info.gpsLat, info.gpsLng, info.dest.lat, info.dest.lng);
+  if (roadRouteState.key === key && (roadRouteState.status === 'ok' || roadRouteState.status === 'pending' || roadRouteState.status === 'error')) return;
+  const cached = cacheGetRoadRoute(key);
+  if (cached) { roadRouteState = { key: key, status: 'ok', data: cached, error: '' }; return; }
+  if (!navigator.onLine) {
+    if (roadRouteState.key !== key || roadRouteState.status !== 'offline') roadRouteState = { key: key, status: 'offline', data: null, error: '' };
+    return;
+  }
+  if (roadRouteInflight.key === key) return;
+  roadRouteState = { key: key, status: 'pending', data: null, error: '' };
+  const promise = fetchRoadRoute({ lat: info.gpsLat, lng: info.gpsLng }, info.dest)
+    .then((data) => {
+      cachePutRoadRoute(key, data);
+      roadRouteState = { key: key, status: 'ok', data: data, error: '' };
+    })
+    .catch((err) => {
+      if (roadRouteState.key === key) roadRouteState = { key: key, status: 'error', data: null, error: String(err && err.message ? err.message : err) };
+    })
+    .then(() => {
+      if (roadRouteInflight.key === key) roadRouteInflight = { key: '', promise: null };
+      refreshRouteViews();
+    });
+  roadRouteInflight = { key: key, promise: promise };
+}
+function roadRouteForInfo(info) {
+  if (!info || info.inside || !info.dest) return { status: 'inside', data: null };
+  ensureRoadRoute(info);
+  const key = roadRouteKey(info.gpsLat, info.gpsLng, info.dest.lat, info.dest.lng);
+  if (roadRouteState.key === key) return { status: roadRouteState.status, data: roadRouteState.data, error: roadRouteState.error };
+  return { status: navigator.onLine ? 'pending' : 'offline', data: null };
+}
+function routeDisplay(info) {
+  const rr = roadRouteForInfo(info);
+  const road = !info.inside && rr.status === 'ok' && rr.data ? rr.data : null;
+  const status = info.inside ? 'inside' : road ? 'road' : rr.status === 'pending' ? 'pending' : rr.status === 'offline' ? 'offline' : 'fallback';
+  return {
+    status: status,
+    route: rr,
+    road: road,
+    dist: road ? num(road.distance) : num(info.dist),
+    duration: road ? num(road.duration) : 0,
+    straightDist: num(info.dist),
+    bearing: num(info.bearing)
+  };
+}
+function routeStatusText(info, disp) {
+  if (!disp) return '';
+  if (disp.status === 'inside') return 'GPS dentro del rodal: el marqueo está habilitado.';
+  if (disp.status === 'road') {
+    return 'Ruta por caminos (' + (disp.road.source || 'OpenStreetMap') + ')' + (disp.duration ? ' · ' + duracionTexto(disp.duration) : '') + '. Distancia y rumbo se actualizan con tu ubicación.';
+  }
+  if (disp.status === 'pending') return 'Calculando ruta por caminos… mientras tanto se muestra la distancia directa al punto más cercano.';
+  if (disp.status === 'offline') return 'Sin conexión: se muestra la línea directa al punto más cercano. La ruta por caminos se trazará al recuperar señal.';
+  return 'No se pudo obtener la ruta por caminos: se muestra la línea directa al punto más cercano.';
+}
+function refreshRouteViews() {
+  if (mapState) renderMapRoute();
+  updateGpsCard();
+  if (route.name === 'marqueo') updateMarqueoLive();
+  if (route.name === 'mapa' && route.rutaRodalId && mapState && roadRouteState.status === 'ok' && roadRouteState.data) fitRoadRouteOnMap();
+}
+function fitRoadRouteOnMap() {
+  try {
+    if (!mapState || !mapState.map || !roadRouteState.data || !Array.isArray(roadRouteState.data.pts)) return;
+    const key = roadRouteState.key;
+    if (mapState.routeFitKey === key) return;
+    const ctx = mapRouteContext();
+    if (!ctx || !ctx.r) return;
+    const b = L.latLngBounds(roadRouteState.data.pts.map((p) => [p[0], p[1]]));
+    if (ctx.r.geometria) for (const ring of geomLatLngs(ctx.r.geometria)) for (const ll of ring) b.extend(ll);
+    if (gps.pos) b.extend([gps.pos.lat, gps.pos.lng]);
+    if (b.isValid()) {
+      mapState.routeFitKey = key;
+      mapState.map.fitBounds(b, { padding: [42, 42], maxZoom: 17 });
+      mapState.fitDone = true;
+    }
+  } catch (e) {}
 }
 function geomLatLngs(geom) {
   return geometryRings(geom).map(({ ring }) => ring.map((p) => [p[1], p[0]]));
@@ -4697,6 +4855,43 @@ function syncPredioChecks(form, changed) {
 function localUsersSorted() {
   return FOREST_USERS.list().sort((a, b) => (Number(b.rol === 'admin') - Number(a.rol === 'admin')) || String(a.usuario).localeCompare(String(b.usuario), 'es'));
 }
+function userSearchText(u) {
+  const prediosTxt = normalizeRole(u.rol) === 'admin' || u.prediosTodos ? 'todos los predios' : prediosLabelForList(u.predios, false);
+  return stripAccents([u.nombre, u.usuario, u.email, roleLabel(u.rol), prediosTxt].join(' ')).toLowerCase();
+}
+function userMatchesFilter(u) {
+  const f = ui.userFilter || 'todos';
+  if (f === 'inactivos' && u.activo) return false;
+  if (['admin', 'tecnico', 'campo'].includes(f) && normalizeRole(u.rol) !== f) return false;
+  const q = stripAccents(String(ui.userQuery || '')).toLowerCase().trim();
+  if (q && !userSearchText(u).includes(q)) return false;
+  return true;
+}
+function applyUserFilter() {
+  const card = $('#local-users-card');
+  if (!card) return;
+  let visible = 0;
+  $$('.user-row', card).forEach((row) => {
+    const show = String(row.dataset.rol || '') === 'todos' || true;
+    const f = ui.userFilter || 'todos';
+    const q = stripAccents(String(ui.userQuery || '')).toLowerCase().trim();
+    let ok = true;
+    if (f === 'inactivos' && row.dataset.activo === 'true') ok = false;
+    if (['admin', 'tecnico', 'campo'].includes(f) && row.dataset.rol !== f) ok = false;
+    if (q && !String(row.dataset.search || '').includes(q)) ok = false;
+    row.hidden = !ok;
+    if (ok) visible++;
+  });
+  const empty = $('#user-filter-empty');
+  if (empty) empty.hidden = visible > 0;
+  const count = $('#user-filter-count');
+  if (count) count.textContent = visible + ' de ' + $$('.user-row', card).length;
+  $$('[data-action="user-filter"]', card).forEach((b) => {
+    const on = (b.dataset.filter || 'todos') === (ui.userFilter || 'todos');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
 function localUserRowHTML(u, me) {
   const admin = normalizeRole(u.rol) === 'admin';
   const base = !!u.base;
@@ -4710,11 +4905,11 @@ function localUserRowHTML(u, me) {
       (isMe ? '' : '<button type="button" class="btn small" data-action="toggle-local-user" data-id="' + esc(u.id) + '" data-activo="' + (u.activo ? 'false' : 'true') + '">' + (u.activo ? 'Desactivar' : 'Activar') + '</button>') +
       (isMe ? '' : '<button type="button" class="btn small danger" data-action="del-local-user" data-id="' + esc(u.id) + '" data-usuario="' + esc(u.usuario) + '">Eliminar</button>') +
     '</div>';
-  return '<div class="user-row' + (u.activo ? '' : ' inactive') + (isMe ? ' me' : '') + '" data-user-id="' + esc(u.id) + '">' +
+  return '<div class="user-row' + (u.activo ? '' : ' inactive') + (isMe ? ' me' : '') + '" data-user-id="' + esc(u.id) + '" data-rol="' + esc(normalizeRole(u.rol)) + '" data-activo="' + (u.activo ? 'true' : 'false') + '" data-search="' + esc(userSearchText(u)) + '"' + (userMatchesFilter(u) ? '' : ' hidden') + '>' +
     '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
       '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + (isMe ? ' · tú' : '') + '</strong>' +
         '<small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + (base ? ' · Cuenta base' : '') + '</small></span>' +
-      roleBadge(u.rol) + '</div>' +
+      '<span class="user-side">' + roleBadge(u.rol) + '<span class="user-state-dot ' + (u.activo ? 'ok' : 'off') + '" title="' + (u.activo ? 'Activo' : 'Desactivado') + '"></span></span></div>' +
     '<div class="user-meta"><span class="tag ' + (u.activo ? 'ok' : 'bad') + '">' + (u.activo ? 'Activo' : 'Desactivado') + '</span>' +
       '<span class="user-predios"><b>Predios:</b> ' + esc(prediosTxt) + '</span>' +
       '<span class="user-last">' + esc(last) + '</span></div>' + actions + '</div>';
@@ -4733,17 +4928,35 @@ function localUsersSectionHTML() {
   const me = localCurrentUser();
   const counts = { admin: 0, tecnico: 0, campo: 0, activos: 0 };
   users.forEach((u) => { counts[normalizeRole(u.rol)]++; if (u.activo) counts.activos++; });
+  const visibleCount = users.filter(userMatchesFilter).length;
+  const filters = [
+    ['todos', 'Todos', users.length],
+    ['admin', 'Admin', counts.admin],
+    ['tecnico', 'Técnicos', counts.tecnico],
+    ['campo', 'Campo', counts.campo],
+    ['inactivos', 'Inactivos', users.filter((u) => !u.activo).length]
+  ];
   const rows = users.map((u) => localUserRowHTML(u, me)).join('');
   const checks = predioChecksHTML({ selected: [], todos: false, allowTodos: true });
-  return '<div class="section-head" style="margin-top:0"><h2>Usuarios de la app</h2><span class="hint">' + users.length + ' cuentas · acceso local</span></div>' +
+  return '<div class="user-panel-head"><div class="section-head" style="margin:0"><h2>Usuarios de la app</h2><span class="hint">' + users.length + ' cuentas · acceso local</span></div>' +
+      '<button type="button" class="btn small user-refresh" data-action="render-users" aria-label="Actualizar lista de usuarios">' + ICON.undo + ' Actualizar</button></div>' +
     '<div class="card user-panel" id="local-users-card">' +
       '<div class="user-summary">' +
-        '<span class="role-badge admin">' + counts.admin + ' Admin</span>' +
-        '<span class="role-badge tecnico">' + counts.tecnico + ' Resp. Técnico</span>' +
-        '<span class="role-badge campo">' + counts.campo + ' Auxiliar</span>' +
-        '<span class="tag ok">' + counts.activos + '/' + users.length + ' activos</span>' +
+        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + counts.admin + '</b><span>Admin</span></div>' +
+        '<div class="user-stat tecnico"><span class="user-stat-ico">' + ICON.users + '</span><b>' + counts.tecnico + '</b><span>Resp. Técnico</span></div>' +
+        '<div class="user-stat campo"><span class="user-stat-ico">' + ICON.flag + '</span><b>' + counts.campo + '</b><span>Auxiliar</span></div>' +
+        '<div class="user-stat activos"><span class="user-stat-ico">' + ICON.check + '</span><b>' + counts.activos + '/' + users.length + '</b><span>Activos</span></div>' +
+      '</div>' +
+      '<div class="user-filter-bar">' +
+        '<label class="search-field user-search"><span aria-hidden="true">' + ICON.search + '</span>' +
+          '<input id="user-search" type="search" inputmode="search" placeholder="Buscar nombre, usuario o predio…" value="' + esc(ui.userQuery || '') + '" aria-label="Buscar usuarios"></label>' +
+        '<div class="user-filter-chips" role="group" aria-label="Filtrar usuarios por rol o estado">' + filters.map((f) =>
+          '<button type="button" class="filter-chip' + ((ui.userFilter || 'todos') === f[0] ? ' on' : '') + '" data-action="user-filter" data-filter="' + f[0] + '" aria-pressed="' + ((ui.userFilter || 'todos') === f[0] ? 'true' : 'false') + '">' + esc(f[1]) + ' <b>' + f[2] + '</b></button>'
+        ).join('') + '</div>' +
+        '<span class="user-filter-count" id="user-filter-count">' + visibleCount + ' de ' + users.length + '</span>' +
       '</div>' +
       '<div class="user-list">' + rows + '</div>' +
+      '<p class="empty-inline" id="user-filter-empty"' + (visibleCount ? ' hidden' : '') + '>No hay usuarios que coincidan con el filtro o la búsqueda.</p>' +
       (users.some((u) => u.claveInicial) ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Seguridad:</b> la cuenta base aún usa la contraseña inicial. Cámbiala desde Mi cuenta o con el botón Contraseña.</p>' : '') +
       '<details class="user-add-wrap" open><summary>Registrar un usuario nuevo</summary>' +
         '<form class="team-add user-add" data-form="usuario-local" autocomplete="off" novalidate>' +
@@ -4758,7 +4971,7 @@ function localUsersSectionHTML() {
           '<div class="field-row"><label class="field"><span>Contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
           '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
           '<p class="micro-help" style="text-align:left;margin:0 0 6px">La contraseña se guarda cifrada (PBKDF2-SHA256 con sal) en este dispositivo; nunca en texto plano. El administrador siempre ve todos los predios.</p>' +
-          '<div class="form-sub">Predios asignados</div>' + checks +
+          '<details class="predio-assign" open><summary>Predios asignados</summary>' + checks + '</details>' +
           '<button type="submit" class="btn primary block" style="margin-top:10px">' + ICON.plus + ' Registrar usuario</button>' +
         '</form>' +
       '</details>' +
@@ -6395,14 +6608,15 @@ function rutaRodalInfo(p, r) {
   if (inside) {
     const c = geometryCenter(r.geometria) || { lat: gps.pos.lat, lng: gps.pos.lng };
     return {
-      inside: true, dist: 0,
+      inside: true, dist: 0, straightDist: 0,
       bearing: bearingDeg(gps.pos.lat, gps.pos.lng, c.lat, c.lng),
       dest: c, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng
     };
   }
+  const straight = haversineMeters(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng);
   return {
     inside: false,
-    dist: haversineMeters(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng),
+    dist: straight, straightDist: straight,
     bearing: bearingDeg(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng),
     dest: closest, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng
   };
@@ -6459,6 +6673,7 @@ function marqueoLiveHTML(ctx) {
   const target = ctx.target;
   const info = ctx.targetInfo;
   const inside = !!(target && info && info.inside);
+  const disp = info ? routeDisplay(info) : null;
   const targetInList = target ? ctx.rodales.some((r) => r.id === target.id) : false;
   let html = '';
   if (!ctx.rodales.length) {
@@ -6486,13 +6701,11 @@ function marqueoLiveHTML(ctx) {
       '</div>';
     if (info) {
       html += '<div class="marqueo-route-metrics">' +
-        '<div><span>Distancia</span><b>' + (inside ? '0 m' : distanciaTexto(info.dist)) + '</b></div>' +
+        '<div><span>Distancia</span><b>' + (inside ? '0 m' : distanciaTexto(disp.dist)) + '</b></div>' +
         '<div><span>Rumbo</span><b>' + (inside ? 'Dentro' : rumboTexto(info.bearing)) + '</b></div>' +
-        '<div><span>Llegada</span><b>' + (inside ? 'Rodal alcanzado' : 'Punto más cercano') + '</b></div>' +
+        '<div><span>Llegada</span><b>' + (inside ? 'Rodal alcanzado' : (disp.status === 'road' ? (disp.duration ? duracionTexto(disp.duration) : 'Por caminos') : 'Punto más cercano')) + '</b></div>' +
       '</div>' +
-      '<p class="micro-help" style="text-align:left;margin:6px 0 0">' + (inside
-        ? 'GPS dentro del rodal: el marqueo está habilitado.'
-        : 'Ruta directa en línea recta al punto más cercano del rodal (sin ruteo por caminos).') + '</p>';
+      '<p class="micro-help marqueo-route-note" data-route-status="' + esc(disp.status) + '" style="text-align:left;margin:6px 0 0">' + esc(routeStatusText(info, disp)) + '</p>';
     } else {
       html += '<p class="micro-help" style="text-align:left;margin:6px 0 0">' +
         (!target.geometria ? 'El rodal no tiene geometría: no es posible trazar la ruta ni validar la entrada con GPS.' : 'Activa el GPS para calcular la distancia y el rumbo.') + '</p>';
@@ -6625,7 +6838,7 @@ function viewMarqueo() {
         ' · ' + fmt(marcadoTotal, 1) + ' m³ marcados en esta anualidad.</p>' +
     '</section>';
   return predioPicker + predioInfo + anualidadInfo + '<div id="marqueo-live">' + marqueoLiveHTML(ctx) + '</div>' +
-    '<p class="micro-help" style="text-align:left;margin:10px 2px 0">La ruta se calcula con la ubicación GPS actual y se muestra como línea directa al punto más cercano del rodal. El botón <b>Iniciar marqueo</b> se habilita únicamente con el GPS dentro del rodal, igual que en el mapa.</p>';
+    '<p class="micro-help" style="text-align:left;margin:10px 2px 0">La ruta se traza con la ubicación GPS actual por las <b>vías de comunicación</b> (OpenStreetMap/OSRM) hasta el punto más cercano del rodal; sin conexión se muestra una línea directa de respaldo. El botón <b>Iniciar marqueo</b> se habilita únicamente con el GPS dentro del rodal, igual que en el mapa.</p>';
 }
 
 function updateMarqueoLive() {
@@ -9459,11 +9672,16 @@ function viewUsuarios() {
   const admin = isAdminRole();
   const signed = cloudSignedIn();
   const local = localCurrentUser();
-  return '<div class="section-head" style="margin-top:0"><h2>Panel de control de usuarios</h2><span class="hint">' +
-      (signed ? esc(cloudCfg.workspace || 'principal') : 'dispositivo local') + '</span></div>' +
+  return '<section class="panel-hero">' +
+      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso</span>' +
+        '<h2>Panel de control de usuarios</h2>' +
+        '<p>' + (local ? 'Sesión de <strong>@' + esc(local.usuario) + '</strong> · ' + esc(roleLabel(effectiveRole())) : 'Sin sesión local') +
+        (signed ? ' · espacio <strong>' + esc(cloudCfg.workspace || 'principal') + '</strong>' : ' · dispositivo local') + '</p></div>' +
+      '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
+    '</section>' +
     (local
-      ? '<div class="notice-card">' + roleBadge(effectiveRole()) + ' <span>Sesión de <strong>@' + esc(local.usuario) + '</strong>. ' +
-          (admin ? 'Como administrador puedes registrar usuarios, asignar privilegios y predios.' : 'Solo un administrador puede modificar usuarios, roles o predios.') + '</span></div>'
+      ? '<div class="notice-card">' + roleBadge(effectiveRole()) + ' <span>' +
+          (admin ? 'Como administrador puedes registrar usuarios, asignar privilegios y predios, restablecer contraseñas y revisar la actividad.' : 'Solo un administrador puede modificar usuarios, roles o predios. Puedes consultar la matriz de permisos.') + '</span></div>'
       : '') +
     (admin
       ? localUsersSectionHTML()
@@ -9486,24 +9704,82 @@ function viewUsuarios() {
     '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. Los usuarios en Supabase se crean aquí o en Authentication → Users y se asignan al espacio con su rol y predios.</p>';
 }
 
+const AJUSTES_TABS = [
+  { id: 'general', label: 'General' },
+  { id: 'marqueo', label: 'Marqueo' },
+  { id: 'datos', label: 'Datos' },
+  { id: 'nube', label: 'Nube' },
+  { id: 'app', label: 'App' }
+];
+
+function ajustesTabsHTML(active) {
+  return '<div class="bio-tabs ajustes-tabs" role="tablist" aria-label="Secciones de Ajustes">' +
+    AJUSTES_TABS.map((t) =>
+      '<button type="button" role="tab" id="ajustes-tab-' + t.id + '" aria-selected="' + (active === t.id ? 'true' : 'false') + '" aria-controls="ajustes-panel" class="bio-tab ajustes-tab' + (active === t.id ? ' on' : '') + '" data-action="ajustes-tab" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
+    ).join('') +
+  '</div>';
+}
+
 function myAccountCardHTML() {
   const u = localCurrentUser();
   if (!u) return '';
   const admin = isAdminRole();
-  return '<div class="section-head" style="margin-top:20px"><h2>Mi cuenta</h2><span class="hint">acceso local</span></div>' +
+  return '<div class="section-head" style="margin-top:18px"><h2>Mi cuenta</h2><span class="hint">acceso local</span></div>' +
     '<div class="card account-card">' +
       '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
         '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + '</strong><small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + '</small></span>' +
         roleBadge(effectiveRole()) + '</div>' +
       '<div class="kv"><span>Predios visibles</span><strong>' + esc(admin || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false)) + '</strong></div>' +
-      '<div class="row-actions" style="margin-top:10px"><button class="btn" data-action="my-password">Cambiar mi contraseña</button></div>' +
+      '<div class="row-actions" style="margin-top:10px"><button class="btn" data-action="my-password">Cambiar mi contraseña</button><button class="btn" data-action="logout-local">Cerrar sesión</button></div>' +
       (u.claveInicial ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Contraseña inicial:</b> cambia la contraseña de la cuenta base antes de usar la app en campo.</p>' : '') +
       '<p class="micro-help" style="text-align:left;margin:8px 0 0">La sesión local se guarda en este navegador hasta cerrar sesión. Ciérrala al terminar en dispositivos compartidos.</p>' +
     '</div>';
 }
-function viewAjustes() {
-  const cfg = db.config;
+
+function ajustesGeneralHTML() {
   const admin = isAdminRole();
+  const signed = cloudSignedIn();
+  const u = localCurrentUser();
+  const canUsers = admin || signed;
+  const cloudTxt = signed ? ('Conectado · ' + (cloudCfg.workspace || 'principal')) : (cloudReady() ? 'Supabase configurado' : 'Sin configurar');
+  const tiles = [
+    { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
+    { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
+    { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios', meta: cloudTxt },
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.33' }
+  ];
+  return '<section class="card settings-hero">' +
+      '<div class="settings-hero-main">' +
+        '<span class="user-avatar big" aria-hidden="true">' + esc((u ? (u.nombre || u.usuario) : 'A').slice(0, 1).toUpperCase()) + '</span>' +
+        '<div class="settings-hero-text"><span class="panel-kicker">Sesión local</span>' +
+          '<h2>' + esc(u ? (u.nombre || u.usuario) : 'Usuario') + '</h2>' +
+          '<p>@' + esc(u ? u.usuario : 'admin') + (u && u.email ? ' · ' + esc(u.email) : '') + ' · ' + esc(roleLabel(effectiveRole())) + '</p>' +
+        '</div>' +
+        roleBadge(effectiveRole()) +
+      '</div>' +
+      '<div class="settings-hero-actions">' +
+        (canUsers ? '<button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button>' : '') +
+        '<button class="btn" data-action="ajustes-tab" data-tab="app">' + ICON.gear + ' Aplicación y sesión</button>' +
+      '</div>' +
+      '<div class="settings-status-row">' +
+        '<button type="button" class="settings-status' + (signed ? ' ok' : '') + '" data-action="ajustes-tab" data-tab="nube"><span>Nube</span><b>' + esc(signed ? 'Conectada' : 'Opcional') + '</b></button>' +
+        '<button type="button" class="settings-status" data-action="ajustes-tab" data-tab="datos"><span>Mapas</span><b>Sin conexión</b></button>' +
+        '<button type="button" class="settings-status" data-action="ajustes-tab" data-tab="app"><span>Datos</span><b>' + esc(storageModeLabel() === 'Local del dispositivo' ? 'Local' : storageModeLabel()) + '</b></button>' +
+      '</div>' +
+    '</section>' +
+    myAccountCardHTML() +
+    '<div class="section-head" style="margin-top:20px"><h2>Accesos rápidos</h2><span class="hint">elige una sección</span></div>' +
+    '<div class="settings-tiles">' + tiles.map((t) =>
+      '<button type="button" class="settings-tile" data-action="ajustes-tab" data-tab="' + t.tab + '">' +
+        '<span class="settings-tile-ico">' + t.ico + '</span>' +
+        '<span class="settings-tile-body"><b>' + esc(t.title) + '</b><small>' + esc(t.desc) + '</small><em>' + esc(t.meta) + '</em></span>' +
+        '<span class="chev">' + ICON.chev + '</span>' +
+      '</button>'
+    ).join('') + '</div>';
+}
+
+function ajustesMarqueoHTML() {
+  const cfg = db.config;
   const editor = canManageData();
   const ro = editor ? '' : ' disabled';
   const grupos = cfg.grupos.map((g) =>
@@ -9511,19 +9787,20 @@ function viewAjustes() {
       '<input type="number" step="0.01" min="0.2" max="0.8" value="' + g.coef + '" data-coef="' + g.id + '" inputmode="decimal"' + ro + '>' +
     '</label>'
   ).join('');
-
-  return '' +
-    (editor ? '' : '<div class="notice-card">' + roleBadge('campo') + ' <span>Tu rol es <strong>Auxiliar de campo</strong>: puedes marcar árboles, rodales, fauna, mapas y reportes. Predios, autorizaciones y configuración los edita un administrador o un responsable técnico.</span></div>') +
+  return '<div class="settings-intro">' + (editor ? 'Define las categorías con las que se captura el marqueo y el coeficiente mórfico por grupo. Los cambios aplican a los nuevos cálculos del dispositivo.' : 'Tu rol es de solo lectura en la configuración de marqueo.') + '</div>' +
     '<div class="section-head"><h2>Categorías de marqueo</h2><span class="hint">' + (editor ? 'separadas por coma' : 'solo lectura') + '</span></div>' +
     '<div class="card">' +
       '<label class="field"><span>Diámetros (cm)</span><input value="' + cfg.diametros.join(', ') + '" data-cfg="diametros" inputmode="numeric"' + ro + '></label>' +
       '<label class="field" style="margin-bottom:0"><span>Alturas (m)</span><input value="' + cfg.alturas.join(', ') + '" data-cfg="alturas" inputmode="numeric"' + ro + '></label>' +
     '</div>' +
-
     '<div class="section-head" style="margin-top:20px"><h2>Coeficiente mórfico</h2><span class="hint">volumen por grupo</span></div>' +
-    '<div class="card">' + grupos + '</div>' +
+    '<div class="card">' + grupos + '</div>';
+}
 
-    '<div class="section-head" style="margin-top:20px"><h2>Datos</h2><span class="hint">' + visiblePredios().length + ' predios</span></div>' +
+function ajustesDatosHTML() {
+  const admin = isAdminRole();
+  return '<div class="settings-intro">Respalda tu trabajo, comparte una copia o descarga los mapas de la zona antes de salir a campo.</div>' +
+    '<div class="section-head"><h2>Respaldos y datos</h2><span class="hint">' + visiblePredios().length + ' predios</span></div>' +
     '<div class="card">' +
       '<div class="row-actions">' +
         '<button class="btn" data-action="export-all-json">' + ICON.down + ' Respaldo JSON</button>' +
@@ -9536,18 +9813,8 @@ function viewAjustes() {
           '</div>' +
           '<input type="file" id="import-file" accept="application/json,.json" hidden>'
         : '') +
+      '<p class="micro-help" style="text-align:left;margin:10px 0 0">El respaldo JSON guarda predios, rodales, marqueos, fauna, sanidad y configuración. El CSV exporta el desglose de marcas para hojas de cálculo.</p>' +
     '</div>' +
-
-    '<div class="section-head" style="margin-top:20px"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (cloudSignedIn() ? roleLabel(cloudCfg.role).toLowerCase() + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
-    cloudSettingsCard() +
-
-    myAccountCardHTML() +
-    '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (cloudSignedIn() ? roleLabel(effectiveRole()) : 'sin sesión') + '</span></div>' +
-    (isAdminRole() || cloudSignedIn()
-      ? '<div class="row-actions" style="margin-bottom:10px"><button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button></div>'
-      : '') +
-    '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>' +
-
     '<div class="section-head" style="margin-top:20px"><h2>Mapa sin conexión</h2><span class="hint" id="tile-status">calculando…</span></div>' +
     '<div class="card">' +
       '<p class="hint-text" style="margin:0 0 10px">Las imágenes satelitales se guardan en este dispositivo. Descarga la zona de tus predios antes de salir a campo; luego el mapa y el GPS funcionan sin señal.</p>' +
@@ -9556,26 +9823,54 @@ function viewAjustes() {
         '<button class="btn" data-action="clear-tiles">' + ICON.trash + ' Borrar mapas</button>' +
       '</div>' +
       '<p class="micro-help" style="text-align:left;margin:10px 0 0">Imágenes © Esri, Maxar, Earthstar Geographics. Uso sujeto a los términos del proveedor; para producción usa una fuente licenciada.</p>' +
-    '</div>' +
+    '</div>';
+}
 
-    '<div class="section-head" style="margin-top:20px"><h2>Aplicación</h2></div>' +
+function ajustesNubeHTML() {
+  const signed = cloudSignedIn();
+  return '<div class="settings-intro">La nube es opcional: la app sigue funcionando sin señal. Si conectas Supabase podrás respaldar y compartir el espacio de trabajo con tu equipo.</div>' +
+    '<div class="section-head"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (signed ? roleLabel(cloudCfg.role).toLowerCase() + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
+    cloudSettingsCard() +
+    '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (signed ? roleLabel(effectiveRole()) : 'sin sesión') + '</span></div>' +
+    (isAdminRole() || signed
+      ? '<div class="row-actions" style="margin-bottom:10px"><button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button></div>'
+      : '') +
+    '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>';
+}
+
+function ajustesAppHTML() {
+  return '<div class="settings-intro">Información de esta instalación, opciones para instalar la app en el dispositivo y cierre de sesión.</div>' +
+    '<div class="section-head"><h2>Aplicación</h2><span class="hint">dispositivo</span></div>' +
     '<div class="card">' +
       '<div class="kv"><span>Modo sin conexión</span><strong>' + (navigator.onLine ? 'Disponible' : 'Activo') + '</strong></div>' +
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.32</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.33</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
     '</div>' +
-
     '<div class="card credit" style="margin-top:20px">' +
       '<div class="credit-title">Sobre esta app</div>' +
       '<p>Adaptación web independiente del flujo de marqueo presentado en el video “El SiMarFor” (Academia Nacional de Ciencias Forestales). No es el software oficial SiMarFor.</p>' +
       '<a class="btn small" href="https://youtu.be/cwfifr8s7Gw" target="_blank" rel="noopener">Ver el video</a>' +
     '</div>' +
     '<p class="footnote">Hecho para campo: sin señal, con guantes y a pleno sol.</p>';
+}
+
+function viewAjustes() {
+  const editor = canManageData();
+  const tab = AJUSTES_TABS.some((t) => t.id === ui.ajustesTab) ? ui.ajustesTab : 'general';
+  let body = ajustesGeneralHTML();
+  if (tab === 'marqueo') body = ajustesMarqueoHTML();
+  else if (tab === 'datos') body = ajustesDatosHTML();
+  else if (tab === 'nube') body = ajustesNubeHTML();
+  else if (tab === 'app') body = ajustesAppHTML();
+  return '<div class="settings-head"><div class="section-head" style="margin:0"><h2>Ajustes</h2><span class="hint">' + (tab === 'general' ? 'resumen y accesos' : tab === 'marqueo' ? 'configuración de captura' : tab === 'datos' ? 'respaldos y mapas' : tab === 'nube' ? 'sincronización opcional' : 'aplicación y sesión') + '</span></div></div>' +
+    (editor ? '' : '<div class="notice-card">' + roleBadge('campo') + ' <span>Tu rol es <strong>Auxiliar de campo</strong>: puedes marcar árboles, rodales, fauna, mapas y reportes. Predios, autorizaciones y configuración los edita un administrador o un responsable técnico.</span></div>') +
+    ajustesTabsHTML(tab) +
+    '<div id="ajustes-panel" role="tabpanel" aria-labelledby="ajustes-tab-' + tab + '">' + body + '</div>';
 }
 
 function cloudSettingsCard() {
@@ -12254,19 +12549,18 @@ function mapRoutePanelHTML() {
   if (!ctx) return '';
   const { p, r, info } = ctx;
   const inside = !!(info && info.inside);
+  const disp = info ? routeDisplay(info) : null;
   const activeGps = !!(gps.active && gps.pos);
   let html = '<div class="gps-route-head"><span class="pop-kicker">Ruta de marqueo</span>' +
     '<b>Rodal ' + esc(r.numero) + (r.nombre ? ' · ' + esc(r.nombre) : '') + '</b>' +
     '<span>' + esc(p.nombre) + ' · anualidad ' + esc(r.anualidad) + '</span></div>';
   if (info) {
-    html += '<div class="gps-metrics gps-route-metrics">' +
-      '<div><b>' + (inside ? '0 m' : distanciaTexto(info.dist)) + '</b><span>distancia</span></div>' +
+    html += '<div class="gps-metrics gps-route-metrics" data-route-status="' + esc(disp.status) + '">' +
+      '<div><b>' + (inside ? '0 m' : distanciaTexto(disp.dist)) + '</b><span>distancia</span></div>' +
       '<div><b>' + (inside ? 'Dentro' : rumboTexto(info.bearing)) + '</b><span>rumbo</span></div>' +
-      '<div><b>' + (inside ? 'Rodal alcanzado' : 'Punto más cercano') + '</b><span>llegada</span></div>' +
+      '<div><b>' + (inside ? 'Rodal alcanzado' : (disp.status === 'road' ? (disp.duration ? duracionTexto(disp.duration) : 'Por caminos') : 'Punto más cercano')) + '</b><span>llegada</span></div>' +
     '</div>' +
-    '<div class="gps-sub">' + (inside
-      ? 'GPS dentro del rodal: marqueo habilitado.'
-      : 'Línea directa al punto más cercano del rodal. Distancia y rumbo se actualizan con tu ubicación.') + '</div>';
+    '<div class="gps-sub">' + esc(routeStatusText(info, disp)) + '</div>';
   } else {
     html += '<div class="gps-sub">' + (activeGps
       ? 'No se pudo calcular la ruta: el rodal no tiene geometría.'
@@ -12281,6 +12575,7 @@ function mapRoutePanelHTML() {
       ? '<button class="btn small" data-action="gps-center">' + ICON.target + ' Centrar GPS</button>' +
         '<button class="btn small" data-action="gps-toggle">Detener GPS</button>'
       : '<button class="btn small primary" data-action="gps-toggle">' + ICON.target + ' Activar GPS</button>') +
+    (!inside && disp && disp.status !== 'pending' ? '<button class="btn small" data-action="route-refresh">' + ICON.undo + ' Recalcular ruta</button>' : '') +
   '</div>' +
   '<p class="pop-gps-help' + (inside ? ' ok' : '') + '" style="margin:6px 0 0">' + (inside
     ? 'GPS dentro del rodal: marqueo habilitado.'
@@ -12307,11 +12602,22 @@ function renderMapRoute() {
     }).addTo(group);
   } else if (info.dest) {
     const end = [info.dest.lat, info.dest.lng];
-    L.polyline([start, end], {
-      color: '#f59e0b', weight: 5, opacity: 0.95, dashArray: '10 7', lineCap: 'round'
-    }).bindTooltip('Rodal ' + esc(r.numero) + ' · ' + distanciaTexto(info.dist) + ' · rumbo ' + rumboTexto(info.bearing), {
-      permanent: true, direction: 'top', className: 'rodal-tip route-tip'
-    }).addTo(group);
+    const disp = routeDisplay(info);
+    const road = disp.status === 'road' && disp.road && Array.isArray(disp.road.pts) && disp.road.pts.length >= 2;
+    if (road) {
+      L.polyline(disp.road.pts, {
+        color: '#f59e0b', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round'
+      }).bindTooltip('Ruta por caminos · Rodal ' + esc(r.numero) + ' · ' + distanciaTexto(disp.dist) + (disp.duration ? ' · ' + duracionTexto(disp.duration) : '') + ' · rumbo ' + rumboTexto(info.bearing), {
+        permanent: true, direction: 'top', className: 'rodal-tip route-tip'
+      }).addTo(group);
+    } else {
+      const prefix = disp.status === 'pending' ? 'Calculando ruta por caminos · ' : 'Línea directa sin ruta por caminos · ';
+      L.polyline([start, end], {
+        color: '#f59e0b', weight: 5, opacity: 0.95, dashArray: '10 7', lineCap: 'round'
+      }).bindTooltip(prefix + 'Rodal ' + esc(r.numero) + ' · ' + distanciaTexto(disp.dist) + ' · rumbo ' + rumboTexto(info.bearing), {
+        permanent: true, direction: 'top', className: 'rodal-tip route-tip'
+      }).addTo(group);
+    }
     L.circleMarker(end, {
       radius: 6, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1
     }).bindTooltip('Llegada · Rodal ' + esc(r.numero), { direction: 'top', className: 'rodal-tip' }).addTo(group);
@@ -14018,6 +14324,18 @@ function onAction(action, el) {
       break;
     }
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
+    case 'ajustes-tab': {
+      const at = el.dataset.tab || 'general';
+      ui.ajustesTab = AJUSTES_TABS.some((t) => t.id === at) ? at : 'general';
+      render();
+      break;
+    }
+    case 'user-filter': {
+      ui.userFilter = el.dataset.filter || 'todos';
+      applyUserFilter();
+      break;
+    }
+    case 'render-users': render(); break;
     case 'nav-usuarios': go({ name: 'usuarios' }); break;
     case 'nav-biodiversidad': go({ name: 'biodiversidad' }); break;
     case 'nav-marqueo':
@@ -14048,6 +14366,18 @@ function onAction(action, el) {
     }
     case 'marqueo-nearest': ui.marqueoRodalId = ''; updateMarqueoLive(); break;
     case 'marqueo-route-map': openMarqueoRouteMap(el.dataset.predio || route.predioId || '', id); break;
+    case 'route-refresh': {
+      if (roadRouteState.key) {
+        const cache = loadRoadRouteCache();
+        delete cache[roadRouteState.key];
+        saveRoadRouteCache(cache);
+      }
+      roadRouteState = { key: '', status: 'idle', data: null, error: '' };
+      roadRouteInflight = { key: '', promise: null };
+      refreshRouteViews();
+      toast('Recalculando ruta por caminos…');
+      break;
+    }
     case 'bio-grupo': ui.bioGrupo = el.dataset.grupo || ''; render(); break;
     case 'bio-tipo': ui.bioTipo = el.dataset.tipo || ''; render(); break;
     case 'bio-clear-filters': {
@@ -15947,6 +16277,11 @@ document.addEventListener('input', (e) => {
   }
   if (t.form && ['usuario-local', 'usuario-editar', 'miembro', 'miembro-crear', 'miembro-predios'].includes(t.form.dataset.form) && (t.name === 'todos' || t.name === 'predios')) {
     syncPredioChecks(t.form, t);
+    return;
+  }
+  if (t.id === 'user-search') {
+    ui.userQuery = t.value;
+    applyUserFilter();
     return;
   }
   if (t.id === 'bio-search') {
