@@ -221,8 +221,14 @@ V = (π / 4) · (D / 100)² · H · f
 - `H`: altura total (m).
 - `f`: coeficiente mórfico del grupo (en la app: pino 0.50, otras coníferas 0.46, hojosas 0.42).
 
-En el trámite definitivo se sustituye por la **tabla de volumen oficial** del género si el
-programa de manejo la establece útil.
+Desde la versión 3.28 el predio puede usar además **modelos SiBiFor** vinculados por su
+**UMAFOR** y la especie capturada (Schumacher-Hall `V = β0·Dn^β1·H^β2`; Vf de fuste y, si
+no hay, Vta total árbol). Para la **UMAFOR 1005** se incluyen los 16 modelos Vf/Vta de 8
+especies publicados por Quiñonez-Barraza (INIFAP, 2015). El informe muestra la UMAFOR y el
+método de cálculo usados (fórmula + coeficiente o modelos SiBiFor); si la especie no tiene
+modelo aplicable se usa la fórmula con el coeficiente del grupo. En el trámite definitivo
+se sustituye por la **tabla de volumen oficial** del género si el programa de manejo la
+establece útil.
 
 ## Limitaciones y buenas prácticas
 

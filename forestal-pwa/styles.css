@@ -1014,6 +1014,18 @@ label.coef-row > span { flex: 1; margin: 0 !important; }
 .guide-fig-art svg { display: block; width: 100%; height: auto; }
 .guide-fig figcaption { padding: 9px 11px; font-size: .74rem; line-height: 1.45; color: var(--muted); background: var(--surface-2); }
 .guide-fig figcaption b { display: block; color: var(--ink); font-size: .78rem; margin-bottom: 2px; }
+.umafor-box { margin: 8px 0 10px; }
+.umafor-status { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: .78rem; line-height: 1.4; color: var(--ink); }
+.umafor-status span { color: var(--muted); }
+.umafor-status em { font-style: normal; font-size: .73rem; color: var(--muted); }
+.umafor-status em.ok { color: #1f6b3f; font-weight: 700; }
+.vol-calc-card .kv { padding: 5px 0; }
+.vol-calc-card .kv strong { text-align: right; }
+.sib-umafor-note { font-size: .82rem; line-height: 1.45; border-left: 4px solid var(--accent); }
+@media (max-width: 560px) {
+  .guia-tabs { flex-wrap: wrap; }
+  .guia-tabs .guia-tab { flex: 1 1 calc(50% - 4px); }
+}
 
 /* métricas en 3 columnas */
 .metric-grid.three { grid-template-columns: repeat(3, 1fr); }

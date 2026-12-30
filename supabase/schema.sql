@@ -81,10 +81,17 @@ create table if not exists public.rodal_predios (
   anualidad     integer,
   superficie_ha numeric,
   autorizacion_id text,
+  umafor        text,
+  umafor_nombre text,
+  vol_modo      text,
   updated_at    timestamptz not null default now(),
   primary key (user_id, workspace, id)
 );
 alter table public.rodal_predios add column if not exists autorizacion_id text;
+-- UMAFOR detectada del limite del predio y modo de calculo de volumen (v3.28).
+alter table public.rodal_predios add column if not exists umafor text;
+alter table public.rodal_predios add column if not exists umafor_nombre text;
+alter table public.rodal_predios add column if not exists vol_modo text;
 
 create table if not exists public.rodal_rodales (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -140,6 +147,7 @@ create table if not exists public.rodal_marcas (
   predio_id     text,
   marqueo_id    text,
   grupo         text,
+  especie       text,
   diametro_cm   numeric,
   altura_m      numeric,
   volumen_m3    numeric,
@@ -152,6 +160,7 @@ create table if not exists public.rodal_marcas (
   primary key (user_id, workspace, id)
 );
 alter table public.rodal_marcas add column if not exists marqueo_id text;
+alter table public.rodal_marcas add column if not exists especie text;
 
 create table if not exists public.rodal_fauna (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -1087,7 +1096,8 @@ begin
 
   -- 5.4.1 Predios ------------------------------------------------------------
   insert into public.rodal_predios
-    (user_id, workspace, id, nombre, municipio, estado, anualidad, superficie_ha, autorizacion_id, updated_at)
+    (user_id, workspace, id, nombre, municipio, estado, anualidad, superficie_ha, autorizacion_id,
+     umafor, umafor_nombre, vol_modo, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(p ->> 'id', ''), md5(p::text)),
@@ -1097,6 +1107,9 @@ begin
     nullif(p ->> 'anualidad', '')::integer,
     nullif(p ->> 'superficieHa', '')::numeric,
     nullif(p ->> 'autorizacionId', ''),
+    nullif(p ->> 'umafor', ''),
+    nullif(p ->> 'umaforNombre', ''),
+    nullif(p ->> 'volModo', ''),
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
   on conflict (user_id, workspace, id) do update set
@@ -1106,6 +1119,9 @@ begin
     anualidad       = excluded.anualidad,
     superficie_ha   = excluded.superficie_ha,
     autorizacion_id = excluded.autorizacion_id,
+    umafor          = excluded.umafor,
+    umafor_nombre   = excluded.umafor_nombre,
+    vol_modo        = excluded.vol_modo,
     updated_at      = excluded.updated_at;
   get diagnostics v_predios = row_count;
 
@@ -1183,7 +1199,7 @@ begin
 
   -- 5.4.4 Marcas de marqueo --------------------------------------------------
   insert into public.rodal_marcas
-    (user_id, workspace, id, rodal_id, predio_id, marqueo_id, grupo, diametro_cm, altura_m,
+    (user_id, workspace, id, rodal_id, predio_id, marqueo_id, grupo, especie, diametro_cm, altura_m,
      volumen_m3, lat, lng, precision_m, marcador, fecha, updated_at)
   select
     v_owner, v_ws,
@@ -1192,6 +1208,7 @@ begin
     coalesce(nullif(p ->> 'id', ''), md5(p::text)),
     nullif(m ->> 'marqueoId', ''),
     m ->> 'grupo',
+    nullif(m ->> 'especie', ''),
     nullif(m ->> 'diametro', '')::numeric,
     nullif(m ->> 'altura', '')::numeric,
     nullif(m ->> 'vol', '')::numeric,
@@ -1209,6 +1226,7 @@ begin
     predio_id   = excluded.predio_id,
     marqueo_id  = excluded.marqueo_id,
     grupo       = excluded.grupo,
+    especie     = excluded.especie,
     diametro_cm = excluded.diametro_cm,
     altura_m    = excluded.altura_m,
     volumen_m3  = excluded.volumen_m3,

@@ -30,7 +30,7 @@ Documentos de apoyo:
 - **[GUIA-DE-USO-Rodal.pptx](../GUIA-DE-USO-Rodal.pptx)** — guía de uso paso a paso en PowerPoint.
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
-- **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas, validaciones y límites.
+- **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[MODULO-NOM-059.md](../MODULO-NOM-059.md)** — NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, fichas, match territorial y cruce con la Guía de campo.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
@@ -67,8 +67,8 @@ la autenticación de Supabase).
 | Biodiversidad | Pestaña Biodiversidad | Cuatro sub-pestañas: **Registros** (avistamientos e indicios de aves, mamíferos y reptiles por rodal con subtipo, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero de riqueza de especies, Shannon, Pielou y especies más registradas; filtros por grupo, tipo, predio, rodal, año y búsqueda; listado agrupado por predio y rodal; edición, eliminación y CSV filtrado), **Guía** (26 fichas técnicas offline con ilustración propia, búsqueda y filtros, lectura de indicios e identificador guiado de 5 pasos), **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas) y **NOM-059** (norma 2026 amigable, Lista de 2,759 taxa, ficha por taxón con referencias de la NOM, 21 fichas regionales ampliadas y match territorial por entidad) |
 | Fauna | Rodal → Fauna | Vista por rodal de los mismos registros de biodiversidad, con el mismo formulario compartido (predio/rodal, grupo, tipo, subtipo, especies, cantidad, sexo, edad, fecha, hora, nota y GPS opcional) |
 | Mapas offline | Mapa → Descargar zona · Ajustes → Descargar mapas | Guarda las teselas satelitales de la zona para trabajar sin señal |
-| SiBiFor | Ajustes → SiBiFor | Captura y consulta parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; los ejemplos del manual están etiquetados como demostrativos. Se abre solo desde Ajustes (botón volver y barra marcando Ajustes) |
-| Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, módulo SiBiFor, respaldo/importación, caché de mapas |
+| SiBiFor | Guía → SiBiFor | Consulta y captura parámetros biométricos por UMAFOR y especie (Chihuahua, Durango y Sinaloa como pilotos), con calculadora de volumen, ahusamiento e índice de sitio; incluye 3 ejemplos del manual de 0801 y 16 modelos regionales Vf/Vta de la UMAFOR 1005. Sus modelos se vinculan al predio por la UMAFOR detectada del límite y se usan en Marqueo cuando se elige Modelos SiBiFor (barra marcando Guía) |
+| Ajustes | Pestaña Ajustes | Categorías configurables, coeficiente mórfico por grupo, respaldo/importación, caché de mapas; el módulo SiBiFor está en Guía |
 
 ## Módulo geográfico
 
@@ -390,8 +390,11 @@ pidiendo seleccionar el predio: mientras no haya predio elegido solo se muestra 
 (y no se inicia el GPS ni se despliega información); al elegirlo se muestran, en orden,
 selector de predio, información del predio/autorización, anualidad, rodales autorizados y
 ruta. En la **v3.27** se agregan **10 ilustraciones SVG de apoyo** en `guia-arte.js`
-(precacheado en `sw.js`) para la Guía de campo. `styles.css?v=3.27` y `app.js?v=3.27`;
-caché `rodal-v75`.
+(precacheado en `sw.js`) para la Guía de campo. En la **v3.28**, el predio guarda su
+**UMAFOR** detectada del límite con `umafor-geo.js` (capa `UMAFORES_2013`), el módulo
+**SiBiFor** pasa a **Guía** (cuarta pestaña) y **Marqueo** elige entre fórmula + coeficiente
+o modelos SiBiFor de la UMAFOR (con los 16 modelos Vf/Vta de la UMAFOR 1005 incluidos).
+`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`.
 
 **Guía con pestañas de apoyo y Registros por predio (v3.26).** **Guía** tiene tres
 pestañas: **Guía general**, **Registro de fauna** y **Sanidad forestal**; las dos nuevas
@@ -411,6 +414,25 @@ incidencia (50 evaluados / 12 afectados = 24 %), escala de severidad, signos/sí
 tres tomas de fotografía del daño (Sanidad forestal). `guiaFigHTML()` inserta cada
 figura con título y pie de apoyo dentro de `.guide-fig`. `index.html` carga
 `guia-arte.js` antes de `app.js?v=3.27`; `sw.js` (`rodal-v75`) lo incluye en `ASSETS`.
+
+**UMAFOR del predio, SiBiFor en Guía y volumen vinculado al marqueo (v3.28).**
+`umafor-geo.js` contiene 224 polígonos simplificados (tolerancia 0.002°) de
+`UMAFORES_2013` con clave, nombre y entidad, y se carga antes de `app.js` (precacheado en
+`rodal-v76`). Al guardar el predio, `umaforDetectGeometry()` identifica la UMAFOR a partir
+del límite (o del polígono del oficio / primer rodal), y el predio guarda `umafor`,
+`umaforNombre`, `umaforEntidad` y `volModo` (`formula` o `sibifor`). El formulario del
+predio muestra la UMAFOR detectada, permite corregir la clave y elegir el modo; la ficha
+del predio muestra una tarjeta con UMAFOR, modelos disponibles y selector de modo. En
+Marqueo, `marqueoVolCardHTML()` muestra la UMAFOR, el número de modelos de la UMAFOR, el
+modelo aplicable a la especie seleccionada y el selector **Fórmula + coeficiente** /
+**Modelos SiBiFor**; la vista previa de alturas, la captura árbol por árbol, la matriz Ø ×
+altura, los resúmenes, el CSV, el informe (`informe.html`) y el control de anualidades usan
+el modo del predio. Con SiBiFor se elige primero un modelo **Vf (fuste)** y, si no existe,
+**Vta (total árbol)**; si la especie no coincide o no hay modelos, se usa la fórmula con
+coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas del predio
+(`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
+modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
+`umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
 
 **QR por cámara e imagen en iPhone (v3.24).** La cámara conecta la vista previa en cuanto
 `getUserMedia` responde (antes de esperar a jsQR, para conservar el gesto en Safari/iOS),
@@ -735,12 +757,30 @@ especies), **Territorio** y **NOM-059** (NOM-059-SEMARNAT-2026). El botón flota
 
 ## Módulo SiBiFor
 
-El módulo **SiBiFor** se abre únicamente desde **Ajustes → SiBiFor** (tarjeta
-**SiBiFor · parámetros por UMAFOR**). Ya no ocupa la barra principal: al abrirse, la
-barra marca **Ajustes** como activo y la barra superior muestra el botón volver a
-Ajustes. Administra parámetros biométricos por **UMAFOR** y especie. Los estados piloto son **Chihuahua**
-(`08`), **Durango** (`10`) y **Sinaloa** (`25`); la clave de UMAFOR debe tener 4 dígitos
-e iniciar con el código del estado.
+El módulo **SiBiFor** vive en la cuarta pestaña de **Guía** (**Guía → SiBiFor**); ya no
+está en Ajustes ni en la barra principal. Al abrirse, la barra marca **Guía** como activo,
+el FAB permite crear un parámetro (para Admin/Responsable Técnico) y la vista conserva
+filtros, buscador y calculadora. Administra parámetros biométricos por **UMAFOR** y
+especie. Los estados piloto son **Chihuahua** (`08`), **Durango** (`10`) y **Sinaloa**
+(`25`); la clave de UMAFOR debe tener 4 dígitos e iniciar con el código del estado.
+
+- **UMAFOR del predio y vinculación con Marqueo:** al crear o editar un predio con su límite,
+  la app detecta la UMAFOR con `umafor-geo.js` (shapefile `UMAFORES_2013` simplificado: 224
+  polígonos con clave, nombre y entidad), la guarda en el predio y la muestra en su ficha.
+  El predio guarda el modo de cálculo (`formula` o `sibifor`). En **Marqueo → Cálculo de
+  volumen** se puede alternar entre **Fórmula + coeficiente** y **Modelos SiBiFor** de esa
+  UMAFOR; con SiBiFor se busca el modelo de volumen de la UMAFOR y la especie capturada
+  (primero Vf de fuste; si no hay, Vta total árbol). Si no hay coincidencia, se usa la
+  fórmula con el coeficiente del grupo y se avisa. Cambiar de modo recalcula las marcas del
+  predio. El nombre de la UMAFOR también se autocompleta en el formulario SiBiFor desde la
+  capa geográfica.
+- **Modelos regionales UMAFOR 1005 incluidos:** semilla única (`semilla1005`) con 16
+  modelos Schumacher-Hall de Quiñonez-Barraza (INIFAP, 2015), *Sistema Volumétrico
+  Eco-regional para la UMAFOR 1005 “Santiago Papasquiaro y Anexos”*: Vf (fuste) y Vta
+  (total árbol) para *Pinus durangensis, P. arizonica, P. leiophylla, P. teocote,
+  P. engelmannii, P. lumholtzii, P. ayacahuite* y *Quercus sideroxila*, con fuente, notas y
+  estadísticos de validación (R²a, RCME, CV, SP). Se etiquetan `UMAFOR 1005` y son editables;
+  si se eliminan no se vuelven a sembrar.
 
 - **Modelos soportados:**
   - **Volumen (Schumacher-Hall):** `vrtacc = a0·d^a1·h^a2`,
@@ -756,12 +796,13 @@ e iniciar con el código del estado.
   `t_ref`, fuente, notas y casilla de ejemplo. Se valida `a0,a1,a2 > 0` (y `b0,g2 ≥ 0`)
   en volumen; `a0,a1,a2,b1,b2,b3,g1,g2 > 0` y `0 < p1 < p2 < 1` en ahusamiento;
   `a > 0`, `b1 ≠ 0` y `t_ref > 0` en sitio; `R²` entre 0 y 1 y `REMC ≥ 0`.
-- **Sin parámetros oficiales precargados:** la app advierte que las 6,414 ecuaciones
-  oficiales por UMAFOR y especie están en el CD-ROM anexo al manual CONAFOR (2018), no
-  incluido en el PDF. Solo se siembran **3 ejemplos del manual** de la UMAFOR `0801`
-  Casas Grandes, Chihuahua, etiquetados **ejemplo del manual**; si se eliminan, se
-  pueden recargar sin duplicar los existentes. Los nombres de UMAFOR solo se
-  autocompletan para `0801` (Casas Grandes) y `0808` (Guadalupe y Calvo).
+- **Sin las 6,414 ecuaciones oficiales precargadas:** la app advierte que las 6,414
+  ecuaciones oficiales por UMAFOR y especie están en el CD-ROM anexo al manual CONAFOR
+  (2018), no incluido en el PDF. Se siembran **3 ejemplos del manual** de la UMAFOR `0801`
+  Casas Grandes, Chihuahua, etiquetados **ejemplo del manual** (recargables sin duplicar) y
+  los **16 modelos regionales Vf/Vta de la UMAFOR 1005** documentados por INIFAP (2015).
+  El resto de parámetros oficiales se captura manualmente. Los nombres de UMAFOR se
+  autocompletan desde la capa `UMAFORES_2013` y la referencia del manual (`0801`, `0808`).
 - **Calculadora en vivo:** los resultados se recalculan al escribir; bloquea `d ≤ 7.5 cm`,
   alturas incoherentes o edades inválidas.
 - **Permisos y persistencia:** Admin y Responsable Técnico capturan, editan y eliminan;
@@ -862,10 +903,15 @@ DESPLIEGUE-GITHUB-SUPABASE.md guía de despliegue y operación
 - La sincronización combina cambios concurrentes por entidad (rodal, marqueo, marca,
   fauna, autorización y predio). Si dos técnicos editan **el mismo** registro de forma
   distinta, la app pide elegir; conviene asignar rodales distintos a cada brigada.
-- El volumen usa coeficiente mórfico, no una tabla de volumen por género importada.
+- El volumen se calcula con el coeficiente mórfico del grupo (fórmula) o, si el predio lo
+  tiene configurado y su UMAFOR tiene modelo, con el modelo SiBiFor de la UMAFOR/especie;
+  no se importan tablas de volumen por género desde un sistema central.
 - El módulo **SiBiFor** no incluye las 6,414 ecuaciones oficiales (CD-ROM anexo del
-  manual no distribuido con el PDF) ni parámetros de Sinaloa; los ejemplos cargados son
-  demostrativos y los parámetros oficiales se capturan manualmente.
+  manual no distribuido con el PDF) ni parámetros de Sinaloa; los 3 ejemplos cargados son
+  demostrativos y los 16 modelos de la UMAFOR 1005 provienen del cartel de INIFAP (2015)
+  para esa UMAFOR; los demás parámetros oficiales se capturan manualmente. La capa
+  `umafor-geo.js` es una referencia simplificada de `UMAFORES_2013`: en límites dudosos
+  conviene verificar la UMAFOR con la autoridad o el prestador de servicios técnicos.
 - Los informes son de campo (CSV/JSON/GeoJSON), no el formato oficial de la Secretaría.
 - El registro de fauna es local y en la nube; la **coordenada GPS es opcional** y depende
   de la señal del dispositivo (en navegador requiere HTTPS o localhost). El módulo

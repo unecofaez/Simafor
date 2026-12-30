@@ -153,9 +153,10 @@ El script crea y protege:
 | `rodal_snapshots` | Copia exacta del estado por espacio, con `revision` y autor de la última publicación. |
 | `rodal_miembros` | Equipo autorizado por espacio: `rol` = `admin`, `tecnico` o `campo`, con alta/baja por correo. |
 | `rodal_predios` | Predios normalizados (con `autorizacion_id`). |
+| `rodal_predios` | Predios con municipio, estado, anualidad, superficie, autorización vinculada y (v3.28) `umafor`, `umafor_nombre` y `vol_modo`. |
 | `rodal_rodales` | Rodales con anualidad, superficie, intensidad, volumen autorizado y existencias por grupo, validación contra la poligonal, geometría GeoJSON y clasificación (`clas_sup`, `tratamiento`, `subclas`). |
 | `rodal_marqueos` | Marqueos parciales por rodal (nombre, folio, fecha, estado). |
-| `rodal_marcas` | Una fila por árbol marcado (marqueo, Ø, altura, volumen, GPS, fecha). |
+| `rodal_marcas` | Una fila por árbol marcado (marqueo, grupo, `especie` v3.28, Ø, altura, volumen, GPS, fecha). |
 | `rodal_fauna` | Registros de fauna por rodal. |
 | `rodal_autorizaciones` | Ficha completa del oficio SEMARNAT y texto original. |
 | `rodal_autorizacion_anualidades` | Volumen autorizado por anualidad y especie, con la columna `clave` (año de inicio del periodo) que agrupa los rodales y define el cupo del periodo. |

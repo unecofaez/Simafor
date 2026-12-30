@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.27** (caché `rodal-v75`)  
+**Estado:** implementado y validado en la versión **3.28** (caché `rodal-v76`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -33,16 +33,21 @@ opcional y usa la misma cola y mezcla de tres vías existente.
 
 En la ficha del predio (`route.name = 'predio'`) el orden es:
 
-1. Cabecera del predio (municipio, superficie, límite, rodales, volúmenes).
-2. **Autorización SEMARNAT** (tarjeta compacta con oficio, resolutivo, vigencia, turno,
+1. Cabecera del predio (municipio, superficie, límite, **UMAFOR**, rodales, volúmenes).
+2. **UMAFOR y modelos de volumen** (`predioVolumenCardHTML`, `#predio-umafor-card`): UMAFOR
+   detectada/guardada (clave, nombre, entidad), modelos SiBiFor disponibles de la UMAFOR,
+   modo de cálculo del volumen marcado y botones **Fórmula + coeficiente** / **Modelos
+   SiBiFor** / **Ver SiBiFor** / **Editar UMAFOR** (el modo solo lo cambian Admin o
+   Responsable Técnico).
+3. **Autorización SEMARNAT** (tarjeta compacta con oficio, resolutivo, vigencia, turno,
    ciclo, clave, volumen, especies y botones **Mapa**, **Validar rodales**,
    **Ver autorización**, **Reimportar oficio**, **SQL**).
-3. **Polígono autorizado** (`#predio-poligono-autorizado`): superficie calculada del
+4. **Polígono autorizado** (`#predio-poligono-autorizado`): superficie calculada del
    polígono, superficie oficial, número de vértices, datum/zona y botones **Ver en el
    mapa**, **Descargar KML** y **Mapas del área**.
-4. **Origen y trazabilidad** (`#predio-origen-trazabilidad`): origen (QR, PDF, texto o
+5. **Origen y trazabilidad** (`#predio-origen-trazabilidad`): origen (QR, PDF, texto o
    captura manual), resolutivo, fecha de carga, vértices y observaciones si existen.
-5. **Resumen por anualidad**, control de la clave, rodales y acciones del predio.
+6. **Resumen por anualidad**, control de la clave, rodales y acciones del predio.
 
 La función `predioAuthPolygonTraceHTML(p, auth)` genera estas dos secciones y se
 inserta con `predioAuthCard(...) + predioAuthPolygonTraceHTML(...)` en `viewPredio()`.
@@ -95,7 +100,35 @@ predio…», se oculta la información, se limpia la anualidad/rodal y se detien
   posición dentro del polígono del rodal), la misma condición del popup del mapa.
   Si está fuera del rodal permanece deshabilitado y muestra el aviso correspondiente.
 
-### 3.3 Cálculo de la ruta, distancia y rumbo
+### 3.3 Cálculo del volumen marcado, UMAFOR y SiBiFor (v3.28)
+
+- **UMAFOR del predio:** al guardar el predio con su límite, `umaforDetectGeometry()` usa
+  la capa `umafor-geo.js` (`UMAFORES_2013`, 224 polígonos) y guarda `umafor`,
+  `umaforNombre`, `umaforEntidad`. En el formulario del predio se muestra la detección y se
+  puede corregir la clave; el nombre se autocompleta desde la capa.
+- **Tarjeta de cálculo en Marqueo (`marqueoVolCardHTML`, `#marqueo-vol-card`):** muestra
+  UMAFOR del predio, número de modelos SiBiFor de la UMAFOR, modelo aplicable a la
+  especie/grupo seleccionado y botones **Fórmula + coeficiente** / **Modelos SiBiFor**
+  (`data-action="vol-modo"`, solo habilitados para Admin/Responsable Técnico) y **Ver
+  SiBiFor** (`nav-guia-sibifor`).
+- **Modo de cálculo (`p.volModo`):**
+  - `formula`: `volOf(d, h, g.coef) = (π/4)·(d/100)²·h·f` con el coeficiente del grupo.
+  - `sibifor`: busca modelo de volumen de la UMAFOR del predio para la especie capturada
+    (excluye ejemplos; prefiere **Vf** de fuste y si no hay usa **Vta** total);
+    `sibiforCalcVolumen()` evalúa `vrtacc = a0·d^a1·h^a2`. Si no hay coincidencia o falla,
+    aplica fórmula + coeficiente y lo avisa (`sin-modelo`).
+- **Captura árbol por árbol:** las alturas muestran la vista previa con `calcTreeVol()`;
+  al tocar la altura se guarda `m.vol` con el mismo cálculo y el toast añade
+  `· SiBiFor <sp>` cuando aplicó un modelo. El resumen de libreta (`resumenRowVol`), las
+  estadísticas, el CSV, el control de anualidades y `informe.html` usan el modo del predio.
+- **Cambio de modo:** `recalcPredioVolumes(p, true)` recalcula las marcas existentes del
+  predio al alternar Fórmula/SiBiFor y al guardar el predio; al cambiar modelos SiBiFor solo
+  se recalculan los predios en modo SiBiFor.
+- **UMAFOR 1005:** la app incluye los 16 modelos Vf/Vta de 8 especies (Quiñonez-Barraza,
+  INIFAP 2015); un predio dentro de 1005 queda por defecto en modo SiBiFor. Detalle en
+  [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+
+### 3.4 Cálculo de la ruta, distancia y rumbo
 
 - **Rodal más cercano:** entre los rodales autorizados con geometría de la anualidad
   elegida se calcula el punto más cercano de cada polígono a la posición GPS
@@ -267,11 +300,14 @@ la incidencia si faltó y descarta valores inválidos. Los catálogos están en
 
 ---
 
-## 6. Guía de campo y apoyo al personal (v3.26)
+## 6. Guía de campo y apoyo al personal (v3.26–v3.28)
 
-El menú **Guía** agrega pestañas para el llenado en campo:
+El menú **Guía** tiene pestañas para el llenado en campo y para el cálculo de volumen:
 
-- **Guía general:** conserva el contenido previo (flujo, mapa, volumen, buenas prácticas).
+- **Guía general:** conserva el contenido previo (flujo, mapa, buenas prácticas) y desde la
+  v3.28 explica las dos opciones de cálculo (fórmula + coeficiente o modelos SiBiFor por
+  UMAFOR), la detección de UMAFOR con `UMAFORES_2013` y los modelos de la UMAFOR 1005, con
+  botón para abrir SiBiFor.
 - **Registro de fauna:** explica dónde capturar, antes de empezar, paso a paso (predio y
   rodal, grupo, avistamiento/indicio y subtipos, especie/descripción, cantidad/sexo/edad,
   fecha/hora, nota, GPS opcional, fotografía de evidencia, guardar y revisar), el
@@ -281,9 +317,15 @@ El menú **Guía** agrega pestañas para el llenado en campo:
   árboles evaluados/afectados, incidencia, superficie/severidad/defoliación, signos y
   síntomas, evidencia/espécimen, acción, recomendaciones, foto y guardado), guía rápida de
   metodologías, interpretación de severidad, errores frecuentes y buenas prácticas.
+- **SiBiFor (v3.28):** cuarta pestaña de Guía; antes estaba en Ajustes. Consulta, captura y
+  calcula parámetros biométricos por UMAFOR/especie, con 3 ejemplos del manual (0801) y 16
+  modelos regionales Vf/Vta de la UMAFOR 1005; incluye buscador, filtros por estado,
+  tarjetas, formulario y calculadora. La barra marca **Guía**; Ajustes ya no muestra la
+  tarjeta de SiBiFor.
 
-Las pestañas usan `GUIA_TABS`, `guiaTabsHTML(tab)`, `guiaGeneralHTML()`,
-`guiaFaunaHTML()` y `guiaSanidadHTML()`, con `ui.guiaTab` y la acción `guia-tab`.
+Las pestañas usan `GUIA_TABS` (general, fauna, sanidad y sibifor), `guiaTabsHTML(tab)`,
+`guiaGeneralHTML()`, `guiaFaunaHTML()`, `guiaSanidadHTML()` y `viewSibifor()`, con
+`ui.guiaTab` y la acción `guia-tab`.
 
 **Imágenes de apoyo (v3.27).** `guia-arte.js` (cargado antes de `app.js` y precacheado
 en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
@@ -311,8 +353,11 @@ en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
 - Las fotos se guardan como data URL JPEG dentro del registro. La compresión reduce
   el peso, pero muchas fotos pueden agotar `localStorage`; la app cambia entonces a
   **IndexedDB** (`Respaldo ampliado`) y muestra el modo en Ajustes.
-- El esquema SQL es aditivo: `rodal_fauna.foto`, tabla `rodal_sanidad`, índices, RLS,
-  triggers y RPC actualizados; `schema.sql` sigue siendo idempotente.
+- El esquema SQL es aditivo: `rodal_fauna.foto`, tabla `rodal_sanidad`, columnas
+  `rodal_predios.umafor`, `rodal_predios.umafor_nombre`, `rodal_predios.vol_modo` y
+  `rodal_marcas.especie`, índices, RLS, triggers y RPC actualizados; `schema.sql` sigue
+  siendo idempotente. La capa `umafor-geo.js` y `guia-arte.js` se precachean en `sw.js`
+  (`rodal-v76`).
 
 ---
 
@@ -326,7 +371,7 @@ en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
   rodal → 4.91 km · 90° E y **Iniciar marqueo** deshabilitado; GPS dentro → 0 m y
   botón habilitado; mapa con ruta, etiqueta y tarjeta de distancia/rumbo; botón del
   mapa bloqueado fuera del rodal y habilitado dentro; pestañas de **Guía** (general,
-  registro de fauna y sanidad forestal) con explicación detallada y sin desbordes;
+  registro de fauna, sanidad forestal y SiBiFor) con explicación detallada y sin desbordes;
   **Biodiversidad → Registros** pide primero el predio y luego muestra solo sus registros;
   **Guía** carga `window.GUIA_ARTE` (10) y muestra 1 figura en general, 4 en fauna y 5 en
   sanidad (`flujo`, `faunaTipos`, `faunaForm`, `faunaIndicios`, `faunaFoto`,
@@ -334,8 +379,17 @@ en `sw.js`) define `window.GUIA_ARTE` con **10 ilustraciones SVG offline** y
   `sanidadFoto`), todas SVG visibles y sin desborde; foto de fauna (captura, vista previa, guardado JPEG,
   miniatura y visor); ficha de sanidad (categoría derivada, incidencia 50/12 = 24 %,
   agente, metodología, síntomas, severidad y listado); sin errores JS.
-- Suite de regresión completa en verde (incluye Biodiversidad, NOM-059, mapas,
+- `umafor-sibifor-test.mjs` (v3.28): detecta UMAFOR 1005/0802, crea predio dentro de 1005
+  y verifica UMAFOR/modo SiBiFor; marca *Pinus durangensis* 45/25 = 2.216 m³ y *Quercus
+  sideroxila* 30/20 = 0.618 m³ con Vf; *Pinus spp.* cae a fórmula (1.988 m³); la matriz de
+  libreta usa 2.216 m³; el cambio a fórmula recalcula 1.988/0.594 y el regreso a SiBiFor
+  restaura 2.216/0.618; `informe.html` muestra UMAFOR 1005, SiBiFor y 2.834 m³; Auxiliar de
+  campo no puede cambiar el modo; sin desbordes ni errores.
+- `sibifor-test.mjs` actualizado: módulo en **Guía** (no en Ajustes), 19 tarjetas iniciales
+  (3 ejemplos + 16 modelos 1005), filtros, calculadoras, altas, persistencia y permisos.
+- Suite de regresión completa en verde (26 pruebas; incluye Biodiversidad, NOM-059, mapas,
   anualidades, informes, PDF, cámara/QR y roles). Los tests de barra principal y CSV
   se actualizaron a 6 accesos y a la columna `foto_evidencia`.
 - Esquema SQL ejecutado dos veces en PGlite (idempotente) y sincronización de prueba
-  con `rodal_sanidad` y `rodal_fauna.foto`.
+  con `rodal_sanidad`, `rodal_fauna.foto`, UMAFOR/modo en `rodal_predios` y especie en
+  `rodal_marcas`.

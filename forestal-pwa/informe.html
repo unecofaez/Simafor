@@ -392,20 +392,83 @@ function resumenRows(mq){
   var res = mq && mq.resumen;
   return res && Array.isArray(res.filas) ? res.filas : [];
 }
-function resumenRowVol(f, coef){
+function predioForRodal(r){
+  if(!r || !db || !db.predios) return null;
+  var list = db.predios;
+  for(var i=0;i<list.length;i++){
+    var p = list[i];
+    var rs = p.rodales || [];
+    for(var j=0;j<rs.length;j++){ if(rs[j] === r || rs[j].id === r.id) return p; }
+  }
+  return null;
+}
+function sibNorm(v){ return String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,''); }
+function sibModelsForPredio(p){
+  var list = (db && db.config && db.config.sibifor && db.config.sibifor.parametros) || [];
+  var u = String((p && p.umafor) || '').replace(/\D/g,'').slice(0,4);
+  if(!u) return [];
+  return list.filter(function(m){ return m && m.tipo === 'volumen' && m.umafor === u && !m.esEjemplo; });
+}
+function sibSpeciesMatch(m, especie){
+  var q = sibNorm(especie);
+  if(!q || !m) return false;
+  var t = String(m.especie || '').split(/\s+/).map(sibNorm).filter(Boolean);
+  if(t.length >= 2 && q.indexOf(t[0]) >= 0 && q.indexOf(t[1]) >= 0) return true;
+  if(t[1] && t[1].length >= 5 && q.indexOf(t[1]) >= 0) return true;
+  var alias = { pd:['pino durangensis','pino duranguense','pino durango'], pa:['pino arizonica','pino arizona'], pl:['pino leiophylla','pino chino'], pt:['pino teocote','ocote'], pen:['pino engelmannii','pino engelmann','pino real'], plu:['pino lumholtzii','pino triste'], pay:['pino ayacahuite','ayacahuite'], qs:['quercus sideroxila','encino sideroxila','roble sideroxilo'] };
+  if(m.umafor === '1005'){
+    var al = alias[String(m.sp || '').toLowerCase()] || [];
+    for(var i=0;i<al.length;i++){ var na = sibNorm(al[i]); if(na && q.indexOf(na) >= 0) return true; }
+  }
+  return false;
+}
+function sibVolModelFor(p, grupo, especie){
+  if(!p) return null;
+  var models = sibModelsForPredio(p);
+  if(!models.length) return null;
+  var modo = (p.volModo === 'sibifor' || p.volModo === 'formula') ? p.volModo : 'sibifor';
+  if(modo !== 'sibifor') return null;
+  var fuste = models.filter(function(m){ return (m.volTipo || 'fuste') !== 'total'; });
+  var lists = fuste.length ? [fuste, models] : [models];
+  if(especie){
+    for(var a=0;a<lists.length;a++){
+      var hits = lists[a].filter(function(m){ return sibSpeciesMatch(m, especie); });
+      if(hits.length) return hits[0];
+    }
+    return null;
+  }
+  for(var b=0;b<lists.length;b++){
+    var h2 = lists[b].filter(function(m){ return m.grupo === (grupo || 'pino'); });
+    if(h2.length === 1) return h2[0];
+  }
+  return null;
+}
+function treeVolCalc(p, grupo, especie, d, h){
+  var grupos = ((db && db.config && db.config.grupos) || []);
+  var g = grupos.filter(function(x){ return x.id === (grupo || authSpeciesGroup(especie)); })[0] || grupos[0] || { coef: 0.45 };
+  var dN = num(d), hN = num(h);
+  var m = sibVolModelFor(p, grupo, especie);
+  if(m && m.params && num(m.params.a0) > 0 && dN > 7.5 && hN > 0){
+    return num(m.params.a0) * Math.pow(dN, num(m.params.a1)) * Math.pow(hN, num(m.params.a2));
+  }
+  return (Math.PI / 4) * Math.pow(dN / 100, 2) * hN * num(g.coef);
+}
+function resumenRowVol(f, coef, p){
   var cfg = (db && db.config) || {};
   var grupos = cfg.grupos || [];
   var g = grupos.filter(function(x){return x.id === (f && f.grupo);})[0] || grupos[0] || { coef: 0.45 };
+  var cnt = Math.max(0, Math.round(num(f && f.arboles)));
   var d = num(f && f.diametro), h = num(f && f.altura);
+  if(p) return cnt * treeVolCalc(p, f && f.grupo, f && f.especie, d, h);
   var c = coef != null ? num(coef) : num(g.coef);
-  return Math.max(0, Math.round(num(f && f.arboles))) * (Math.PI / 4) * Math.pow(d / 100, 2) * h * c;
+  return cnt * (Math.PI / 4) * Math.pow(d / 100, 2) * h * c;
 }
-function resumenRowsTotals(filas){
+function resumenRowsTotals(filas, p){
   var n = 0, vol = 0;
   (filas || []).forEach(function(f){
     var cnt = Math.max(0, Math.round(num(f && f.arboles)));
     if(!cnt) return;
-    n += cnt; vol += resumenRowVol(f);
+    n += cnt; vol += resumenRowVol(f, null, p);
   });
   return { n: n, vol: vol };
 }
@@ -429,8 +492,9 @@ function resumenMqsFor(r, mq){
   return (r.marqueos || []).filter(function(x){ return marqueoModo(x) === 'resumen'; });
 }
 
-function stats(r, marqueoId){
+function stats(r, marqueoId, p){
   var cfg = db.config || {};
+  if(arguments.length < 3 || p === undefined) p = predioForRodal(r);
   var grupos = cfg.grupos || [];
   var allMarks = r.marcas || [];
   var marqueos = r.marqueos || [];
@@ -475,7 +539,7 @@ function stats(r, marqueoId){
       if(!cnt) return;
       var g = grupos.filter(function(x){return x.id === f.grupo;})[0] || grupos[0] || { id: f.grupo, coef: 0.45 };
       var d = num(f.diametro), h = num(f.altura);
-      var v = cnt * (Math.PI / 4) * Math.pow(d / 100, 2) * h * num(g.coef);
+      var v = resumenRowVol(f, null, p);
       nResumen += cnt; vol += v; ab += (Math.PI / 4) * Math.pow(d / 100, 2) * cnt;
       if(byGrupo[g.id]){ byGrupo[g.id].n += cnt; byGrupo[g.id].vol += v; }
       if(f.especie){ var sk2=authEspecieKey(f.especie); if(!byEspecie[sk2]) byEspecie[sk2]={n:0,vol:0}; byEspecie[sk2].n += cnt; byEspecie[sk2].vol += v; }
@@ -847,7 +911,7 @@ function boot(){
 function render(p, r, mq){
   var cfg = db.config || {};
   var marks = marksForReport(r, mq);
-  var s = stats(r, mq ? mq.id : null);
+  var s = stats(r, mq ? mq.id : null, p);
   var resMqs = resumenMqsFor(r, mq);
   var resRows = [];
   var resNotas = [];
@@ -857,7 +921,7 @@ function render(p, r, mq){
     resumenRows(x).forEach(function(f){
       var cnt = Math.max(0, Math.round(num(f.arboles)));
       if(!cnt) return;
-      resRows.push({ id:f.id, marqueo:x.nombre, grupo:f.grupo, especie:f.especie || '', diametro:num(f.diametro), altura:num(f.altura), arboles:cnt, vol:resumenRowVol(f) });
+      resRows.push({ id:f.id, marqueo:x.nombre, grupo:f.grupo, especie:f.especie || '', diametro:num(f.diametro), altura:num(f.altura), arboles:cnt, vol:resumenRowVol(f, null, p) });
     });
   });
   var resumenUpdated = s.resumenActualizado || '';
@@ -933,7 +997,11 @@ function render(p, r, mq){
       '</dl>'+
       '<dl>'+
         dt('Estado')+dd(p.estado||'—')+
+        dt('UMAFOR')+dd(p.umafor?('UMAFOR '+p.umafor+(p.umaforNombre?' · '+p.umaforNombre:'')):'Sin detectar')+
+      '</dl>'+
+      '<dl>'+
         dt('Anualidad')+dd(p.anualidad||'—')+
+        dt('Cálculo de volumen')+dd((p.volModo==='sibifor' || (!p.volModo && sibModelsForPredio(p).length))?'Modelos SiBiFor UMAFOR':'Fórmula + coeficiente')+
       '</dl>'+
       '<dl>'+
         dt('Rodal')+dd(r.numero)+
@@ -977,6 +1045,8 @@ function render(p, r, mq){
       kv('Predio', p.nombre)+
       kv('Municipio', p.municipio||'—')+
       kv('Estado', p.estado||'—')+
+      kv('UMAFOR', p.umafor?('UMAFOR '+p.umafor+(p.umaforNombre?' · '+p.umaforNombre:'')):'Sin detectar')+
+      kv('Cálculo de volumen', (p.volModo==='sibifor' || (!p.volModo && sibModelsForPredio(p).length))?'Modelos SiBiFor UMAFOR (Vf por especie)':'Fórmula + coeficiente mórfico')+
       kv('Anualidad', r.anualidad?r.anualidad:'Sin asignar')+
       kv('Rodal', r.numero)+
       kv('Marqueo parcial', scopeName)+
@@ -1041,7 +1111,7 @@ function render(p, r, mq){
       return '<tr><td>'+esc(f.especie || resGroupName(f.grupo))+'</td><td class="num">'+fmt(f.diametro,0)+'</td><td class="num">'+fmt(f.altura,0)+'</td>'+
         '<td class="num">'+fmt(f.arboles)+'</td><td class="num">'+fmt(f.vol,3)+'</td></tr>';
     }).join('');
-    var resTot = resumenRowsTotals(resRows);
+    var resTot = resumenRowsTotals(resRows, p);
     var updTxt = '';
     if(resumenUpdated){
       var updDate = new Date(resumenUpdated);
@@ -2019,7 +2089,7 @@ function resEditMatrixGroups(mq, override){
   if(!groups.length) groups = [{ id:'pino', nombre:'Pino', color:'#2f7d4f', coef:0.5 }];
   return groups;
 }
-function resEditMatrixHTML(mq, override){
+function resEditMatrixHTML(mq, override, p){
   var cfg = db.config || {};
   var ds = {}, hs = {};
   (cfg.diametros || []).forEach(function(d){ d = num(d); if(d > 0) ds[d] = 1; });
@@ -2055,7 +2125,7 @@ function resEditMatrixHTML(mq, override){
         var cnt = cell ? cell.arboles : 0;
         if(!cnt) return;
         gn += cnt;
-        gv += resumenRowVol({ grupo:g.grupo || g.id, diametro:d, altura:h, arboles:cnt }, g.coef);
+        gv += resumenRowVol({ grupo:g.grupo || g.id, especie:g.especie || '', diametro:d, altura:h, arboles:cnt }, g.coef, p);
         rowTot[String(d)] = (rowTot[String(d)] || 0) + cnt;
         colTot[String(h)] = (colTot[String(h)] || 0) + cnt;
       });
@@ -2084,7 +2154,7 @@ function resEditMatrixHTML(mq, override){
       '<div class="res-edit-matrix-wrap"><table class="res-edit-matrix"><thead>'+head+'</thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+
       '<p class="res-edit-group-vol">Volumen del grupo: <b data-res-group-vol="'+esc(g.id)+'">'+fmt(gs.vol,3)+'</b> m³</p></div>';
   }).join('');
-  return '<div class="res-edit-editor" data-res-editor>'+
+  return '<div class="res-edit-editor" data-res-editor data-predio-id="'+esc(p && p.id ? p.id : '')+'">'+
     '<div class="res-edit-gtabs" role="tablist" aria-label="Grupo de especie">'+tabs+'</div>'+
     '<div class="res-edit-panes">'+panes+'</div>'+
     '<div class="res-edit-totals"><span>Total <b data-res-total-n>'+fmt(initN)+'</b> árboles</span><span><b data-res-total-vol>'+fmt(initVol,3)+'</b> m³</span></div>'+
@@ -2093,6 +2163,8 @@ function resEditMatrixHTML(mq, override){
 function resEditTotals(){
   var panel = $('#res-edit-panel');
   if(!panel) return { n:0, vol:0 };
+  var bd = $('#res-edit-backdrop');
+  var pedit = bd && bd.dataset.predio ? db.predios.filter(function(x){ return x.id === bd.dataset.predio; })[0] : null;
   var totalN = 0, totalVol = 0, groupTotals = {};
   Array.prototype.forEach.call(panel.querySelectorAll('[data-res-pane]'), function(pane){
     var gid = pane.getAttribute('data-res-pane');
@@ -2104,9 +2176,10 @@ function resEditTotals(){
       cell.classList.toggle('has', a > 0);
       if(!a) return;
       var d = num(cell.getAttribute('data-diametro')), h = num(cell.getAttribute('data-altura'));
+      var esp = cell.getAttribute('data-especie') || '';
       if(!(d > 0 && h > 0)) return;
       gn += a;
-      gv += resumenRowVol({ grupo:gbase, diametro:d, altura:h, arboles:a }, gmeta.coef);
+      gv += resumenRowVol({ grupo:gbase, especie:esp, diametro:d, altura:h, arboles:a }, gmeta.coef, pedit);
       rowTot[String(d)] = (rowTot[String(d)] || 0) + a;
       colTot[String(h)] = (colTot[String(h)] || 0) + a;
     });
@@ -2143,8 +2216,8 @@ function openResEdit(p, r, mq){
   wrap.innerHTML =
     '<div class="res-edit-panel" id="res-edit-panel" role="dialog" aria-modal="true" aria-label="Editar resumen de libreta">'+
       '<h3>Editar resumen de libreta de campo</h3>'+
-      '<p class="sub">Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+'. Corrige los conteos en la matriz Ø × altura; el volumen se recalcula con el coeficiente de cada grupo base.</p>'+
-      resEditMatrixHTML(mq, spGroups)+
+      '<p class="sub">Rodal '+esc(r.numero)+' · '+esc(mq.nombre)+'. Corrige los conteos en la matriz Ø × altura; el volumen se recalcula con la fórmula + coeficiente o con los modelos SiBiFor configurados para la UMAFOR del predio.</p>'+
+      resEditMatrixHTML(mq, spGroups, p)+
       '<div class="res-edit-nota"><label>Nota de la libreta (opcional)<input id="res-edit-nota" value="'+esc(note)+'" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label></div>'+
       '<div class="res-edit-actions">'+
         '<button type="button" id="res-edit-cancel">Cancelar</button>'+
@@ -2205,7 +2278,7 @@ function saveResEdit(){
   }
   closeResEdit();
   boot();
-  var s = stats(r, mq.id);
+  var s = stats(r, mq.id, p);
   resToast('Resumen actualizado · ' + fmt(s.n) + ' árboles · ' + fmt(s.vol,3) + ' m³');
 }
 

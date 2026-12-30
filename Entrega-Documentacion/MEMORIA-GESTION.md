@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Rodal · Marqueo forestal` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.41 · 29 de diciembre de 2026  
+**Versión del documento:** 1.42 · 29 de diciembre de 2026  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -29,7 +29,7 @@ Estructura principal:
 ├─ ANEXO-CAMPOS-IMPORTACION.md    # alias de campos KML/SHP/GeoJSON
 ├─ MODULO-BIODIVERSIDAD.md        # módulo Biodiversidad: fauna por rodal, fichas de especies, identificador y territorio
 ├─ MODULO-NOM-059.md             # NOM-059-SEMARNAT-2026: norma amigable, Lista 2026, fichas y match territorial
-├─ MODULO-SIBIFOR.md              # módulo SiBiFor (desde Ajustes): parámetros por UMAFOR, fórmulas y límites
+├─ MODULO-SIBIFOR.md              # módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR, modelos 1005, fórmulas y límites
 ├─ PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md # propuesta de incorporación de Cuadros 3 y 6
 ├─ MEMORIA-GESTION.md             # este documento
 ├─ INFORME-MRV-SEMARNAT.md        # descripción del informe MRV
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.28** mueve el módulo **SiBiFor** de **Ajustes** a **Guía** (cuarta pestaña) y lo vincula al cálculo del **volumen del arbolado marcado**. Al guardar un predio con su límite, la app detecta su **UMAFOR** con la capa geográfica `umafor-geo.js` (`UMAFORES_2013`, 224 polígonos simplificados) y guarda `umafor`, `umaforNombre`, `umaforEntidad` y `volModo`; la ficha del predio y **Marqueo** muestran la UMAFOR, los modelos disponibles y el selector **Fórmula + coeficiente** / **Modelos SiBiFor**. En modo SiBiFor cada árbol (y la matriz de libreta, CSV, informes y control de anualidades) usa el modelo de la UMAFOR y la especie capturada (Vf de fuste; si no hay Vf, Vta total; si no hay coincidencia, fórmula con el coeficiente del grupo y aviso). Se incluyen los **16 modelos Schumacher-Hall Vf/Vta de la UMAFOR 1005** “Santiago Papasquiaro y Anexos” (8 especies; Quiñonez-Barraza, INIFAP 2015). `app.js?v=3.28`, `styles.css?v=3.28`; caché `rodal-v76`; esquema aditivo (`rodal_predios.umafor`, `umafor_nombre`, `vol_modo`; `rodal_marcas.especie`). El detalle está en la sección 5.18 y en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
 
 La versión **3.27** mejora la **Guía de campo** con **10 ilustraciones y diagramas SVG de apoyo** (`guia-arte.js`, offline): flujo de trabajo, avistamiento vs. indicio, formulario de fauna anotado, tipos de indicio, fotografía correcta/incorrecta, metodologías CONAFOR, cálculo de incidencia, escala de severidad, signos/síntomas y fotografías del daño. `index.html` carga `guia-arte.js` antes de `app.js` y `sw.js` lo precachea; caché `rodal-v75`. El detalle está en la sección 5.17.
 
@@ -424,12 +426,14 @@ de resumen, y cualquier intento forzado de edición se bloquea con el aviso corr
 
 ### 5.7 Módulo SiBiFor (parámetros biométricos por UMAFOR)
 
-Desde la versión 3.15, **SiBiFor** se abre únicamente desde **Ajustes** (tarjeta
-**SiBiFor · parámetros por UMAFOR**); ya no es una pestaña de la barra principal. Al
-estar dentro de SiBiFor, la barra marca **Ajustes** como activo y la barra superior
-muestra el botón volver a Ajustes (`data-action="nav-ajustes"`). Permite capturar,
-consultar y calcular parámetros biométricos por UMAFOR y especie. El detalle completo de
-campos, fórmulas y ejemplos está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+Entre las versiones 3.15 y 3.27, **SiBiFor** se abría únicamente desde **Ajustes** (tarjeta
+**SiBiFor · parámetros por UMAFOR**), con la barra marcando Ajustes. **Desde la versión 3.28**
+vive en la cuarta pestaña de **Guía** (**Guía → SiBiFor**), la barra marca **Guía**, Ajustes
+ya no muestra la tarjeta y sus modelos se vinculan al predio por UMAFOR para calcular el
+volumen en Marqueo. Permite capturar, consultar y calcular parámetros biométricos por
+UMAFOR y especie; incluye 3 ejemplos del manual (0801) y 16 modelos regionales Vf/Vta de la
+UMAFOR 1005. El detalle completo de campos, fórmulas, modelos y selección está en
+[`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md) y en la sección 5.18.
 
 - **Estados piloto:** Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`), con chips de
   filtro y conteo. La clave de UMAFOR debe tener **4 dígitos** e iniciar con el código del
@@ -1017,6 +1021,68 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   CSV por predio y roles); `biodiversidad-guia-test.mjs` y `test_nom_ui.mjs` se ajustaron a
   la espera de `#bio-predio`; suite completa en verde.
 
+### 5.18 UMAFOR del predio, SiBiFor en Guía y cálculo de volumen (v3.28)
+
+- **Capa UMAFOR (`forestal-pwa/umafor-geo.js`):** `window.UMAFOR_GEO` con 224 polígonos
+  simplificados (tolerancia 0.002°) de `UMAFORES_2013` (`Umafores_shape.zip`), con clave,
+  nombre, entidad, bbox y anillos aplanados (1.67 MB). Se carga antes de `app.js` y se
+  precachea en `sw.js` (`rodal-v76`). Funciones: `umaforFeatures()`,
+  `umaforFeatureByClave(c)`, `umaforPointInFeature(lng, lat, f)`,
+  `umaforDetectGeometry(geom)` (muestrea centroide y vértices del polígono y elige la
+  UMAFOR con más coincidencias) y `predioUmafor(p)` (usa la guardada o detecta al vuelo
+  desde `p.geometria`, el polígono del oficio o el primer rodal).
+- **Predio:** `normalize()` agrega `umafor`, `umaforNombre`, `umaforEntidad` y `volModo`.
+  En `predioForm()` la sección **UMAFOR y cálculo de volumen** muestra `#predio-umafor-box`
+  con la UMAFOR detectada, modelos SiBiFor disponibles (p. ej. 16 modelos de 8 especies
+  para 1005), campos `umafor`/`umaforNombre` editables y selector `volModo`
+  (`formula`/`sibifor`); al importar/quitar límite se actualiza la detección. Al guardar,
+  el handler `tipo === 'predio'` detecta la UMAFOR si falta, completa nombre/entidad desde
+  la capa, fija `volModo` (auto SiBiFor si la UMAFOR tiene modelos y el usuario no lo
+  tocó) y recalcula marcas con `recalcPredioVolumes(p, true)`. `ensureUMAFORData()` en
+  `startApp()` completa UMAFOR en predios existentes. En `viewPredio()` la cabecera
+  muestra la UMAFOR y `predioVolumenCardHTML()` muestra la tarjeta con modelos y selector
+  (`data-action="vol-modo"`, solo Admin/Responsable Técnico).
+- **Modelos UMAFOR 1005:** `sibiforUmafor1005()` define 16 registros (8 especies × Vf/Vta)
+  con los coeficientes del Cuadro 1 y estadísticos del Cuadro 2 de Quiñonez-Barraza (2015):
+  *Pinus durangensis* (Pd), *P. arizonica* (Pa), *P. leiophylla* (Pl), *P. teocote* (Pt),
+  *P. engelmannii* (Pen), *P. lumholtzii* (Plu), *P. ayacahuite* (Pay) y *Quercus
+  sideroxila* (Qs). Cada registro lleva `volTipo` (`fuste`/`total`), `origen: 'umafor1005'`,
+  fuente, notas y estadísticos. `normalizeSibifor()` agrega la semilla una sola vez
+  (`semilla1005: true`) y `normalizeSibiforParam()` conserva `volTipo` y `origen`. La UI
+  muestra etiqueta `UMAFOR 1005`, tipo de volumen y aviso informativo.
+- **SiBiFor en Guía:** `GUIA_TABS` agrega `{ id: 'sibifor', label: 'SiBiFor' }`;
+  `viewGuia()` renderiza `viewSibifor()` en la cuarta pestaña. `renderTabbar()` marca
+  **Guía** y `syncFab()` muestra **+** cuando `route.name === 'guia' && ui.guiaTab ===
+  'sibifor'`. La acción `nav-sibifor`/`nav-guia-sibifor` lleva a `guia` con
+  `ui.guiaTab = 'sibifor'`. Se eliminó la tarjeta de SiBiFor de `viewAjustes()`. El
+  formulario incluye `sb_vol_tipo` y autocompleta el nombre desde la capa geográfica.
+- **Cálculo del volumen en Marqueo:** `predioVolModo(p)`, `sibiforVolumeModelFor(p,
+  grupo, especie)` (compara especie normalizada o alias de 1005, prefiere Vf y luego Vta;
+  excluye ejemplos), `calcTreeVol(p, grupo, especie, d, h)`, `markVol`, `volCalcInfo()` y
+  `marqueoVolCardHTML()`. En `tabMarqueo()` la tarjeta `#marqueo-vol-card` muestra UMAFOR,
+  número de modelos, modelo aplicable y botones `data-action="vol-modo"`; la vista previa
+  de alturas usa `calcTreeVol`; en `altura` el volumen guardado usa `calcTreeVol` y el
+  toast incluye `SiBiFor <sp>`. El resumen de libreta (`resumenRowVol(f, coef, p)`),
+  `resumenMatrixHTML()`, `resumenEditorTotals()`, `rodalEspecieStats()` para filas resumen,
+  `stats()` para filas resumen, CSV, control de anualidades e `informe.html` usan el modo
+  del predio. Las marcas individuales guardan `m.vol`; al cambiar de modo se recalculan
+  todas las del predio; en modo fórmula no se tocan marcas históricas al cargar.
+- **Informe:** `informe.html` incorpora `predioForRodal`, `sibModelsForPredio`,
+  `sibVolModelFor`, `treeVolCalc` y `resumenRowVol(..., p)`; portada y sección 1 muestran
+  UMAFOR y método de cálculo; el editor de resumen del informe respeta el modo del predio.
+- **Esquema SQL (aditivo):** `rodal_predios.umafor`, `umafor_nombre`, `vol_modo`;
+  `rodal_marcas.especie`; el RPC `rodal_sync` inserta y actualiza esas columnas. Probado en
+  PGlite dos veces (idempotente).
+- **Validación:** `umafor-sibifor-test.mjs` (nuevo, 390 × 844) verifica capa (224), detección
+  1005/0802, alta de predio con UMAFOR/nombre/entidad/modo SiBiFor, 16 modelos 1005, marcas
+  *P. durangensis* 45/25 = 2.216 m³ (Vf) y *Q. sideroxila* 30/20 = 0.618 m³, *Pinus spp.*
+  en fórmula 1.988 m³, matriz de libreta 2.216 m³, cambio a fórmula (1.988 + 0.594 = 2.582)
+  y regreso a SiBiFor (2.834), informe con UMAFOR 1005/SiBiFor/2.834 m³, rol Auxiliar de
+  campo sin cambio de modo, sin desbordes ni errores. `sibifor-test.mjs` se actualizó a la
+  pestaña de Guía (19 tarjetas iniciales: 3 ejemplos + 16 modelos 1005; altas hasta 21;
+  Ajustes sin módulo), `nuevas-funciones-test.mjs` a las 4 pestañas de Guía y
+  `biodiversidad-test.mjs` al nuevo acceso; suite completa de 26 pruebas en verde.
+
 ---
 
 ## 6. Modelo de datos
@@ -1087,6 +1153,10 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
 | `fauna[].lat` / `fauna[].lng` | número o nulo | Coordenada opcional del avistamiento o hallazgo (se capturan juntas) |
 | `fauna[].acc` | número o nulo | Precisión GPS en metros (`≥ 0`) |
 | `fauna[].nota` | texto | Observación libre |
+| `predio.umafor` | texto | Clave de 4 dígitos de la UMAFOR detectada del límite o capturada |
+| `predio.umaforNombre` / `predio.umaforEntidad` | texto | Nombre y entidad de la UMAFOR (capa `UMAFORES_2013`) |
+| `predio.volModo` | texto | Modo de cálculo del volumen marcado: `formula`, `sibifor` o vacío (automático) |
+| `marca.especie` | texto | Especie del oficio para la marca (usada por el modelo SiBiFor de la UMAFOR) |
 
 ### 6.3 Persistencia y sincronización
 
@@ -1105,9 +1175,12 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   con cancelación, reintentos con retroceso ante fallos transitorios y reenvío de cambios
   pendientes hechos durante una sincronización en curso.
 - **SiBiFor:** `db.config.sibifor.parametros[]` guarda los parámetros capturados
-  (`id`, `tipo`, `estado`, `umafor`, `umaforNombre`, `sp`, `especie`, `grupo`, `params`,
-  `stats`, `tref`, `fuente`, `notas`, `esEjemplo`, `creado`, `actualizado`). Viaja dentro
-  de `config` (hash del snapshot) y del respaldo JSON.
+  (`id`, `tipo`, `estado`, `umafor`, `umaforNombre`, `sp`, `especie`, `grupo`, `volTipo`,
+  `params`, `stats`, `tref`, `fuente`, `notas`, `esEjemplo`, `origen`, `creado`,
+  `actualizado`), con `db.config.sibifor.semilla1005 = true` tras sembrar los 16 modelos de
+  la UMAFOR 1005. Viaja dentro de `config` (hash del snapshot) y del respaldo JSON. En
+  Supabase, `rodal_predios` agrega `umafor`, `umafor_nombre` y `vol_modo`, y
+  `rodal_marcas` agrega `especie` (v3.28, aditivo y sincronizado por `rodal_sync`).
 - **Biodiversidad:** `db.predios[].rodales[].fauna[]` guarda los registros ampliados
   (`id`, `grupo`, `tipo`, `subtipo`, `especie`, `cantidad`, `sexo`, `edad`, `nota`,
   `fecha`, `hora`, `lat`, `lng`, `acc`, `foto`). Viaja dentro del snapshot JSONB, el manifiesto
@@ -1456,6 +1529,7 @@ Para el oficio de ejemplo:
 | Módulo Biodiversidad | Barra principal de 5 accesos (`Predios`, `Mapa`, `Biodiversidad`, `Guía`, `Ajustes`) y SiBiFor fuera de la barra; aviso con rodal como unidad mínima y muestreo de referencia 1/10, 1/5 o 1/12; tablero inicial 3 registros / 3 especies / 2 avistamientos / 1 indicio, riqueza Aves 1, Mamíferos 2 y Reptiles 0, Shannon 1.10 y Pielou 1.00; migración de fauna antigua con valores por defecto; filtros combinados por grupo/tipo/predio/rodal/año y búsqueda sin perder foco; alta de indicio de Puma con huella, cantidad 2, hembra, adulto, fecha, hora 06:45 y GPS de prueba 29.1, -108.2 (±6 m); persistencia de todos los campos tras recargar; CSV con BOM, encabezado completo, 4 filas y respeto a filtros; edición con precarga, cambio de tipo, movimiento de rodal conservando `id`; edición de registro antiguo; pestaña Fauna del rodal con el mismo formulario; eliminación con confirmación; rol Auxiliar de campo captura, edita y elimina; móvil 412×915 sin desbordes ni errores JS |
 | Acervo Biodiversidad (v3.16) | Sub-pestañas `Registros` / `Guía de especies` / `Territorio`; 26 fichas (8 aves, 12 mamíferos, 6 reptiles) con arte SVG propio y ficha completa; 5 indicios; 6 ambientes; búsqueda sin acentos (`trogon`, `ursus`) sin perder foco; filtros de grupo (8/12/6) y ambiente (templado 22); ficha con etiquetas NOM-059/UICN, claves, huellas, similares y notas; `Registrar indicio` y `Registrar esta especie` precargan y guardan desde la ficha; botón `Ficha` en filas de registro; datalist con nombres comunes y científicos; identificador guiado de 5 pasos (Oso negro con 5 de 5 y confianza alta; opciones *No estoy seguro*; Atrás y Reiniciar); coordenadas `29.241144, -108.173278` con decimales, DMS, UTM automática, 12N preferida y 13N, estados posibles con Chihuahua; validaciones de vacío y rango; GPS simulado `25.8, -108.9` muestra Sinaloa; especies probables `seco` + `400 m` y estado vacío con `5000 m`; 6 pisos (1,800–2,500 abierto por defecto), 9 regiones, 9 cuencas y chips a fichas; Guía y Territorio consultables sin rodales; sin desbordes horizontales ni errores JS |
 | NOM-059-SEMARNAT-2026 (v3.17) | 4 sub-pestañas de Biodiversidad (`Registros`, `Guía`, `Territorio`, `NOM-059`); NOM sin predios; hero 2,759 taxa / 4 categorías / 362 referencias; categorías 47 E, 599 P, 943 A, 1,170 Pr, 1,620 endémicas; 12 apartados y bibliografía de 362 referencias en 20 en 20 con búsqueda y estado vacío; acordeón P con definición y MER; filtros Plantas 1,067, Plantas+E 8, solo endémicas 1,620; búsqueda `oso negro` → Oso negro primero; ficha NOM de Oso negro (P, ficha regional ampliada, estados SMO, referencias, alta precargada mamífero/avistamiento); Zonas Chihuahua 368, Durango 366, Sinaloa 364 especies con fichas y regiones por entidad, búsqueda `jaguar` → Jaguar y ficha con Sinaloa; Guía: Oso negro P de especie, Carpintero bellotero solo subsp. *angustifrons* Pr, Puma no listada; sin desbordes ni errores JS |
+| UMAFOR del predio, SiBiFor en Guía y volumen del marqueo (v3.28) | `umafor-geo.js` carga 224 UMAFOR y detecta 1005/0802 por polígono; el formulario del predio guarda UMAFOR 1005, nombre, entidad y modo SiBiFor; 16 modelos 1005 (8 Vf + 8 Vta); *Pinus durangensis* 45/25 = 2.216 m³ y *Quercus sideroxila* 30/20 = 0.618 m³ con Vf; *Pinus spp.* cae a fórmula (1.988 m³); matriz de libreta 2.216 m³; cambio a fórmula recalcula 1.988/0.594 (2.582) y regreso a SiBiFor 2.216/0.618 (2.834); `informe.html` muestra UMAFOR 1005, método SiBiFor y 2.834 m³; Auxiliar de campo no puede cambiar el modo; SiBiFor en pestaña de Guía (19 tarjetas iniciales: 3 ejemplos + 16 modelos 1005) y Ajustes sin módulo; `sibifor-test.mjs`, `nuevas-funciones-test.mjs` y `biodiversidad-test.mjs` actualizados; esquema PGlite valida `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie`; suite de 26 pruebas en verde, sin errores JS |
 | Guía con imágenes de apoyo (v3.27) | `window.GUIA_ARTE` carga 10 ilustraciones SVG; Guía general muestra `flujo`; Registro de fauna muestra `faunaTipos`, `faunaForm`, `faunaIndicios`, `faunaFoto`; Sanidad forestal muestra `sanidadIncidencia`, `sanidadMetodos`, `sanidadSeveridad`, `sanidadSignos`, `sanidadFoto`; todas visibles, ancho completo, sin desborde horizontal ni errores JS; `guia-arte.js` antes de `app.js?v=3.27` y precacheado en `rodal-v75` |
 | Marqueo con selección inicial de predio, Guía de fauna/sanidad y Registros por predio (v3.26) | Marqueo muestra solo el selector de predio (sin `#marqueo-live` ni GPS) hasta elegir Predio Alfa; después despliega en orden selector → información → anualidad/rodales → ruta; Guía tiene pestañas Guía general/Registro de fauna/Sanidad forestal con explicación detallada (fauna 5,090 y sanidad 7,746 caracteres); Biodiversidad → Registros pide predio sin mostrar `#bio-results` y al elegirlo muestra solo sus registros; `biodiversidad-test.mjs` actualizado a gate por predio (El Cajón 2 registros, La Ciénega 1, alta/edición/eliminación/CSV) en verde; sin errores JS |
 | Resumen del predio con polígono y trazabilidad (v3.25) | Después de la tarjeta de autorización aparecen `#predio-poligono-autorizado` (superficie del polígono, superficie oficial, vértices, datum/zona y botones Ver en el mapa/Descargar KML/Mapas del área) y `#predio-origen-trazabilidad` (Origen PDF del oficio, resolutivo, fecha de carga y vértices); orden verificado |
@@ -1469,7 +1543,7 @@ Para el oficio de ejemplo:
 | Especies del oficio en Control de la clave y Resumen por anualidad (v3.20) | Tabla principal del Resumen por anualidad con 11 columnas y la columna Especies del oficio en cada fila (las 5 Especies de 2026 y Pinus muerto en 2028); Control de la clave 2026 con Oficio/Asignado/Marcado/Falta/Árboles/Avance/Estado; asignado por Especie 2026 suma 1,600 m³ (Pinus muerto 312.43, Pinus spp. 687.57, Juniperus spp. 300, Otras hojosas 21.06, Quercus spp. 278.94) y filas Juniperus 457.09 / 300.00 / 157.09 y Pinus muerto 6,118.52 / 312.43 / 5,806.09; al elegir la anualidad 2028 el Control de la clave 2028 muestra Pinus muerto 0.00 «Sin cupo en la anualidad» y asignados 200 / 200 / 19.80 / 180.20; detalle de anualidad e informe comparativo con Asignado y Falta por Especie; `especies-anualidad-test.mjs` en verde |
 | Especies del oficio en marqueo y resúmenes (v3.19) | `ResolutivoMesa.pdf` guarda `especiesAnualidad` = Juniperus spp., Otras hojosas, Pinus muerto, Pinus spp., Quercus spp.; 2026 por grupo base Pino 19,583.86 / Otras coníf. 457.09 / Hojosas 713.28 m³; chips de marqueo con las 5 Especies y su cupo (457 / 50 / 6,119 / 13,465 / 663 m³); marcas con `grupo` + `especie` (Pinus muerto 0.707 m³, Quercus spp. 1.010 m³); rodal 2028 con Pinus muerto «sin cupo»; matriz de libreta con 5 pestañas y 275 celdas, filas Pinus spp./Quercus spp. con grupo base y volumen correcto; pestaña Resumen «Por especie»; detalle de anualidad 2026 con las 5 Especies y sus volúmenes (457.09, 50.08, 6,118.52, 13,465.34, 663.20), marcado 1.06/0.81 y total 20,754.23; 2028 con Pinus muerto 0.00 «Sin cupo en la anualidad»; Control de la clave y ficha de autorización con la tabla; CSV con nombre de Especie; informes comparativo, anualidad y rodal con la tabla por Especie; editor del informe con 5 especies y guardado de `especie` + `grupo`; persistencia tras recargar; sin errores JS |
 | Importación del resolutivo SEMARNAT (v3.18) | Carga real de `ResolutivoMesa.pdf` desde el QR (sin sesión Supabase → Abrir PDF oficial → PDF descargado): ficha con predio, municipio, estado, titular, oficio, bitácora, fecha, vigencia, turno, ciclo, sistema, método, superficies, volumen, responsable, registro, martillo, monograma, código, 13 especies, 4 normas, 62 anualidades y polígono de 14 vértices; guardado en predio y autorización vinculados, ficha con límite del oficio (32,229.99 ha · 14 vértices), resumen por anualidad con total del oficio (260,363 m³), vista de autorización con polígono, especies y normas, mapa con el polígono, persistencia tras recargar y reimportación sin duplicar; QC con titular multilínea, 9 vértices, 4 áreas y 20 anualidades; oficio sintético con 4 vértices y 1 anualidad |
-| Módulo SiBiFor | Tarjeta en **Ajustes** (sin pestaña en la barra principal); al abrirse la barra marca `Ajustes` y la barra superior ofrece volver; 3 ejemplos semilla de la UMAFOR 0801 etiquetados `ejemplo del manual` y `piloto`; chips `Todos 3 / Chihuahua 3 / Durango 0 / Sinaloa 0`; aviso del CD-ROM anexo no incluido; búsqueda por especie; calculadora de volumen (2.1981 / 0.1408 / 2.3389 / 1.7499 m³ y bloqueo de `d = 7 cm`), ahusamiento (`di = 14.01 cm`, `disc = 12.38 cm`, `V = 1.614`, `vi = 1.596`, `q = 0.833` y bloqueo de `hi > h`) e índice de sitio (`28.86 m`, `25.00 m`, `30.28 m`); alta en Durango con rechazo de UMAFOR `0801` por prefijo, nombre vacío para `1003`, validación de parámetros y `R²`; alta de sitio en Sinaloa con `b1 ≠ 0`, `b0` negativo y `t_ref`; persistencia de 5 registros tras recargar; edición sin duplicar; eliminación con confirmación y recarga de ejemplos sin duplicar; rol Auxiliar de campo solo lectura y cálculo con alta forzada bloqueada; móvil 412×915 sin desbordes |
+| Módulo SiBiFor (v3.14–3.27, histórico) | Tarjeta en **Ajustes** (sin pestaña en la barra principal); al abrirse la barra marca `Ajustes` y la barra superior ofrece volver; 3 ejemplos semilla de la UMAFOR 0801 etiquetados `ejemplo del manual` y `piloto`; chips `Todos 3 / Chihuahua 3 / Durango 0 / Sinaloa 0`; aviso del CD-ROM anexo no incluido; búsqueda por especie; calculadora de volumen (2.1981 / 0.1408 / 2.3389 / 1.7499 m³ y bloqueo de `d = 7 cm`), ahusamiento (`di = 14.01 cm`, `disc = 12.38 cm`, `V = 1.614`, `vi = 1.596`, `q = 0.833` y bloqueo de `hi > h`) e índice de sitio (`28.86 m`, `25.00 m`, `30.28 m`); alta en Durango con rechazo de UMAFOR `0801` por prefijo, nombre vacío para `1003`, validación de parámetros y `R²`; alta de sitio en Sinaloa con `b1 ≠ 0`, `b0` negativo y `t_ref`; persistencia de 5 registros tras recargar; edición sin duplicar; eliminación con confirmación y recarga de ejemplos sin duplicar; rol Auxiliar de campo solo lectura y cálculo con alta forzada bloqueada; móvil 412×915 sin desbordes |
 | Consola del navegador | Sin errores, también al abrir sin conexión |
 
 ---
@@ -1490,10 +1564,13 @@ Para el oficio de ejemplo:
    marqueo, la app pedirá elegir; conviene asignar rodales distintos a cada brigada.
 8. Cada miembro del equipo debe existir y estar confirmado en **Authentication → Users**
    antes de agregarlo por correo.
-9. El módulo **SiBiFor** no incluye las ecuaciones oficiales por UMAFOR (CD-ROM anexo del
-   manual CONAFOR 2018 no distribuido con el PDF) ni parámetros de Sinaloa; los ejemplos
-   cargados son demostrativos. Capturar las tablas oficiales y verificar unidades,
-   estadísticos y erratas antes de usarlas en el programa de manejo.
+9. El módulo **SiBiFor** no incluye las 6,414 ecuaciones oficiales por UMAFOR (CD-ROM
+   anexo del manual CONAFOR 2018 no distribuido con el PDF) ni parámetros de Sinaloa; los
+   3 ejemplos cargados son demostrativos y los 16 modelos de la UMAFOR 1005 provienen del
+   cartel de INIFAP (2015) para esa UMAFOR. La capa `umafor-geo.js` es una referencia
+   simplificada de `UMAFORES_2013` (224 polígonos, 0.002°): verificar la UMAFOR en límites
+   dudosos; capturar las tablas oficiales y verificar unidades, estadísticos y erratas antes
+   de usarlas en el programa de manejo.
 10. El módulo **Biodiversidad** es una herramienta de registro de campo: la lista de
     especies del datalist es una ayuda (no un catálogo oficial), Shannon y Pielou usan
     frecuencia de registros (no abundancia corregida por detectabilidad), la fracción de
@@ -1565,6 +1642,8 @@ Para el oficio de ejemplo:
 | Archivo | Contenido |
 | --- | --- |
 | `forestal-pwa/app.js` | Lógica de importación, validación, modelo y UI (incluye módulos Biodiversidad y SiBiFor) |
+| `forestal-pwa/umafor-geo.js` | `UMAFOR_GEO`: 224 polígonos simplificados de `UMAFORES_2013` (clave, nombre, entidad) para identificar la UMAFOR del predio |
+| `ModelosUMAFOR1005.pdf` / `Samples/Umafores_shape.zip` | Fuentes de los 16 modelos Vf/Vta de la UMAFOR 1005 (INIFAP 2015) y de la capa UMAFORES_2013 |
 | `forestal-pwa/biodiversidad-arte.js` | `BIO_ARTE`: 21 ilustraciones SVG esquemáticas propias para las fichas |
 | `forestal-pwa/biodiversidad-especies.js` | `BIO_AMBIENTES` (6) y `BIO_ESPECIES` (8 aves) |
 | `forestal-pwa/biodiversidad-especies-mamiferos.js` | `BIO_ESPECIES_MAMIFEROS` (12 mamíferos añadidos a `BIO_ESPECIES`) |
@@ -1574,7 +1653,7 @@ Para el oficio de ejemplo:
 | `forestal-pwa/nom059-2026-especies.js` | `NOM_ESTADOS`, `NOM_ESPECIES` (2,759 taxa y estados GBIF), `NOM_META` y `NOM_FICHAS` (21 fichas regionales) |
 | `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable, Lista 2026, fichas, match territorial, límites y verificación |
 | `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: campos, vistas, métricas, CSV, guía, identificador, territorio, permisos y límites |
-| `MODULO-SIBIFOR.md` | Módulo SiBiFor: campos, fórmulas, validaciones, ejemplos y límites |
+| `MODULO-SIBIFOR.md` | Módulo SiBiFor en Guía: UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, selección del modelo en Marqueo, fórmulas, validaciones y límites |
 | `forestal-pwa/informe.html` | Informe MRV imprimible |
 | `forestal-pwa/styles.css` | Estilos de la vista previa y etiquetas de validación |
 | `supabase/schema.sql` | Tablas, sincronización y vistas |
@@ -1590,6 +1669,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.42 | 29 dic 2026 | **UMAFOR del predio, SiBiFor en Guía y cálculo del volumen marcado** (v3.28, caché `rodal-v76`): `umafor-geo.js` con 224 polígonos de `UMAFORES_2013` detecta y guarda `umafor`/`umaforNombre`/`umaforEntidad` y `volModo` en el predio; SiBiFor pasa de Ajustes a la cuarta pestaña de Guía; 16 modelos Vf/Vta de la UMAFOR 1005 (Quiñonez-Barraza, INIFAP 2015) sembrados una vez; en Marqueo se elige fórmula + coeficiente o modelos SiBiFor por especie (Vf; si no hay, Vta; respaldo fórmula con aviso) y se recalcula el volumen de las marcas al cambiar de modo; matriz de libreta, CSV, control de anualidades e `informe.html` integrados; esquema aditivo (`rodal_predios.umafor/umafor_nombre/vol_modo`, `rodal_marcas.especie`); pruebas `umafor-sibifor-test.mjs`, `sibifor-test.mjs`, `nuevas-funciones-test.mjs`, `biodiversidad-test.mjs`, PGlite y suite completa de 26 en verde |
 | 1.41 | 29 dic 2026 | **Guía de campo con imágenes de apoyo** (v3.27, caché `rodal-v75`): 10 ilustraciones/diagramas SVG offline en `guia-arte.js` (flujo, avistamiento/indicio, formulario, tipos de indicio, fotografía, metodologías CONAFOR, incidencia, severidad, signos y fotografía del daño) insertadas con `guiaFigHTML()` en las tres pestañas; `guia-arte.js` antes de `app.js` y en `ASSETS` del service worker; prueba `nuevas-funciones-test.mjs` verifica 10 figuras visibles sin desbordes; suite completa en verde |
 | 1.40 | 29 dic 2026 | **Marqueo** inicia con la selección del predio y luego despliega la información en orden; **Guía** agrega pestañas **Registro de fauna** y **Sanidad forestal** con guía detallada de llenado; **Biodiversidad → Registros** exige seleccionar primero el predio para mostrar registros (CSV y filtros del predio; Limpiar conserva predio); v3.26, caché `rodal-v74`, `nuevas-funciones-test.mjs` y `biodiversidad-test.mjs` actualizados en verde |
 | 1.39 | 29 dic 2026 | **Resumen del predio** con polígono autorizado y trazabilidad; **menú principal Marqueo** (6 accesos) con predio/anualidad/rodales autorizados, ruta GPS al más cercano con distancia y rumbo en pantalla y mapa, **Iniciar marqueo** solo dentro del rodal; **foto de evidencia** en fauna (`foto`, CSV `foto_evidencia`, `rodal_fauna.foto`); **sanidad forestal CONAFOR** en el marqueo (`r.sanidad`, ficha completa, CSV, informe, `rodal_sanidad`, RPC); v3.25, caché `rodal-v73`, pruebas `nuevas-funciones-test.mjs`, suite y esquema SQL en verde |

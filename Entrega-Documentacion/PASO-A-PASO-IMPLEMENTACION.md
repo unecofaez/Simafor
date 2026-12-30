@@ -34,7 +34,7 @@ Al terminar tendrás:
 ├─ .github/workflows/pages.yml   # publicación automática
 ├─ MEMORIA-GESTION.md
 ├─ MODULO-BIODIVERSIDAD.md        # módulo de biodiversidad: fauna e indicios por rodal
-├─ MODULO-SIBIFOR.md              # módulo de parámetros biométricos por UMAFOR (desde Ajustes)
+├─ MODULO-SIBIFOR.md              # módulo de parámetros biométricos por UMAFOR (desde Guía, vinculado al marqueo)
 ├─ INFORME-MRV-SEMARNAT.md
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md
 ├─ PASO-A-PASO-IMPLEMENTACION.md # este documento
@@ -99,11 +99,12 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v75` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.27` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `rodal-v76` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.28` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
-- [ ] **Ajustes → SiBiFor** abre el módulo con los 3 ejemplos del manual (UMAFOR 0801, etiquetados como demostrativos), los chips de Chihuahua, Durango y Sinaloa, la advertencia del CD-ROM anexo no incluido y el botón volver a Ajustes.
+- [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
+- [ ] Un predio nuevo con límite dentro de la UMAFOR 1005 detecta `UMAFOR 1005 · Santiago Papasquiaro y anexos (Durango)`, muestra 16 modelos SiBiFor y queda en modo **Modelos SiBiFor**; su ficha muestra la tarjeta **UMAFOR y modelos de volumen**.
 
 ---
 
@@ -696,47 +697,62 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`rodal-v75`) las
+  como figuras con título y pie, sin conexión, y el service worker (`rodal-v76`) las
   precachea.
-- Ambas pestañas funcionan **sin conexión**, son apoyo para el personal de campo y no
-  sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
+- Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
+  no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
 
 ---
 
-## 10-B. Módulo SiBiFor (parámetros biométricos por UMAFOR, desde Ajustes)
+## 10-B. Módulo SiBiFor, UMAFOR del predio y volumen del marqueo (v3.28)
 
-El módulo **SiBiFor** se abre **únicamente desde Ajustes**: entra a **Ajustes** y pulsa
-la tarjeta **SiBiFor · parámetros por UMAFOR**. Al abrirse, la barra inferior marca
-**Ajustes** como activo y la barra superior muestra el botón **volver** a Ajustes. SiBiFor
-permite capturar y aplicar parámetros biométricos por UMAFOR y especie. El detalle
-técnico está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+Desde la versión **3.28**, **SiBiFor** vive en la cuarta pestaña de **Guía** (ya no en
+Ajustes) y está vinculado al cálculo del volumen del arbolado marcado. El detalle técnico
+está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
 
-1. Abre **Ajustes → SiBiFor**. Verás el aviso de que las 6,414 ecuaciones oficiales
-   están en el CD-ROM anexo al manual CONAFOR (2018), no incluido en el PDF, y los 3
-   ejemplos demostrativos de la UMAFOR **0801 Casas Grandes (Chihuahua)**.
-2. Filtra por **Chihuahua**, **Durango** o **Sinaloa** con los chips, o busca por especie,
-   UMAFOR o fuente.
-3. Pulsa **Calcular** en una tarjeta para usar la calculadora en vivo:
-   - **Volumen:** `d` (cm) y `h` (m) → `vrtacc`, `vramascc`, `vtacc`, `vrtasc` (m³).
+1. **Predio → UMAFOR:** crea o edita un predio e importa/pega su límite. En **UMAFOR y
+   cálculo de volumen** la app detecta la UMAFOR con `umafor-geo.js` (`UMAFORES_2013`),
+   por ejemplo `1005 · Santiago Papasquiaro y anexos (Durango)`, y muestra cuántos modelos
+   SiBiFor tiene (16 para 1005). Puedes corregir la clave y elegir **Fórmula + coeficiente**
+   o **Modelos SiBiFor**; guarda. La ficha del predio muestra la tarjeta **UMAFOR y modelos
+   de volumen**.
+2. **Abrir SiBiFor:** **Guía → SiBiFor**. Verás el aviso del CD-ROM anexo a las 6,414
+   ecuaciones oficiales, los 3 ejemplos demostrativos de la UMAFOR **0801** y los 16
+   modelos regionales Vf/Vta de la **UMAFOR 1005** (8 especies; Quiñonez-Barraza, INIFAP
+   2015). La barra marca **Guía** y el botón **+** abre la captura para Admin/Responsable
+   Técnico.
+3. **Filtros y calculadora:** filtra por **Chihuahua**, **Durango** o **Sinaloa**, o busca
+   por especie/UMAFOR/fuente. **Calcular** abre la calculadora en vivo:
+   - **Volumen Vf/Vta:** `d` (cm) y `h` (m) → fuste Vf o total árbol Vta (m³).
    - **Ahusamiento-volumen:** `d`, `h`, `hst` y `hi` → `di`, `disc`, `V`, `vi`.
    - **Índice de sitio:** `H1`, `t1`, `t_ref` y `t2` (opcional) → `IS` y `H2`.
-4. Para capturar parámetros oficiales pulsa **Nuevo**:
-   - elige **tipo de modelo**, **estado** y **clave de UMAFOR** (4 dígitos que inician
-     con el código del estado; por ejemplo `1003` en Durango);
-   - escribe la **especie** y, si se conoce, el nombre de la UMAFOR (la app solo
-     autocompleta `0801` Casas Grandes y `0808` Guadalupe y Calvo);
-   - captura los parámetros de la tabla oficial, estadísticos (`n`, `REMC`, `R²`),
-     `t_ref` en índice de sitio, fuente y notas;
-   - deja sin marcar **Ejemplo o demostración** si son parámetros oficiales.
-5. Guarda. La tarjeta queda etiquetada `capturado`; **Editar** corrige y el icono de
-   eliminar pide confirmación.
-6. Los permisos se aplican por rol: **Admin** y **Responsable Técnico** capturan y
-   editan; **Auxiliar de campo** solo consulta y calcula.
-7. Si se elimina un ejemplo del manual, la tarjeta **Cargar ejemplos del manual (0801
-   Chihuahua)** lo recupera sin duplicar los existentes.
+4. **Capturar parámetros:** **+** → tipo de modelo, estado, clave de UMAFOR (4 dígitos que
+   inician con el estado; el nombre se autocompleta desde la capa UMAFORES_2013), tipo de
+   volumen (`Fuste Vf` o `Total árbol Vta` cuando es volumen), código `sp`, grupo y
+   especie, parámetros de la tabla oficial, estadísticos (`n`, `REMC`, `R²`), `t_ref` en
+   sitio, fuente y notas; deja sin marcar **Ejemplo o demostración** si son oficiales.
+   Guarda; **Editar** corrige y el icono de eliminar pide confirmación.
+5. **Vincular con Marqueo:** en **Marqueo → elegir predio → rodal**, la tarjeta **Cálculo
+   de volumen** muestra la UMAFOR, los modelos de la UMAFOR y el modelo aplicable a la
+   especie seleccionada (p. ej. *Pinus durangensis · Vf · UMAFOR 1005*). Los botones
+   **Fórmula + coeficiente** / **Modelos SiBiFor** cambian el modo del predio (solo Admin y
+   Responsable Técnico) y recalculan las marcas existentes. Si la especie no tiene modelo
+   (p. ej. *Pinus spp.*), se usa la fórmula con el coeficiente del grupo y se avisa.
+6. **Captura:** la vista previa de altura y el volumen guardado usan el modo elegido; el
+   toast indica `· SiBiFor <sp>` cuando aplicó un modelo. La matriz de libreta, CSV,
+   control de anualidades e informe usan el mismo cálculo. El informe muestra UMAFOR y
+   método de cálculo.
+7. **Permisos:** **Admin** y **Responsable Técnico** capturan/editan parámetros y cambian el
+   modo; **Auxiliar de campo** consulta, calcula y ve la tarjeta de cálculo en solo lectura.
+8. Si se elimina un ejemplo del manual, la tarjeta **Cargar ejemplos del manual (0801
+   Chihuahua)** lo recupera sin duplicar; los modelos 1005 se siembran una sola vez
+   (`semilla1005`) y no se vuelven a agregar si se eliminan.
 
 > Los parámetros se guardan en `db.config.sibifor.parametros[]` (respaldo JSON y
-> configuración sincronizada). Verifica siempre contra la tabla oficial vigente.
+> configuración sincronizada); la UMAFOR y el modo en el predio (`umafor`, `volModo`), y en
+> Supabase en `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie`.
+> Verifica siempre contra la tabla oficial vigente; la capa UMAFOR es una referencia
+> simplificada de `UMAFORES_2013`.
 
 ---
 
@@ -838,10 +854,11 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.27` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.28` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
-- [ ] En **Ajustes → SiBiFor** están capturados los parámetros oficiales de las UMAFOR que se usarán (volumen, ahusamiento o índice de sitio), con su fuente y estadísticos; los ejemplos del manual quedan identificados como demostrativos y el botón volver regresa a Ajustes.
+- [ ] En **Guía → SiBiFor** están disponibles/capturados los parámetros de las UMAFOR que se usarán (volumen Vf/Vta, ahusamiento o índice de sitio), con su fuente y estadísticos; los 3 ejemplos del manual y los 16 modelos de la UMAFOR 1005 están identificados y el nombre de la UMAFOR se autocompleta.
+- [ ] El predio muestra su **UMAFOR** detectada del límite y en **Marqueo → Cálculo de volumen** se eligió **Fórmula + coeficiente** o **Modelos SiBiFor**; al capturar un árbol la vista previa y el volumen guardado corresponden al modo elegido (p. ej. *P. durangensis* 45/25 = 2.216 m³ con SiBiFor Vf vs. 1.988 m³ con fórmula).
 - [ ] Respaldo JSON descargado.
 
 ### Campo
@@ -900,9 +917,12 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | No hay mapas offline | Teselas no descargadas | Descarga la zona con Wi-Fi |
 | No aparece el informe | Bloqueador de ventanas | Permite ventanas emergentes |
 | La nube no sincroniza | URL/clave, sesión o esquema viejo | Revisa configuración, inicia sesión y ejecuta `schema.sql` |
-| No aparece SiBiFor en la barra | Desde la versión 3.15 se movió a Ajustes | Abre **Ajustes → SiBiFor**; la barra marcará Ajustes y arriba estará el botón volver |
-| No hay parámetros oficiales por UMAFOR | Las ecuaciones oficiales del SiBiFor están en el CD-ROM anexo al manual y no se distribuyen con el PDF; Sinaloa no aparece en el manual | Captura las tablas oficiales con **Ajustes → SiBiFor → Nuevo** y verifica contra la fuente; los ejemplos de 0801 son solo demostrativos |
+| No aparece SiBiFor en la barra ni en Ajustes | Desde la versión 3.28 se movió de Ajustes a la cuarta pestaña de Guía | Abre **Guía → SiBiFor**; la barra marcará Guía y el botón **+** aparece para Admin/Responsable Técnico |
+| No hay parámetros oficiales por UMAFOR | Las 6,414 ecuaciones oficiales están en el CD-ROM anexo al manual y no se distribuyen con el PDF; Sinaloa no aparece en el manual | Usa los 16 modelos publicados de la UMAFOR 1005 o captura las tablas oficiales con **Guía → SiBiFor → Nuevo**; los ejemplos de 0801 son solo demostrativos |
 | SiBiFor rechaza la UMAFOR | La clave no tiene 4 dígitos o no inicia con el código del estado | Corrige la clave (p. ej. `1003` en Durango) o el estado seleccionado |
+| El predio no muestra UMAFOR | No tiene límite geográfico, el polígono quedó fuera de la capa UMAFORES_2013 o la clave se borró | Edita el predio e importa/pega su límite, escribe la clave de 4 dígitos o revisa el polígono en el mapa |
+| En Marqueo no se aplica el modelo SiBiFor | El predio está en modo Fórmula; la UMAFOR no tiene modelos capturados; la especie es genérica (p. ej. *Pinus spp.*) o no coincide con ninguna especie del modelo | Cambia a **Modelos SiBiFor** en la tarjeta Cálculo de volumen; captura el modelo de la UMAFOR/especie en Guía → SiBiFor o usa una especie del oficio que coincida; la app avisa y aplica fórmula de respaldo |
+| El volumen marcado cambió al actualizar | El predio dentro de la UMAFOR 1005 quedó en modo SiBiFor por defecto y hay 16 modelos regionales | Revisa **Cálculo de volumen** en Marqueo; si prefieres la fórmula histórica elige **Fórmula + coeficiente** y las marcas se recalculan |
 | No se puede guardar un registro de biodiversidad con GPS | Solo se capturó latitud o longitud, la coordenada está fuera de rango o no hay contexto seguro | Captura ambas coordenadas o pulsa **Quitar** para guardar sin GPS; usa HTTPS o `localhost` para el GPS del dispositivo |
 | La biodiversidad no aparece en la nube | El esquema Supabase es anterior a la versión 3.15 | Vuelve a ejecutar `supabase/schema.sql` en **SQL Editor** y sincroniza |
 | No encuentro las fichas de especies o el identificador | Están dentro de **Biodiversidad → Guía de especies** (sub-pestaña) | Abre la pestaña Biodiversidad y toca la sub-pestaña **Guía de especies**; no necesitas predios ni internet |

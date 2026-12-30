@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 28 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.27 · formato de datos v5 · caché `rodal-v75`)  
+**Aplicación:** `forestal-pwa/` (versión 3.28 · formato de datos v5 · caché `rodal-v76`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.27) |
+| `GUIA-DE-USO-Rodal.pptx` | Guía visual de 22 diapositivas para capacitación (v3.28) |
 | `GUIA-DE-USO-Rodal.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -21,7 +21,7 @@
 | `ANEXO-CAMPOS-IMPORTACION.md` | Campos y alias para KML, KMZ, SHP y GeoJSON |
 | `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos, sincronización y límites |
 | `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable (categorías, MER, texto íntegro y 362 referencias), Lista de 2,759 taxa, ficha NOM, match territorial GBIF, 21 fichas regionales y cruce con la Guía |
-| `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Ajustes): campos por UMAFOR, fórmulas de volumen/ahusamiento/índice de sitio, validaciones, ejemplos del manual, cita y límites |
+| `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, campos por UMAFOR, fórmulas, validaciones, selección en Marqueo, cita y límites |
 | `MODULO-MARQUEO-SANIDAD.md` | Menú Marqueo (predio, anualidad, rodales autorizados, ruta GPS con distancia y rumbo), fotografía de evidencia de fauna y ficha de sanidad forestal CONAFOR |
 | `PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md` | Propuesta para incorporar los Cuadros 3 y 6 de la NOM: análisis de datos, vinculación por rodal, modelo `rodal.nom`, conciliación, visualización en campo y fases |
 | `plantilla_rodales.csv` | Plantilla de columnas para preparar atributos |
@@ -35,6 +35,22 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.28:** el módulo **SiBiFor** se mueve de **Ajustes** a la
+> cuarta pestaña de **Guía** y se vincula al **cálculo del volumen del arbolado marcado**.
+> Al guardar el predio con su límite, la app identifica su **UMAFOR** con la capa
+> geográfica UMAFORES_2013 (`umafor-geo.js`, 224 polígonos) y guarda `umafor`,
+> `umaforNombre`, `umaforEntidad` y `volModo`. La ficha del predio y **Marqueo** muestran
+> la UMAFOR, los modelos disponibles y el selector **Fórmula + coeficiente** / **Modelos
+> SiBiFor**; cada árbol y la matriz de libreta usan el modelo de la UMAFOR y la especie
+> capturada (Vf de fuste; si no hay, Vta total; si no hay coincidencia, fórmula con
+> coeficiente y aviso) y al cambiar de modo se recalculan las marcas. Incluye los **16
+> modelos Schumacher-Hall Vf/Vta de la UMAFOR 1005** “Santiago Papasquiaro y Anexos”
+> (8 especies; Quiñonez-Barraza, INIFAP 2015) sembrados una sola vez. El informe
+> (`informe.html`) y las exportaciones usan el modo del predio. `umafor-geo.js` y
+> `guia-arte.js` se precachean; `app.js?v=3.28`, `styles.css?v=3.28`. Esquema aditivo:
+> `rodal_predios.umafor`, `umafor_nombre`, `vol_modo`; `rodal_marcas.especie`. Caché
+> `rodal-v76`.
+>
 > **Novedades de la versión 3.27:** la **Guía de campo** suma **10 ilustraciones y
 > diagramas SVG de apoyo** offline (`guia-arte.js`): flujo de trabajo, avistamiento vs.
 > indicio, formulario de fauna anotado, tipos de indicio, fotografía correcta/incorrecta,
@@ -334,7 +350,7 @@
 8. **MODULO-BIODIVERSIDAD.md** - fauna e indicios por rodal, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos y límites.
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Ajustes): campos, fórmulas, validaciones, ejemplos y límites.
-11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.27).
+11. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.28).
 
 ---
 
@@ -351,7 +367,7 @@
 8. Revisar el control de cada clave: la suma de volúmenes no debe exceder el autorizado del periodo
 9. Validar los rodales contra la poligonal y vincular el listado con el mapa (**Ver en mapa**)
 10. Registrar avistamientos e indicios en **Biodiversidad** durante el recorrido (aves, mamíferos y reptiles por rodal, con GPS opcional), apoyarse en **Guía** (26 fichas, identificador guiado), **Territorio** (coordenadas/DMS/UTM, especies probables, pisos, regiones y cuencas) y **NOM-059** (norma 2026, Lista de 2,759 taxa, ficha NOM con referencias y match territorial), y revisar la riqueza de especies y el CSV
-11. Capturar en **Ajustes → SiBiFor** los parámetros biométricos oficiales por UMAFOR (el manual y la app solo traen ejemplos demostrativos)
+11. Abrir **Guía → SiBiFor** para consultar los 3 ejemplos del manual (0801) y los 16 modelos regionales Vf/Vta de la UMAFOR 1005, o capturar los parámetros oficiales de las UMAFOR que uses; en el predio revisa la UMAFOR detectada y en **Marqueo → Cálculo de volumen** elige **Fórmula + coeficiente** o **Modelos SiBiFor**
 12. Descargar mapas offline y marcar en campo (GPS con coordenadas geográficas y UTM)
 13. Sincronizar, generar informes, respaldar y archivar
 ```
@@ -385,7 +401,7 @@ El detalle, comandos y listas de verificación están en `PASO-A-PASO-IMPLEMENTA
 - **Almacenamiento:** si `localStorage` se llena, el estado se respalda en **IndexedDB** y se hidrata antes del primer render; el modo se muestra en **Ajustes → Aplicación**.
 - **Informes:** por rodal, por marqueo parcial y por anualidad (con control de la clave).
 - **Biodiversidad:** pestaña principal con cuatro sub-pestañas: **Registros** (fauna por rodal; avistamiento o indicio; subtipos huella/rasgo/restos/piel/heces/otro; especie, cantidad, sexo, edad, fecha, hora, nota y GPS opcional; tablero con riqueza de especies, avistamientos, indicios, Shannon y Pielou; filtros por grupo/tipo/predio/rodal/año/búsqueda; CSV filtrado); **Guía** (26 fichas técnicas offline de aves, mamíferos y reptiles con ilustración propia, rasgos, huellas, hábitat y categoría NOM 2026; búsqueda y filtros; 5 indicios; identificador guiado de 5 pasos); **Territorio** (coordenadas decimales/DMS/UTM 12N y 13N, estados por recuadro, especies probables por ambiente y altitud, 6 pisos, 9 regiones/ANP y 9 cuencas); y **NOM-059** (norma 2026 amigable, Lista de 2,759 taxa, ficha NOM con referencias, 21 fichas regionales y match territorial GBIF por entidad).
-- **SiBiFor:** se abre desde **Ajustes** (no en la barra principal); parámetros por UMAFOR y especie; pilotos Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`); UMAFOR de 4 dígitos que inicia con el estado; modelos de volumen, ahusamiento e índice de sitio con calculadora; 3 ejemplos del manual de la UMAFOR 0801 etiquetados como demostrativos; sin parámetros oficiales precargados (CD-ROM anexo no incluido; Sinaloa no aparece en el manual).
+- **SiBiFor y UMAFOR:** el módulo vive en **Guía → SiBiFor** (ya no en Ajustes); parámetros por UMAFOR y especie; pilotos Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`); UMAFOR de 4 dígitos que inicia con el estado y nombre autocompletado desde `UMAFORES_2013`; modelos de volumen (Vf fuste / Vta total árbol), ahusamiento e índice de sitio con calculadora; 3 ejemplos del manual de la UMAFOR 0801 etiquetados como demostrativos y 16 modelos regionales Vf/Vta de la UMAFOR 1005 (INIFAP 2015); sin las 6,414 ecuaciones oficiales del CD-ROM anexo. El predio guarda su **UMAFOR** detectada del límite y el modo de cálculo; en **Marqueo** se elige **Fórmula + coeficiente** o **Modelos SiBiFor** de la UMAFOR (la fórmula es respaldo si la especie no tiene modelo).
 
 ---
 
@@ -398,8 +414,11 @@ revisarse en el mapa y cotejarse con el programa de manejo y la autorización vi
 
 Los parámetros y resultados de **SiBiFor** son de apoyo técnico: la app no incluye las
 6,414 ecuaciones oficiales del CD-ROM anexo al manual CONAFOR (2018) ni parámetros de
-Sinaloa; los ejemplos cargados son demostrativos y las tablas oficiales deben capturarse
-y verificarse contra la fuente antes de usarse en el programa de manejo o en el marqueo.
+Sinaloa; los 3 ejemplos cargados son demostrativos y los 16 modelos de la UMAFOR 1005
+provienen del cartel de Quiñonez-Barraza (INIFAP, 2015) para esa UMAFOR. La capa
+`umafor-geo.js` es una referencia simplificada de `UMAFORES_2013` (224 polígonos): en
+límites dudosos verifica la UMAFOR y captura/valida las tablas oficiales contra la fuente
+antes de usarlas en el programa de manejo o en el marqueo.
 
 El módulo **Biodiversidad** es una herramienta de registro de campo: la lista de especies
 del datalist es una ayuda (no un catálogo oficial), los índices Shannon y Pielou usan

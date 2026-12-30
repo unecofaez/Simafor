@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
 **Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.27** (caché `rodal-v75`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.28** (caché `rodal-v76`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -11,7 +11,8 @@
 
 La versión **3.15** incorpora **Biodiversidad** como una de las seis pestañas
 principales de la app, en sustitución de SiBiFor, que desde esta versión se abre
-únicamente desde **Ajustes**. El módulo registra **avistamientos e indicios de fauna**
+únicamente desde **Ajustes** (en la v3.28 SiBiFor pasó a la cuarta pestaña de **Guía** y se
+vinculó al cálculo del volumen del marqueo). El módulo registra **avistamientos e indicios de fauna**
 durante el recorrido del marqueo y los organiza por **rodal**, que es la **unidad mínima
 de manejo** del programa.
 
@@ -78,9 +79,9 @@ La barra inferior queda con seis accesos (v3.25):
 - El botón flotante **+** abre el alta de un registro de biodiversidad
   (`data-action="bio-add"`) para **todos los roles**, incluido Auxiliar de campo, en
   Registros, Guía y Territorio; en **NOM-059** se oculta porque es una sección de consulta.
-- **SiBiFor** ya no ocupa la barra: se abre desde la tarjeta **SiBiFor** de **Ajustes**.
-  Mientras se consulta SiBiFor la barra marca **Ajustes** como activo y la barra superior
-  ofrece el botón de volver a Ajustes (`nav-ajustes`).
+- **SiBiFor** ya no ocupa la barra: desde la v3.28 se abre en la cuarta pestaña de
+  **Guía** (**Guía → SiBiFor**); la barra marca **Guía** como activa y Ajustes ya no
+  contiene la tarjeta de SiBiFor.
 - Si no hay predios con rodales, Registros muestra un estado vacío que invita a crear el
   primer predio; el botón **Agregar predio** solo aparece para roles con permiso de alta
   de predios. Guía, Territorio y NOM-059 se consultan sin predios ni rodales.
@@ -442,8 +443,8 @@ El registro de fauna es una tarea de campo y **no se restringe** en `DATA_ACTION
 | Auxiliar de campo (`campo`) | Sí | Sí | Sí | Sí | No |
 
 SiBiFor sigue con su propio control de permisos (consulta y cálculo para Auxiliar de
-campo; captura/edición/eliminación para Admin y Responsable Técnico) y se abre desde
-**Ajustes**.
+campo; captura/edición/eliminación y cambio de modo de volumen para Admin y Responsable
+Técnico) y se abre desde **Guía → SiBiFor**.
 
 Las fichas, el identificador, el acervo territorial y toda la consulta **NOM-059** son
 **solo consulta** y están disponibles para todos los roles; los botones **Registrar
@@ -588,7 +589,7 @@ Guía (Oso negro especie P, Carpintero bellotero solo subsp. *angustifrons* Pr, 
 listada); sin desbordes ni errores JS. Regresiones `biodiversidad-test.mjs`,
 `biodiversidad-guia-test.mjs` (actualizado a 4 sub-pestañas y NOM 2026), `net-test.mjs`,
 `sibifor-test.mjs`, `no-programado-test.mjs` y `resumen-libreta-test.mjs` en verde con la
-versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24, 3.25, 3.26 y 3.27 (caché `rodal-v75`) se mantienen en verde,
+versión `3.17`; en las versiones 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24, 3.25, 3.26, 3.27 y 3.28 (caché `rodal-v76`) se mantienen en verde,
 junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-test.mjs`,
 `camara-permisos-test.mjs`, `mapa-filtro-predio-rodal-test.mjs` y `nuevas-funciones-test.mjs` (foto de evidencia de fauna, gate de predio en Registros y pestañas de Guía). `biodiversidad-test.mjs` se actualizó en la v3.26 al flujo por predio: gate inicial sin `#bio-results`, selección de El Cajón (2 registros), cambio a La Ciénega (1 registro), alta/edición/eliminación, persistencia, CSV por predio y permisos de campo.
 
@@ -652,7 +653,7 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v75'` y los 7 archivos de datos en `ASSETS` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'rodal-v76'` y los archivos de datos/arte/geografía en `ASSETS` |
 | Guía de campo (v3.26) | `GUIA_TABS`, `guiaTabsHTML()`, `guiaGeneralHTML()`, `guiaFaunaHTML()`, `guiaSanidadHTML()`, `viewGuia()`, acción `guia-tab` |
 | Supabase | `supabase/schema.sql` · `rodal_fauna` (incluye `foto` desde v3.25), `rodal_sanidad` y RPC `rodal_sync` |
 | Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

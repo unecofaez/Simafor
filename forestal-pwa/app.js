@@ -873,6 +873,42 @@ function sibiforEjemplos() {
     }
   ];
 }
+/* Modelos oficiales publicados para la UMAFOR 1005 "Santiago Papasquiaro y
+   Anexos" (Quiñonez-Barraza, 2015, INIFAP): Schumacher-Hall para volumen de
+   fuste (Vf) y volumen total árbol (Vta) de 8 especies. Se siembran una sola
+   vez en la configuración (semilla1005) y quedan editables como el resto. */
+function sibiforUmafor1005() {
+  const rows = [
+    ['Pd', 'Pinus durangensis', 'pino', [0.00012, 2.053, 0.624, 0.970, 0.112, 17.509, -0.063], [0.00011, 2.098, 0.663, 0.930, 0.194, 27.341, -0.129]],
+    ['Pa', 'Pinus arizonica', 'pino', [0.00016, 2.031, 0.558, 0.980, 0.091, 12.296, -0.046], [0.00014, 2.105, 0.565, 0.945, 0.169, 20.846, -0.127]],
+    ['Pl', 'Pinus leiophylla', 'pino', [0.00015, 1.843, 0.777, 0.990, 0.073, 9.704, -0.048], [0.00014, 1.936, 0.753, 0.937, 0.200, 24.293, -0.133]],
+    ['Pt', 'Pinus teocote', 'pino', [0.00013, 1.819, 0.871, 0.942, 0.122, 24.716, -0.085], [0.00012, 1.910, 0.852, 0.841, 0.221, 40.713, -0.144]],
+    ['Pen', 'Pinus engelmannii', 'pino', [0.00011, 2.036, 0.679, 0.990, 0.087, 9.918, -0.031], [0.00009, 2.179, 0.615, 0.843, 0.361, 39.436, -0.215]],
+    ['Plu', 'Pinus lumholtzii', 'pino', [0.00006, 1.697, 1.296, 0.879, 0.158, 28.677, -0.089], [0.00006, 1.776, 1.236, 0.798, 0.229, 37.429, -0.131]],
+    ['Pay', 'Pinus ayacahuite', 'pino', [0.00014, 1.815, 0.803, 0.967, 0.112, 15.702, -0.082], [0.00013, 1.873, 0.826, 0.903, 0.213, 26.603, -0.159]],
+    ['Qs', 'Quercus sideroxila', 'hojosa', [0.00005, 2.062, 0.804, 0.986, 0.062, 13.595, 0.015], [0.00004, 2.302, 0.632, 0.979, 0.092, 17.452, 0.006]]
+  ];
+  const ts = '2026-12-29T00:00:00.000Z';
+  const out = [];
+  for (const [sp, especie, grupo, vf, vta] of rows) {
+    for (const [volTipo, c, suf, lab] of [['fuste', vf, 'vf', 'Volumen de fuste (Vf)'], ['total', vta, 'vta', 'Volumen total árbol (Vta)']]) {
+      out.push({
+        id: 'sib-1005-' + sp.toLowerCase() + '-' + suf,
+        tipo: 'volumen', estado: '10', umafor: '1005',
+        umaforNombre: 'Santiago Papasquiaro y anexos',
+        sp, especie, grupo, volTipo,
+        params: { a0: c[0], a1: c[1], a2: c[2], b0: 0, g2: 0 },
+        stats: { n: 0, remc: c[4], r2: c[3] },
+        tref: 0,
+        fuente: 'Quiñonez-Barraza (2015). Sistema Volumétrico Eco-regional para la UMAFOR 1005 “Santiago Papasquiaro y Anexos”. INIFAP, Campo Experimental Valle del Guadiana (cartel). Cuadro 1 (β0, β1, β2) y Cuadro 2 (validación).',
+        notas: lab + ' = β0·Dn^β1·H^β2 (Dn en cm, H en m). Validación: R²a=' + c[3] + ', RCME=' + c[4] + ' m³, CV=' + c[5] + ' %, SP=' + c[6] + ' m³.',
+        esEjemplo: false, origen: 'umafor1005',
+        creado: ts, actualizado: ts
+      });
+    }
+  }
+  return out;
+}
 function sibiforTipoInfo(tipo) {
   return SIBIFOR_TIPOS[tipo] || SIBIFOR_TIPOS.volumen;
 }
@@ -908,15 +944,17 @@ function normalizeSibiforParam(raw) {
   }
   const sin = (raw.stats && typeof raw.stats === 'object') ? raw.stats : {};
   const ts = String(raw.actualizado || raw.creado || nowISO());
+  const origen = raw.origen === 'umafor1005' ? 'umafor1005' : (raw.esEjemplo === true ? 'ejemplo' : 'capturado');
   return {
     id: String(raw.id || uid()),
     tipo,
     estado,
     umafor,
-    umaforNombre: String(raw.umaforNombre || SIBIFOR_UMAFOR_REF[umafor] || '').trim(),
+    umaforNombre: String(raw.umaforNombre || SIBIFOR_UMAFOR_REF[umafor] || (umaforFeatureByClave(umafor) || {}).n || '').trim(),
     sp: String(raw.sp == null ? '' : raw.sp).trim(),
     especie,
     grupo: String(raw.grupo || 'pino'),
+    volTipo: tipo === 'volumen' ? (raw.volTipo === 'total' ? 'total' : 'fuste') : '',
     params,
     stats: {
       n: Math.max(0, Math.round(num(sin.n))),
@@ -927,13 +965,18 @@ function normalizeSibiforParam(raw) {
     fuente: String(raw.fuente || '').trim(),
     notas: String(raw.notas || '').trim(),
     esEjemplo: raw.esEjemplo === true,
+    origen,
     creado: String(raw.creado || ts),
     actualizado: ts
   };
 }
 function normalizeSibifor(s) {
   const src = (s && typeof s === 'object') ? s : { parametros: sibiforEjemplos() };
-  const list = Array.isArray(src.parametros) ? src.parametros : [];
+  const list = Array.isArray(src.parametros) ? src.parametros.slice() : [];
+  const seeded = src.semilla1005 === true;
+  /* Semilla única de los 16 modelos Vf/Vta de la UMAFOR 1005: si el usuario
+     los elimina después, no se vuelven a inyectar. */
+  if (!seeded) list.push(...sibiforUmafor1005());
   const seen = new Set();
   const parametros = [];
   for (const raw of list) {
@@ -943,7 +986,7 @@ function normalizeSibifor(s) {
     seen.add(r.id);
     parametros.push(r);
   }
-  return { parametros };
+  return { parametros, semilla1005: true };
 }
 function sibiforList() {
   return (db && db.config && db.config.sibifor && db.config.sibifor.parametros) || [];
@@ -1065,6 +1108,220 @@ function sibiforCalcSitio(rec, H1, t1, t2, tref) {
   return { ok: true, H1, t1, t2: hasT2 ? t2 : null, tref, a, b0, b1, L0, A, disc, X, expo, IS, H2 };
 }
 
+/* =========================================================================
+   UMAFOR y cálculo de volumen del arbolado marcado
+   -------------------------------------------------------------------------
+   El shapefile UMAFORES_2013 (cargado en umafor-geo.js) permite identificar
+   la UMAFOR de un predio por su límite geográfico. El predio guarda la clave
+   y se vincula a los modelos SiBiFor de esa UMAFOR (incluidos los 16 modelos
+   Vf/Vta de la UMAFOR 1005). En Marqueo se elige fórmula + coeficiente o
+   modelos SiBiFor; sin modelo aplicable siempre hay respaldo en la fórmula.
+   ========================================================================= */
+const SIBIFOR_1005_ALIAS = {
+  pd: ['pino durangensis', 'pino duranguense', 'pino durango'],
+  pa: ['pino arizonica', 'pino arizona'],
+  pl: ['pino leiophylla', 'pino chino'],
+  pt: ['pino teocote', 'ocote'],
+  pen: ['pino engelmannii', 'pino engelmann', 'pino real'],
+  plu: ['pino lumholtzii', 'pino triste'],
+  pay: ['pino ayacahuite', 'ayacahuite'],
+  qs: ['quercus sideroxila', 'encino sideroxila', 'roble sideroxilo']
+};
+
+function umaforFeatures() {
+  const g = window.UMAFOR_GEO;
+  return g && Array.isArray(g.features) ? g.features : [];
+}
+function umaforFeatureByClave(clave) {
+  const c = String(clave || '').replace(/\D/g, '').slice(0, 4);
+  if (c.length !== 4) return null;
+  return umaforFeatures().find((f) => f.c === c) || null;
+}
+function umaforPointInFeature(lng, lat, f) {
+  const b = f && f.b;
+  if (!b || lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return false;
+  let inside = false;
+  for (const ring of f.r || []) {
+    let j = ring.length - 2;
+    for (let i = 0; i < ring.length; i += 2) {
+      const xi = ring[i], yi = ring[i + 1], xj = ring[j], yj = ring[j + 1];
+      if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)) inside = !inside;
+      j = i;
+    }
+  }
+  return inside;
+}
+function umaforFeatureAt(lng, lat) {
+  for (const f of umaforFeatures()) if (umaforPointInFeature(lng, lat, f)) return f;
+  return null;
+}
+function umaforDetectGeometry(geom) {
+  geom = validGeometry(geom);
+  if (!geom) return null;
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  const pts = [];
+  for (const poly of polys) {
+    const ring = poly && poly[0];
+    if (!ring || ring.length < 3) continue;
+    let sx = 0, sy = 0, n = 0;
+    for (const p of ring) {
+      const x = num(p[0]), y = num(p[1]);
+      if (Number.isFinite(x) && Number.isFinite(y)) { sx += x; sy += y; n++; }
+    }
+    if (n) pts.push([sx / n, sy / n]);
+    const step = Math.max(1, Math.floor(ring.length / 10));
+    for (let i = 0; i < ring.length; i += step) {
+      const x = num(ring[i][0]), y = num(ring[i][1]);
+      if (Number.isFinite(x) && Number.isFinite(y)) pts.push([x, y]);
+    }
+  }
+  if (!pts.length) return null;
+  const counts = new Map();
+  for (const [lng, lat] of pts) {
+    for (const f of umaforFeatures()) {
+      if (umaforPointInFeature(lng, lat, f)) counts.set(f.c, (counts.get(f.c) || 0) + 1);
+    }
+  }
+  let best = null, bestN = 0;
+  for (const [c, n] of counts) {
+    if (n > bestN) { best = umaforFeatureByClave(c); bestN = n; }
+  }
+  return best;
+}
+function predioUmaforDetect(p) {
+  if (!p) return null;
+  let geom = validGeometry(p.geometria);
+  if (!geom) {
+    const a = authForPredio(p);
+    if (a) geom = authGeometry(a);
+  }
+  if (!geom) {
+    for (const r of p.rodales || []) {
+      const g = validGeometry(r && r.geometria);
+      if (g) { geom = g; break; }
+    }
+  }
+  return geom ? umaforDetectGeometry(geom) : null;
+}
+function predioUmafor(p) {
+  if (!p) return null;
+  const c = String(p.umafor || '').replace(/\D/g, '').slice(0, 4);
+  if (c.length === 4) {
+    const f = umaforFeatureByClave(c);
+    return {
+      c,
+      n: String(p.umaforNombre || (f ? f.n : '')).trim(),
+      e: String(p.umaforEntidad || (f ? f.e : '')).trim()
+    };
+  }
+  const f = predioUmaforDetect(p);
+  return f ? { c: f.c, n: f.n, e: f.e } : null;
+}
+function sibiforModelsForUMAFOR(umafor, includeExamples) {
+  const c = String(umafor || '').replace(/\D/g, '').slice(0, 4);
+  if (c.length !== 4) return [];
+  return sibiforList().filter((r) => r.tipo === 'volumen' && r.umafor === c && (includeExamples || !r.esEjemplo));
+}
+function sibiforHasModelsForUMAFOR(umafor) {
+  return sibiforModelsForUMAFOR(umafor).length > 0;
+}
+function sibiforVolTipoLabel(rec) {
+  if (!rec || rec.tipo !== 'volumen') return '';
+  return rec.volTipo === 'total' ? 'Vta · volumen total árbol' : 'Vf · volumen de fuste';
+}
+function sibiforSpeciesMatches(rec, especie) {
+  const q = normKey(especie);
+  if (!q || !rec) return false;
+  const tokens = String(rec.especie || '').split(/\s+/).map(normKey).filter(Boolean);
+  const gen = tokens[0] || '';
+  const ep = tokens[1] || '';
+  if (gen && ep && q.includes(gen) && q.includes(ep)) return true;
+  if (ep && ep.length >= 5 && q.includes(ep)) return true;
+  if (rec.umafor === '1005') {
+    const aliases = SIBIFOR_1005_ALIAS[String(rec.sp || '').toLowerCase()] || [];
+    if (aliases.some((a) => { const na = normKey(a); return na && q.includes(na); })) return true;
+  }
+  return false;
+}
+function sibiforVolumeModelFor(p, grupo, especie) {
+  const u = predioUmafor(p);
+  if (!u) return null;
+  const models = sibiforModelsForUMAFOR(u.c, false);
+  if (!models.length) return null;
+  const fuste = models.filter((m) => (m.volTipo || 'fuste') !== 'total');
+  const ordered = fuste.length ? [fuste, models] : [models];
+  const gid = grupo || (especie ? authSpeciesGroup(especie) : '');
+  if (especie) {
+    for (const list of ordered) {
+      const hits = list.filter((m) => sibiforSpeciesMatches(m, especie));
+      if (hits.length) return hits[0];
+    }
+    return null;
+  }
+  for (const list of ordered) {
+    const hits = list.filter((m) => m.grupo === gid);
+    if (hits.length === 1) return hits[0];
+  }
+  return null;
+}
+function predioVolModo(p) {
+  if (p && (p.volModo === 'sibifor' || p.volModo === 'formula')) return p.volModo;
+  const u = predioUmafor(p);
+  return u && sibiforHasModelsForUMAFOR(u.c) ? 'sibifor' : 'formula';
+}
+function calcTreeVol(p, grupo, especie, d, h) {
+  const g = grupoById(grupo || (especie ? authSpeciesGroup(especie) : 'pino'));
+  const formula = (reason) => ({
+    vol: volOf(d, h, g.coef), source: 'formula', coef: g.coef, model: null, reason: reason || ''
+  });
+  if (!p || predioVolModo(p) !== 'sibifor') return formula('');
+  const model = sibiforVolumeModelFor(p, grupo || g.id, especie);
+  if (!model) return formula('sin-modelo');
+  const res = sibiforCalcVolumen(model, d, h);
+  if (!res.ok) return formula(res.error || 'modelo-invalido');
+  return { vol: res.vrtacc, source: 'sibifor', coef: g.coef, model, reason: '' };
+}
+function markVol(p, m) {
+  if (!m) return 0;
+  return calcTreeVol(p, m.grupo, m.especie, m.diametro, m.altura).vol;
+}
+function recalcPredioVolumes(p, force) {
+  if (!p) return 0;
+  /* En modo fórmula no se tocan marcas históricas ya guardadas (conservan su
+     volumen); al cambiar explícitamente de modo se pasa force = true. */
+  if (!force && predioVolModo(p) !== 'sibifor') return 0;
+  let n = 0;
+  for (const r of p.rodales || []) {
+    for (const m of r.marcas || []) {
+      m.vol = round(markVol(p, m), 3);
+      n++;
+    }
+  }
+  return n;
+}
+function recalcAllMarkVolumes(force) {
+  let n = 0;
+  for (const p of (db && db.predios) || []) n += recalcPredioVolumes(p, !!force);
+  return n;
+}
+function ensureUMAFORData() {
+  if (!db || !Array.isArray(db.predios)) return false;
+  let changed = false;
+  for (const p of db.predios) {
+    const prevModo = p.volModo;
+    const u = predioUmafor(p);
+    if (!u) continue;
+    if (p.umafor !== u.c || p.umaforNombre !== u.n || p.umaforEntidad !== u.e) {
+      p.umafor = u.c;
+      p.umaforNombre = u.n;
+      p.umaforEntidad = u.e;
+      changed = true;
+    }
+    if (p.volModo !== 'sibifor' && p.volModo !== 'formula') p.volModo = '';
+  }
+  return changed;
+}
+
 function normalize(d) {
   d = d || {};
   d.version = 5;
@@ -1096,6 +1353,10 @@ function normalize(d) {
       autorizacionId: String(p.autorizacionId || ''),
       geometria: validGeometry(p.geometria) || null,
       limiteFuente: String(p.limiteFuente || ''),
+      umafor: String(p.umafor || '').replace(/\D/g, '').slice(0, 4),
+      umaforNombre: String(p.umaforNombre || ''),
+      umaforEntidad: String(p.umaforEntidad || ''),
+      volModo: p.volModo === 'sibifor' || p.volModo === 'formula' ? p.volModo : '',
       rodales: []
     };
     predio.rodales = (p.rodales || []).map((r) => {
@@ -1947,18 +2208,19 @@ function rodalEspecieStats(r, p, marqueoId) {
     if (marqueoId && m.marqueoId !== marqueoId) continue;
     const mm = mqById.get(m.marqueoId);
     if (mm && marqueoModo(mm) === 'resumen') continue;
-    if (!m.especie) { addLegacy(m.grupo, 1, num(m.vol)); continue; }
+    const mv = num(m.vol);
+    if (!m.especie) { addLegacy(m.grupo, 1, mv); continue; }
     const e = ensure(m.especie, m.grupo);
-    if (e) { e.n++; e.vol += num(m.vol); }
+    if (e) { e.n++; e.vol += mv; }
   }
   const sumMqs = marqueos.filter((mq) => marqueoModo(mq) === 'resumen' && (!marqueoId || mq.id === marqueoId));
   for (const mq of sumMqs) {
     for (const f of resumenRows(mq)) {
       const cnt = Math.max(0, Math.round(num(f.arboles)));
       if (!cnt) continue;
-      if (!f.especie) { addLegacy(f.grupo, cnt, resumenRowVol(f)); continue; }
+      if (!f.especie) { addLegacy(f.grupo, cnt, resumenRowVol(f, null, p)); continue; }
       const e = ensure(f.especie, f.grupo);
-      if (e) { e.n += cnt; e.vol += resumenRowVol(f); }
+      if (e) { e.n += cnt; e.vol += resumenRowVol(f, null, p); }
     }
   }
   const list = Array.from(map.values());
@@ -5005,9 +5267,12 @@ function resumenRows(mq) {
   const res = mq && mq.resumen;
   return res && Array.isArray(res.filas) ? res.filas : [];
 }
-function resumenRowVol(f, coef) {
+function resumenRowVol(f, coef, p) {
+  const cnt = Math.max(0, Math.round(num(f && f.arboles)));
+  const d = num(f && f.diametro), h = num(f && f.altura);
+  if (p) return cnt * calcTreeVol(p, f && f.grupo, f && f.especie, d, h).vol;
   const c = coef != null ? num(coef) : grupoById(f && f.grupo).coef;
-  return Math.max(0, Math.round(num(f && f.arboles))) * volOf(num(f && f.diametro), num(f && f.altura), c);
+  return cnt * volOf(d, h, c);
 }
 function resumenRowGroupKey(f) {
   return f && f.especie ? authEspecieKey(f.especie) : String((f && f.grupo) || '');
@@ -5017,13 +5282,13 @@ function rodalConDatos(r) {
   if ((r.marcas || []).length) return true;
   return (r.marqueos || []).some((m) => marqueoModo(m) === 'resumen' && resumenRows(m).length > 0);
 }
-function resumenRowsTotals(filas) {
+function resumenRowsTotals(filas, p) {
   let n = 0, vol = 0;
   for (const f of filas || []) {
     const cnt = Math.max(0, Math.round(num(f && f.arboles)));
     if (!cnt) continue;
     n += cnt;
-    vol += resumenRowVol(f);
+    vol += resumenRowVol(f, null, p);
   }
   return { n, vol };
 }
@@ -5085,7 +5350,7 @@ function resumenMatrixGroups(mq, override) {
   }
   return groups.length ? groups : [{ id: 'pino', nombre: 'Pino', color: '#2f7d4f', coef: 0.5 }];
 }
-function resumenMatrixHTML(mq, override) {
+function resumenMatrixHTML(mq, override, p) {
   const shape = resumenMatrixShape(mq);
   const groups = resumenMatrixGroups(mq, override);
   const rows = resumenRows(mq);
@@ -5113,7 +5378,7 @@ function resumenMatrixHTML(mq, override) {
         const cnt = cell ? cell.arboles : 0;
         if (!cnt) continue;
         gn += cnt;
-        gv += resumenRowVol({ grupo: g.id, diametro: d, altura: h, arboles: cnt }, g.coef);
+        gv += resumenRowVol({ grupo: g.grupo || g.id, especie: g.especie || '', diametro: d, altura: h, arboles: cnt }, g.coef, p);
         rowTot[String(d)] = (rowTot[String(d)] || 0) + cnt;
         colTot[String(h)] = (colTot[String(h)] || 0) + cnt;
       }
@@ -5156,7 +5421,7 @@ function resumenMatrixHTML(mq, override) {
     '</div>';
   }).join('');
   const nota = mq && mq.resumen ? mq.resumen.nota || '' : '';
-  return '<div class="res-editor" data-res-editor>' +
+  return '<div class="res-editor" data-res-editor data-predio-id="' + esc(p && p.id ? p.id : '') + '">' +
     '<div class="res-gtabs" role="tablist" aria-label="Grupo de especie">' + tabs + '</div>' +
     '<div class="res-panes">' + panes + '</div>' +
     '<div class="res-totals">' +
@@ -5167,13 +5432,19 @@ function resumenMatrixHTML(mq, override) {
       '<input name="res_nota" data-res-nota value="' + esc(nota) + '" placeholder="Ej. Libreta 2 · brigada norte · páginas 14–18"></label>' +
   '</div>';
 }
-function resumenEditorHTML(mq, override) {
-  return resumenMatrixHTML(mq, override);
+function resumenEditorHTML(mq, override, p) {
+  return resumenMatrixHTML(mq, override, p);
 }
 function resumenEditorTotals(scope) {
   if (!scope) return { n: 0, vol: 0 };
   const editor = scope.matches && scope.matches('[data-res-editor]') ? scope : scope.querySelector('[data-res-editor]');
   if (!editor) return { n: 0, vol: 0 };
+  let predioCtx = editor.dataset.predioId ? getPredio(editor.dataset.predioId) : null;
+  if (!predioCtx) {
+    const formEl = scope.closest ? (scope.closest('form') || scope.closest('[data-form]')) : null;
+    const pid = (formEl && formEl.dataset && formEl.dataset.predio) || route.predioId || (route.name === 'predio' ? route.id : '');
+    predioCtx = pid ? getPredio(pid) : null;
+  }
   let totalN = 0, totalVol = 0;
   const groupTotals = {};
   for (const pane of $$('[data-res-pane]', editor)) {
@@ -5188,7 +5459,7 @@ function resumenEditorTotals(scope) {
       const d = num(cell.dataset.diametro), h = num(cell.dataset.altura);
       if (!(d > 0) || !(h > 0)) continue;
       gn += a;
-      gv += resumenRowVol({ grupo: gid, diametro: d, altura: h, arboles: a }, g.coef);
+      gv += resumenRowVol({ grupo: cell.dataset.grupoBase || gid, especie: cell.dataset.especie || '', diametro: d, altura: h, arboles: a }, g.coef, predioCtx);
       rowTot[String(d)] = (rowTot[String(d)] || 0) + a;
       colTot[String(h)] = (colTot[String(h)] || 0) + a;
     }
@@ -5291,8 +5562,16 @@ function ensureMarqueo(r, nombre) {
   r.activoMarqueo = mq.id;
   return mq;
 }
+function predioForRodal(r) {
+  if (!r) return null;
+  for (const p of (db && db.predios) || []) {
+    if ((p.rodales || []).some((x) => x === r || x.id === r.id)) return p;
+  }
+  return null;
+}
 function stats(r, marqueoId) {
   const cfg = db.config;
+  const predioCtx = predioForRodal(r);
   const allMarks = r.marcas || [];
   const marqueos = r.marqueos || [];
   const mqById = new Map(marqueos.map((m) => [m.id, m]));
@@ -5318,7 +5597,8 @@ function stats(r, marqueoId) {
   for (const h of cfg.alturas) byAlt[h] = { n: 0, vol: 0 };
 
   for (const m of marks) {
-    const d = num(m.diametro), h = num(m.altura), v = num(m.vol);
+    const d = num(m.diametro), h = num(m.altura);
+    const v = num(m.vol);
     vol += v;
     ab += (Math.PI / 4) * Math.pow(d / 100, 2);
     if (byGrupo[m.grupo]) { byGrupo[m.grupo].n++; byGrupo[m.grupo].vol += v; }
@@ -5342,7 +5622,7 @@ function stats(r, marqueoId) {
       if (!cnt) continue;
       const g = cfg.grupos.find((x) => x.id === f.grupo) || cfg.grupos[0];
       const d = num(f.diametro), h = num(f.altura);
-      const v = volOf(d, h, g.coef) * cnt;
+      const v = resumenRowVol(f, null, predioCtx);
       nResumen += cnt;
       vol += v;
       ab += (Math.PI / 4) * Math.pow(d / 100, 2) * cnt;
@@ -5370,7 +5650,7 @@ function stats(r, marqueoId) {
       const cnt = Math.max(0, Math.round(num(f.arboles)));
       if (!cnt) continue;
       totalN += cnt;
-      totalVol += resumenRowVol(f);
+      totalVol += resumenRowVol(f, null, predioCtx);
     }
   }
 
@@ -5479,14 +5759,15 @@ function render() {
     top.innerHTML = topbarUsuarios();
     view.innerHTML = viewUsuarios();
   } else if (route.name === 'guia') {
-    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas, fauna y sanidad forestal');
+    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas, fauna, sanidad y SiBiFor');
     view.innerHTML = viewGuia();
   } else if (route.name === 'biodiversidad') {
     top.innerHTML = topbarBiodiversidad();
     view.innerHTML = viewBiodiversidad();
   } else if (route.name === 'sibifor') {
-    top.innerHTML = topbarSibifor();
-    view.innerHTML = viewSibifor();
+    ui.guiaTab = 'sibifor';
+    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas, fauna, sanidad y SiBiFor');
+    view.innerHTML = viewGuia();
   } else {
     top.innerHTML = topbarSimple('Ajustes', 'Configuración y respaldo');
     view.innerHTML = viewAjustes();
@@ -5603,8 +5884,8 @@ function topbarMarqueo() {
     '<div class="titles"><h1>Marqueo</h1><p>Predio, anualidad y rodales autorizados · ' + netStatusMarkup() + '</p></div>';
 }
 function topbarSibifor() {
-  return '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Volver a Ajustes">' + ICON.back + '</button>' +
-    '<div class="titles"><h1>SiBiFor</h1><p>Parámetros por UMAFOR · Chihuahua, Durango y Sinaloa</p></div>';
+  return '<button class="icon-btn ghost" data-action="nav-guia" aria-label="Volver a Guía">' + ICON.back + '</button>' +
+    '<div class="titles"><h1>SiBiFor</h1><p>Parámetros por UMAFOR · vinculados al marqueo</p></div>';
 }
 function topbarAutorizacion(a) {
   return '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>' +
@@ -5613,9 +5894,9 @@ function topbarAutorizacion(a) {
 }
 
 function renderTabbar() {
-  /* SiBiFor vive dentro de Ajustes: la barra marca Ajustes como activo. */
-  const active = (route.name === 'ajustes' || route.name === 'usuarios' || route.name === 'sibifor') ? 'ajustes'
-    : route.name === 'guia' ? 'guia'
+  /* SiBiFor vive dentro de Guía: la barra marca Guía como activo. */
+  const active = (route.name === 'ajustes' || route.name === 'usuarios') ? 'ajustes'
+    : (route.name === 'guia' || route.name === 'sibifor') ? 'guia'
     : route.name === 'biodiversidad' ? 'biodiversidad'
     : route.name === 'mapa' ? 'mapa'
     : route.name === 'marqueo' ? 'marqueo'
@@ -5638,7 +5919,7 @@ function syncFab() {
   let action = null, label = '';
   if (route.name === 'predio') { action = 'add-rodal'; label = 'Nuevo rodal'; }
   if (route.name === 'biodiversidad' && ui.bioTab !== 'nom') { action = 'bio-add'; label = 'Nuevo registro de biodiversidad'; }
-  if (route.name === 'sibifor' && canManageData()) { action = 'add-sibifor'; label = 'Nuevo parámetro SiBiFor'; }
+  if (((route.name === 'guia' && ui.guiaTab === 'sibifor') || route.name === 'sibifor') && canManageData()) { action = 'add-sibifor'; label = 'Nuevo parámetro SiBiFor'; }
   if (!action) return;
   const b = document.createElement('button');
   b.id = 'fab';
@@ -6000,6 +6281,31 @@ function openMarqueoRouteMap(predioId, rodalId) {
   go({ name: 'mapa', predioId: p.id, rutaRodalId: r.id });
 }
 
+function predioVolumenCardHTML(p) {
+  const u = predioUmafor(p);
+  const modo = predioVolModo(p);
+  const models = u ? sibiforModelsForUMAFOR(u.c) : [];
+  const sps = Array.from(new Set(models.map((m) => m.especie)));
+  const editor = canManageData();
+  const kv = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><strong>' + v + '</strong></div>';
+  return '<section class="card vol-calc-card" id="predio-umafor-card" style="margin-top:10px">' +
+    '<div class="section-head" style="margin:0 0 6px"><h2>UMAFOR y modelos de volumen</h2><span class="hint" data-vol-modo-actual>' + (modo === 'sibifor' ? 'SiBiFor UMAFOR' : 'Fórmula + coeficiente') + '</span></div>' +
+    kv('UMAFOR', u ? 'UMAFOR ' + esc(u.c) + ' · ' + esc(u.n) + (u.e ? ' (' + esc(u.e) + ')' : '') : 'Sin detectar (agrega el límite del predio)') +
+    kv('Modelos SiBiFor', u
+      ? (models.length ? models.length + ' modelo(s) de volumen · ' + sps.length + ' especie(s): ' + esc(sps.slice(0, 4).join(', ')) + (sps.length > 4 ? '…' : '') : 'Sin modelos capturados para esta UMAFOR')
+      : '—') +
+    kv('Cálculo del volumen marcado', modo === 'sibifor'
+      ? (models.length ? 'Modelos SiBiFor de la UMAFOR por especie capturada (Vf)' : 'Fórmula + coeficiente (sin modelos de la UMAFOR)')
+      : 'Fórmula + coeficiente mórfico por grupo') +
+    '<div class="row-actions" style="margin-top:8px">' +
+      '<button class="btn small' + (modo === 'formula' ? ' primary' : '') + '" data-action="vol-modo" data-modo="formula" data-predio="' + esc(p.id) + '"' + (editor ? '' : ' disabled') + '>Fórmula + coeficiente</button>' +
+      '<button class="btn small' + (modo === 'sibifor' ? ' primary' : '') + '" data-action="vol-modo" data-modo="sibifor" data-predio="' + esc(p.id) + '"' + (editor ? '' : ' disabled') + '>Modelos SiBiFor</button>' +
+      '<button class="btn small" data-action="nav-guia-sibifor">' + ICON.calc + ' Ver SiBiFor</button>' +
+      (editor ? '<button class="btn small" data-action="edit-predio" data-id="' + esc(p.id) + '">' + ICON.edit + ' Editar UMAFOR</button>' : '') +
+    '</div>' +
+    '<p class="micro-help" style="text-align:left;margin:6px 0 0">El marqueo usa esta configuración; las marcas existentes se recalculan al cambiarla. La fórmula de respaldo es V = (π/4)·(D/100)²·H·f.</p>' +
+  '</section>';
+}
 function viewPredio(p) {
   const ps = predioStats(p);
   const rodales = p.rodales || [];
@@ -6018,6 +6324,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Anualidad base</span><strong>' + p.anualidad + '</strong></div>' +
       '<div class="kv"><span>Superficie del predio</span><strong>' + fmt(p.superficieHa, 1) + ' ha</strong></div>' +
       '<div class="kv"><span>Límite del predio</span><strong>' + (p.geometria ? fmt(predioLimitAreaHa(p), 2) + ' ha · ' + esc(limiteFuenteShort(p.limiteFuente || (auth ? 'oficio' : ''))) : 'Sin límite') + '</strong></div>' +
+      '<div class="kv"><span>UMAFOR</span><strong>' + (() => { const u = predioUmafor(p); return u ? 'UMAFOR ' + esc(u.c) + ' · ' + esc(u.n) + (u.e ? ' (' + esc(u.e) + ')' : '') : 'Sin detectar'; })() + '</strong></div>' +
       '<div class="kv"><span>Rodales</span><strong>' + rodales.length + ' · ' + years.length + ' anualidad' + (years.length === 1 ? '' : 'es') + '</strong></div>' +
       '<div class="kv"><span>Volumen autorizado</span><strong>' + fmt(ps.aut, 0) + ' m³</strong></div>' +
       '<div class="kv"><span>Existencias reales</span><strong>' + fmt(ps.exist, 0) + ' m³</strong></div>' +
@@ -6025,6 +6332,7 @@ function viewPredio(p) {
       '<div class="kv"><span>Volumen marcado</span><strong>' + fmt(ps.vol, 1) + ' m³</strong></div>' +
       '<div class="kv"><span>Árboles marcados</span><strong>' + fmt(ps.n) + '</strong></div>' +
     '</section>' +
+    predioVolumenCardHTML(p) +
     predioAuthCard(p, auth, reportYear, authY) +
     predioAuthPolygonTraceHTML(p, auth) +
     predioAnualidadesHTML(p) +
@@ -6650,6 +6958,49 @@ function marqueoBar(p, r) {
 }
 
 /* ---------------- marqueo ---------------- */
+function volCalcInfo(p, grupo, especie) {
+  const g = grupoById(grupo || (especie ? authSpeciesGroup(especie) : 'pino'));
+  const u = predioUmafor(p);
+  const modo = predioVolModo(p);
+  if (modo === 'sibifor') {
+    const m = sibiforVolumeModelFor(p, g.id, especie);
+    if (m) {
+      return {
+        source: 'sibifor', model: m,
+        text: m.especie + ' · ' + sibiforVolTipoLabel(m) + ' · UMAFOR ' + m.umafor
+      };
+    }
+    const models = u ? sibiforModelsForUMAFOR(u.c) : [];
+    return {
+      source: 'formula', model: null,
+      text: 'Sin modelo para ' + (especie || g.nombre) + (models.length ? '; respaldo fórmula + coeficiente' : ' (sin modelos SiBiFor de la UMAFOR)') +
+        ' · fórmula + coeficiente ' + g.coef
+    };
+  }
+  return { source: 'formula', model: null, text: 'Fórmula + coeficiente · ' + g.nombre + ' f = ' + g.coef };
+}
+function marqueoVolCardHTML(p, r, grupo, spSel) {
+  const u = predioUmafor(p);
+  const modo = predioVolModo(p);
+  const models = u ? sibiforModelsForUMAFOR(u.c) : [];
+  const info = volCalcInfo(p, grupo.id, spSel ? spSel.nombre : '');
+  const editor = canManageData();
+  return '<section class="card vol-calc-card" id="marqueo-vol-card">' +
+    '<div class="section-head" style="margin:0 0 6px"><h2>Cálculo de volumen</h2><span class="hint" data-vol-modo-actual>' + (modo === 'sibifor' ? 'SiBiFor UMAFOR' : 'Fórmula + coeficiente') + '</span></div>' +
+    '<div class="kv"><span>UMAFOR del predio</span><strong data-vol-umafor>' + (u ? 'UMAFOR ' + esc(u.c) + ' · ' + esc(u.n) + (u.e ? ' (' + esc(u.e) + ')' : '') : 'Sin identificar (agrega el límite del predio)') + '</strong></div>' +
+    '<div class="kv"><span>Modelos SiBiFor de la UMAFOR</span><strong data-vol-models>' + (u ? (models.length ? models.length + ' modelo(s) de volumen' : 'Sin modelos capturados') : '—') + '</strong></div>' +
+    '<div class="kv"><span>Modelo para ' + esc(spSel ? spSel.nombre : grupo.nombre) + '</span><strong data-vol-model-status>' + esc(info.text) + '</strong></div>' +
+    '<div class="row-actions" style="margin-top:8px">' +
+      '<button class="btn small' + (modo === 'formula' ? ' primary' : '') + '" data-action="vol-modo" data-modo="formula" data-predio="' + esc(p.id) + '"' + (editor ? '' : ' disabled') + '>Fórmula + coeficiente</button>' +
+      '<button class="btn small' + (modo === 'sibifor' ? ' primary' : '') + '" data-action="vol-modo" data-modo="sibifor" data-predio="' + esc(p.id) + '"' + (editor ? '' : ' disabled') + '>Modelos SiBiFor</button>' +
+      '<button class="btn small" data-action="nav-guia-sibifor">Ver SiBiFor</button>' +
+    '</div>' +
+    '<p class="micro-help" style="text-align:left;margin:6px 0 0">' + (modo === 'sibifor'
+      ? 'El volumen de cada árbol se calcula con el modelo de la UMAFOR y la especie capturada (Vf de fuste; si no hay Vf, Vta). Si la especie no tiene modelo, se usa la fórmula con el coeficiente del grupo.'
+      : 'El volumen usa V = (π/4)·(D/100)²·H·f con el coeficiente mórfico del grupo. Cambia a Modelos SiBiFor para usar las ecuaciones de la UMAFOR.') +
+    '</p>' +
+  '</section>';
+}
 function tabMarqueo(p, r, s) {
   const cfg = db.config;
   const activeMq = marqueoById(r, r.activoMarqueo);
@@ -6686,7 +7037,7 @@ function tabMarqueo(p, r, s) {
         '<div class="kv"><span>Anualidad</span><strong>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</strong></div>' +
         '<div class="kv"><span>Existencias reales</span><strong>' + fmt(s.exist, 0) + ' m³</strong></div>' +
         '<p class="micro-help" style="text-align:left;margin:8px 0 0">Solo visualización. Para habilitar el marqueo, edita el rodal y asigna volumen autorizado y anualidad.</p>' +
-      '</section>' + geoHTML + sanidadEntry;
+      '</section>' + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry;
   }
 
   const modeHTML =
@@ -6725,7 +7076,7 @@ function tabMarqueo(p, r, s) {
   ).join('');
 
   const altBtns = cfg.alturas.map((h) => {
-    const v = ui.diam ? volOf(ui.diam, h, grupo.coef) : 0;
+    const v = ui.diam ? calcTreeVol(p, grupo.id, spSel ? spSel.nombre : '', ui.diam, h).vol : 0;
     return '<button class="cat' + (ui.diam ? '' : ' off') + '" data-action="altura" data-id="' + r.id + '" data-predio="' + p.id + '" data-v="' + h + '"' + (ui.diam ? '' : ' disabled') + '>' +
       h + '<small>m</small>' + (ui.diam ? '<em>' + fmt(v, 3) + ' m³</em>' : '') + '</button>';
   }).join('');
@@ -6761,7 +7112,7 @@ function tabMarqueo(p, r, s) {
         : '') +
       '<div class="section-head" style="margin-top:20px"><h2>Resumen de libreta de campo</h2><span class="hint">matriz Ø × altura</span></div>' +
       '<form class="card res-form" data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (activeMq ? activeMq.id : '') + '">' +
-        resumenEditorHTML(activeMq, useSp ? spDefs : null) +
+        resumenEditorHTML(activeMq, useSp ? spDefs : null, p) +
         '<div class="row-actions" style="margin-top:12px">' +
           '<button type="submit" class="btn primary">' + ICON.check + ' Guardar resumen</button>' +
           '<button type="button" class="btn" data-action="tab" data-tab="resumen">' + ICON.layers + ' Ver informe</button>' +
@@ -6769,7 +7120,7 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return modeHTML + panel + geoHTML + sanidadEntry + resumenBody;
+    return modeHTML + panel + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + resumenBody;
   }
 
   const spHint = useSp
@@ -6803,7 +7154,7 @@ function tabMarqueo(p, r, s) {
       ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
       : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
-  return modeHTML + panel + geoHTML + sanidadEntry + treeBody;
+  return modeHTML + panel + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + treeBody;
 }
 
 /* ---------------- resumen ---------------- */
@@ -6822,7 +7173,7 @@ function resumenLibretaHTML(p, r, s, active) {
       const g = db.config.grupos.find((x) => x.id === f.grupo) || { nombre: f.grupo, color: '#8a9a8f' };
       const cnt = Math.max(0, Math.round(num(f.arboles)));
       if (!cnt) continue;
-      const v = resumenRowVol(f);
+      const v = resumenRowVol(f, null, p);
       totalN += cnt; totalVol += v;
       rows.push('<tr><td>' + (scopeMqs.length > 1 ? '<small class="group-sub">' + esc(mq.nombre) + '</small> ' : '') +
         '<i class="dot" style="background:' + g.color + '"></i>' + esc(f.especie || g.nombre) + '</td>' +
@@ -8075,8 +8426,10 @@ function sibiforCardHTML(rec) {
     '</div>' +
     '<div class="sib-badges">' +
       (SIBIFOR_PILOTO.includes(rec.estado) ? '<span class="tag ok">piloto</span>' : '') +
-      (rec.esEjemplo ? '<span class="tag warn">ejemplo del manual</span>' : '<span class="tag muted">capturado</span>') +
+      (rec.origen === 'umafor1005' ? '<span class="tag ok">UMAFOR 1005</span>' : '') +
+      (rec.esEjemplo ? '<span class="tag warn">ejemplo del manual</span>' : (rec.origen === 'umafor1005' ? '' : '<span class="tag muted">capturado</span>')) +
       '<span class="tag muted">' + esc(grupoById(rec.grupo).nombre) + '</span>' +
+      (rec.tipo === 'volumen' ? '<span class="tag muted">' + esc(sibiforVolTipoLabel(rec)) + '</span>' : '') +
     '</div>' +
     '<div class="sib-params">' + esc(sibiforParamSummary(rec)) + '</div>' +
     (stats.length ? '<div class="sib-stats">' + esc(stats.join(' · ')) + '</div>' : '') +
@@ -8132,6 +8485,9 @@ function viewSibifor() {
       '<div><strong>SiBiFor · parámetros biométricos por UMAFOR.</strong> ' +
       'Estados piloto: <strong>Chihuahua, Durango y Sinaloa</strong>. Las ecuaciones oficiales por UMAFOR y especie (6,414 modelos) vienen en el CD-ROM anexo al manual CONAFOR (2018), que no está incluido en el PDF: captura y valida aquí las tablas oficiales que tengas. Los registros marcados <em>ejemplo del manual</em> son solo demostrativos y no sustituyen los parámetros oficiales.</div>' +
     '</div>' +
+    '<div class="card sib-umafor-note" style="margin-bottom:10px"><strong>UMAFOR 1005 · modelos regionales incluidos.</strong> ' +
+      'Para predios dentro de la UMAFOR 1005 “Santiago Papasquiaro y Anexos” se incluyen los 16 modelos Schumacher-Hall publicados por Quiñonez-Barraza (INIFAP, 2015): Vf (fuste) y Vta (total árbol) para 8 especies. ' +
+      'El predio se vincula por su UMAFOR detectada con el límite geográfico y en <strong>Marqueo</strong> eliges fórmula + coeficiente o modelos SiBiFor.</div>' +
     '<div class="chips sib-chips">' + chips + '</div>' +
     '<div class="sib-tools">' +
       '<input id="sibifor-search" type="search" placeholder="Buscar UMAFOR, especie o fuente" value="' + esc(ui.sibiforQuery) + '" aria-label="Buscar parámetro SiBiFor">' +
@@ -8172,7 +8528,7 @@ function openSibiforSheet(rec) {
   const isNew = !rec;
   const r = rec || {
     id: '', tipo: 'volumen', estado: '', umafor: '', umaforNombre: '', sp: '', especie: '', grupo: 'pino',
-    params: {}, stats: {}, tref: 0, fuente: '', notas: '', esEjemplo: false
+    volTipo: 'fuste', params: {}, stats: {}, tref: 0, fuente: '', notas: '', esEjemplo: false, origen: 'capturado'
   };
   const p = r.params || {};
   const st = r.stats || {};
@@ -8198,6 +8554,10 @@ function openSibiforSheet(rec) {
       '<label class="field"><span>Especie</span><input name="sb_especie" autocomplete="off" placeholder="Pinus durangensis" value="' + esc(r.especie || '') + '"></label>' +
       '<div class="sib-params-group" data-sib-params="volumen"' + hiddenGroup('volumen') + '>' +
         '<div class="form-sub">Parámetros · volumen (Schumacher-Hall)</div>' +
+        '<label class="field"><span>Tipo de volumen</span><select name="sb_vol_tipo">' +
+          '<option value="fuste"' + (r.volTipo !== 'total' ? ' selected' : '') + '>Fuste (Vf) · volumen de fuste con corteza</option>' +
+          '<option value="total"' + (r.volTipo === 'total' ? ' selected' : '') + '>Total árbol (Vta) · incluye ramas</option>' +
+        '</select></label>' +
         '<div class="field-row three">' +
           sibiforNumField('sb_a0', 'a0', val(p.a0), '0.000055') +
           sibiforNumField('sb_a1', 'a1', val(p.a1), '1.956748') +
@@ -8207,7 +8567,7 @@ function openSibiforSheet(rec) {
           sibiforNumField('sb_b0', 'b0 (ramas: b0·d²)', val(p.b0), '0.000068') +
           sibiforNumField('sb_g2', 'g2 (δ1: vrtasc = vrtacc·δ1)', val(p.g2), 'opcional') +
         '</div>' +
-        '<p class="hint-text">vrtacc = a0·d^a1·h^a2 · vramascc = b0·d² · vtacc = vrtacc + vramascc · vrtasc = vrtacc·g2. Aplica a d > 7.5 cm.</p>' +
+        '<p class="hint-text">vrtacc = a0·d^a1·h^a2 · vramascc = b0·d² · vtacc = vrtacc + vramascc · vrtasc = vrtacc·g2. Aplica a d > 7.5 cm. Para Vta usa a0, a1, a2 de la ecuación total y b0 = 0.</p>' +
       '</div>' +
       '<div class="sib-params-group" data-sib-params="ahusamiento"' + hiddenGroup('ahusamiento') + '>' +
         '<div class="form-sub">Parámetros · ahusamiento-volumen (Fang et al. 2000)</div>' +
@@ -8284,12 +8644,20 @@ function sibiforCalcOutputsHTML(rec, vals) {
   if (rec.tipo === 'volumen') {
     const res = sibiforCalcVolumen(rec, vals.d, vals.h);
     if (!res.ok) return '<div class="sib-err">' + esc(res.error) + '</div>';
-    return '<div class="kv"><span>Volumen de fuste con corteza · vrtacc</span><strong>' + fmt(res.vrtacc, 4) + ' m³</strong></div>' +
-      '<div class="kv"><span>Volumen de ramas con corteza · vramascc</span><strong>' + fmt(res.vramas, 4) + ' m³</strong></div>' +
-      '<div class="kv"><span>Volumen total árbol con corteza · vtacc</span><strong>' + fmt(res.vtacc, 4) + ' m³</strong></div>' +
-      (res.vrtasc != null
-        ? '<div class="kv"><span>Volumen de fuste sin corteza · vrtasc</span><strong>' + fmt(res.vrtasc, 4) + ' m³</strong></div>'
-        : '<div class="kv"><span>Volumen sin corteza · vrtasc</span><strong>Sin g2 capturado</strong></div>');
+    if (rec.volTipo === 'total') {
+      return '<div class="kv"><span>Volumen total árbol · Vta</span><strong>' + fmt(res.vrtacc, 4) + ' m³</strong></div>' +
+        '<div class="kv"><span>Ecuación</span><strong>Vta = β0·d^β1·h^β2</strong></div>';
+    }
+    const p = rec.params || {};
+    let html = '<div class="kv"><span>Volumen de fuste con corteza · vrtacc</span><strong>' + fmt(res.vrtacc, 4) + ' m³</strong></div>';
+    if (num(p.b0) > 0) {
+      html += '<div class="kv"><span>Volumen de ramas con corteza · vramascc</span><strong>' + fmt(res.vramas, 4) + ' m³</strong></div>' +
+        '<div class="kv"><span>Volumen total árbol con corteza · vtacc</span><strong>' + fmt(res.vtacc, 4) + ' m³</strong></div>';
+    }
+    html += res.vrtasc != null
+      ? '<div class="kv"><span>Volumen de fuste sin corteza · vrtasc</span><strong>' + fmt(res.vrtasc, 4) + ' m³</strong></div>'
+      : '<div class="kv"><span>Volumen sin corteza · vrtasc</span><strong>Sin g2 capturado</strong></div>';
+    return html;
   }
   if (rec.tipo === 'ahusamiento') {
     const res = sibiforCalcFang(rec, vals.d, vals.h, vals.hst, vals.hi);
@@ -8364,7 +8732,14 @@ function guiaGeneralHTML() {
       '<h3>Cómo se calcula el volumen</h3>' +
       '<div class="formula">V = (π / 4) · (D / 100)² · H · f</div>' +
       '<p>D en cm, H en metros y <em>f</em> el coeficiente mórfico del grupo. Con D = 30 cm, H = 15 m y f = 0.50 resultan ≈ 0.530 m³ por árbol, el orden de magnitud del ejemplo del video.</p>' +
-      '<p>En una operación real se sustituye por la <strong>tabla de volumen</strong> del género, que se carga desde el sistema central. Aquí el coeficiente por grupo cumple ese papel y es editable.</p>' +
+      '<p><strong>Dos opciones vinculadas a Marqueo:</strong> 1) fórmula + coeficiente mórfico del grupo (la de siempre), o 2) <strong>modelos SiBiFor</strong> de la UMAFOR del predio para la especie capturada (Schumacher-Hall <em>V = β0 · Dn^β1 · H^β2</em>).</p>' +
+      '<ul>' +
+        '<li>Al guardar el predio con su límite, la app identifica su <strong>UMAFOR</strong> con la capa geográfica UMAFORES_2013 y la guarda en la ficha del predio.</li>' +
+        '<li>Para la <strong>UMAFOR 1005 “Santiago Papasquiaro y Anexos”</strong> se incluyen los modelos regionales de 8 especies (Vf fuste y Vta total árbol) de Quiñonez-Barraza (INIFAP, 2015).</li>' +
+        '<li>En <strong>Marqueo</strong> puedes cambiar entre <strong>Fórmula + coeficiente</strong> y <strong>Modelos SiBiFor</strong>; si una especie no tiene modelo aplicable, se usa la fórmula como respaldo y se avisa en pantalla.</li>' +
+        '<li>El módulo <strong>SiBiFor</strong> está en la pestaña de esta Guía: consulta, captura y calcula modelos por UMAFOR y especie.</li>' +
+      '</ul>' +
+      '<button type="button" class="btn small" data-action="guia-tab" data-tab="sibifor">' + ICON.calc + ' Abrir SiBiFor</button>' +
 
       '<h3>Categorías y superficies</h3>' +
       '<ul>' +
@@ -8392,7 +8767,8 @@ function guiaGeneralHTML() {
 const GUIA_TABS = [
   { id: 'general', label: 'Guía general' },
   { id: 'fauna', label: 'Registro de fauna' },
-  { id: 'sanidad', label: 'Sanidad forestal' }
+  { id: 'sanidad', label: 'Sanidad forestal' },
+  { id: 'sibifor', label: 'SiBiFor' }
 ];
 
 function guiaFigHTML(key, title, caption) {
@@ -8550,6 +8926,7 @@ function viewGuia() {
   let body = '';
   if (tab === 'fauna') body = guiaFaunaHTML();
   else if (tab === 'sanidad') body = guiaSanidadHTML();
+  else if (tab === 'sibifor') body = viewSibifor();
   else body = guiaGeneralHTML();
   return guiaTabsHTML(tab) + '<div id="guia-panel" role="tabpanel" aria-labelledby="guia-tab-' + tab + '">' + body + '</div>';
 }
@@ -8625,12 +9002,6 @@ function viewAjustes() {
     '<div class="section-head" style="margin-top:20px"><h2>Coeficiente mórfico</h2><span class="hint">volumen por grupo</span></div>' +
     '<div class="card">' + grupos + '</div>' +
 
-    '<div class="section-head" style="margin-top:20px"><h2>SiBiFor</h2><span class="hint">' + sibiforList().length + ' parámetros</span></div>' +
-    '<div class="card">' +
-      '<p class="hint-text" style="margin:0 0 10px">Captura y calcula parámetros biométricos por UMAFOR y especie (volumen, ahusamiento-volumen e índice de sitio) para los estados piloto <strong>Chihuahua, Durango y Sinaloa</strong>.</p>' +
-      '<button class="btn block" data-action="nav-sibifor">' + ICON.calc + ' Abrir módulo SiBiFor</button>' +
-    '</div>' +
-
     '<div class="section-head" style="margin-top:20px"><h2>Datos</h2><span class="hint">' + db.predios.length + ' predios</span></div>' +
     '<div class="card">' +
       '<div class="row-actions">' +
@@ -8671,7 +9042,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.27</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.28</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -9575,6 +9946,42 @@ function updateLimitStatusUI() {
   const btn = $('#predio-limit-clear');
   if (btn) btn.hidden = !(predioFormCtx && predioFormCtx.geometria && !predioFormCtx.quitarLimite);
 }
+function updatePredioFormUmaforUI(force) {
+  const ctx = predioFormCtx;
+  const box = document.getElementById('predio-umafor-box');
+  if (!ctx || !box) return;
+  const geom = ctx.quitarLimite ? null : validGeometry(ctx.geometria);
+  const det = geom ? umaforDetectGeometry(geom) : null;
+  const inp = document.getElementById('predio-umafor');
+  const nom = document.getElementById('predio-umafor-nombre');
+  if (inp && nom) {
+    if (force) {
+      if (det) { inp.value = det.c; nom.value = det.n; nom.dataset.auto = '1'; ctx.umaforTouched = false; }
+      else if (!ctx.umaforTouched) { inp.value = ''; nom.value = ''; delete nom.dataset.auto; }
+    } else if (!inp.value && det) { inp.value = det.c; nom.value = det.n; nom.dataset.auto = '1'; }
+  }
+  const c = String((inp && inp.value) || '').replace(/\D/g, '').slice(0, 4);
+  const f = c.length === 4 ? umaforFeatureByClave(c) : null;
+  if (f && nom && (!nom.value || nom.dataset.auto === '1')) { nom.value = f.n; nom.dataset.auto = '1'; }
+  const models = c.length === 4 ? sibiforModelsForUMAFOR(c, false) : [];
+  const spCount = new Set(models.map((m) => m.especie)).size;
+  let status = '';
+  if (det) status = '<b>UMAFOR detectada del límite: ' + esc(det.c + ' · ' + det.n + ' (' + det.e + ')') + '</b>';
+  else if (c.length === 4 && f) status = '<b>UMAFOR capturada: ' + esc(f.c + ' · ' + f.n + ' (' + f.e + ')') + '</b>';
+  else if (c.length === 4) status = '<b>UMAFOR ' + esc(c) + ' (no figura en la capa UMAFORES_2013; verifica la clave)</b>';
+  else if (!geom) status = '<b>Sin límite geográfico todavía</b><span>Importa el límite del predio (KML/KMZ/SHP/GeoJSON) o pega vértices para detectar la UMAFOR; también puedes capturarla a mano.</span>';
+  else status = '<b>Límite fuera de la capa UMAFORES_2013</b><span>Revisa el polígono o captura la clave UMAFOR manualmente.</span>';
+  const modelTxt = c.length === 4
+    ? (models.length
+      ? models.length + ' modelos SiBiFor de volumen (' + spCount + ' especies) para UMAFOR ' + c
+      : (c === '1005'
+        ? 'Modelos de la UMAFOR 1005 no cargados; restaura la semilla o captúralos en Guía → SiBiFor'
+        : 'Sin modelos SiBiFor de volumen; se usará fórmula + coeficiente o captúralos en Guía → SiBiFor'))
+    : '';
+  box.innerHTML = '<div class="umafor-status">' + status + (modelTxt ? '<em' + (models.length ? ' class="ok"' : '') + '>' + esc(modelTxt) + '</em>' : '') + '</div>';
+  const sel = document.getElementById('predio-vol-modo');
+  if (sel && force && !ctx.volModoTouched) sel.value = models.length ? 'sibifor' : 'formula';
+}
 
 async function importPredioLimitFiles(fileList) {
   const files = Array.from(fileList || []);
@@ -9591,6 +9998,7 @@ async function importPredioLimitFiles(fileList) {
     predioFormCtx.limiteNombre = files.map((f) => f.name).join(', ');
     predioFormCtx.quitarLimite = false;
     updateLimitStatusUI();
+    updatePredioFormUmaforUI(true);
     toast('Límite importado · ' + features.length + ' polígono' + (features.length === 1 ? '' : 's') + ' · ' + fmt(areaHa(geom), 2) + ' ha');
   } catch (err) {
     console.error(err);
@@ -9617,6 +10025,13 @@ function predioForm(p, opts) {
   const geom = preferAuthGeom ? authGeom : (ownGeom || authGeom);
   const geomSource = preferAuthGeom ? 'oficio'
     : (ownGeom ? (p.limiteFuente || (auth ? 'oficio' : '')) : (authGeom ? 'oficio' : ''));
+  const initialDet = geom ? umaforDetectGeometry(geom) : null;
+  const umaforInit = edit ? String(p.umafor || '') : (initialDet ? initialDet.c : '');
+  const umaforNomInit = edit
+    ? String(p.umaforNombre || (initialDet && initialDet.c === p.umafor ? initialDet.n : ''))
+    : (initialDet ? initialDet.n : '');
+  const initialModels = umaforInit ? sibiforHasModelsForUMAFOR(umaforInit) : (initialDet ? sibiforHasModelsForUMAFOR(initialDet.c) : false);
+  const volModoInit = edit && (p.volModo === 'sibifor' || p.volModo === 'formula') ? p.volModo : (initialModels ? 'sibifor' : 'formula');
   predioFormCtx = {
     predioId: edit ? p.id : '',
     authId: auth ? auth.id : '',
@@ -9625,6 +10040,10 @@ function predioForm(p, opts) {
     limiteFuente: geom ? geomSource : '',
     quitarLimite: false,
     limiteNombre: '',
+    umafor: umaforInit,
+    umaforNombre: umaforNomInit,
+    umaforTouched: false,
+    volModoTouched: !!(edit && (p.volModo === 'sibifor' || p.volModo === 'formula')),
     texto: opts.texto || (auth && auth.texto) || '',
     url: opts.url || (auth && auth.url) || '',
     resolutivoId: opts.resolutivoId || (auth && auth.resolutivoId) || '',
@@ -9678,6 +10097,18 @@ function predioForm(p, opts) {
       '</div>' +
       '<label class="field" style="margin-top:10px"><span>O pega los vértices del límite (lat, lon por línea)</span><textarea name="limiteVertices" rows="3" placeholder="24.9180, -105.8020&#10;24.9180, -105.7980&#10;24.9220, -105.7980"></textarea></label>' +
       '<p class="hint-text">El polígono importado o el del oficio se guarda como límite del predio y se muestra en el mapa. Si pegas vértices, se usan en lugar del límite actual.</p>' +
+
+      '<div class="form-sub">UMAFOR y cálculo de volumen</div>' +
+      '<div id="predio-umafor-box" class="umafor-box"></div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Clave UMAFOR (4 dígitos)</span><input name="umafor" id="predio-umafor" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ej. 1005" value="' + esc(umaforInit) + '"></label>' +
+        '<label class="field"><span>Nombre de la UMAFOR</span><input name="umaforNombre" id="predio-umafor-nombre" autocomplete="off" placeholder="Santiago Papasquiaro y anexos" value="' + esc(umaforNomInit) + '"' + (umaforNomInit ? ' data-auto="1"' : '') + '></label>' +
+      '</div>' +
+      '<label class="field"><span>Cálculo del volumen en Marqueo</span><select name="volModo" id="predio-vol-modo">' +
+        '<option value="formula"' + (volModoInit === 'formula' ? ' selected' : '') + '>Fórmula + coeficiente mórfico</option>' +
+        '<option value="sibifor"' + (volModoInit === 'sibifor' ? ' selected' : '') + '>Modelos SiBiFor de la UMAFOR</option>' +
+      '</select></label>' +
+      '<p class="hint-text">La UMAFOR se detecta automáticamente con el límite del predio (capa UMAFORES_2013) y vincula el predio con los modelos SiBiFor de esa UMAFOR. En la UMAFOR 1005 se incluyen los modelos Vf/Vta de 8 especies. Puedes corregir la clave si lo necesitas.</p>' +
 
       '<div class="form-sub">Oficio SEMARNAT (opcional)</div>' +
       '<p class="hint-text" style="margin-top:-4px">Estos campos se llenan solos al leer el QR, el PDF o el texto del oficio; también puedes capturarlos a mano. Si los dejas vacíos solo se guarda el predio.</p>' +
@@ -9745,6 +10176,7 @@ function predioForm(p, opts) {
       '</div>' +
     '</form>'
   );
+  updatePredioFormUmaforUI(false);
 }
 
 function predioDefaultYear(p) {
@@ -9859,7 +10291,7 @@ function marqueoForm(p, r, mq) {
       '<p class="hint-text">' + (modoRes
         ? 'Corrige los conteos de la libreta en la matriz Ø × altura. El volumen se recalcula con el coeficiente de cada grupo.'
         : 'Opcional: captura conteos en la matriz Ø × altura para cambiar este marqueo a modo Resumen de libreta; sus marcas árbol por árbol se conservan sin sumarse.') + '</p>' +
-      resumenEditorHTML(mq, authSpeciesOptions(p, r.anualidad))
+      resumenEditorHTML(mq, authSpeciesOptions(p, r.anualidad), p)
     : '';
   openSheet(
     sheetHead(edit ? 'Editar marqueo' : 'Nuevo marqueo parcial', 'Identifica la campaña, brigada o fecha de este marqueo dentro del rodal ' + r.numero + '.') +
@@ -9896,7 +10328,7 @@ function resumenForm(p, r, mq) {
       ? '<div class="auth-note" style="margin-bottom:10px">Este marqueo tiene marcas árbol por árbol; al guardar el resumen se usará el conteo de libreta para el informe y las marcas individuales se conservarán sin sumarse.</div>'
       : '') +
     '<form data-form="resumen" data-id="' + r.id + '" data-predio="' + p.id + '" data-marqueo="' + (active ? active.id : '') + '">' +
-      resumenEditorHTML(target, authSpeciesOptions(p, r.anualidad)) +
+      resumenEditorHTML(target, authSpeciesOptions(p, r.anualidad), p) +
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
         '<button type="submit" class="btn primary">Guardar resumen</button>' +
@@ -12954,7 +13386,8 @@ const DATA_ACTIONS = new Set([
   'edit-autorizacion', 'delete-autorizacion', 'confirm-delete-autorizacion',
   'link-auth', 'link-auth-now', 'link-auth-predio', 'link-auth-new-predio',
   'auth-add-year', 'auth-del-year', 'predio-add-year', 'predio-limit-clear',
-  'add-sibifor', 'edit-sibifor', 'del-sibifor', 'confirm-del-sibifor', 'sibifor-ejemplos'
+  'add-sibifor', 'edit-sibifor', 'del-sibifor', 'confirm-del-sibifor', 'sibifor-ejemplos',
+  'vol-modo'
 ]);
 const ADMIN_ACTIONS = new Set([
   'reset-demo', 'confirm-reset', 'import-json'
@@ -12980,7 +13413,7 @@ function onAction(action, el) {
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'guia-tab': {
       const gt = el.dataset.tab || 'general';
-      ui.guiaTab = ['general', 'fauna', 'sanidad'].includes(gt) ? gt : 'general';
+      ui.guiaTab = ['general', 'fauna', 'sanidad', 'sibifor'].includes(gt) ? gt : 'general';
       render();
       break;
     }
@@ -12991,7 +13424,22 @@ function onAction(action, el) {
       go({ name: 'marqueo' });
       if (gps.watchId == null && marqueoContext().p) toggleGps();
       break;
-    case 'nav-sibifor': go({ name: 'sibifor' }); break;
+    case 'nav-sibifor': ui.guiaTab = 'sibifor'; go({ name: 'guia' }); break;
+    case 'nav-guia-sibifor': ui.guiaTab = 'sibifor'; go({ name: 'guia' }); break;
+    case 'vol-modo': {
+      const pv = getPredio(el.dataset.predio || predioId || route.predioId || (route.name === 'predio' ? route.id : ''));
+      if (!pv) break;
+      const nextModo = el.dataset.modo === 'sibifor' ? 'sibifor' : 'formula';
+      pv.volModo = nextModo;
+      const u = predioUmafor(pv);
+      if (nextModo === 'sibifor' && u && !sibiforModelsForUMAFOR(u.c).length) {
+        toast('Sin modelos SiBiFor para UMAFOR ' + u.c + ': se usará fórmula + coeficiente');
+      }
+      const nUpd = recalcPredioVolumes(pv, true);
+      save(); render();
+      toast('Cálculo de volumen: ' + (nextModo === 'sibifor' ? 'Modelos SiBiFor UMAFOR' : 'Fórmula + coeficiente') + (nUpd ? ' · ' + nUpd + ' marcas recalculadas' : ''));
+      break;
+    }
     case 'marqueo-select': {
       const ctx = marqueoContext();
       if (ctx.rodales.some((r) => r.id === id)) { ui.marqueoRodalId = id; updateMarqueoLive(); }
@@ -13108,7 +13556,8 @@ function onAction(action, el) {
       const idxSb = listSb.findIndex((x) => x.id === id);
       if (idxSb < 0) { closeSheet(); break; }
       const recSb = listSb.splice(idxSb, 1)[0];
-      db.config.sibifor = normalizeSibifor({ parametros: listSb });
+      db.config.sibifor = normalizeSibifor({ ...(db.config.sibifor || {}), parametros: listSb });
+      recalcAllMarkVolumes();
       save(); closeSheet(); render();
       toast('Parámetro eliminado · ' + recSb.especie);
       break;
@@ -13119,7 +13568,8 @@ function onAction(action, el) {
       for (const ej of sibiforEjemplos()) {
         if (!listSb.some((x) => x.id === ej.id)) { listSb.push(ej); addedSb++; }
       }
-      db.config.sibifor = normalizeSibifor({ parametros: listSb });
+      db.config.sibifor = normalizeSibifor({ ...(db.config.sibifor || {}), parametros: listSb });
+      recalcAllMarkVolumes();
       if (addedSb) { save(); render(); }
       toast(addedSb ? addedSb + ' ejemplo(s) del manual cargados' : 'Los ejemplos del manual ya están cargados');
       break;
@@ -13190,7 +13640,8 @@ function onAction(action, el) {
         ? (db.config.grupos.find((x) => x.id === spSel.grupo) || grupoById(spSel.grupo))
         : grupoById(ui.grupo);
       const h = num(el.dataset.v);
-      const vol = round(volOf(ui.diam, h, g.coef), 3);
+      const calcVol = calcTreeVol(p, g.id, spSel ? spSel.nombre : '', ui.diam, h);
+      const vol = round(calcVol.vol, 3);
       const mq = ensureMarqueo(r);
       ui.verTodos = false;
       const marca = {
@@ -13212,7 +13663,8 @@ function onAction(action, el) {
       } else if (spVol && spVol.auth > 0 && spVol.marked > spVol.auth + 0.5) {
         toast('⚠ ' + spSel.nombre + ' supera el volumen autorizado del oficio en ' + r.anualidad + ': ' + fmt(spVol.marked, 1) + ' / ' + fmt(spVol.auth, 0) + ' m³');
       } else {
-        toast(mq.nombre + ' · ' + (spSel ? spSel.nombre : g.nombre) + ' · ' + ui.diam + ' cm · ' + h + ' m → ' + fmt(vol, 3) + ' m³' + (marca.lat ? ' · GPS' : ''));
+        toast(mq.nombre + ' · ' + (spSel ? spSel.nombre : g.nombre) + ' · ' + ui.diam + ' cm · ' + h + ' m → ' + fmt(vol, 3) + ' m³' +
+          (calcVol.source === 'sibifor' && calcVol.model ? ' · SiBiFor ' + calcVol.model.sp : '') + (marca.lat ? ' · GPS' : ''));
       }
       if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) {
         try { navigator.vibrate(12); } catch (e) {}
@@ -13373,6 +13825,7 @@ function onAction(action, el) {
       const input = $('#predio-limit-file');
       if (input) input.value = '';
       updateLimitStatusUI();
+      updatePredioFormUmaforUI(true);
       toast('Límite quitado; guarda el predio para aplicarlo');
       break;
     }
@@ -13823,7 +14276,7 @@ function onAction(action, el) {
           const g = grupoById(f.grupo);
           lines.push([
             q(p.nombre), q(r.numero), q(rmq.nombre), q(f.especie || g.nombre), f.diametro, f.altura,
-            resumenRowVol(f).toFixed(3), '', '', '', 'Resumen de libreta', ts, cnt, 'resumen'
+            resumenRowVol(f, null, p).toFixed(3), '', '', '', 'Resumen de libreta', ts, cnt, 'resumen'
           ].join(','));
         }
       }
@@ -13863,7 +14316,7 @@ function onAction(action, el) {
             const cnt = Math.max(0, Math.round(num(f.arboles)));
             if (!cnt) continue;
             rows.push([q(p.nombre), r.anualidad || p.anualidad, q(r.numero), q(mq.nombre), q(p.municipio), r.superficieHa,
-              q(f.especie || grupoById(f.grupo).nombre), f.diametro, f.altura, resumenRowVol(f).toFixed(3), '', '', '',
+              q(f.especie || grupoById(f.grupo).nombre), f.diametro, f.altura, resumenRowVol(f, null, p).toFixed(3), '', '', '',
               'Resumen de libreta', ts, cnt, 'resumen'].join(','));
           }
         }
@@ -13888,6 +14341,8 @@ function onAction(action, el) {
     }
     case 'confirm-reset': {
       db = normalize(seed());
+      ensureUMAFORData();
+      recalcAllMarkVolumes();
       save({ skipCloud: true, keepDemo: true }); closeSheet(); go({ name: 'predios' });
       toast('Datos de ejemplo restablecidos');
       break;
@@ -14150,8 +14605,22 @@ function onSubmit(e) {
       limitSource = 'manual';
     }
 
+    const formDet = geom ? umaforDetectGeometry(geom) : null;
+    let umafor = String(data.get('umafor') || '').replace(/\D/g, '').slice(0, 4);
+    let umaforNombre = String(data.get('umaforNombre') || '').trim();
+    let umaforEntidad = '';
+    if (umafor.length !== 4) umafor = '';
+    if (!umafor && formDet) { umafor = formDet.c; umaforNombre = formDet.n; umaforEntidad = formDet.e; }
+    else if (umafor) {
+      const fUma = umaforFeatureByClave(umafor);
+      if (fUma) { if (!umaforNombre) umaforNombre = fUma.n; umaforEntidad = fUma.e; }
+    }
+    if (!umafor) umaforNombre = '';
     const existingPredio = id ? getPredio(id) : null;
     if (id && !existingPredio) { toast('Predio no encontrado'); return; }
+    const rawVolModo = String(data.get('volModo') || '');
+    let volModo = rawVolModo === 'sibifor' ? 'sibifor' : 'formula';
+    if (!ctx.volModoTouched && umafor && sibiforHasModelsForUMAFOR(umafor) && !(existingPredio && existingPredio.volModo)) volModo = 'sibifor';
 
     /* Autorización: solo se crea/actualiza si hay datos del oficio. */
     let authRec = null;
@@ -14231,6 +14700,11 @@ function onSubmit(e) {
     }
     p.geometria = geom || null;
     p.limiteFuente = geom ? (limitSource || 'archivo') : '';
+    p.umafor = umafor;
+    p.umaforNombre = umafor ? umaforNombre : '';
+    p.umaforEntidad = umafor ? umaforEntidad : '';
+    p.volModo = volModo;
+    recalcPredioVolumes(p, true);
     let sup = num(data.get('superficieHa'));
     if (!sup && geom) sup = round(areaHa(geom), 2);
     if (!sup && authRec) sup = num(authRec.superficieAprovecharHa) || num(authRec.superficieTotalHa);
@@ -14508,19 +14982,23 @@ function onSubmit(e) {
     if (r2Raw !== '' && (num(r2Raw) < 0 || num(r2Raw) > 1)) { toast('R² debe estar entre 0 y 1'); return; }
     const prevSb = id ? sibiforById(id) : null;
     if (id && !prevSb) { toast('Parámetro SiBiFor no encontrado'); return; }
+    const esEjemploSb = data.get('sb_ejemplo') === 'on';
+    const origenSb = esEjemploSb ? 'ejemplo' : (prevSb && prevSb.origen === 'umafor1005' ? 'umafor1005' : 'capturado');
     const recSb = normalizeSibiforParam({
       ...(prevSb || {}),
       id: prevSb ? prevSb.id : '',
       tipo, estado, umafor,
-      umaforNombre: raw('sb_umafor_nombre') || SIBIFOR_UMAFOR_REF[umafor] || '',
+      umaforNombre: raw('sb_umafor_nombre') || SIBIFOR_UMAFOR_REF[umafor] || (umaforFeatureByClave(umafor) || {}).n || '',
       sp: raw('sb_sp'),
       especie,
       grupo: String(data.get('sb_grupo') || 'pino'),
+      volTipo: tipo === 'volumen' ? (String(data.get('sb_vol_tipo') || 'fuste') === 'total' ? 'total' : 'fuste') : '',
       params, tref,
       stats: { n: num(raw('sb_n')), remc: num(remcRaw), r2: num(r2Raw) },
       fuente: raw('sb_fuente'),
       notas: raw('sb_notas'),
-      esEjemplo: data.get('sb_ejemplo') === 'on',
+      esEjemplo: esEjemploSb,
+      origen: origenSb,
       creado: prevSb ? prevSb.creado : nowISO(),
       actualizado: nowISO()
     });
@@ -14528,7 +15006,8 @@ function onSubmit(e) {
     const listSb = sibiforList().slice();
     const idxSb = listSb.findIndex((x) => x.id === recSb.id);
     if (idxSb >= 0) listSb[idxSb] = recSb; else listSb.push(recSb);
-    db.config.sibifor = normalizeSibifor({ parametros: listSb });
+    db.config.sibifor = normalizeSibifor({ ...(db.config.sibifor || {}), parametros: listSb });
+    recalcAllMarkVolumes();
     toast('Parámetro SiBiFor guardado · ' + sibiforTipoInfo(tipo).label + ' · ' + especie);
   }
 
@@ -14735,6 +15214,20 @@ document.addEventListener('input', (e) => {
   if (t.id === 'geo-lat') { ui.geoLat = t.value; return; }
   if (t.id === 'geo-lng') { ui.geoLng = t.value; return; }
   if (t.id === 'geo-alt') { ui.bioGeoAlt = t.value; updateGeoProbables(); return; }
+  if (t.id === 'predio-umafor') {
+    if (predioFormCtx) predioFormCtx.umaforTouched = true;
+    updatePredioFormUmaforUI(false);
+    return;
+  }
+  if (t.id === 'predio-umafor-nombre') {
+    if (predioFormCtx) predioFormCtx.umaforTouched = true;
+    delete t.dataset.auto;
+    return;
+  }
+  if (t.id === 'predio-vol-modo') {
+    if (predioFormCtx) predioFormCtx.volModoTouched = true;
+    return;
+  }
   if (t.closest('[data-res-editor]')) {
     const scope = t.closest('form') || t.closest('[data-res-editor]');
     if (scope) resumenEditorTotals(scope);
@@ -14748,7 +15241,10 @@ document.addEventListener('input', (e) => {
     const formSb = t.closest('form');
     const estSb = (formSb && formSb.querySelector('[name="sb_estado"]') || {}).value || '';
     const codeSb = String(t.value || '').replace(/\D/g, '').slice(0, 4);
-    const ref = codeSb.length === 4 && (!estSb || codeSb.startsWith(estSb)) ? SIBIFOR_UMAFOR_REF[codeSb] : '';
+    const featSb = codeSb.length === 4 ? umaforFeatureByClave(codeSb) : null;
+    const ref = codeSb.length === 4
+      ? ((!estSb || codeSb.startsWith(estSb)) && (SIBIFOR_UMAFOR_REF[codeSb] || (featSb && featSb.n)) || '')
+      : '';
     const nombreSb = formSb && formSb.querySelector('[name="sb_umafor_nombre"]');
     if (nombreSb) {
       if (ref && (!nombreSb.value || nombreSb.dataset.auto === '1')) {
@@ -14784,6 +15280,15 @@ document.addEventListener('change', (e) => {
   if (t.id === 'san-agente') {
     const cat = $('#san-categoria');
     if (cat) cat.value = SANIDAD_AGENTE_CATEGORIA[t.value] || '';
+    return;
+  }
+  if (t.id === 'predio-vol-modo') {
+    if (predioFormCtx) predioFormCtx.volModoTouched = true;
+    return;
+  }
+  if (t.id === 'predio-umafor') {
+    if (predioFormCtx) predioFormCtx.umaforTouched = true;
+    updatePredioFormUmaforUI(false);
     return;
   }
   if (t.id === 'geo-ambiente') {
@@ -15288,6 +15793,9 @@ function startApp() {
   appStarted = true;
   const boot = () => {
     ui.grupo = (db.config.grupos[0] && db.config.grupos[0].id) || 'pino';
+    const umaChanged = ensureUMAFORData();
+    recalcAllMarkVolumes();
+    if (umaChanged) save({ skipCloud: true, keepDemo: true });
     render();
     renderNetStatus();
     probeInternet();
