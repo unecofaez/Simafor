@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
 **Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.34** (caché `controlforestal-v82`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.35** (caché `controlforestal-v83`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -653,7 +653,7 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'controlforestal-v82'` y los archivos de datos/arte/geografía en `ASSETS` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'controlforestal-v83'` y los archivos de datos/arte/geografía en `ASSETS` |
 | Guía de campo (v3.26) | `GUIA_TABS`, `guiaTabsHTML()`, `guiaGeneralHTML()`, `guiaFaunaHTML()`, `guiaSanidadHTML()`, `viewGuia()`, acción `guia-tab` |
 | Supabase | `supabase/schema.sql` · `rodal_fauna` (incluye `foto` desde v3.25), `rodal_sanidad` y RPC `rodal_sync` |
 | Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |

@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.34, 25 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.35, 25 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -448,6 +448,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Panel de accesos solo app y nube solo administrador (v3.35).** El panel de usuarios administra únicamente cuentas locales de la aplicación, con 4 indicadores, botón Crear nuevo usuario (formulario desplegable), búsqueda, filtros, tarjetas y matriz de privilegios. Nube/Supabase y el equipo se gestionan solo en Ajustes → Nube para el administrador; la pestaña se oculta y las acciones/sincronización se bloquean para otros roles. Se conservan roles, predios, PBKDF2, bloqueo y auditoría.
 
 **Caminos OSM y ruta sin conexión (v3.34).** Ajustes → Datos → Caminos para ruta sin conexión descarga vías OpenStreetMap por Overpass y las guarda en IndexedDB; sin internet la app rutea localmente con Dijkstra por esos caminos (distancia, tiempo, rumbo y polilínea reales) y avisa si falta el grafo. Prueba: `rutas-offline-test.mjs`.
 

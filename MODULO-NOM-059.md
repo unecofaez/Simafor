@@ -1,7 +1,7 @@
 # Módulo NOM-059-SEMARNAT-2026 · norma amigable, especies, fichas y match territorial
 
 **Fecha de incorporación:** 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.34** (caché `controlforestal-v82`)  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.35** (caché `controlforestal-v83`)  
 **Fuente normativa:** `forestal-pwa/Samples/2026_12_21_MAT_semarnat.doc` — NOM-059-SEMARNAT-2026, *Protección Ambiental-Especies Nativas de México de flora y fauna silvestres-Categorías de riesgo y especificaciones para su inclusión, exclusión o cambio* (SEMARNAT).  
 **Fuente de coincidencias por entidad:** API pública de GBIF (registros de México con `country=MX`, faceta `stateProvince`) y API de categoría UICN de GBIF, consultadas el 28 de diciembre de 2026.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato ni software oficial de la SEMARNAT, CONAFOR ni SiMarFor.** El texto oficial del DOF es la referencia legal.
@@ -196,5 +196,5 @@ Cada ficha regional se elaboró a partir de la categoría y datos de la NOM, la 
 | Acciones | `app.js` `onAction`: `nom-open`, `nom-view`, `nom-grupo`, `nom-cat`, `nom-zona`, `nom-endemic`, `nom-clear`, `nom-more`, `nom-ficha`, `nom-guia-open`, `nom-registrar`, `nom-zona-estado`, `nom-zona-cat`, `nom-zona-clear`, `nom-zona-more`, `nom-bib-more`, `nom-bib-clear` |
 | Entradas | `#nom-search`, `#nom-zone-search`, `#nom-biblio-search` |
 | Estilos | `styles.css` · bloque `NOM-059-SEMARNAT-2026` |
-| Caché | `sw.js` · `CACHE = 'controlforestal-v82'` |
+| Caché | `sw.js` · `CACHE = 'controlforestal-v83'` |
 | Pruebas | `test_nom_ui.mjs` (navegador, 412 × 915) |

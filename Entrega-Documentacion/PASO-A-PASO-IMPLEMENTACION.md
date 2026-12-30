@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v82` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.34` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v83` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.35` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -697,7 +697,7 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v82`) las
+  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v83`) las
   precachea.
 - Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
   no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
@@ -910,6 +910,27 @@ internet en campo:
    requiere internet solo en ese momento; el ruteo posterior es local. `rutas-offline.js`
    se precachea en `controlforestal-v82`. Prueba: `rutas-offline-test.mjs`.
 
+## 10-H. Panel de accesos solo app y nube solo administrador (v3.35)
+
+1. **Panel de usuarios = accesos locales a la app.** En **Ajustes → General → Panel de
+   control de usuarios** el administrador ve un panel exclusivo para cuentas locales:
+   4 indicadores (Usuarios, Activos, Administradores, Predios), botón **Crear nuevo
+   usuario** que abre el formulario desplegable, búsqueda, filtros (Todos, Admin,
+   Técnicos, Campo, Inactivos), tarjetas con predios, estado y acciones, y la matriz de
+   privilegios. No incluye Supabase ni equipo en la nube.
+2. **Nube y Supabase solo para el administrador.** La pestaña **Nube** de Ajustes solo
+   aparece al administrador y concentra Supabase (URL, clave, correo, contraseña,
+   espacios, sincronización) y el equipo de Supabase. Los demás roles ven 4 pestañas
+   (General, Marqueo, Datos, App); si intentan abrir usuarios reciben un aviso de acceso
+   restringido. Las acciones de nube y la sincronización automática están bloqueadas
+   para no administradores, y al iniciar sesión local como no administrador se limpia
+   una sesión de nube heredada del dispositivo.
+3. **Privilegios sin cambios:** Admin, Responsable Técnico y Auxiliar de campo; predios
+   asignados; contraseñas PBKDF2-SHA256; bloqueo tras 5 fallos; cambio de contraseña
+   propio; protección del último administrador y de la cuenta propia; bitácora.
+4. **Validación:** `roles-panel-test.mjs`, `usuarios-admin-test.mjs` y
+   `ajustes-panel-test.mjs`; suite completa de 32 pruebas Playwright en verde.
+
 ---
 
 ## 11. Generar informes
@@ -1010,7 +1031,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.34` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.35` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

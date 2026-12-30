@@ -1,7 +1,7 @@
 # Módulo de control de usuarios, privilegios y predios
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado en la versión **3.34** de `forestal-pwa` (caché `controlforestal-v82`)  
+**Estado:** implementado en la versión **3.35** de `forestal-pwa` (caché `controlforestal-v83`)  
 **Archivos principales:** `forestal-pwa/usuarios.js`, `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo
@@ -142,6 +142,25 @@ administradores o cuando hay sesión de Supabase (modo lectura para el equipo).
 - **Tarjetas táctiles:** avatar, nombre/@usuario, rol, punto de estado, predios
   destacados, último acceso y acciones en cuadrícula (2 columnas en móvil, 4 en
   pantallas mayores). El formulario de alta se mantiene desplegable dentro de la tarjeta.
+
+## 4.4 Panel solo de la app y nube solo administrador (v3.35)
+
+- El **panel de control de usuarios** administra **únicamente las cuentas locales de la
+  aplicación**; ya no muestra el equipo de Supabase dentro del panel. Cabecera
+  `root-hero`, banner de **Acceso de administrador**, 4 indicadores (Usuarios, Activos,
+  Administradores, Predios), botón **Crear nuevo usuario** que abre un formulario
+  desplegable (`ui.userFormOpen`, `data-action="toggle-user-form"`), búsqueda, filtros,
+  tarjetas y matriz de privilegios.
+- Los roles no administradores solo ven un aviso de **acceso restringido** si llegan a
+  la ruta; no ven el botón del panel ni cuentas locales.
+- **Nube y Supabase solo administrador:** la pestaña **Nube** de Ajustes solo se muestra
+  al administrador y concentra Supabase y el equipo (`teamCardBody`). Para otros roles
+  hay 4 pestañas (General, Marqueo, Datos, App). `cloudSignIn`, `runCloudSync`,
+  sincronización automática y las acciones de nube se bloquean fuera de admin; al
+  iniciar sesión local un no administrador se limpia una sesión de nube heredada.
+- **Privilegios conservados:** Admin, Responsable Técnico y Auxiliar de campo con sus
+  permisos, predios asignados, PBKDF2-SHA256, bloqueo, bitácora, cambio de contraseña
+  propio y protección del último administrador.
 
 ## 5. Predios asignados en la app
 

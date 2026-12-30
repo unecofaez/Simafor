@@ -255,7 +255,7 @@ const SANIDAD_ACCIONES = {
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general', ajustesTab: 'general', userFilter: 'todos', userQuery: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general', ajustesTab: 'general', userFormOpen: false, userFilter: 'todos', userQuery: '' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -4708,6 +4708,8 @@ async function cloudRefresh() {
 }
 
 async function cloudSignIn(email, password) {
+  const actor = localCurrentUser();
+  if (actor && normalizeRole(actor.rol) !== 'admin') throw new Error('Solo un administrador puede acceder a la nube y Supabase');
   const body = await cloudRequest('/auth/v1/token?grant_type=password', {
     method: 'POST',
     noAuth: true,
@@ -5016,6 +5018,7 @@ function localUsersSectionHTML() {
   const counts = { admin: 0, tecnico: 0, campo: 0, activos: 0 };
   users.forEach((u) => { counts[normalizeRole(u.rol)]++; if (u.activo) counts.activos++; });
   const visibleCount = users.filter(userMatchesFilter).length;
+  const prediosCount = visiblePredios().length;
   const filters = [
     ['todos', 'Todos', users.length],
     ['admin', 'Admin', counts.admin],
@@ -5025,29 +5028,13 @@ function localUsersSectionHTML() {
   ];
   const rows = users.map((u) => localUserRowHTML(u, me)).join('');
   const checks = predioChecksHTML({ selected: [], todos: false, allowTodos: true });
-  return '<div class="user-panel-head"><div class="section-head" style="margin:0"><h2>Usuarios de la app</h2><span class="hint">' + users.length + ' cuentas · acceso local</span></div>' +
-      '<button type="button" class="btn small user-refresh" data-action="render-users" aria-label="Actualizar lista de usuarios">' + ICON.undo + ' Actualizar</button></div>' +
-    '<div class="card user-panel" id="local-users-card">' +
-      '<div class="user-summary">' +
-        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + counts.admin + '</b><span>Admin</span></div>' +
-        '<div class="user-stat tecnico"><span class="user-stat-ico">' + ICON.users + '</span><b>' + counts.tecnico + '</b><span>Resp. Técnico</span></div>' +
-        '<div class="user-stat campo"><span class="user-stat-ico">' + ICON.flag + '</span><b>' + counts.campo + '</b><span>Auxiliar</span></div>' +
-        '<div class="user-stat activos"><span class="user-stat-ico">' + ICON.check + '</span><b>' + counts.activos + '/' + users.length + '</b><span>Activos</span></div>' +
-      '</div>' +
-      '<div class="user-filter-bar">' +
-        '<label class="search-field user-search"><span aria-hidden="true">' + ICON.search + '</span>' +
-          '<input id="user-search" type="search" inputmode="search" placeholder="Buscar nombre, usuario o predio…" value="' + esc(ui.userQuery || '') + '" aria-label="Buscar usuarios"></label>' +
-        '<div class="user-filter-chips" role="group" aria-label="Filtrar usuarios por rol o estado">' + filters.map((f) =>
-          '<button type="button" class="filter-chip' + ((ui.userFilter || 'todos') === f[0] ? ' on' : '') + '" data-action="user-filter" data-filter="' + f[0] + '" aria-pressed="' + ((ui.userFilter || 'todos') === f[0] ? 'true' : 'false') + '">' + esc(f[1]) + ' <b>' + f[2] + '</b></button>'
-        ).join('') + '</div>' +
-        '<span class="user-filter-count" id="user-filter-count">' + visibleCount + ' de ' + users.length + '</span>' +
-      '</div>' +
-      '<div class="user-list">' + rows + '</div>' +
-      '<p class="empty-inline" id="user-filter-empty"' + (visibleCount ? ' hidden' : '') + '>No hay usuarios que coincidan con el filtro o la búsqueda.</p>' +
-      (users.some((u) => u.claveInicial) ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Seguridad:</b> la cuenta base aún usa la contraseña inicial. Cámbiala desde Mi cuenta o con el botón Contraseña.</p>' : '') +
-      '<details class="user-add-wrap" open><summary>Registrar un usuario nuevo</summary>' +
+  const formOpen = !!ui.userFormOpen;
+  const formHtml = formOpen
+    ? '<div class="user-form-card" id="user-form-card">' +
+        '<div class="user-form-head"><div><span class="panel-kicker">Nuevo acceso</span><b>Crear usuario</b></div>' +
+          '<button type="button" class="icon-btn ghost" data-action="toggle-user-form" aria-label="Cerrar formulario">' + ICON.close + '</button></div>' +
         '<form class="team-add user-add" data-form="usuario-local" autocomplete="off" novalidate>' +
-          '<div class="field-row"><label class="field"><span>Usuario</span><input name="usuario" required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="ej. jperez"></label>' +
+          '<div class="field-row"><label class="field"><span>Usuario *</span><input name="usuario" required pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="ej. jperez"></label>' +
           '<label class="field"><span>Nombre completo</span><input name="nombre" placeholder="Juan Pérez"></label></div>' +
           '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" placeholder="jperez@ejemplo.mx"></label>' +
           '<label class="field"><span>Rol y privilegios</span><select name="rol">' +
@@ -5055,13 +5042,37 @@ function localUsersSectionHTML() {
             '<option value="tecnico">Responsable Técnico · también predios, autorizaciones y configuración</option>' +
             '<option value="admin">Administrador · control total y gestión de usuarios</option>' +
           '</select></label>' +
-          '<div class="field-row"><label class="field"><span>Contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
-          '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
+          '<div class="field-row"><label class="field"><span>Contraseña *</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+          '<label class="field"><span>Confirmar contraseña *</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
           '<p class="micro-help" style="text-align:left;margin:0 0 6px">La contraseña se guarda cifrada (PBKDF2-SHA256 con sal) en este dispositivo; nunca en texto plano. El administrador siempre ve todos los predios.</p>' +
           '<details class="predio-assign" open><summary>Predios asignados</summary>' + checks + '</details>' +
-          '<button type="submit" class="btn primary block" style="margin-top:10px">' + ICON.plus + ' Registrar usuario</button>' +
+          '<div class="sheet-actions user-form-actions"><button type="button" class="btn" data-action="toggle-user-form">Cancelar</button><button type="submit" class="btn primary">' + ICON.check + ' Guardar usuario</button></div>' +
         '</form>' +
-      '</details>' +
+      '</div>'
+    : '';
+  return '<div class="user-panel-head"><div class="section-head" style="margin:0"><h2>Usuarios registrados</h2><span class="hint">' + users.length + ' cuentas locales · acceso a la app</span></div>' +
+      '<button type="button" class="btn primary user-new-btn" data-action="toggle-user-form" aria-expanded="' + (formOpen ? 'true' : 'false') + '" aria-controls="user-form-card">' + ICON.plus + (formOpen ? ' Cerrar formulario' : ' Crear nuevo usuario') + '</button></div>' +
+    '<div class="card user-panel" id="local-users-card">' +
+      '<div class="user-summary user-stat-grid">' +
+        '<div class="user-stat total"><span class="user-stat-ico">' + ICON.users + '</span><b>' + users.length + '</b><span>Usuarios</span></div>' +
+        '<div class="user-stat activos"><span class="user-stat-ico">' + ICON.check + '</span><b>' + counts.activos + '</b><span>Activos</span></div>' +
+        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + counts.admin + '</b><span>Administradores</span></div>' +
+        '<div class="user-stat predios"><span class="user-stat-ico">' + ICON.tree + '</span><b>' + prediosCount + '</b><span>Predios</span></div>' +
+      '</div>' +
+      formHtml +
+      '<div class="user-toolbar">' +
+        '<label class="search-field user-search"><span aria-hidden="true">' + ICON.search + '</span>' +
+          '<input id="user-search" type="search" inputmode="search" placeholder="Buscar usuario, nombre o predio…" value="' + esc(ui.userQuery || '') + '" aria-label="Buscar usuarios"></label>' +
+        '<div class="user-filter-bar">' +
+          '<div class="user-filter-chips" role="group" aria-label="Filtrar usuarios por rol o estado">' + filters.map((f) =>
+            '<button type="button" class="filter-chip' + ((ui.userFilter || 'todos') === f[0] ? ' on' : '') + '" data-action="user-filter" data-filter="' + f[0] + '" aria-pressed="' + ((ui.userFilter || 'todos') === f[0] ? 'true' : 'false') + '">' + esc(f[1]) + ' <b>' + f[2] + '</b></button>'
+          ).join('') + '</div>' +
+          '<span class="user-filter-count" id="user-filter-count">' + visibleCount + ' de ' + users.length + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="user-list">' + rows + '</div>' +
+      '<p class="empty-inline" id="user-filter-empty"' + (visibleCount ? ' hidden' : '') + '>No hay usuarios que coincidan con el filtro o la búsqueda.</p>' +
+      (users.some((u) => u.claveInicial) ? '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Seguridad:</b> la cuenta base aún usa la contraseña inicial. Cámbiala desde Mi cuenta o con el botón Contraseña.</p>' : '') +
       localAuditHTML() +
     '</div>';
 }
@@ -5135,7 +5146,7 @@ function openCloudMemberPrediosSheet(userId, email) {
   );
 }
 function teamCardBody() {
-  if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión en Supabase para ver y administrar el equipo en la nube. Los usuarios locales de este dispositivo se administran arriba.</p>';
+  if (!cloudSignedIn()) return '<p class="hint-text" style="margin:0">Inicia sesión en Supabase (solo administrador) para ver y administrar el equipo en la nube. Las cuentas locales de la app se gestionan en el Panel de control de usuarios.</p>';
   const key = currentSpaceKey();
   if (!cloudTeam || cloudTeam.key !== key) return '<p class="hint-text" style="margin:0">Cargando equipo…</p>';
   if (cloudTeam.error) return '<p class="conflict-note">' + esc(cloudTeam.error) + '</p>';
@@ -5201,7 +5212,7 @@ function updateTeamDOM() {
 }
 
 function maybeRefreshCloudData() {
-  if (!cloudSignedIn() || !navigator.onLine || (route.name !== 'ajustes' && route.name !== 'usuarios')) return;
+  if (!cloudSignedIn() || !navigator.onLine || !isAdminRole() || route.name !== 'ajustes') return;
   const now = Date.now();
   if (!cloudSpacesBusy && now - cloudSpacesAt > 12000) {
     cloudSpacesBusy = true;
@@ -5567,6 +5578,7 @@ function resolveConflictsAndSync() {
 
 /* ---------------- ejecución y estado de la sincronización ---------------- */
 async function runCloudSync(opts) {
+  { const actor = localCurrentUser(); if (actor && normalizeRole(actor.rol) !== 'admin') { if ((opts || {}).manual) toast('Solo un administrador puede acceder a la nube y Supabase'); return null; } }
   opts = opts || {};
   if (!cloudSignedIn()) { if (opts.manual) toast('Inicia sesión en Supabase primero'); return null; }
   if (!navigator.onLine) { if (opts.manual) toast('Sin conexión: los cambios quedan guardados en este dispositivo'); return null; }
@@ -9766,38 +9778,27 @@ function rolePermissionMatrix() {
 
 function viewUsuarios() {
   const admin = isAdminRole();
-  const signed = cloudSignedIn();
   const local = localCurrentUser();
-  return '<section class="panel-hero">' +
-      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso</span>' +
+  if (!admin) {
+    return '<section class="panel-hero root-denied">' +
+        '<div class="panel-hero-main"><span class="panel-kicker">Acceso restringido</span>' +
+          '<h2>Panel de control de usuarios</h2>' +
+          '<p>Solo un administrador puede gestionar los accesos a la aplicación.</p></div>' +
+        '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
+      '</section>' +
+      '<div class="card"><div class="root-banner denied"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Área exclusiva del administrador</b><p>Tu rol actual es <strong>' + esc(local ? roleLabel(effectiveRole()) : 'sin sesión') + '</strong>. Los usuarios, contraseñas, privilegios y predios de la aplicación los administra únicamente el administrador.</p></div></div></div>';
+  }
+  return '<section class="panel-hero root-hero">' +
+      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · solo administrador</span>' +
         '<h2>Panel de control de usuarios</h2>' +
-        '<p>' + (local ? 'Sesión de <strong>@' + esc(local.usuario) + '</strong> · ' + esc(roleLabel(effectiveRole())) : 'Sin sesión local') +
-        (signed ? ' · espacio <strong>' + esc(cloudCfg.workspace || 'principal') + '</strong>' : ' · dispositivo local') + '</p></div>' +
+        '<p>Cuentas locales que pueden iniciar sesión en la aplicación. Sesión de <strong>@' + esc(local ? local.usuario : 'admin') + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · dispositivo local.</p></div>' +
       '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
     '</section>' +
-    (local
-      ? '<div class="notice-card">' + roleBadge(effectiveRole()) + ' <span>' +
-          (admin ? 'Como administrador puedes registrar usuarios, asignar privilegios y predios, restablecer contraseñas y revisar la actividad.' : 'Solo un administrador puede modificar usuarios, roles o predios. Puedes consultar la matriz de permisos.') + '</span></div>'
-      : '') +
-    (admin
-      ? localUsersSectionHTML()
-      : '<div class="card"><p class="hint-text" style="margin:0">Solo un administrador puede ver y gestionar las cuentas de la app.</p></div>') +
-    '<div class="section-head" style="margin-top:20px"><h2>Equipo en Supabase</h2><span class="hint">nube opcional</span></div>' +
-    (signed
-      ? '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>'
-      : '<div class="card"><p class="hint-text" style="margin:0">Inicia sesión en Supabase (Ajustes → Nube) para ver y administrar el equipo del espacio. Los usuarios locales de este dispositivo se administran arriba.</p></div>') +
-    '<div class="section-head" style="margin-top:20px"><h2>Permisos por rol</h2><span class="hint">referencia</span></div>' +
+    '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso de administrador</b><p>Este panel administra <strong>únicamente los accesos locales a la aplicación</strong> (usuario, contraseña, rol y predios). Los accesos a la nube y Supabase se configuran aparte en <strong>Ajustes → Nube</strong> y son exclusivos del administrador.</p></div></div>' +
+    localUsersSectionHTML() +
+    '<div class="section-head" style="margin-top:20px"><h2>Privilegios por rol</h2><span class="hint">referencia</span></div>' +
     rolePermissionMatrix() +
-    (signed && !admin
-      ? '<p class="micro-help" style="text-align:left;margin:10px 0 0">Tu rol es <strong>' + esc(roleLabel(effectiveRole())) + '</strong>. Solo un administrador puede agregar, cambiar de rol, desactivar o quitar usuarios.</p>'
-      : '') +
-    (!admin
-      ? '<p class="micro-help" style="text-align:left;margin:10px 0 0">Solo un administrador puede gestionar usuarios, predios y contraseñas.</p>'
-      : '') +
-    (signed
-      ? '<div class="row-actions" style="margin-top:14px"><button class="btn" data-action="refresh-team">' + ICON.undo + ' Actualizar lista</button></div>'
-      : '') +
-    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. Los usuarios en Supabase se crean aquí o en Authentication → Users y se asignan al espacio con su rol y predios.</p>';
+    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. La asignación de predios limita lo que cada usuario no administrador puede ver y trabajar.</p>';
 }
 
 const AJUSTES_TABS = [
@@ -9808,9 +9809,12 @@ const AJUSTES_TABS = [
   { id: 'app', label: 'App' }
 ];
 
+function visibleAjustesTabs() {
+  return AJUSTES_TABS.filter((t) => t.id !== 'nube' || isAdminRole());
+}
 function ajustesTabsHTML(active) {
   return '<div class="bio-tabs ajustes-tabs" role="tablist" aria-label="Secciones de Ajustes">' +
-    AJUSTES_TABS.map((t) =>
+    visibleAjustesTabs().map((t) =>
       '<button type="button" role="tab" id="ajustes-tab-' + t.id + '" aria-selected="' + (active === t.id ? 'true' : 'false') + '" aria-controls="ajustes-panel" class="bio-tab ajustes-tab' + (active === t.id ? ' on' : '') + '" data-action="ajustes-tab" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
     ).join('') +
   '</div>';
@@ -9836,14 +9840,14 @@ function ajustesGeneralHTML() {
   const admin = isAdminRole();
   const signed = cloudSignedIn();
   const u = localCurrentUser();
-  const canUsers = admin || signed;
+  const canUsers = admin;
   const cloudTxt = signed ? ('Conectado · ' + (cloudCfg.workspace || 'principal')) : (cloudReady() ? 'Supabase configurado' : 'Sin configurar');
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios', meta: cloudTxt },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.34' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.35' }
   ];
+  if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
       '<div class="settings-hero-main">' +
         '<span class="user-avatar big" aria-hidden="true">' + esc((u ? (u.nombre || u.usuario) : 'A').slice(0, 1).toUpperCase()) + '</span>' +
@@ -9857,8 +9861,8 @@ function ajustesGeneralHTML() {
         (canUsers ? '<button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button>' : '') +
         '<button class="btn" data-action="ajustes-tab" data-tab="app">' + ICON.gear + ' Aplicación y sesión</button>' +
       '</div>' +
-      '<div class="settings-status-row">' +
-        '<button type="button" class="settings-status' + (signed ? ' ok' : '') + '" data-action="ajustes-tab" data-tab="nube"><span>Nube</span><b>' + esc(signed ? 'Conectada' : 'Opcional') + '</b></button>' +
+      '<div class="settings-status-row' + (admin ? '' : ' two') + '">' +
+        (admin ? '<button type="button" class="settings-status' + (signed ? ' ok' : '') + '" data-action="ajustes-tab" data-tab="nube"><span>Nube</span><b>' + esc(signed ? 'Conectada' : 'Opcional') + '</b></button>' : '') +
         '<button type="button" class="settings-status" data-action="ajustes-tab" data-tab="datos"><span>Mapas</span><b>Sin conexión</b></button>' +
         '<button type="button" class="settings-status" data-action="ajustes-tab" data-tab="app"><span>Datos</span><b>' + esc(storageModeLabel() === 'Local del dispositivo' ? 'Local' : storageModeLabel()) + '</b></button>' +
       '</div>' +
@@ -9925,14 +9929,13 @@ function ajustesDatosHTML() {
 }
 
 function ajustesNubeHTML() {
+  if (!isAdminRole()) return '<div class="card"><p class="hint-text" style="margin:0">Solo un administrador puede configurar la nube y Supabase.</p></div>';
   const signed = cloudSignedIn();
-  return '<div class="settings-intro">La nube es opcional: la app sigue funcionando sin señal. Si conectas Supabase podrás respaldar y compartir el espacio de trabajo con tu equipo.</div>' +
+  return '<div class="settings-intro"><b>Solo administrador.</b> La nube es opcional: la app sigue funcionando sin señal. Conecta Supabase para respaldar y compartir el espacio de trabajo con tu equipo.</div>' +
     '<div class="section-head"><h2>Nube · Supabase</h2><span class="hint" id="cloud-status">' + (signed ? roleLabel(cloudCfg.role).toLowerCase() + ' · ' + esc(cloudCfg.workspace || 'principal') : (cloudReady() ? 'configurada' : 'opcional')) + '</span></div>' +
     cloudSettingsCard() +
     '<div class="section-head" style="margin-top:20px"><h2>Equipo</h2><span class="hint" id="team-status">' + (signed ? roleLabel(effectiveRole()) : 'sin sesión') + '</span></div>' +
-    (isAdminRole() || signed
-      ? '<div class="row-actions" style="margin-bottom:10px"><button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button></div>'
-      : '') +
+    '<div class="row-actions" style="margin-bottom:10px"><button class="btn primary" data-action="nav-usuarios">' + ICON.users + ' Panel de control de usuarios</button></div>' +
     '<div class="card" id="team-card"><div id="team-body">' + teamCardBody() + '</div></div>';
 }
 
@@ -9944,7 +9947,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.34</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.35</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -9959,7 +9962,8 @@ function ajustesAppHTML() {
 
 function viewAjustes() {
   const editor = canManageData();
-  const tab = AJUSTES_TABS.some((t) => t.id === ui.ajustesTab) ? ui.ajustesTab : 'general';
+  const tabs = visibleAjustesTabs();
+  const tab = tabs.some((t) => t.id === ui.ajustesTab) ? ui.ajustesTab : 'general';
   let body = ajustesGeneralHTML();
   if (tab === 'marqueo') body = ajustesMarqueoHTML();
   else if (tab === 'datos') body = ajustesDatosHTML();
@@ -14396,7 +14400,10 @@ const DATA_ACTIONS = new Set([
   'vol-modo'
 ]);
 const ADMIN_ACTIONS = new Set([
-  'reset-demo', 'confirm-reset', 'import-json'
+  'reset-demo', 'confirm-reset', 'import-json',
+  'cloud-signin', 'cloud-signout', 'cloud-test', 'cloud-sync', 'cloud-use-space', 'refresh-team',
+  'member-toggle', 'member-remove', 'confirm-member-remove', 'edit-cloud-predios',
+  'first-adopt', 'first-combine', 'first-upload', 'confirm-first-upload', 'conflict-apply'
 ]);
 
 function onAction(action, el) {
@@ -14426,7 +14433,13 @@ function onAction(action, el) {
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
     case 'ajustes-tab': {
       const at = el.dataset.tab || 'general';
-      ui.ajustesTab = AJUSTES_TABS.some((t) => t.id === at) ? at : 'general';
+      ui.ajustesTab = visibleAjustesTabs().some((t) => t.id === at) ? at : 'general';
+      render();
+      break;
+    }
+    case 'toggle-user-form': {
+      if (!isAdminRole()) { toast('Solo un administrador puede gestionar usuarios'); break; }
+      ui.userFormOpen = !ui.userFormOpen;
       render();
       break;
     }
@@ -14436,7 +14449,10 @@ function onAction(action, el) {
       break;
     }
     case 'render-users': render(); break;
-    case 'nav-usuarios': go({ name: 'usuarios' }); break;
+    case 'nav-usuarios':
+      if (!isAdminRole()) { toast('Solo un administrador puede acceder al panel de usuarios'); break; }
+      go({ name: 'usuarios' });
+      break;
     case 'nav-biodiversidad': go({ name: 'biodiversidad' }); break;
     case 'nav-marqueo':
       go({ name: 'marqueo' });
@@ -15654,6 +15670,7 @@ function onSubmit(e) {
     const pred = readPredioChecks(form);
     FOREST_USERS.create({ usuario, nombre, email, rol, clave, predios: pred.predios, prediosTodos: rol === 'admin' ? true : pred.todos }, { actor: currentActorName() })
       .then((u) => {
+        ui.userFormOpen = false;
         toast('Usuario registrado · @' + u.usuario);
         render();
       })
@@ -16918,7 +16935,7 @@ function refreshInstall() {
 
 /* Al recuperar internet, sube automáticamente si el usuario lo activó. */
 window.addEventListener('online', () => {
-  if (cloudCfg.auto && cloudSignedIn()) {
+  if (cloudCfg.auto && cloudSignedIn() && isAdminRole()) {
     toast('Conexión restablecida · sincronizando…');
     runCloudSync({});
   }
@@ -17039,8 +17056,14 @@ function startApp() {
     probeInternet();
     refreshInstall();
     loadCloudDefaults();
-    if (cloudSignedIn() && navigator.onLine) {
-      setTimeout(() => { if (cloudSignedIn() && navigator.onLine) runCloudSync({}); }, 900);
+    if (cloudSignedIn() && !isAdminRole() && localCurrentUser() && normalizeRole(localCurrentUser().rol) !== 'admin') {
+      cloudCfg.token = ''; cloudCfg.refresh = ''; cloudCfg.userId = ''; cloudCfg.ownerId = '';
+      cloudCfg.role = 'admin'; cloudCfg.rev = 0; cloudCfg.lastSyncBy = '';
+      cloudSpaces = []; cloudTeam = null; clearCloudBase(); saveCloudCfg();
+      toast('Los accesos a la nube son exclusivos del administrador');
+    }
+    if (cloudSignedIn() && isAdminRole() && navigator.onLine) {
+      setTimeout(() => { if (cloudSignedIn() && isAdminRole() && navigator.onLine) runCloudSync({}); }, 900);
     }
     setTimeout(() => { seedBundledTiles(); }, 1200);
   };
