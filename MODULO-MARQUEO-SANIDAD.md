@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.33** (caché `controlforestal-v81`)  
+**Estado:** implementado y validado en la versión **3.34** (caché `controlforestal-v82`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -163,8 +163,18 @@ predio…», se oculta la información, se limpia la anualidad/rodal y se detien
 - **Caché y fallback:** hasta 24 rutas por 30 días en `localStorage['rodal.rutas.v1']`;
   sin conexión o con error muestra aviso y una línea directa de respaldo, con botón
   **Recalcular ruta**. Las coordenadas se envían al servicio público solo al trazar.
-- **Prueba:** `ruta-caminos-test.mjs` (OSRM simulado, polilínea de 6 puntos, 8.50 km,
-  15 min, caché, fallback offline/error y recálculo).
+- **Sin conexión (v3.34):** `rutas-offline.js` descarga previamente las vías OSM del
+  área del predio por Overpass y las guarda en IndexedDB (`rodal-rutas-offline`); en
+  **Ajustes → Datos → Caminos para ruta sin conexión** se descargan, actualizan o
+  borran por predio o todos. Sin red (o si OSRM falla) `RUTAS_OFFLINE.routeOffline`
+  ejecuta Dijkstra sobre el grafo local y devuelve polilínea, distancia y duración
+  reales; el mapa, Marqueo y el panel indican «Ruta por caminos sin conexión
+  (OpenStreetMap descargado)». Si no hay grafo descargado, avisa y usa la línea directa
+  de respaldo.
+- **Pruebas:** `ruta-caminos-test.mjs` (OSRM simulado, polilínea de 6 puntos, 8.50 km,
+  15 min, caché, fallback offline/error y recálculo) y `rutas-offline-test.mjs`
+  (descarga Overpass simulada, IndexedDB, ruta sin red por grafo local, borrado y
+  respaldo sin grafo).
 
 ### 3.5 Manejo forestal del rodal (v3.29)
 

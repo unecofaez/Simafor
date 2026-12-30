@@ -1,7 +1,7 @@
 # Módulo de control de usuarios, privilegios y predios
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado en la versión **3.33** de `forestal-pwa` (caché `controlforestal-v81`)  
+**Estado:** implementado en la versión **3.34** de `forestal-pwa` (caché `controlforestal-v82`)  
 **Archivos principales:** `forestal-pwa/usuarios.js`, `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo

@@ -672,25 +672,38 @@ async function fetchRoadRoute(start, end) {
   }
   throw lastErr || new Error('No se pudo calcular la ruta por caminos');
 }
+async function resolveRoadRoute(info) {
+  const start = { lat: info.gpsLat, lng: info.gpsLng };
+  let netErr = null;
+  if (navigator.onLine) {
+    try { return await fetchRoadRoute(start, info.dest); } catch (e) { netErr = e; }
+  }
+  if (info.predioId && window.RUTAS_OFFLINE) {
+    try {
+      const local = await window.RUTAS_OFFLINE.routeOffline(info.predioId, start, info.dest);
+      if (local) return local;
+    } catch (e) {}
+  }
+  if (!navigator.onLine) {
+    const er = new Error('Sin conexión'); er.routeStatus = 'offline'; throw er;
+  }
+  throw netErr || new Error('No se pudo calcular la ruta por caminos');
+}
 function ensureRoadRoute(info) {
   if (!info || info.inside || !info.dest) return;
   const key = roadRouteKey(info.gpsLat, info.gpsLng, info.dest.lat, info.dest.lng);
-  if (roadRouteState.key === key && (roadRouteState.status === 'ok' || roadRouteState.status === 'pending' || roadRouteState.status === 'error')) return;
+  if (roadRouteState.key === key && ['ok', 'pending', 'error', 'offline'].includes(roadRouteState.status)) return;
   const cached = cacheGetRoadRoute(key);
   if (cached) { roadRouteState = { key: key, status: 'ok', data: cached, error: '' }; return; }
-  if (!navigator.onLine) {
-    if (roadRouteState.key !== key || roadRouteState.status !== 'offline') roadRouteState = { key: key, status: 'offline', data: null, error: '' };
-    return;
-  }
   if (roadRouteInflight.key === key) return;
   roadRouteState = { key: key, status: 'pending', data: null, error: '' };
-  const promise = fetchRoadRoute({ lat: info.gpsLat, lng: info.gpsLng }, info.dest)
+  const promise = resolveRoadRoute(info)
     .then((data) => {
       cachePutRoadRoute(key, data);
       roadRouteState = { key: key, status: 'ok', data: data, error: '' };
     })
     .catch((err) => {
-      if (roadRouteState.key === key) roadRouteState = { key: key, status: 'error', data: null, error: String(err && err.message ? err.message : err) };
+      roadRouteState = { key: key, status: err && err.routeStatus === 'offline' ? 'offline' : 'error', data: null, error: String(err && err.message ? err.message : err) };
     })
     .then(() => {
       if (roadRouteInflight.key === key) roadRouteInflight = { key: '', promise: null };
@@ -723,11 +736,85 @@ function routeStatusText(info, disp) {
   if (!disp) return '';
   if (disp.status === 'inside') return 'GPS dentro del rodal: el marqueo está habilitado.';
   if (disp.status === 'road') {
+    if (disp.road.offline) return 'Ruta por caminos sin conexión (OpenStreetMap descargado)' + (disp.duration ? ' · ' + duracionTexto(disp.duration) : '') + '. Distancia y rumbo se actualizan con tu ubicación.';
     return 'Ruta por caminos (' + (disp.road.source || 'OpenStreetMap') + ')' + (disp.duration ? ' · ' + duracionTexto(disp.duration) : '') + '. Distancia y rumbo se actualizan con tu ubicación.';
   }
   if (disp.status === 'pending') return 'Calculando ruta por caminos… mientras tanto se muestra la distancia directa al punto más cercano.';
-  if (disp.status === 'offline') return 'Sin conexión: se muestra la línea directa al punto más cercano. La ruta por caminos se trazará al recuperar señal.';
+  if (disp.status === 'offline') return 'Sin conexión: no hay ruta por caminos descargada para este predio; se muestra la línea directa de respaldo. Descarga los caminos en Ajustes → Datos cuando tengas internet.';
   return 'No se pudo obtener la ruta por caminos: se muestra la línea directa al punto más cercano.';
+}
+let offlineRoads = {};
+let offlineRoadsLoaded = false;
+let offlineRoadsBusy = '';
+let offlineRoadsMsg = '';
+
+function roadsOfflineSummary() {
+  if (!offlineRoadsLoaded) return 'revisando…';
+  const n = visiblePredios().filter((p) => !!offlineRoads[p.id]).length;
+  return n + ' de ' + visiblePredios().length + ' predios listos';
+}
+function roadsOfflineBodyHTML() {
+  if (!window.RUTAS_OFFLINE) return '<p class="micro-help" style="text-align:left;margin:0">El módulo de caminos sin conexión no está disponible.</p>';
+  const list = visiblePredios();
+  if (!list.length) return '<p class="hint-text" style="margin:0">No hay predios visibles para descargar caminos.</p>';
+  const rows = list.map((p) => {
+    const st = offlineRoads[p.id];
+    const busy = offlineRoadsBusy === p.id;
+    const status = busy ? 'Descargando caminos OSM…' : st
+      ? 'Descargado · ' + fmt(st.nodesCount, 0) + ' nodos · ' + fmt(st.edgesCount, 0) + ' tramos · ' + fechaCorta(st.downloadedAt)
+      : 'Sin descargar';
+    return '<div class="road-offline-item' + (st ? ' ok' : '') + '">' +
+      '<div class="road-offline-main"><b>' + esc(p.nombre) + '</b><small>' + esc(p.municipio || 'Sin municipio') + ' · ' + esc(status) + '</small></div>' +
+      '<div class="row-actions road-offline-actions">' +
+        '<button type="button" class="btn small' + (st ? '' : ' primary') + '" data-action="roads-download" data-id="' + esc(p.id) + '"' + (busy ? ' disabled' : '') + '>' + ICON.down + (st ? ' Actualizar' : ' Descargar') + '</button>' +
+        (st ? '<button type="button" class="btn small danger" data-action="roads-delete" data-id="' + esc(p.id) + '"' + (busy ? ' disabled' : '') + ' aria-label="Borrar caminos de ' + esc(p.nombre) + '">' + ICON.trash + '</button>' : '') +
+      '</div></div>';
+  }).join('');
+  return '<p class="micro-help" style="text-align:left;margin:0 0 8px">Descarga las <b>vías de comunicación</b> (OpenStreetMap) alrededor de cada predio. Así la ruta al rodal más cercano se calcula <b>sin internet</b> en campo.</p>' +
+    (offlineRoadsMsg ? '<p class="auth-note warn">' + esc(offlineRoadsMsg) + '</p>' : '') +
+    '<div class="road-offline-list" id="roads-offline-list">' + rows + '</div>' +
+    '<div class="row-actions" style="margin-top:10px"><button type="button" class="btn primary" data-action="roads-download-all"' + (offlineRoadsBusy ? ' disabled' : '') + '>' + ICON.down + ' Descargar caminos de todos los predios</button></div>' +
+    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Se usa Overpass API (OpenStreetMap) solo al descargar o actualizar; los caminos quedan guardados en este dispositivo.</p>';
+}
+function updateRoadsOfflineDOM() {
+  const body = $('#roads-offline-body');
+  if (body) body.innerHTML = roadsOfflineBodyHTML();
+  const summary = $('#roads-offline-summary');
+  if (summary) summary.textContent = roadsOfflineSummary();
+}
+async function refreshOfflineRoadsUI() {
+  if (!window.RUTAS_OFFLINE) { offlineRoadsLoaded = true; updateRoadsOfflineDOM(); return; }
+  try { offlineRoads = await window.RUTAS_OFFLINE.getStatuses(); } catch (e) { offlineRoads = {}; }
+  offlineRoadsLoaded = true;
+  updateRoadsOfflineDOM();
+}
+async function downloadOfflineRoads(predioId) {
+  if (!window.RUTAS_OFFLINE) { toast('No está disponible el módulo de caminos sin conexión'); return; }
+  if (!navigator.onLine) { toast('Se necesita internet para descargar los caminos'); return; }
+  if (offlineRoadsBusy) { toast('Ya hay una descarga de caminos en curso'); return; }
+  const list = predioId ? [getPredio(predioId)].filter(Boolean) : visiblePredios();
+  if (!list.length) { toast('No hay predios con geometría para descargar'); return; }
+  offlineRoadsMsg = '';
+  let ok = 0, bad = 0;
+  for (const p of list) {
+    offlineRoadsBusy = p.id;
+    offlineRoadsMsg = '';
+    updateRoadsOfflineDOM();
+    try {
+      const meta = await window.RUTAS_OFFLINE.downloadPredio(p);
+      offlineRoads[p.id] = meta;
+      ok++;
+    } catch (e) {
+      bad++;
+      offlineRoadsMsg = 'No se pudieron descargar los caminos de ' + p.nombre + ': ' + (e && e.message ? e.message : e);
+    }
+    offlineRoadsBusy = '';
+    updateRoadsOfflineDOM();
+  }
+  offlineRoadsLoaded = true;
+  await refreshOfflineRoadsUI();
+  if (ok) toast('Caminos descargados · ' + ok + ' predio' + (ok === 1 ? '' : 's') + (bad ? ' · ' + bad + ' con error' : ''));
+  else toast(offlineRoadsMsg || 'No se pudieron descargar los caminos');
 }
 function refreshRouteViews() {
   if (mapState) renderMapRoute();
@@ -6361,6 +6448,7 @@ function render() {
   syncFab();
   refreshInstall();
   refreshTileStatus();
+  if (!offlineRoadsLoaded) refreshOfflineRoadsUI();
   refreshCloudStatus();
   maybeRefreshCloudData();
 }
@@ -6427,6 +6515,11 @@ async function probeInternet() {
 window.addEventListener('online', () => {
   setNetState(true);
   probeInternet();
+  if (roadRouteState.status === 'offline') {
+    roadRouteState = { key: '', status: 'idle', data: null, error: '' };
+    roadRouteInflight = { key: '', promise: null };
+    refreshRouteViews();
+  }
 });
 window.addEventListener('offline', () => {
   netProbeSeq++;
@@ -6610,7 +6703,8 @@ function rutaRodalInfo(p, r) {
     return {
       inside: true, dist: 0, straightDist: 0,
       bearing: bearingDeg(gps.pos.lat, gps.pos.lng, c.lat, c.lng),
-      dest: c, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng
+      dest: c, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng,
+      predioId: p ? p.id : '', rodalId: r.id || ''
     };
   }
   const straight = haversineMeters(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng);
@@ -6618,7 +6712,8 @@ function rutaRodalInfo(p, r) {
     inside: false,
     dist: straight, straightDist: straight,
     bearing: bearingDeg(gps.pos.lat, gps.pos.lng, closest.lat, closest.lng),
-    dest: closest, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng
+    dest: closest, closest, gpsLat: gps.pos.lat, gpsLng: gps.pos.lng,
+    predioId: p ? p.id : '', rodalId: r.id || ''
   };
 }
 
@@ -6713,6 +6808,7 @@ function marqueoLiveHTML(ctx) {
     html += '<div class="row-actions" style="margin-top:10px">' +
       (target.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Ver ruta en el mapa</button>' : '') +
       (ctx.selected && ctx.nearest && ctx.nearest.r.id !== target.id ? '<button class="btn small" data-action="marqueo-nearest">' + ICON.target + ' Usar rodal más cercano</button>' : '') +
+      (!inside && !offlineRoads[p.id] && navigator.onLine ? '<button class="btn small" data-action="roads-download" data-id="' + esc(p.id) + '">' + ICON.down + ' Descargar caminos</button>' : '') +
     '</div>' +
     '<button class="btn primary block marqueo-start" style="margin-top:10px" data-action="open-rodal" data-require-gps="1" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '"' + (inside ? '' : ' disabled aria-disabled="true"') + '>' + ICON.check + ' Iniciar marqueo</button>' +
     '<p class="pop-gps-help' + (inside ? ' ok' : '') + '" style="margin:6px 0 0">' + (inside
@@ -9746,7 +9842,7 @@ function ajustesGeneralHTML() {
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
     { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios', meta: cloudTxt },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.33' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.34' }
   ];
   return '<section class="card settings-hero">' +
       '<div class="settings-hero-main">' +
@@ -9815,6 +9911,8 @@ function ajustesDatosHTML() {
         : '') +
       '<p class="micro-help" style="text-align:left;margin:10px 0 0">El respaldo JSON guarda predios, rodales, marqueos, fauna, sanidad y configuración. El CSV exporta el desglose de marcas para hojas de cálculo.</p>' +
     '</div>' +
+    '<div class="section-head" style="margin-top:20px"><h2>Caminos para ruta sin conexión</h2><span class="hint" id="roads-offline-summary">' + esc(roadsOfflineSummary()) + '</span></div>' +
+    '<div class="card" id="roads-offline-card"><div id="roads-offline-body">' + roadsOfflineBodyHTML() + '</div></div>' +
     '<div class="section-head" style="margin-top:20px"><h2>Mapa sin conexión</h2><span class="hint" id="tile-status">calculando…</span></div>' +
     '<div class="card">' +
       '<p class="hint-text" style="margin:0 0 10px">Las imágenes satelitales se guardan en este dispositivo. Descarga la zona de tus predios antes de salir a campo; luego el mapa y el GPS funcionan sin señal.</p>' +
@@ -9846,7 +9944,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.33</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.34</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12551,6 +12649,7 @@ function mapRoutePanelHTML() {
   const inside = !!(info && info.inside);
   const disp = info ? routeDisplay(info) : null;
   const activeGps = !!(gps.active && gps.pos);
+  const hasOfflineGraph = !!(p && offlineRoads[p.id]);
   let html = '<div class="gps-route-head"><span class="pop-kicker">Ruta de marqueo</span>' +
     '<b>Rodal ' + esc(r.numero) + (r.nombre ? ' · ' + esc(r.nombre) : '') + '</b>' +
     '<span>' + esc(p.nombre) + ' · anualidad ' + esc(r.anualidad) + '</span></div>';
@@ -12576,6 +12675,7 @@ function mapRoutePanelHTML() {
         '<button class="btn small" data-action="gps-toggle">Detener GPS</button>'
       : '<button class="btn small primary" data-action="gps-toggle">' + ICON.target + ' Activar GPS</button>') +
     (!inside && disp && disp.status !== 'pending' ? '<button class="btn small" data-action="route-refresh">' + ICON.undo + ' Recalcular ruta</button>' : '') +
+    (!inside && p && !hasOfflineGraph && navigator.onLine ? '<button class="btn small" data-action="roads-download" data-id="' + esc(p.id) + '">' + ICON.down + ' Descargar caminos</button>' : '') +
   '</div>' +
   '<p class="pop-gps-help' + (inside ? ' ok' : '') + '" style="margin:6px 0 0">' + (inside
     ? 'GPS dentro del rodal: marqueo habilitado.'
@@ -12607,7 +12707,7 @@ function renderMapRoute() {
     if (road) {
       L.polyline(disp.road.pts, {
         color: '#f59e0b', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round'
-      }).bindTooltip('Ruta por caminos · Rodal ' + esc(r.numero) + ' · ' + distanciaTexto(disp.dist) + (disp.duration ? ' · ' + duracionTexto(disp.duration) : '') + ' · rumbo ' + rumboTexto(info.bearing), {
+      }).bindTooltip('Ruta por caminos' + (disp.road.offline ? ' sin conexión' : '') + ' · Rodal ' + esc(r.numero) + ' · ' + distanciaTexto(disp.dist) + (disp.duration ? ' · ' + duracionTexto(disp.duration) : '') + ' · rumbo ' + rumboTexto(info.bearing), {
         permanent: true, direction: 'top', className: 'rodal-tip route-tip'
       }).addTo(group);
     } else {
@@ -14366,6 +14466,18 @@ function onAction(action, el) {
     }
     case 'marqueo-nearest': ui.marqueoRodalId = ''; updateMarqueoLive(); break;
     case 'marqueo-route-map': openMarqueoRouteMap(el.dataset.predio || route.predioId || '', id); break;
+    case 'roads-download': downloadOfflineRoads(id || ''); break;
+    case 'roads-download-all': downloadOfflineRoads(''); break;
+    case 'roads-delete': {
+      if (!window.RUTAS_OFFLINE || !id) break;
+      window.RUTAS_OFFLINE.deletePredio(id).then(() => {
+        delete offlineRoads[id];
+        offlineRoadsMsg = '';
+        updateRoadsOfflineDOM();
+        toast('Caminos eliminados del dispositivo');
+      }).catch(() => toast('No se pudieron eliminar los caminos'));
+      break;
+    }
     case 'route-refresh': {
       if (roadRouteState.key) {
         const cache = loadRoadRouteCache();

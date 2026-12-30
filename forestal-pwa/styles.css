@@ -3158,3 +3158,13 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
   .user-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .user-row { padding: 11px 12px; }
 }
+
+/* Caminos OSM para ruta sin conexión (v3.34) */
+.road-offline-list { display: flex; flex-direction: column; gap: 8px; }
+.road-offline-item { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.road-offline-item.ok { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.road-offline-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
+.road-offline-main b { font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.road-offline-main small { font-size: .68rem; color: var(--muted); line-height: 1.35; }
+.road-offline-actions { flex: none; margin: 0; gap: 5px; }
+.road-offline-actions .btn { min-height: 32px; font-size: .7rem; padding: 5px 8px; }

@@ -1,12 +1,12 @@
 /* Control Forestal MX · service worker — app shell offline + teselas satelitales */
-const CACHE = 'controlforestal-v81';
+const CACHE = 'controlforestal-v82';
 const TILE_CACHE = 'rodal-tiles-v1';
 const ASSETS = [
   './',
   './index.html',
   './informe.html',
   './informe-xlsx.js',
-  './styles.css?v=3.33',
+  './styles.css?v=3.34',
   './biodiversidad-arte.js',
   './biodiversidad-especies.js',
   './biodiversidad-especies-mamiferos.js',
@@ -19,7 +19,8 @@ const ASSETS = [
   './manejo-forestal.js',
   './manejo-arte.js',
   './usuarios.js',
-  './app.js?v=3.33',
+  './rutas-offline.js',
+  './app.js?v=3.34',
   './manifest.webmanifest',
   './icon.svg',
   './icon-maskable.svg',

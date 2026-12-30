@@ -32,7 +32,7 @@ desde la carpeta `forestal-pwa/`.
 - `forestal-pwa/app.js`: la descarga del PDF intenta primero `/api/descargar-resolutivo`
   en Vercel; en GitHub Pages u otro sitio estático usa la Edge Function de Supabase y,
   si ninguna función está disponible, guía a **Abrir PDF oficial** y la pestaña **PDF**.
-- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v81` (v3.33, **Control Forestal MX**, Ajustes con pestañas, panel de usuarios amigable y ruta por vías de comunicación OSRM/OpenStreetMap con caché local, además de exportación del informe a Excel en `informe-xlsx.js`, control de usuarios y predios en `usuarios.js`, manejo forestal y esquemas; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js`, `manejo-arte.js`, `usuarios.js` e `informe-xlsx.js` precacheados).
+- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v82` (v3.34, **Control Forestal MX**, ruta sin conexión con caminos OSM en `rutas-offline.js`, Ajustes con pestañas, panel de usuarios amigable, ruta OSRM/OpenStreetMap con caché local y exportación del informe a Excel en `informe-xlsx.js`, además de control de usuarios/predios en `usuarios.js`, manejo forestal y esquemas; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js`, `manejo-arte.js`, `usuarios.js`, `rutas-offline.js` e `informe-xlsx.js` precacheados).
 - `supabase/schema.sql` (v3.31): además de lo anterior, `rodal_miembros.predios_todos` y la tabla `rodal_miembro_predios` con RLS; helpers `rodal_predios_permitidos`, `rodal_puede_predio`, `rodal_puede_autorizacion` y `rodal_filtrar_estado`; RPC de equipo con `p_predios`/`p_todos`; `rodal_estado` y `rodal_sync` filtran por predios asignados. Desplegar también la Edge Function `admin-usuario` (`supabase functions deploy admin-usuario`).\n- `supabase/schema.sql` (v3.29): además de `rodal_fauna.foto`, `rodal_sanidad` (v3.25), `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie` (v3.28), agrega `rodal_rodales.metodo_manejo` y `rodal_rodales.tratamiento_silvicola` (aditivo, con RPC `rodal_sync` actualizado); vuelve a ejecutarlo en instalaciones existentes.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
@@ -225,7 +225,7 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `controlforestal-v81`.
+  sitio; la versión actual del service worker es `controlforestal-v82`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|

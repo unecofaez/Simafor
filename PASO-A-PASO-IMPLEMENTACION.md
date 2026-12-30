@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v81` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.33` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v82` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.34` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -697,7 +697,7 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v81`) las
+  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v82`) las
   precachea.
 - Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
   no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
@@ -889,6 +889,27 @@ intentarlo. Las coordenadas de origen y destino se envían al servicio público 
 trazar la ruta. Las pruebas `ajustes-panel-test.mjs` y `ruta-caminos-test.mjs` validan
 pestañas, panel, ruta simulada, caché, fallback y recálculo.
 
+## 10-G. Descargar caminos para ruta sin conexión (v3.34)
+
+Para que la ruta al rodal más cercano siga las vías de comunicación aunque no haya
+internet en campo:
+
+1. Con internet, abre **Ajustes → Datos → Caminos para ruta sin conexión**.
+2. Pulsa **Descargar** en cada predio o **Descargar caminos de todos los predios**. La app
+   consulta Overpass API (OpenStreetMap) para el área del predio (polígono y rodales con
+   margen) y guarda el grafo de caminos en **IndexedDB** (`rodal-rutas-offline`) en este
+   dispositivo. El estado muestra nodos, tramos y fecha; se puede **Actualizar** o
+   **Borrar**.
+3. Sin conexión, al activar el GPS fuera del rodal la app intenta OSRM si hay red y, si
+   no, calcula la ruta por los caminos descargados con Dijkstra en el dispositivo. El
+   mapa dibuja la polilínea real y el panel/Marqueo muestran distancia, tiempo y rumbo
+   con la leyenda **Ruta por caminos sin conexión (OpenStreetMap descargado)**.
+4. Si el predio no tiene caminos descargados y no hay red, la app avisa, muestra la
+   línea directa de respaldo y recuerda descargar los caminos en Ajustes → Datos.
+5. La descarga usa Overpass (`overpass-api.de` y respaldo `overpass.kumi.systems`) y
+   requiere internet solo en ese momento; el ruteo posterior es local. `rutas-offline.js`
+   se precachea en `controlforestal-v82`. Prueba: `rutas-offline-test.mjs`.
+
 ---
 
 ## 11. Generar informes
@@ -989,7 +1010,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.33` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.34` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

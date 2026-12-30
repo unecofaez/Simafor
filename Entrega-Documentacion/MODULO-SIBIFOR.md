@@ -1,7 +1,7 @@
 # Módulo SiBiFor · parámetros biométricos por UMAFOR
 
 **Fecha de incorporación:** 26 de diciembre de 2026  
-**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la **3.15**, movido a **Guía** y vinculado al marqueo en la **3.28**, vigente en la **3.33** de `forestal-pwa` (caché `controlforestal-v81`)  
+**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la **3.15**, movido a **Guía** y vinculado al marqueo en la **3.28**, vigente en la **3.34** de `forestal-pwa` (caché `controlforestal-v82`)  
 **Fuentes técnicas:**
 - *SiBiFor: Sistema Biométrico para la Planeación del Manejo Forestal Sostenible de los Bosques de México* (Vargas-Larreta et al., 2018; CONAFOR–CONACYT; 100 páginas).
 - Quiñonez-Barraza, G. (2015). *Sistema Volumétrico Eco-regional para la UMAFOR 1005 “Santiago Papasquiaro y Anexos”*. INIFAP, Campo Experimental Valle del Guadiana (cartel). Modelos Vf y Vta de 8 especies.
