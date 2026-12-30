@@ -1,7 +1,7 @@
 # Módulo SiBiFor · parámetros biométricos por UMAFOR
 
 **Fecha de incorporación:** 26 de diciembre de 2026  
-**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la **3.15**, movido a **Guía** y vinculado al marqueo en la **3.28** de `forestal-pwa` (caché `rodal-v76`)  
+**Estado:** implementado en la versión **3.14**, reubicado en **Ajustes** en la **3.15**, movido a **Guía** y vinculado al marqueo en la **3.28**, vigente en la **3.29** de `forestal-pwa` (caché `controlforestal-v77`)  
 **Fuentes técnicas:**
 - *SiBiFor: Sistema Biométrico para la Planeación del Manejo Forestal Sostenible de los Bosques de México* (Vargas-Larreta et al., 2018; CONAFOR–CONACYT; 100 páginas).
 - Quiñonez-Barraza, G. (2015). *Sistema Volumétrico Eco-regional para la UMAFOR 1005 “Santiago Papasquiaro y Anexos”*. INIFAP, Campo Experimental Valle del Guadiana (cartel). Modelos Vf y Vta de 8 especies.
@@ -12,8 +12,8 @@
 
 ## 1. Propósito y alcance
 
-La versión **3.28** integra el módulo **SiBiFor** con el **cálculo del volumen del arbolado
-marcado** y lo mueve de **Ajustes** a la **cuarta pestaña de Guía**:
+La versión **3.28** integró el módulo **SiBiFor** con el **cálculo del volumen del arbolado
+marcado** y lo movió de **Ajustes** a **Guía** (hoy quinta pestaña, después de **Manejo forestal**):
 
 1. **Predio → UMAFOR:** al crear o editar un predio con su límite geográfico (KML/KMZ/SHP/
    GeoJSON, polígono del oficio o vértices pegados), la app identifica a qué **UMAFOR**
@@ -75,8 +75,8 @@ Estados piloto seleccionados: **Chihuahua (`08`), Durango (`10`) y Sinaloa (`25`
 ### 3.1 Acceso
 
 - **Guía → SiBiFor (único acceso):** la barra principal mantiene seis accesos **Predios,
-  Marqueo, Mapa, Biodiversidad, Guía y Ajustes**. **Guía** tiene cuatro pestañas: **Guía
-  general**, **Registro de fauna**, **Sanidad forestal** y **SiBiFor**. Al abrir SiBiFor la
+  Marqueo, Mapa, Biodiversidad, Guía y Ajustes**. **Guía** tiene cinco pestañas: **Guía
+  general**, **Manejo forestal**, **Registro de fauna**, **Sanidad forestal** y **SiBiFor**. Al abrir SiBiFor la
   barra marca **Guía** como activa; el botón **+** (FAB) aparece solo para Admin y
   Responsable Técnico.
 - **Ajustes:** ya **no** contiene la tarjeta de SiBiFor; conserva categorías de marqueo,
@@ -377,7 +377,7 @@ nota en los registros.
 
 ---
 
-## 8. Pruebas realizadas (v3.28)
+## 8. Pruebas realizadas (v3.28–v3.29)
 
 `umafor-sibifor-test.mjs` (Edge/Playwright, 390 × 844) comprueba:
 
@@ -407,7 +407,7 @@ persistencia (21 parámetros); edición sin duplicar; eliminación; recarga de e
 **Ajustes ya no contiene SiBiFor**; lectura y cálculo para rol Auxiliar de campo; sin
 desbordes ni errores JS.
 
-Regresiones en verde: suite completa de 26 pruebas Playwright (Guía, Marqueo, nueva
+Regresiones en verde: suite completa de 27 pruebas Playwright (Guía, Marqueo, nueva
 funcionalidad, biodiversidad, NOM, mapas, QR, anualidades, resúmenes, roles, informes y
 descargas) y validación de `supabase/schema.sql` en PGlite (columnas `umafor`,
 `umafor_nombre`, `vol_modo` en `rodal_predios` y `especie` en `rodal_marcas`).

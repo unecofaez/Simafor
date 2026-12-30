@@ -1,7 +1,7 @@
 # Informe de marqueo con enfoque MRV (SEMARNAT Durango)
 
 Este documento describe el **formato institucional de informe de marqueo** que acompaña a la
-app `Rodal · Marqueo forestal`, pensado para integrar documentación forestal ante la
+app `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado`, pensado para integrar documentación forestal ante la
 delegación de la SEMARNAT en Durango.
 
 **Actualización:** 20 de diciembre de 2026 · incluye importación KML/SHP (también el
@@ -76,7 +76,9 @@ volumen o con `ANUALIDAD = 0` se excluyen por defecto y, si se incluyen manualme
 como **No programado para aprovechamiento** (anualidad 0, solo visualización sin captura de
 marqueo; el informe del rodal muestra la leyenda). La vista previa es paginada. La
 clasificación `CLAS_SUP`, `TRAT_SILV`, `SUBCLAS` y `NSUP` se conserva en el rodal
-(`clasSup`, `tratamiento`, `subclas`, `nsup`). Antes de confirmar, el control compara los
+(`clasSup`, `tratamiento`, `subclas`, `nsup`); `TRAT_SILV` también se infiere al catálogo
+`tratamientoSilvicola` y el rodal guarda su `metodoManejo` (MMOBI, MDS, SICODESI, SICOSUP,
+etc.), que el informe muestra en portada y sección 1. Antes de confirmar, el control compara los
 volúmenes importados con el cupo autorizado de **cada clave**, total y por grupo: muestra
 el faltante por asignar y, si alguna excede, genera una **observación** y al importar toma
 el límite autorizado ajustando proporcionalmente los volúmenes de los rodales para
@@ -229,6 +231,11 @@ método de cálculo usados (fórmula + coeficiente o modelos SiBiFor); si la esp
 modelo aplicable se usa la fórmula con el coeficiente del grupo. En el trámite definitivo
 se sustituye por la **tabla de volumen oficial** del género si el programa de manejo la
 establece útil.
+
+El informe muestra el **método de manejo** y el **tratamiento silvícola** del rodal
+(`metodoManejo`, `tratamientoSilvicola`), base técnica del marqueo según SiPlaFor y la
+NOM-152-SEMARNAT-2006. La guía de campo resume métodos y tratamientos en **Guía → Manejo
+forestal**.
 
 ## Limitaciones y buenas prácticas
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#1f4e3d" />
-<title>Informe de marqueo · MRV</title>
+<title>Control Forestal MX · Informe de marqueo MRV</title>
 <style>
   :root{
     --green:#1f4e3d; --green-d:#143528; --green-l:#e8f1e9; --green-m:#d3e5d7;
@@ -236,7 +236,7 @@
 <body>
 
 <div class="toolbar no-print">
-  <b>Informe de marqueo · MRV</b>
+  <b>Control Forestal MX · Informe MRV</b>
   <label class="muted" for="pick">Rodal</label>
   <select id="pick" aria-label="Elegir predio y rodal"></select>
   <span class="grow"></span>
@@ -246,6 +246,7 @@
 
 <div class="doc" id="report"></div>
 
+<script src="manejo-forestal.js"></script>
 <script>
 'use strict';
 var LS = 'rodal.marqueo.v1';
@@ -825,7 +826,7 @@ function authSheet(a, no, year){
 if(!db || !db.predios || !db.predios.length){
   document.getElementById('report').innerHTML =
     '<div class="sheet"><div class="shead"><h2>No hay datos de marqueo en este dispositivo</h2></div>'+
-    '<p class="muted">Abre la aplicación <b>Sistema para el · Marqueo forestal</b>, captura o restablece los datos de ejemplo y vuelve a generar el informe.</p>'+
+    '<p class="muted">Abre la aplicación <b>Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado</b>, captura o restablece los datos de ejemplo y vuelve a generar el informe.</p>'+
     '<p><a href="./index.html" style="color:#1f4e3d;font-weight:700">Ir a la aplicación →</a></p></div>';
   document.getElementById('pick').style.display='none';
   document.getElementById('printbtn').style.display='none';
@@ -988,7 +989,7 @@ function render(p, r, mq){
     '<div class="inner">'+
       '<h1>INFORME DE MARQUEO SILVÍCOLA</h1>'+
       '<div class="tagline">con enfoque de Monitoreo, Reporte y Verificación (MRV)</div>'+
-      '<div class="subline">Documento de apoyo para la integración de documentación forestal</div>'+
+      '<div class="subline">Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado · Documento de apoyo</div>'+
       '<div class="rule"></div>'+
       '<h2>DATOS DEL APROVECHAMIENTO</h2>'+
       '<dl>'+
@@ -1006,6 +1007,10 @@ function render(p, r, mq){
       '<dl>'+
         dt('Rodal')+dd(r.numero)+
         dt('Marqueo parcial')+dd(scopeName)+
+      '</dl>'+
+      '<dl>'+
+        dt('Método de manejo')+dd(manejoMetodoTxt(r))+
+        dt('Tratamiento silvícola')+dd(manejoTratTxt(r))+
       '</dl>'+
       '<dl>'+
         dt('Superficie del rodal')+dd(fmt(s.sup,2)+' ha')+
@@ -1053,6 +1058,8 @@ function render(p, r, mq){
       kv('Folio del marqueo', mq&&mq.folio?mq.folio:'—')+
       kv('Superficie del rodal', fmt(s.sup,2)+' ha')+
       kv('Superficie del polígono', geomR?fmt(geoArea,2)+' ha'+(r.geometria?'':' (autorizado)'):'Sin polígono')+
+      kv('Método de manejo', manejoMetodoTxt(r))+
+      kv('Tratamiento silvícola', manejoTratTxt(r))+
       kv('Intensidad autorizada', fmt(r.intensidad,1)+' %')+
       kv('Centroide', center?(fmt(center.lat,6)+', '+fmt(center.lng,6)):'—')+
       kv('Volumen autorizado del rodal', fmt(s.aut,3)+' m³')+
@@ -1085,12 +1092,12 @@ function render(p, r, mq){
     '<div class="kvrow">'+
       kv('Folio del informe', folio)+
       kv('Fecha de generación', now.toLocaleString('es-MX'))+
-      kv('Sistema de captura', 'Sistema para el · Marqueo forestal')+
+      kv('Sistema de captura', 'Control Forestal MX')+
       kv('Versión del formato', '1.0')+
       kv('Cobertura GPS por árbol', fmt(gpsPct*100,1)+' %')+
       kv('Estado del documento', 'Borrador para revisión')+
     '</div>'+
-    '<div class="callout">Los indicadores con estatus <b>parcial</b> se completan al capturar el marqueo en campo con la app Rodal, que registra coordenadas GPS, sello de tiempo y huella digital del conjunto de datos.</div>'+
+    '<div class="callout">Los indicadores con estatus <b>parcial</b> se completan al capturar el marqueo en campo con la app Control Forestal MX, que registra coordenadas GPS, sello de tiempo y huella digital del conjunto de datos.</div>'+
   '</section>';
 
   /* ---------- 2 autorizado ---------- */
@@ -1239,9 +1246,9 @@ function render(p, r, mq){
 
   var eventos =
     evRow(fdt(tMin),'Inicio del marqueo en campo', marcadores.join(', ')||'Brigada de marqueo','GPS / brújula / cinta','Primer registro')+
-    evRow(fdt(tMax),'Último registro de marqueo', marcadores.join(', ')||'Brigada de marqueo','App Rodal','Última marca capturada')+
-    evRow(fdt(tMax),'Cálculo automático de volumen', 'Sistema','App Rodal','Base digital individual')+
-    evRow(now.toLocaleString('es-MX'),'Generación del informe MRV','Sistema','App Rodal','Documento HTML/PDF')+
+    evRow(fdt(tMax),'Último registro de marqueo', marcadores.join(', ')||'Brigada de marqueo','Control Forestal MX','Última marca capturada')+
+    evRow(fdt(tMax),'Cálculo automático de volumen', 'Sistema','Control Forestal MX','Base digital individual')+
+    evRow(now.toLocaleString('es-MX'),'Generación del informe MRV','Sistema','Control Forestal MX','Documento HTML/PDF')+
     evRow('Pendiente','Firma y entrega del informe','Representante legal','—','Por integrar');
 
   var checklist = [
@@ -1331,7 +1338,7 @@ function render(p, r, mq){
         '<div class="bar"></div>'+
         '<div class="note">Registro de campo alineado a las metodologías de muestreo y registro de plagas y enfermedades forestales de la CONAFOR (muestreo dirigido, sistemático, transecto lineal, parcelas circulares y diagnóstico visual).</div>'+
         '<table><thead><tr><th>Fecha</th><th>Agente</th><th>Hospedante</th><th>Metodología</th><th class="num">Incidencia</th><th>Severidad</th><th>Acción</th><th>Fotografía</th></tr></thead><tbody>'+sanRows+'</tbody></table>'+
-        '<div class="note">Las fichas completas, firmas de técnico y fotografías de mayor resolución se conservan en la aplicación Rodal.</div>'+
+        '<div class="note">Las fichas completas, firmas de técnico y fotografías de mayor resolución se conservan en Control Forestal MX.</div>'+
       '</section>'
     : '';
 
@@ -1366,7 +1373,7 @@ function render(p, r, mq){
     '<div class="kvrow">'+
       kv('Formato','Informe de marqueo silvícola con enfoque MRV')+
       kv('Versión','1.0 · '+now.getFullYear())+
-      kv('Base','Datos capturados en la app Rodal')+
+      kv('Base','Datos capturados en Control Forestal MX')+
       kv('Uso','Documento de apoyo; no es formato oficial de la SEMARNAT')+
       kv('Integridad','Huella del conjunto calculada en la sección 5')+
       kv('Folio', folio)+
@@ -1838,7 +1845,7 @@ function renderAnualidad(p, year){
     '<table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Responsable</th><th>Dispositivo / medio</th><th>Evidencia</th></tr></thead><tbody>'+
       evRow(fdt(tMin),'Inicio del marqueo en la anualidad', marcadores.join(', ')||'Brigada de marqueo','GPS / brújula / cinta','Primer registro')+
       evRow(fdt(tMax),'Último registro de la anualidad', marcadores.join(', ')||'Brigada de marqueo','App Rodal','Última marca capturada')+
-      evRow(now.toLocaleString('es-MX'),'Generación del informe consolidado','Sistema','App Rodal','Documento HTML/PDF')+
+      evRow(now.toLocaleString('es-MX'),'Generación del informe consolidado','Sistema','Control Forestal MX','Documento HTML/PDF')+
       evRow('Pendiente','Firma y entrega del informe','Representante legal','—','Por integrar')+
     '</tbody></table>'+
     '<div class="signgrid avoid">'+
@@ -2059,6 +2066,19 @@ function croquisSVG(r, s){
 }
 
 /* ---------- edición del resumen de libreta desde el informe ---------- */
+function manejoInfoReport(id, tipo){
+  var cat = (window.MANEJO_FORESTAL || {});
+  if(tipo === 'metodo') return (cat.metodos && cat.metodos[id]) || null;
+  return (cat.tratamientos && cat.tratamientos[id]) || null;
+}
+function manejoMetodoTxt(r){
+  var m = manejoInfoReport(r && r.metodoManejo, 'metodo');
+  return m ? (m.corto + ' · ' + m.nombre) : 'Sin especificar';
+}
+function manejoTratTxt(r){
+  var t = manejoInfoReport(r && r.tratamientoSilvicola, 'tratamiento');
+  return t ? t.nombre : 'Sin especificar';
+}
 function resEditRowKey(f){ return f && f.especie ? authEspecieKey(f.especie) : String((f && f.grupo) || ''); }
 function resEditMatrixGroups(mq, override){
   var cfg = db.config || {};

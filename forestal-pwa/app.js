@@ -1322,6 +1322,76 @@ function ensureUMAFORData() {
   return changed;
 }
 
+/* =========================================================================
+   Manejo forestal · base técnica del marqueo
+   -------------------------------------------------------------------------
+   Catálogo en manejo-forestal.js: métodos (MMOBI, MDS, SICODESI, SICOSUP,
+   SISISE, SISCOMA, mixto) y tratamientos silvícolas. El rodal guarda
+   metodoManejo y tratamientoSilvicola; la guía los explica al personal.
+   ========================================================================= */
+function manejoCatalog() {
+  return window.MANEJO_FORESTAL || { metodos: {}, tratamientos: {}, ordenMetodos: [], ordenTratamientos: [], refs: {} };
+}
+function manejoMetodoInfo(id) {
+  const c = manejoCatalog();
+  return (c.metodos && c.metodos[id]) || null;
+}
+function manejoTratamientoInfo(id) {
+  const c = manejoCatalog();
+  return (c.tratamientos && c.tratamientos[id]) || null;
+}
+function manejoMetodoLabel(id) {
+  const m = manejoMetodoInfo(id);
+  return m ? m.corto + ' · ' + m.nombre : '';
+}
+function manejoTratamientoLabel(id) {
+  const t = manejoTratamientoInfo(id);
+  return t ? t.nombre : '';
+}
+function guessManejoFromText(text) {
+  const q = normKey(text);
+  const out = { metodo: '', tratamiento: '' };
+  if (!q) return out;
+  if (/mmobi|mexicanodeordenaciondebosquesirregulares|ordenaciondebosquesirregulares/.test(q)) out.metodo = 'mmobi';
+  else if (/sicodesi|conservacionydesarrollosilvicola/.test(q)) out.metodo = 'sicodesi';
+  else if (/sicosup|cortassucesivasdeproteccion/.test(q)) out.metodo = 'sicosup';
+  else if (/sisise|sistemasilvicoladeseleccion/.test(q)) out.metodo = 'sisise';
+  else if (/siscma|sistemadecortasamatarrasa/.test(q)) out.metodo = 'siscma';
+  else if (/mds|metododedesarrollosilvicola|desarrollosilvicola/.test(q)) out.metodo = 'mds';
+  else if (/metodomixto|mixto/.test(q)) out.metodo = 'mixto';
+  if (/liberacion|preaclareo/.test(q)) out.tratamiento = 'liberacion_preaclareo';
+  else if (/regeneracion|arbolespadres|semilleros/.test(q)) out.tratamiento = 'regeneracion_arboles_padres';
+  else if (/primeraclareo|aclareo1|1eraclareo|1oaclareo/.test(q)) out.tratamiento = 'aclareo_1';
+  else if (/segundoaclareo|aclareo2|2oaclareo/.test(q)) out.tratamiento = 'aclareo_2';
+  else if (/terceraclareo|aclareo3|3eraclareo|3oaclareo/.test(q)) out.tratamiento = 'aclareo_3';
+  else if (/cuartoaclareo|aclareo4|4oaclareo/.test(q)) out.tratamiento = 'aclareo_4';
+  else if (/saneamiento|sanitario/.test(q)) out.tratamiento = 'saneamiento';
+  else if (/matarrasa|cortatotal/.test(q)) out.tratamiento = 'matarrasa';
+  else if (/seleccion/.test(q)) out.tratamiento = 'seleccion';
+  else if (/nocorta|conservacion/.test(q)) out.tratamiento = 'no_corta';
+  return out;
+}
+function normalizeManejoMetodo(v) {
+  const c = manejoCatalog();
+  const k = String(v || '').trim();
+  if (k && c.metodos && c.metodos[k]) return k;
+  const g = guessManejoFromText(k);
+  return g.metodo && c.metodos && c.metodos[g.metodo] ? g.metodo : '';
+}
+function normalizeManejoTratamiento(v) {
+  const c = manejoCatalog();
+  const k = String(v || '').trim();
+  if (k && c.tratamientos && c.tratamientos[k]) return k;
+  const g = guessManejoFromText(k);
+  return g.tratamiento && c.tratamientos && c.tratamientos[g.tratamiento] ? g.tratamiento : '';
+}
+function manejoShortText(r) {
+  if (!r) return '';
+  const m = manejoMetodoInfo(r.metodoManejo);
+  const t = manejoTratamientoInfo(r.tratamientoSilvicola);
+  return [m ? m.corto : '', t ? t.nombre : ''].filter(Boolean).join(' · ');
+}
+
 function normalize(d) {
   d = d || {};
   d.version = 5;
@@ -1428,6 +1498,7 @@ function normalize(d) {
       }
       const existTotal = num(r.existTotal) || sum(Object.values(existencias), (x) => x);
       const v = r.validacion && typeof r.validacion === 'object' ? r.validacion : null;
+      const manejoAuto = guessManejoFromText(r.tratamiento || '');
 
       return {
         id: r.id || uid(),
@@ -1438,6 +1509,8 @@ function normalize(d) {
         intensidad: num(r.intensidad),
         clasSup: String(r.clasSup || ''),
         tratamiento: String(r.tratamiento || ''),
+        metodoManejo: normalizeManejoMetodo(r.metodoManejo) || manejoAuto.metodo,
+        tratamientoSilvicola: normalizeManejoTratamiento(r.tratamientoSilvicola) || manejoAuto.tratamiento,
         subclas: String(r.subclas || ''),
         nsup: num(r.nsup),
         autorizado,
@@ -3719,7 +3792,7 @@ function authSQL(a) {
   const supPredio = a.superficieAprovecharHa || a.superficieTotalHa || 0;
   let out = '';
   out += '-- ============================================================================\n';
-  out += '-- Autorización SEMARNAT cargada desde Rodal · Marqueo forestal\n';
+  out += '-- Autorización SEMARNAT cargada desde Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado\n';
   out += '-- Predio: ' + (a.predio || '—') + '\n';
   out += '-- Resolutivo: ' + (a.resolutivoId || a.oficio || '—') + '\n';
   out += '-- Ejecutar completo en: Supabase → SQL Editor → New query → Run\n';
@@ -3975,6 +4048,7 @@ function buildManifest(d) {
       h: hv({
         id: p.id, nombre: p.nombre, municipio: p.municipio, estado: p.estado,
         anualidad: p.anualidad, superficieHa: p.superficieHa, autorizacionId: p.autorizacionId,
+        umafor: p.umafor || '', umaforNombre: p.umaforNombre || '', volModo: p.volModo || '',
         geometria: p.geometria || null, limiteFuente: p.limiteFuente || ''
       })
     };
@@ -3985,6 +4059,7 @@ function buildManifest(d) {
           id: r.id, numero: r.numero, nombre: r.nombre, anualidad: r.anualidad,
           superficieHa: r.superficieHa, intensidad: r.intensidad,
           clasSup: r.clasSup || '', tratamiento: r.tratamiento || '',
+          metodoManejo: r.metodoManejo || '', tratamientoSilvicola: r.tratamientoSilvicola || '',
           subclas: r.subclas || '', nsup: r.nsup || 0,
           autorizado: r.autorizado || {}, existencias: r.existencias || {},
           existTotal: r.existTotal, validacion: r.validacion || null, geometria: r.geometria || null
@@ -5858,7 +5933,7 @@ document.addEventListener('visibilitychange', () => {
 
 function topbarPredios() {
   return brandMark() +
-    '<div class="titles"><h1>Sistema para el</h1><p>Marqueo forestal · ' + netStatusMarkup() + ' - Desarrollado por TVH</p></div>' +
+    '<div class="titles"><h1>Control Forestal MX</h1><p>Sistema de Trazabilidad para el marqueo de arbolado · ' + netStatusMarkup() + ' · TVH</p></div>' +
     '<button class="icon-btn ghost" data-action="nav-ajustes" aria-label="Ajustes">' + ICON.gear + '</button>';
 }
 function topbarPredio(p) {
@@ -6435,6 +6510,7 @@ function rodalRowsHTML(p) {
     const mqCount = (r.marqueos || []).length;
     const yearTag = num(r.anualidad) && String(r.anualidad) !== String(p.anualidad)
       ? ' <small class="year-tag">' + esc(r.anualidad) + '</small>' : '';
+    const manejoTxt = manejoShortText(r);
     out += '<div class="plot-wrap' + (prog ? '' : ' no-prog') + '">' +
       '<button class="plot-item compact' + (prog ? '' : ' no-prog') + '" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' +
         '<span class="plot-badge">' + esc(r.numero) + '</span>' +
@@ -6446,6 +6522,7 @@ function rodalRowsHTML(p) {
               '<span class="plot-meta" style="margin-top:5px">' + fmt(s.vol, 1) + ' m³ marcados (' + fmt(s.pct * 100, 1) + '%) · ' + fmt(s.n) + ' árboles</span>'
             : '<span class="plot-meta">' + fmt(r.superficieHa, 1) + ' ha · ' + (num(r.anualidad) > 0 ? 'Clave ' + esc(r.anualidad) : 'Sin anualidad') + ' · ' + fmt(s.exist, 0) + ' m³ exist.</span>' +
               '<span class="tag muted noprog">No programado para aprovechamiento</span>') +
+          (manejoTxt ? '<span class="plot-meta manejo-meta">Manejo: ' + esc(manejoTxt) + '</span>' : '') +
           (r.validacion && r.validacion.estado !== 'dentro' ? '<span class="plot-meta">' + validacionBadge(r.validacion, true) + '</span>' : '') +
         '</span>' +
         '<span class="chev">' + ICON.chev + '</span>' +
@@ -6910,7 +6987,7 @@ function viewRodal(p, r) {
   else if (ui.tab === 'sanidad') body = tabSanidad(p, r, s);
   else body = tabFauna(p, r, s);
 
-  return '<div class="segmented five" role="tablist">' + tabs + '</div>' + marqueoBar(p, r) +
+  return '<div class="segmented five" role="tablist">' + tabs + '</div>' + manejoRodalCardHTML(p, r) + marqueoBar(p, r) +
     (noprog ? noprogBanner(r) : '') +
     (r.observaciones ? '<div class="auth-note" style="margin-bottom:10px"><b>Observación:</b> ' + esc(r.observaciones).replace(/\n/g, '<br>') + '</div>' : '') +
     body;
@@ -8748,6 +8825,10 @@ function guiaGeneralHTML() {
         '<li>Cada marca guarda grupo, Ø, altura, volumen, marcador y fecha: la base sirve para auditoría y para el informe anual.</li>' +
       '</ul>' +
 
+      '<h3>Manejo forestal: base técnica del marqueo</h3>' +
+      '<p>Cada rodal tiene un <strong>método de manejo</strong> (MMOBI, MDS, SICODESI, SICOSUP, etc.) y un <strong>tratamiento silvícola</strong> (cortas de selección, regeneración con árboles padres, liberación, aclareos, saneamiento…). El método y el tratamiento del programa de manejo definen <strong>qué árboles se marcan y cuáles se dejan</strong>.</p>' +
+      '<button type="button" class="btn small" data-action="guia-tab" data-tab="manejo">' + ICON.book + ' Ver resumen de manejo forestal</button>' +
+
       '<h3>Buenas prácticas en campo</h3>' +
       '<ul>' +
         '<li>Mide el DAP a 1.30 m sobre el terreno; usa categorías constantes en todo el rodal.</li>' +
@@ -8766,6 +8847,7 @@ function guiaGeneralHTML() {
 
 const GUIA_TABS = [
   { id: 'general', label: 'Guía general' },
+  { id: 'manejo', label: 'Manejo forestal' },
   { id: 'fauna', label: 'Registro de fauna' },
   { id: 'sanidad', label: 'Sanidad forestal' },
   { id: 'sibifor', label: 'SiBiFor' }
@@ -8921,12 +9003,73 @@ function guiaSanidadHTML() {
     '</div>';
 }
 
+function guiaManejoHTML() {
+  const c = manejoCatalog();
+  const metodos = (c.ordenMetodos || []).map((k) => c.metodos[k]).filter(Boolean);
+  const tratamientos = (c.ordenTratamientos || []).map((k) => c.tratamientos[k]).filter(Boolean);
+  const refs = c.refs || {};
+  const methodHtml = metodos.map((m) =>
+    '<div class="card manejo-guide-card" data-manejo-metodo="' + esc(m.id) + '">' +
+      '<div class="manejo-guide-head"><span class="tag ok">' + esc(m.corto) + '</span><h3>' + esc(m.nombre) + '</h3></div>' +
+      '<p class="micro-help manejo-guide-tipo">' + esc(m.tipo) + '</p>' +
+      '<p>' + esc(m.descripcion) + '</p>' +
+      '<p class="manejo-field-tip"><b>En campo:</b> ' + esc(m.guia) + '</p>' +
+      (m.tratamientos && m.tratamientos.length
+        ? '<p class="micro-help"><b>Tratamientos frecuentes:</b> ' + esc(m.tratamientos.map((k) => manejoTratamientoLabel(k)).filter(Boolean).join('; ')) + '</p>'
+        : '') +
+      '<p class="micro-help">' + esc(m.fuente) + '</p>' +
+    '</div>').join('');
+  const treatHtml = tratamientos.map((t) =>
+    '<div class="card manejo-guide-card manejo-treat-card" data-manejo-tratamiento="' + esc(t.id) + '">' +
+      '<div class="manejo-guide-head"><span class="tag muted">' + esc(t.grupo) + '</span><h3>' + esc(t.nombre) + '</h3></div>' +
+      '<p>' + esc(t.descripcion) + '</p>' +
+      '<p class="manejo-field-tip"><b>Marcar:</b> ' + esc(t.marcar) + '</p>' +
+      '<p class="manejo-field-tip"><b>Dejar:</b> ' + esc(t.dejar) + '</p>' +
+      (t.nota ? '<p class="micro-help"><b>Ojo:</b> ' + esc(t.nota) + '</p>' : '') +
+    '</div>').join('');
+  return '<div class="card guide" id="guia-manejo">' +
+    '<h3>Manejo forestal: base técnica y teórica del marqueo</h3>' +
+    '<p>El marqueo no es solo contar árboles: es la aplicación en campo de los <b>tratamientos silvícolas</b> del programa de manejo. El <b>método de manejo</b> define la estructura que se busca (bosque irregular o regular) y el <b>tratamiento</b> indica qué árboles se cortan y cuáles se dejan. Antes de marcar, revisa en la ficha del rodal el método y el tratamiento registrados; si faltan, pídelos al responsable técnico y captúralos en <b>Editar rodal</b>.</p>' +
+
+    '<h3>SiPlaFor y el programa de manejo</h3>' +
+    '<div class="manejo-callout"><b>SiPlaFor · Sistema de Planeación Forestal para Bosque Templado</b> (CONAFOR–UJED, Durango, 2013; manual v2.0, 2015). Es una herramienta en línea y gratuita para elaborar y dar seguimiento a programas de manejo forestal sustentable (NOM-152-SEMARNAT-2006): integra rodalización y unidades de manejo, inventario, modelos dasométricos y de crecimiento, tratamientos silvícolas, posibilidad, intensidad de corta e informes. Distingue <b>manejo irregular</b> (cortas de selección tipo MMOBI, curva guía de De Liocourt y composición meta) y <b>manejo regular</b> (corta de regeneración, liberación con preaclareo y aclareos 1.º a 4.º). Su árbol de decisión propone tratamiento según pendiente, altitud, calidad de estación, edad, densidad, composición y volumen; el responsable técnico confirma la prescripción.</div>' +
+
+    '<h3>Métodos de manejo forestal aplicados en México</h3>' +
+    '<p>Los métodos más usados en bosques templados de México son el <b>MMOBI</b> (bosque irregular, cortas de selección) y el <b>MDS</b> (bosque regular, secuencia de cortas). También se usan el <b>SICODESI</b>, el <b>SICOSUP</b>, el <b>SISISE</b>, el <b>SISCOMA</b> y métodos mixtos regionales. Elige en el rodal el que corresponde a su programa de manejo.</p>' +
+    '<div class="manejo-guide-list">' + methodHtml + '</div>' +
+
+    '<h3>Tratamientos silvícolas: qué marcar y qué dejar</h3>' +
+    '<p>El tratamiento es la intervención concreta del ciclo. Marca solo los árboles que correspondan al tratamiento prescrito y respeta el cupo autorizado por especie o grupo.</p>' +
+    '<div class="manejo-guide-list">' + treatHtml + '</div>' +
+
+    '<h3>Resumen para el marqueo en campo</h3>' +
+    '<ol class="manejo-steps">' +
+      '<li><b>Confirma el método y el tratamiento</b> en la ficha del rodal. Si no aparecen, anótalos con el responsable técnico antes de marcar.</li>' +
+      '<li><b>Identifica el objetivo de la corta:</b> selección (MMOBI/SISISE), regeneración con árboles padres, liberación con preaclareo, aclareos 1.º a 4.º, saneamiento, matarrasa o no corta.</li>' +
+      '<li><b>En selección:</b> corta árboles maduros, sobremaduros, dominantes de mala forma, bifurcados, plagados y suprimidos o intermedios indeseables; <b>no cortes los mejores dominantes sanos</b> y conserva la estructura irregular.</li>' +
+      '<li><b>En regeneración:</b> retira la mayor parte del dosel maduro, pero deja <b>árboles padres o semilleros</b> sanos, vigorosos y bien distribuidos. En la liberación retira los padres que compiten con la regeneración; en los aclareos retira suprimidos, intermedios malos y dominantes dañados.</li>' +
+      '<li><b>En saneamiento:</b> retira muertos, moribundos, plagados o con daño; si detectas brote, registra la ficha en <b>Sanidad</b> y no muevas leña ni muestras entre rodales.</li>' +
+      '<li><b>En matarrasa:</b> solo si el programa y la autorización lo indican; respeta exclusiones, áreas de protección y medidas contra la erosión.</li>' +
+      '<li><b>Verifica cupo y identificación:</b> respeta especie/grupo y volumen autorizado; identifica cada árbol con martillo, pintura o plantilla según la NOM-152-SEMARNAT-2006 (marca visible al menos 3 años en bosques) y registra la marca en la app.</li>' +
+      '<li><b>Ante duda, no marques:</b> consulta al responsable técnico y anota la observación en el rodal.</li>' +
+    '</ol>' +
+
+    '<div class="credit" style="margin-top:12px"><div class="credit-title">Fuentes de apoyo</div>' +
+      '<p>' + esc(refs.manual || '') + '</p>' +
+      '<p>' + esc(refs.siplafor || '') + '</p>' +
+      '<p>' + esc(refs.nom || '') + '</p>' +
+      '<p>' + esc(refs.marcado || '') + '</p>' +
+      '<p>Resumen de apoyo para el personal de campo: prevalece el programa de manejo autorizado y la indicación del responsable técnico.</p>' +
+    '</div>' +
+  '</div>';
+}
 function viewGuia() {
   const tab = GUIA_TABS.some((t) => t.id === ui.guiaTab) ? ui.guiaTab : 'general';
   let body = '';
   if (tab === 'fauna') body = guiaFaunaHTML();
   else if (tab === 'sanidad') body = guiaSanidadHTML();
   else if (tab === 'sibifor') body = viewSibifor();
+  else if (tab === 'manejo') body = guiaManejoHTML();
   else body = guiaGeneralHTML();
   return guiaTabsHTML(tab) + '<div id="guia-panel" role="tabpanel" aria-labelledby="guia-tab-' + tab + '">' + body + '</div>';
 }
@@ -9042,7 +9185,7 @@ function viewAjustes() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso local</span><strong>' + esc(getAccess().usuario) + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.28</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.29</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -10233,6 +10376,61 @@ function rodalExcessMessages(p, year, autorizado, excludeId) {
   return msgs;
 }
 
+function manejoOptionsHTML(kind, selected) {
+  const c = manejoCatalog();
+  const order = kind === 'metodo' ? c.ordenMetodos : c.ordenTratamientos;
+  const map = kind === 'metodo' ? c.metodos : c.tratamientos;
+  const head = '<option value="">Sin especificar…</option>';
+  return head + (order || []).map((k) => {
+    const x = map && map[k];
+    if (!x) return '';
+    const label = kind === 'metodo' ? (x.corto + ' · ' + x.nombre) : (x.grupo + ' · ' + x.nombre);
+    return '<option value="' + esc(k) + '"' + (selected === k ? ' selected' : '') + '>' + esc(label) + '</option>';
+  }).join('');
+}
+function manejoInfoHTML(metodoId, tratamientoId) {
+  const m = manejoMetodoInfo(metodoId);
+  const t = manejoTratamientoInfo(tratamientoId);
+  if (!m && !t) {
+    return '<p class="micro-help" style="margin:0;text-align:left">Elige el método de manejo y el tratamiento silvícola del rodal. Si no los conoces, consúltalos en el programa de manejo o con el responsable técnico; son la base para decidir qué árboles marcar.</p>';
+  }
+  let html = '';
+  if (m) {
+    html += '<div class="manejo-info-block"><b>' + esc(m.corto) + ' · ' + esc(m.nombre) + '</b><span class="tag muted">' + esc(m.tipo) + '</span>' +
+      '<p>' + esc(m.descripcion) + '</p>' +
+      '<p class="manejo-field-tip"><b>En campo:</b> ' + esc(m.guia) + '</p>' +
+      (m.tratamientos && m.tratamientos.length
+        ? '<p class="micro-help">Tratamientos frecuentes: ' + esc(m.tratamientos.map((k) => manejoTratamientoLabel(k)).filter(Boolean).join('; ')) + '.</p>'
+        : '') +
+      '<p class="micro-help">' + esc(m.fuente) + '</p></div>';
+  }
+  if (t) {
+    html += '<div class="manejo-info-block manejo-treat"><b>' + esc(t.nombre) + '</b><span class="tag muted">' + esc(t.grupo) + '</span>' +
+      '<p>' + esc(t.descripcion) + '</p>' +
+      '<p class="manejo-field-tip"><b>Marcar:</b> ' + esc(t.marcar) + '</p>' +
+      '<p class="manejo-field-tip"><b>Dejar:</b> ' + esc(t.dejar) + '</p>' +
+      (t.nota ? '<p class="micro-help"><b>Ojo:</b> ' + esc(t.nota) + '</p>' : '') + '</div>';
+  }
+  return html;
+}
+function manejoRodalCardHTML(p, r) {
+  const m = manejoMetodoInfo(r && r.metodoManejo);
+  const t = manejoTratamientoInfo(r && r.tratamientoSilvicola);
+  const missing = !m && !t;
+  return '<section class="card manejo-card' + (missing ? ' missing' : '') + '" id="rodal-manejo-card">' +
+    '<div class="manejo-card-head">' +
+      '<span class="manejo-badge">' + esc(m ? m.corto : 'Manejo') + '</span>' +
+      '<span class="manejo-card-titles"><b>' + esc(m ? m.nombre : 'Método de manejo sin especificar') + '</b>' +
+        '<span>' + esc(t ? t.nombre : 'Tratamiento silvícola sin especificar') + '</span></span>' +
+      '<button type="button" class="btn small" data-action="nav-guia-manejo">' + ICON.book + ' Guía</button>' +
+    '</div>' +
+    (missing
+      ? '<p class="micro-help" style="text-align:left;margin:6px 0 0">Edita el rodal para registrar el método de manejo y el tratamiento silvícola; son la base técnica del marqueo.</p>'
+      : (t
+        ? '<p class="manejo-card-guide"><b>Marcar:</b> ' + esc(t.marcar) + ' <b>Dejar:</b> ' + esc(t.dejar) + '</p>'
+        : (m ? '<p class="manejo-card-guide">' + esc(m.guia) + '</p>' : ''))) +
+  '</section>';
+}
 function rodalForm(p, r) {
   const edit = !!r;
   r = r || { numero: '', superficieHa: '', intensidad: 30, autorizado: {}, existencias: {}, anualidad: predioDefaultYear(p) };
@@ -10253,9 +10451,14 @@ function rodalForm(p, r) {
   if (current > 0 && !years.includes(current)) years.push(current);
   const yearOpts = (sinAnualidad ? '<option value="" selected>Sin asignar</option>' : '') +
     years.map((y) => '<option value="' + y + '"' + (String(y) === String(current) ? ' selected' : '') + '>' + y + '</option>').join('');
+  const authManejo = authForPredio(p);
+  const refManejo = [authManejo && authManejo.sistemaSilvicola, authManejo && authManejo.metodo].filter(Boolean).join(' · ');
+  const manejoGuess = guessManejoFromText([r.metodoManejo, r.tratamientoSilvicola, r.tratamiento, refManejo].filter(Boolean).join(' '));
+  const metodoSel = normalizeManejoMetodo(r.metodoManejo) || manejoGuess.metodo || '';
+  const tratSel = normalizeManejoTratamiento(r.tratamientoSilvicola) || manejoGuess.tratamiento || '';
 
   openSheet(
-    sheetHead(edit ? 'Editar rodal ' + r.numero : 'Nuevo rodal', 'Clave de anualidad, volumen autorizado por grupo, existencias reales e intensidad de corta.') +
+    sheetHead(edit ? 'Editar rodal ' + r.numero : 'Nuevo rodal', 'Clave de anualidad, manejo forestal, volumen autorizado por grupo, existencias reales e intensidad de corta.') +
     '<form data-form="rodal" data-id="' + (edit ? r.id : '') + '" data-predio="' + p.id + '">' +
       '<div class="field-row three">' +
         '<label class="field"><span>Número de rodal</span><input name="numero" value="' + esc(r.numero) + '" required placeholder="1"></label>' +
@@ -10264,6 +10467,14 @@ function rodalForm(p, r) {
       '</div>' +
       '<p class="hint-text" id="rodal-cupo">' + rodalCupoHTML(p, current, edit ? r.id : '') + '</p>' +
       '<label class="field"><span>Intensidad autorizada (%)</span><input name="intensidad" type="number" step="1" min="0" max="100" inputmode="numeric" value="' + (r.intensidad || 0) + '"></label>' +
+      '<div class="form-sub">Manejo forestal (base técnica del marqueo)</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Método de manejo</span><select name="metodo_manejo" id="rodal-metodo">' + manejoOptionsHTML('metodo', metodoSel) + '</select></label>' +
+        '<label class="field"><span>Tratamiento silvícola</span><select name="tratamiento_silvicola" id="rodal-tratamiento">' + manejoOptionsHTML('tratamiento', tratSel) + '</select></label>' +
+      '</div>' +
+      '<div id="rodal-manejo-info" class="manejo-info-box">' + manejoInfoHTML(metodoSel, tratSel) + '</div>' +
+      (refManejo ? '<p class="hint-text">Referencia del oficio: ' + esc(refManejo) + '.</p>' : '') +
+      '<p class="hint-text">El método y el tratamiento definen qué árboles se marcan. Consulta el resumen en <b>Guía → Manejo forestal</b>.</p>' +
       (edit && r.validacion ? '<div class="valid-line">' + validacionBadge(r.validacion) +
         (r.validacion.fecha ? '<small> · ' + esc(String(r.validacion.fecha).slice(0, 10)) + '</small>' : '') +
         '<button type="button" class="btn small" data-action="validate-rodales" data-predio="' + p.id + '">Revalidar</button></div>' : '') +
@@ -12267,7 +12478,10 @@ function normalizeGeoFeatures(obj) {
       hasYearField,
       autorizado,
       existencias,
-      clasSup, tratamiento, subclas, nsup,
+      clasSup, tratamiento,
+      metodoManejo: guessManejoFromText(tratamiento).metodo,
+      tratamientoSilvicola: guessManejoFromText(tratamiento).tratamiento,
+      subclas, nsup,
       autTotal: autSum,
       existTotal: exSum,
       /* Compatibilidad con la vista previa anterior. */
@@ -12848,6 +13062,8 @@ function commitGeoImport() {
       intensidad: Math.max(0, Math.min(100, num(f.intensidad) || 30)),
       clasSup: f.clasSup || '',
       tratamiento: f.tratamiento || '',
+      metodoManejo: f.metodoManejo || guessManejoFromText(f.tratamiento || '').metodo,
+      tratamientoSilvicola: f.tratamientoSilvicola || guessManejoFromText(f.tratamiento || '').tratamiento,
       subclas: f.subclas || '',
       nsup: num(f.nsup),
       autorizado,
@@ -13413,7 +13629,7 @@ function onAction(action, el) {
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'guia-tab': {
       const gt = el.dataset.tab || 'general';
-      ui.guiaTab = ['general', 'fauna', 'sanidad', 'sibifor'].includes(gt) ? gt : 'general';
+      ui.guiaTab = ['general', 'manejo', 'fauna', 'sanidad', 'sibifor'].includes(gt) ? gt : 'general';
       render();
       break;
     }
@@ -13426,6 +13642,7 @@ function onAction(action, el) {
       break;
     case 'nav-sibifor': ui.guiaTab = 'sibifor'; go({ name: 'guia' }); break;
     case 'nav-guia-sibifor': ui.guiaTab = 'sibifor'; go({ name: 'guia' }); break;
+    case 'nav-guia-manejo': ui.guiaTab = 'manejo'; go({ name: 'guia' }); break;
     case 'vol-modo': {
       const pv = getPredio(el.dataset.predio || predioId || route.predioId || (route.name === 'predio' ? route.id : ''));
       if (!pv) break;
@@ -14745,6 +14962,8 @@ function onSubmit(e) {
       anualidad: year,
       superficieHa: num(data.get('superficieHa')),
       intensidad: Math.max(0, Math.min(100, num(data.get('intensidad')))),
+      metodoManejo: String(data.get('metodo_manejo') || ''),
+      tratamientoSilvicola: String(data.get('tratamiento_silvicola') || ''),
       autorizado,
       existencias,
       existTotal: sum(Object.values(existencias), (x) => x)
@@ -15226,6 +15445,16 @@ document.addEventListener('input', (e) => {
   }
   if (t.id === 'predio-vol-modo') {
     if (predioFormCtx) predioFormCtx.volModoTouched = true;
+    return;
+  }
+  if (t.id === 'rodal-metodo' || t.id === 'rodal-tratamiento') {
+    const formR = t.closest('form[data-form="rodal"]') || t.closest('form');
+    const boxR = document.getElementById('rodal-manejo-info');
+    if (formR && boxR) {
+      const ms = formR.querySelector('[name="metodo_manejo"]');
+      const ts = formR.querySelector('[name="tratamiento_silvicola"]');
+      boxR.innerHTML = manejoInfoHTML(ms ? ms.value : '', ts ? ts.value : '');
+    }
     return;
   }
   if (t.closest('[data-res-editor]')) {

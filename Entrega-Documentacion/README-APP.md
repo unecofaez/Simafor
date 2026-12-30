@@ -1,7 +1,8 @@
-# Rodal · Marqueo forestal (PWA)
+# Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado (PWA)
 
-App web instalable y **offline** para marqueo de árboles en campo, adaptada al contexto
-de Durango a partir del flujo presentado en el video:
+App web instalable y **offline** para el marqueo de árboles en campo. **Control Forestal MX**
+(antes *Rodal · Marqueo forestal*) es el **Sistema de Trazabilidad para el marqueo de
+arbolado**, adaptado al contexto de Durango a partir del flujo presentado en el video:
 
 > **“El SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal”**
 > Academia Nacional de Ciencias Forestales · <https://youtu.be/cwfifr8s7Gw>
@@ -27,8 +28,9 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Rodal.pptx](../GUIA-DE-USO-Rodal.pptx)** — guía de uso paso a paso en PowerPoint.
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.29).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
+- **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
 - **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[MODULO-NOM-059.md](../MODULO-NOM-059.md)** — NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, fichas, match territorial y cruce con la Guía de campo.
@@ -53,9 +55,10 @@ la autenticación de Supabase).
 |---|---|---|
 | Acceso | Pantalla de ingreso | Usuario `admin` · contraseña `marqueo1` en el primer acceso; bloquea la app hasta autenticar |
 | Predio | Inicio → + | La portada muestra solo el listado de predios. El botón + abre **Nuevo predio** con dos entradas: **Desde oficio SEMARNAT** (QR, PDF o texto) o **Captura manual**. Ambas abren la **misma ficha unificada** (datos generales, límite del predio y sección opcional de oficio/autorización). El límite del predio se importa en KML, KMZ, SHP o GeoJSON, se pega por vértices o se toma del polígono del oficio, y se dibuja en el mapa |
-| Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
+| Rodal | Predio → + | Número, **clave de anualidad**, superficie, intensidad de corta, **método de manejo** (MMOBI, MDS, SICODESI, SICOSUP, etc.) y **tratamiento silvícola** (selección, regeneración con árboles padres, liberación, aclareos, saneamiento, matarrasa…), volumen autorizado y existencias reales por grupo. Soporta cientos de rodales por predio |
 | Rodales por anualidad | Predio → filtros | Búsqueda por número, filtro por anualidad y estado (con marcas, sin marcas, cupo excedido) |
 | Geometría | Rodal → Mapa → Importar / Dibujar | Polígonos KML, KMZ, SHP o GeoJSON; valida que cada rodal quede dentro de la poligonal autorizada; o dibujo tocando el mapa. La hoja de importación ofrece la **plantilla shapefile** descargable |
+| Manejo forestal | Rodal → tarjeta Manejo / Editar rodal | El método y el tratamiento definen qué árboles se marcan. La ficha del rodal muestra método, tratamiento y criterio Marcar/Dejar; el formulario tiene ayuda dinámica; el listado y el informe muestran ambos campos. El resumen técnico está en **Guía → Manejo forestal** |
 | Marqueo | Rodal → Marqueo | Selector de modo: **Árbol por árbol** (grupo → categoría diamétrica → categoría de altura; el volumen se calcula al tocar y se acumula) o **Resumen de libreta de campo** (matriz Ø × altura con pestañas por grupo: conteo por celda, totales por diámetro, altura y grupo, volumen en vivo y nota) |
 | Marqueos parciales | Rodal → Marqueos | Varios marqueos por rodal (campaña, brigada o fecha), cada uno con nombre, folio, estado y reporte propio |
 | GPS | Mapa → botón de ubicación | Muestra el punto, la precisión, el rodal en el que estás y las **coordenadas geográficas (latitud/longitud) y UTM (zona, este, norte)** del lugar; si estás fuera, indica el más cercano |
@@ -394,7 +397,12 @@ ruta. En la **v3.27** se agregan **10 ilustraciones SVG de apoyo** en `guia-arte
 **UMAFOR** detectada del límite con `umafor-geo.js` (capa `UMAFORES_2013`), el módulo
 **SiBiFor** pasa a **Guía** (cuarta pestaña) y **Marqueo** elige entre fórmula + coeficiente
 o modelos SiBiFor de la UMAFOR (con los 16 modelos Vf/Vta de la UMAFOR 1005 incluidos).
-`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`.
+`styles.css?v=3.28` y `app.js?v=3.28`; caché `rodal-v76`. En la **v3.29** la app se
+llama **Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado**
+(se conservan las claves internas `rodal.*`), cada rodal guarda `metodoManejo` y
+`tratamientoSilvicola`, la Guía suma la pestaña **Manejo forestal** y el informe muestra
+método y tratamiento. `manejo-forestal.js` se carga antes de `app.js`; `styles.css?v=3.29`,
+`app.js?v=3.29`; caché `controlforestal-v77`.
 
 **Guía con pestañas de apoyo y Registros por predio (v3.26).** **Guía** tiene tres
 pestañas: **Guía general**, **Registro de fauna** y **Sanidad forestal**; las dos nuevas
@@ -433,6 +441,24 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Manejo forestal del rodal y nueva identidad (v3.29).** `manejo-forestal.js` define
+`window.MANEJO_FORESTAL` con 8 métodos (`mmobi`, `mds`, `sicodesi`, `sicosup`, `sisise`,
+`siscma`, `mixto`, `otro`) y 11 tratamientos (`seleccion`,
+`regeneracion_arboles_padres`, `liberacion_preaclareo`, `aclareo_1` a `aclareo_4`,
+`saneamiento`, `matarrasa`, `no_corta`, `otro`) basados en el Manual CONAFOR (2017), el
+manual de SiPlaFor v2.0 (2015) y la NOM-152-SEMARNAT-2006. Cada rodal guarda
+`metodoManejo` y `tratamientoSilvicola`; el formulario (`rodalForm`) muestra los selectores
+`metodo_manejo` y `tratamiento_silvicola`, una ayuda dinámica con descripción, **Marcar** y
+**Dejar**, y la referencia del oficio si existe. `manejoRodalCardHTML()` muestra la tarjeta
+en la ficha del rodal; el listado añade `Manejo: MDS · …`; `informe.html` incluye método y
+tratamiento en portada y sección 1. `guiaManejoHTML()` crea la pestaña **Manejo forestal**
+de Guía con SiPlaFor, métodos, tratamientos y un resumen de 8 pasos para el marqueo. La
+importación infiere `tratamientoSilvicola` desde `TRAT_SILV`. El esquema agrega
+`rodal_rodales.metodo_manejo` y `tratamiento_silvicola`; el manifiesto incluye estos campos
+y los de UMAFOR del predio. El nombre visible de la app cambia a **Control Forestal MX** y
+su subtítulo a **Sistema de Trazabilidad para el marqueo de arbolado** en título, encabezado,
+login, manifest e informe.
 
 **QR por cámara e imagen en iPhone (v3.24).** La cámara conecta la vista previa en cuanto
 `getUserMedia` responde (antes de esperar a jsQR, para conservar el gesto en Safari/iOS),
@@ -755,9 +781,20 @@ especies), **Territorio** y **NOM-059** (NOM-059-SEMARNAT-2026). El botón flota
   1/12 de la superficie aprovechable para observar la fauna; la app lo muestra como
   referencia y no impone la fracción.
 
+## Manejo forestal del rodal
+
+Cada rodal guarda `metodoManejo` y `tratamientoSilvicola` (columnas aditivas
+`rodal_rodales.metodo_manejo` y `tratamiento_silvicola`). El catálogo en
+`manejo-forestal.js` resume los métodos **MMOBI, MDS, SICODESI, SICOSUP, SISISE, SISCOMA,
+mixto** y los tratamientos **selección, regeneración con árboles padres, liberación con
+preaclareo, aclareos 1.º–4.º, saneamiento, matarrasa y no corta**, con descripción, qué
+marcar, qué dejar y fuentes. La pestaña **Manejo forestal** de Guía (segunda de cinco)
+explica SiPlaFor, cada método y cada tratamiento, y cierra con un resumen de campo.
+Detalle en [`../MODULO-MANEJO-FORESTAL.md`](../MODULO-MANEJO-FORESTAL.md).
+
 ## Módulo SiBiFor
 
-El módulo **SiBiFor** vive en la cuarta pestaña de **Guía** (**Guía → SiBiFor**); ya no
+El módulo **SiBiFor** vive en la quinta pestaña de **Guía** (**Guía → SiBiFor**); ya no
 está en Ajustes ni en la barra principal. Al abrirse, la barra marca **Guía** como activo,
 el FAB permite crear un parámetro (para Admin/Responsable Técnico) y la vista conserva
 filtros, buscador y calculadora. Administra parámetros biométricos por **UMAFOR** y
@@ -856,6 +893,9 @@ forestal-pwa/
   index.html            app shell
   styles.css            sistema visual (claro/oscuro, móvil primero)
   app.js                estado, cálculos, vistas, mapa, GPS, importación y nube
+  manejo-forestal.js    catálogo de métodos de manejo y tratamientos silvícolas
+  guia-arte.js          ilustraciones SVG de la Guía de campo
+  umafor-geo.js         capa UMAFORES_2013 simplificada para detectar la UMAFOR del predio
   sw.js                 caché offline de la app y de las teselas
   manifest.webmanifest  instalación PWA
   icon.svg / icon-maskable.svg  íconos vectoriales

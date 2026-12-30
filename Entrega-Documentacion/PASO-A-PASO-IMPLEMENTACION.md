@@ -1,4 +1,4 @@
-# Paso a paso para implementar Rodal · Marqueo forestal
+# Paso a paso para implementar Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado
 
 **Proyecto:** PWA offline para marqueo forestal, importación de rodales y validación contra la poligonal autorizada  
 **Carpeta raíz:** `1AppMarqueo/`  
@@ -38,7 +38,7 @@ Al terminar tendrás:
 ├─ INFORME-MRV-SEMARNAT.md
 ├─ DESPLIEGUE-GITHUB-SUPABASE.md
 ├─ PASO-A-PASO-IMPLEMENTACION.md # este documento
-└─ GUIA-DE-USO-Rodal.pptx
+└─ GUIA-DE-USO-Control-Forestal-MX.pptx
 ```
 
 ---
@@ -95,12 +95,12 @@ http://127.0.0.1:8123
 - [ ] La app abre en la pantalla de ingreso y no deja entrar sin usuario y contraseña.
 - [ ] El primer acceso entra con usuario `admin` y contraseña `marqueo1`.
 - [ ] Una contraseña incorrecta muestra “Usuario o contraseña incorrectos”.
-- [ ] Tras entrar se ve “Rodal · Marqueo forestal”; **Ajustes → Cerrar sesión** regresa al ingreso.
+- [ ] Tras entrar se ve “Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado”; **Ajustes → Cerrar sesión** regresa al ingreso.
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `rodal-v76` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.28` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v77` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.29` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -127,7 +127,7 @@ git init
 git add forestal-pwa supabase informes .github .gitignore `
         README.md MEMORIA-GESTION.md INFORME-MRV-SEMARNAT.md `
         DESPLIEGUE-GITHUB-SUPABASE.md PASO-A-PASO-IMPLEMENTACION.md `
-        ANEXO-CAMPOS-IMPORTACION.md GUIA-DE-USO-Rodal.pptx `
+        ANEXO-CAMPOS-IMPORTACION.md GUIA-DE-USO-Control-Forestal-MX.pptx `
         Entrega-Documentacion
 git commit -m "Rodal: PWA de marqueo con importacion y validacion"
 git branch -M main
@@ -697,18 +697,18 @@ fauna** y **Sanidad forestal**.
   anotado, tipos de indicio y fotografía correcta/incorrecta en Registro de fauna;
   metodologías CONAFOR, cálculo de incidencia (12 de 50 = 24 %), escala de severidad,
   signos/síntomas y tres tomas fotográficas del daño en Sanidad forestal. Se muestran
-  como figuras con título y pie, sin conexión, y el service worker (`rodal-v76`) las
+  como figuras con título y pie, sin conexión, y el service worker (`controlforestal-v77`) las
   precachea.
 - Las pestañas de Guía funcionan **sin conexión**, son apoyo para el personal de campo y
   no sustituyen formatos oficiales. Detalle en [`MODULO-MARQUEO-SANIDAD.md`](MODULO-MARQUEO-SANIDAD.md).
 
 ---
 
-## 10-B. Módulo SiBiFor, UMAFOR del predio y volumen del marqueo (v3.28)
+## 10-B. Módulo SiBiFor, UMAFOR del predio y volumen del marqueo (v3.28–v3.29)
 
-Desde la versión **3.28**, **SiBiFor** vive en la cuarta pestaña de **Guía** (ya no en
-Ajustes) y está vinculado al cálculo del volumen del arbolado marcado. El detalle técnico
-está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
+Desde la versión **3.28**, **SiBiFor** vive en **Guía** (desde la v3.29 es la quinta
+pestaña, después de **Manejo forestal**) y está vinculado al cálculo del volumen del
+arbolado marcado. El detalle técnico está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
 
 1. **Predio → UMAFOR:** crea o edita un predio e importa/pega su límite. En **UMAFOR y
    cálculo de volumen** la app detecta la UMAFOR con `umafor-geo.js` (`UMAFORES_2013`),
@@ -753,6 +753,51 @@ está en [`MODULO-SIBIFOR.md`](MODULO-SIBIFOR.md).
 > Supabase en `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie`.
 > Verifica siempre contra la tabla oficial vigente; la capa UMAFOR es una referencia
 > simplificada de `UMAFORES_2013`.
+
+---
+
+## 10-C. Manejo forestal del rodal y nueva identidad Control Forestal MX (v3.29)
+
+La app se llama ahora **Control Forestal MX** y su subtítulo es **Sistema de Trazabilidad
+para el marqueo de arbolado** (se conservan las claves internas `rodal.*` para no perder
+datos). El **manejo forestal** es la base técnica del marqueo: cada rodal guarda su método
+y su tratamiento silvícola.
+
+1. **Registrar el manejo del rodal:** en **Predio → abrir rodal**, toca el lápiz para
+   **Editar rodal** y en **Manejo forestal (base técnica del marqueo)** elige:
+   - **Método de manejo:** MMOBI, MDS, SICODESI, SICOSUP, SISISE, SISCOMA, método mixto u
+     otro.
+   - **Tratamiento silvícola:** corta de selección; regeneración con árboles padres;
+     liberación con preaclareo; primer a cuarto aclareo; saneamiento; matarrasa; no corta;
+     u otro.
+   - La caja de ayuda describe el método y muestra **Marcar / Dejar / Ojo** del
+     tratamiento; si el oficio trae sistema silvícola o método, aparece como referencia.
+   - En la **importación KML/SHP** el campo `TRAT_SILV` se conserva en `tratamiento` y se
+     infiere el tratamiento del catálogo cuando es reconocible (`Selección`, `Corta de
+     regeneración`, `Aclareo`, etc.).
+2. **Revisar la ficha del rodal:** la tarjeta `#rodal-manejo-card` muestra método,
+   tratamiento y el criterio resumido en todas las pestañas; si faltan, invita a editar el
+   rodal. El listado del predio añade `Manejo: MDS · …` y el informe `informe.html` muestra
+   método y tratamiento en portada y sección 1.
+3. **Consultar la Guía:** **Guía → Manejo forestal** (segunda pestaña) resume:
+   - **SiPlaFor** (CONAFOR–UJED, 2013; manual v2.0 2015) y el programa de manejo
+     (NOM-152-SEMARNAT-2006): inventario, rodalización, modelos, tratamientos, posibilidad e
+     intensidad de corte; distingue manejo regular e irregular.
+   - **Métodos:** MMOBI (bosque irregular, corta de selección, De Liocourt), MDS (bosque
+     regular: regeneración con árboles padres → liberación con preaclareo → aclareos 1.º–4.º),
+     SICODESI, SICOSUP, SISISE, SISCOMA y método mixto.
+   - **Tratamientos:** qué marcar, qué dejar y notas de campo para selección,
+     regeneración, liberación, aclareos, saneamiento, matarrasa y no corta.
+   - **Resumen de campo en 8 pasos** y fuentes (Manual CONAFOR 2017; SiPlaFor 2015;
+     NOM-152-SEMARNAT-2006).
+4. **Aplicar al marqueo:** antes de marcar confirma método y tratamiento; en selección no
+   cortes los mejores dominantes sanos; en regeneración deja árboles padres; en aclareos
+   retira suprimidos, intermedios malos y dominantes dañados; en saneamiento registra la
+   ficha de Sanidad si hay plaga; ante duda no marques y consulta al responsable técnico.
+   Identifica con martillo, pintura o plantilla (marca visible ≥ 3 años en bosques).
+5. **Base de datos:** `supabase/schema.sql` agrega `rodal_rodales.metodo_manejo` y
+   `tratamiento_silvicola`; el manifiesto incluye esos campos y los de UMAFOR/modo del
+   predio. Detalle en [`MODULO-MANEJO-FORESTAL.md`](MODULO-MANEJO-FORESTAL.md).
 
 ---
 
@@ -854,9 +899,10 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.28` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.29` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
+- [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.
 - [ ] En **Guía → SiBiFor** están disponibles/capturados los parámetros de las UMAFOR que se usarán (volumen Vf/Vta, ahusamiento o índice de sitio), con su fuente y estadísticos; los 3 ejemplos del manual y los 16 modelos de la UMAFOR 1005 están identificados y el nombre de la UMAFOR se autocompleta.
 - [ ] El predio muestra su **UMAFOR** detectada del límite y en **Marqueo → Cálculo de volumen** se eligió **Fórmula + coeficiente** o **Modelos SiBiFor**; al capturar un árbol la vista previa y el volumen guardado corresponden al modo elegido (p. ej. *P. durangensis* 45/25 = 2.216 m³ con SiBiFor Vf vs. 1.988 m³ con fórmula).
 - [ ] Respaldo JSON descargado.
@@ -917,7 +963,9 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 | No hay mapas offline | Teselas no descargadas | Descarga la zona con Wi-Fi |
 | No aparece el informe | Bloqueador de ventanas | Permite ventanas emergentes |
 | La nube no sincroniza | URL/clave, sesión o esquema viejo | Revisa configuración, inicia sesión y ejecuta `schema.sql` |
-| No aparece SiBiFor en la barra ni en Ajustes | Desde la versión 3.28 se movió de Ajustes a la cuarta pestaña de Guía | Abre **Guía → SiBiFor**; la barra marcará Guía y el botón **+** aparece para Admin/Responsable Técnico |
+| No aparece SiBiFor en la barra ni en Ajustes | Desde la versión 3.28 se movió de Ajustes a Guía (hoy quinta pestaña) | Abre **Guía → SiBiFor**; la barra marcará Guía y el botón **+** aparece para Admin/Responsable Técnico |
+| No aparece el campo de manejo forestal | El rodal aún no tiene método/tratamiento capturados o el archivo no traía `TRAT_SILV` reconocible | En **Editar rodal** elige **Método de manejo** y **Tratamiento silvícola**; consulta **Guía → Manejo forestal** |
+| El tratamiento importado no coincide | El texto de `TRAT_SILV` no es uno del catálogo | Revisa y corrige el tratamiento en **Editar rodal**; el valor original queda en `tratamiento` |
 | No hay parámetros oficiales por UMAFOR | Las 6,414 ecuaciones oficiales están en el CD-ROM anexo al manual y no se distribuyen con el PDF; Sinaloa no aparece en el manual | Usa los 16 modelos publicados de la UMAFOR 1005 o captura las tablas oficiales con **Guía → SiBiFor → Nuevo**; los ejemplos de 0801 son solo demostrativos |
 | SiBiFor rechaza la UMAFOR | La clave no tiene 4 dígitos o no inicia con el código del estado | Corrige la clave (p. ej. `1003` en Durango) o el estado seleccionado |
 | El predio no muestra UMAFOR | No tiene límite geográfico, el polígono quedó fuera de la capa UMAFORES_2013 o la clave se borró | Edita el predio e importa/pega su límite, escribe la clave de 4 dígitos o revisa el polígono en el mapa |

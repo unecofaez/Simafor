@@ -2,7 +2,7 @@
 
 **Actualizado:** 20 de diciembre de 2026  
 **Uso:** referencia rápida para preparar los archivos de rodales antes de importarlos en
-`Rodal · Marqueo forestal`.
+`Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado`.
 
 ---
 
@@ -48,7 +48,7 @@ anualidad:
 | `VOL_ENC` | Volumen autorizado de encino/hojosa (m³) | `rodal.autorizado.hojosa` |
 | `VOL_TOTAL` | Volumen autorizado total (m³) | Remanente → `rodal.autorizado.oconif` = `VOL_TOTAL − VOL_PINO − VOL_ENC` |
 | `CLAS_SUP` | Clasificación de sitio | `rodal.clasSup` |
-| `TRAT_SILV` | Tratamiento silvícola | `rodal.tratamiento` |
+| `TRAT_SILV` | Tratamiento silvícola | `rodal.tratamiento` y se infiere `rodal.tratamientoSilvicola` del catálogo de manejo |
 | `SUBCLAS` | Subclase | `rodal.subclas` |
 | `NSUP` | Número de árboles (o dato de apoyo) | `rodal.nsup` |
 

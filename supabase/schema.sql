@@ -103,6 +103,8 @@ create table if not exists public.rodal_rodales (
   anualidad     integer,
   superficie_ha numeric,
   intensidad    numeric,
+  metodo_manejo text,
+  tratamiento_silvicola text,
   autorizado    jsonb       not null default '{}'::jsonb,
   existencias   jsonb       not null default '{}'::jsonb,
   exist_total   numeric,
@@ -122,6 +124,9 @@ alter table public.rodal_rodales add column if not exists validacion jsonb;
 alter table public.rodal_rodales add column if not exists clas_sup text;
 alter table public.rodal_rodales add column if not exists tratamiento text;
 alter table public.rodal_rodales add column if not exists subclas text;
+-- Manejo forestal del rodal (v3.29): método y tratamiento silvícola.
+alter table public.rodal_rodales add column if not exists metodo_manejo text;
+alter table public.rodal_rodales add column if not exists tratamiento_silvicola text;
 
 create table if not exists public.rodal_marqueos (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -1128,6 +1133,7 @@ begin
   -- 5.4.2 Rodales ------------------------------------------------------------
   insert into public.rodal_rodales
     (user_id, workspace, id, predio_id, numero, nombre, anualidad, superficie_ha, intensidad,
+     metodo_manejo, tratamiento_silvicola,
      autorizado, existencias, exist_total, validacion, clas_sup, tratamiento, subclas, geometria, updated_at)
   select
     v_owner, v_ws,
@@ -1138,6 +1144,8 @@ begin
     nullif(r ->> 'anualidad', '')::integer,
     nullif(r ->> 'superficieHa', '')::numeric,
     nullif(r ->> 'intensidad', '')::numeric,
+    nullif(r ->> 'metodoManejo', ''),
+    nullif(r ->> 'tratamientoSilvicola', ''),
     coalesce(r -> 'autorizado', '{}'::jsonb),
     coalesce(r -> 'existencias', '{}'::jsonb),
     nullif(r ->> 'existTotal', '')::numeric,
@@ -1156,6 +1164,8 @@ begin
     anualidad     = excluded.anualidad,
     superficie_ha = excluded.superficie_ha,
     intensidad    = excluded.intensidad,
+    metodo_manejo = excluded.metodo_manejo,
+    tratamiento_silvicola = excluded.tratamiento_silvicola,
     autorizado    = excluded.autorizado,
     existencias   = excluded.existencias,
     exist_total   = excluded.exist_total,

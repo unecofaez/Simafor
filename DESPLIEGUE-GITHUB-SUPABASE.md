@@ -1,4 +1,4 @@
-# Rodal · Marqueo forestal — despliegue en GitHub Pages + Supabase + mapas offline
+# Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado — despliegue en GitHub Pages + Supabase + mapas offline
 
 Guía paso a paso para publicar la app en internet con **GitHub Pages**, conectarla a una
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
@@ -67,7 +67,7 @@ git init
 git add forestal-pwa supabase .github .gitignore `
         README.md DESPLIEGUE-GITHUB-SUPABASE.md PASO-A-PASO-IMPLEMENTACION.md `
         MEMORIA-GESTION.md INFORME-MRV-SEMARNAT.md ANEXO-CAMPOS-IMPORTACION.md `
-        GUIA-DE-USO-Rodal.pptx Entrega-Documentacion
+        GUIA-DE-USO-Control-Forestal-MX.pptx Entrega-Documentacion
 git commit -m "Rodal: PWA de marqueo con mapas offline y Supabase"
 git branch -M main
 git remote add origin https://github.com/unecofaez/Simafor.git
@@ -103,7 +103,7 @@ mano desde **Actions → Publicar en GitHub Pages → Run workflow**.
 
 ### A.4 Verificar la publicación
 
-1. Abre la URL en el teléfono. Debe cargar “Rodal · Marqueo forestal”.
+1. Abre la URL en el teléfono. Debe cargar “Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado”.
 2. Comprueba el candado HTTPS (obligatorio para GPS).
 3. Menú del navegador → **Instalar app** (o “Agregar a pantalla de inicio”).
 4. Abre la app instalada y confirma que entra a pantalla completa.
@@ -154,7 +154,7 @@ El script crea y protege:
 | `rodal_miembros` | Equipo autorizado por espacio: `rol` = `admin`, `tecnico` o `campo`, con alta/baja por correo. |
 | `rodal_predios` | Predios normalizados (con `autorizacion_id`). |
 | `rodal_predios` | Predios con municipio, estado, anualidad, superficie, autorización vinculada y (v3.28) `umafor`, `umafor_nombre` y `vol_modo`. |
-| `rodal_rodales` | Rodales con anualidad, superficie, intensidad, volumen autorizado y existencias por grupo, validación contra la poligonal, geometría GeoJSON y clasificación (`clas_sup`, `tratamiento`, `subclas`). |
+| `rodal_rodales` | Rodales con anualidad, superficie, intensidad, **manejo forestal** (`metodo_manejo`, `tratamiento_silvicola`), volumen autorizado y existencias por grupo, validación contra la poligonal, geometría GeoJSON y clasificación (`clas_sup`, `tratamiento`, `subclas`). |
 | `rodal_marqueos` | Marqueos parciales por rodal (nombre, folio, fecha, estado). |
 | `rodal_marcas` | Una fila por árbol marcado (marqueo, grupo, `especie` v3.28, Ø, altura, volumen, GPS, fecha). |
 | `rodal_fauna` | Registros de fauna por rodal. |

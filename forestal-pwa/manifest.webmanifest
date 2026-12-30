@@ -1,7 +1,7 @@
 {
-  "name": "Sistema para el · Marqueo forestal",
-  "short_name": "Marqueo de arbolado",
-  "description": "Marqueo forestal en campo: categorías diamétricas y de altura, volumen automático, rodales KML/SHP, GPS y satélite sin conexión, informes y fauna.",
+  "name": "Control Forestal MX",
+  "short_name": "Control Forestal MX",
+  "description": "Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado: volumen, rodales KML/SHP, GPS y satélite sin conexión, manejo forestal, informes y fauna.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
