@@ -4240,7 +4240,8 @@ function currentActorName() {
    Sin sesión de Supabase manda el rol del usuario local. */
 function effectiveRole() {
   const local = localCurrentUser();
-  let r = local ? normalizeRole(local.rol) : 'campo';
+  if (!local) return cloudSignedIn() ? normalizeRole(cloudCfg.role) : 'campo';
+  let r = normalizeRole(local.rol);
   if (cloudSignedIn()) {
     const c = normalizeRole(cloudCfg.role);
     if (ROLE_RANK[c] < ROLE_RANK[r]) r = c;
@@ -5110,6 +5111,7 @@ async function refreshCloudTeam(force) {
     cloudTeamAt = Date.now();
     cloudTeamBusy = false;
     updateTeamDOM();
+    if (route.name === 'usuarios' && !sheetOpen) { try { render(); } catch (e) {} }
   }
 }
 function roleCountsHTML(miembros) {

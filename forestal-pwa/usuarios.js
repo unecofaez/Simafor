@@ -412,10 +412,6 @@
     const usuario = norm(data && data.usuario);
     const errU = validateUsername(usuario);
     if (errU) throw new Error(errU);
-    if (data && data.clave != null) {
-      const errP = validatePassword(data.clave);
-      if (errP) throw new Error(errP);
-    }
     let u = rawByCloudId(cloudId);
     if (!u) {
       const sameName = r.users.find((x) => norm(x.usuario) === usuario);
@@ -499,15 +495,12 @@
     if (u.rol === 'admin' && (!u.prediosTodos || (u.predios || []).length)) { u.prediosTodos = true; u.predios = []; changed = true; }
     u.cloudOwnerId = String(patch.cloudOwnerId || u.cloudOwnerId || (opts && opts.ownerId) || '');
     u.cloudWorkspace = String(patch.cloudWorkspace || u.cloudWorkspace || (opts && opts.workspace) || '');
-    if (patch.clave != null) {
-      const errP = validatePassword(patch.clave);
-      if (!errP) {
-        u.clave = await hashPassword(patch.clave);
-        u.claveInicial = false;
-        u.intentosFallidos = 0;
-        u.bloqueadoHasta = '';
-        changed = true;
-      }
+    if (patch.clave != null && String(patch.clave)) {
+      u.clave = await hashPassword(patch.clave);
+      u.claveInicial = false;
+      u.intentosFallidos = 0;
+      u.bloqueadoHasta = '';
+      changed = true;
     }
     if (!changed) return sanitize(u);
     u.actualizado = nowISO();
