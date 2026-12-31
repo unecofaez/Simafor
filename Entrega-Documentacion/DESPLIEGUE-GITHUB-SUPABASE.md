@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 30 de diciembre de 2026 (v3.36, control de usuarios en Supabase y acceso desde cualquier equipo) · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 30 de diciembre de 2026 (v3.37, GPS de campo en el menú Mapa y Supabase) · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.
@@ -457,7 +457,7 @@ Para ello usa la Edge Function `supabase/functions/admin-usuario/index.ts`.
 
 1. Ejecuta primero el `supabase/schema.sql` actualizado (v3.36) en SQL Editor: crea
    `rodal_perfiles` y las RPC `rodal_perfil_actual`, `rodal_acceso_actual`,
-   `rodal_usuario_email` y `rodal_hay_perfiles`.
+   `rodal_usuario_email` y `rodal_hay_perfiles`. Para la v3.37 ejecuta también el esquema actualizado: crea `rodal_gps_registros` y actualiza `rodal_sync`/`rodal_filtrar_estado` con permisos por predio.
 2. En el Dashboard: **Edge Functions → Deploy a new function → Via Editor**.
 3. Nombre: `admin-usuario` (sin acentos ni mayúsculas).
 4. Deja **Verify JWT** activado.
@@ -764,6 +764,7 @@ Haz esta lista después del despliegue:
 - [ ] Con la cuenta de Auxiliar de campo, confirma que **no** aparecen “Nuevo predio”, edición de predios ni autorizaciones.
 - [ ] Con la cuenta de Responsable Técnico, confirma que puede editar predios y autorizaciones, pero no gestionar usuarios.
 - [ ] Con la cuenta Admin, confirma que puede agregar, cambiar rol, desactivar y quitar usuarios.
+- [ ] En **Mapa → GPS de campo** se graba un track y se mide una superficie; al sincronizar aparecen en `rodal_gps_registros`.
 - [ ] Dos usuarios marcan rodales distintos del mismo predio y ambos cambios quedan en la nube.
 - [ ] Si ambos editan **la misma** marca, aparece la hoja de conflictos y la elección se respeta.
 - [ ] Un segundo usuario **no** ve espacios donde no es miembro (RLS).

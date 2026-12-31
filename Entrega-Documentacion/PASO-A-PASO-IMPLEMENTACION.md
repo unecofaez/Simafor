@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v84` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.36` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v85` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.37` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -987,6 +987,39 @@ internet en campo:
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-J. GPS de campo en el menú Mapa (v3.37)
+
+1. **Abrir GPS de campo.** En la barra principal entra a **Mapa** y toca la pestaña
+   **GPS de campo** (junto a **Mapa**). Pulsa **Activar GPS** y acepta el permiso de
+   ubicación del dispositivo (requiere HTTPS o localhost).
+2. **Leer coordenadas.** El panel muestra latitud/longitud decimales, grados-minutos-
+   segundos (DMS), **UTM** (zona, banda, hemisferio, Este y Norte), precisión, altitud,
+   velocidad y rumbo. **Copiar** copia Geo + UTM; **Ver mapa** centra el visor en tu
+   posición.
+3. **Grabar track.** Pulsa **Grabar track** y camina: se agregan puntos cada 5 m
+   (puedes **Pausar/Reanudar**, **Marcar punto**, **Deshacer** o **Descartar**). Al
+   **Finalizar y guardar** se abre el formulario de campo.
+4. **Medir superficie.** Pulsa **Medir superficie**; camina el contorno y/o usa
+   **Agregar vértice** en cada esquina. El panel muestra en vivo puntos, distancia,
+   tiempo, **superficie (ha/m²)** y **perímetro (m)**. Al finalizar, revisa el resumen y
+   guarda el formulario.
+5. **Guardar punto GPS o formulario.** **Guardar punto GPS** toma la ubicación actual;
+   **Nuevo formulario** crea una ficha sin geometría. Completa nombre, actividad,
+   predio/rodal, responsable, notas y —si aplica— especie, DAP, altura, estado/salud,
+   cobertura y observaciones técnicas.
+6. **Ficha e informes.** En cada registro guardado: **Ver en mapa** dibuja y encuadra el
+   track/polígono/punto; **Ficha** abre el formulario GPS con **Descargar HTML**,
+   **Imprimir/PDF** y **Exportar GPX**; **Editar** y **Eliminar** actualizan el registro.
+   Los botones **GPX**, **GeoJSON** y **CSV** exportan todos los registros.
+7. **Supabase.** Ejecuta de nuevo `supabase/schema.sql` completo en **SQL Editor**: crea
+   `rodal_gps_registros`, la función `rodal_puede_gps`, la política RLS y actualiza
+   `rodal_sync` y `rodal_filtrar_estado`. Los registros se sincronizan con el estado del
+   espacio y se filtran por predio para los miembros.
+8. **Validación:** `gps-campo-test.mjs` (Playwright) y `schema-gps-test.mjs` (PGlite);
+   regresiones `cloud-sync-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
+   `ajustes-panel-test.mjs` y `net-test.mjs`. Detalle en
+   [`MODULO-GPS-CAMPO.md`](MODULO-GPS-CAMPO.md).
+
 ---
 
 ## 11. Generar informes
@@ -1087,7 +1120,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.36` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.37` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.
@@ -1113,10 +1146,18 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.
 
+### GPS de campo
+- [ ] **Mapa → GPS de campo** activa el GPS y muestra coordenadas geográficas (decimal/DMS) y UTM (zona, Este, Norte).
+- [ ] Se grabó un track y se guardó con distancia y puntos.
+- [ ] Se midió una superficie por polígono y se guardó con hectáreas y perímetro.
+- [ ] Se guardó un punto GPS con datos forestales y se generó/descargó su ficha HTML.
+- [ ] Se exportaron GPX, GeoJSON y CSV; los registros aparecen en el mapa.
+- [ ] Tras recargar, los registros siguen en el dispositivo; con Supabase, se sincronizan en `rodal_gps_registros`.
+
 ### Nube (recomendado para usuarios y sincronización)
 
 - [ ] `cloud-config.json` con URL y clave.
-- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_perfiles`, `rodal_estado_meta`, RPC de acceso y columnas de biodiversidad en `rodal_fauna`).
+- [ ] `schema.sql` actualizado ejecutado (incluye `rodal_perfiles`, `rodal_gps_registros`, `rodal_estado_meta`, RPC de acceso y columnas de biodiversidad en `rodal_fauna`).
 - [ ] Edge Function `admin-usuario` desplegada.
 - [ ] Sesión de Supabase iniciada desde la pantalla de ingreso y rol visible.
 - [ ] Cuentas creadas o migradas en el Panel de control de usuarios (Auxiliar de campo, Responsable Técnico o Admin).

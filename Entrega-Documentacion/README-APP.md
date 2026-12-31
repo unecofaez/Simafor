@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.36, 26 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.37, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -453,6 +453,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
 
+**GPS de campo en el menú Mapa (v3.37).** La vista **Mapa** agrega la pestaña **GPS de campo**: posición en vivo con coordenadas geográficas (decimal y DMS) y UTM, precisión, altitud, velocidad y rumbo; grabación de tracks con distancia/tiempo, medición de superficies por polígono con hectáreas y perímetro, puntos GPS y formularios con datos forestales; ficha imprimible/HTML; filtros, búsqueda y exportación GPX/GeoJSON/CSV; capas GPS en el mapa. Los registros se guardan en `db.gps` offline y se sincronizan con la tabla Supabase `rodal_gps_registros` (RLS y permisos por predio). Versión 3.37, caché `controlforestal-v85`.
+
 **Control de usuarios en Supabase desde cualquier equipo (v3.36).** La pantalla de ingreso autentica en Supabase Auth con usuario o correo y resuelve rol, espacio y predios con `rodal_acceso_actual()` usando `rodal_perfiles`; el panel de usuarios (`#cloud-users-card`) crea, edita, restablece contraseña, desactiva y elimina cuentas con la Edge Function `admin-usuario`, muestra las cuentas locales pendientes para migrarlas y conserva el panel local como respaldo sin sesión. Cada dispositivo guarda un espejo local con PBKDF2 de la última contraseña válida para entrar sin conexión; `cloudVerifyAccess()` revalida la sesión. El cambio de contraseña propio se hace en Supabase Auth y la sincronización queda disponible para todos los roles con sesión; la pestaña Nube sigue siendo solo del administrador. Versión 3.36, caché `controlforestal-v84`.
 
 **Panel de accesos solo app y nube solo administrador (v3.35).** El panel de usuarios administra únicamente cuentas locales de la aplicación, con 4 indicadores, botón Crear nuevo usuario (formulario desplegable), búsqueda, filtros, tarjetas y matriz de privilegios. Nube/Supabase y el equipo se gestionan solo en Ajustes → Nube para el administrador; la pestaña se oculta y las acciones/sincronización se bloquean para otros roles. Se conservan roles, predios, PBKDF2, bloqueo y auditoría.
@@ -653,8 +655,9 @@ conexión, sincronizar y administrar el equipo.
 
 > Después de actualizar la app, vuelve a ejecutar `supabase/schema.sql` completo en el
 > SQL Editor (es idempotente) y despliega la Edge Function `admin-usuario`. El esquema
-> v3.36 agrega `rodal_perfiles` y las RPC de inicio de sesión (`rodal_perfil_actual`,
-> `rodal_acceso_actual`, `rodal_usuario_email`, `rodal_hay_perfiles`) sin borrar datos.
+> v3.37 agrega `rodal_gps_registros` (GPS de campo) y actualiza `rodal_sync` y
+> `rodal_filtrar_estado` con filtrado por predio; conserva `rodal_perfiles` y las RPC de
+> inicio de sesión sin borrar datos.
 
 El esquema y las instrucciones están en `supabase/schema.sql` y
 `DESPLIEGUE-GITHUB-SUPABASE.md`.

@@ -252,10 +252,33 @@ const SANIDAD_ACCIONES = {
   otra: 'Otra acción'
 };
 
+/* ---------------- GPS de campo: catálogos y normalización ---------------- */
+const GPS_TIPOS = {
+  track: { label: 'Track', plural: 'Tracks', icon: 'compass', color: '#0e7490' },
+  poligono: { label: 'Polígono', plural: 'Polígonos', icon: 'draw', color: '#c98a2e' },
+  punto: { label: 'Punto / waypoint', plural: 'Puntos', icon: 'target', color: '#2c7a4b' },
+  formulario: { label: 'Formulario de campo', plural: 'Formularios', icon: 'book', color: '#6d28d9' }
+};
+const GPS_ACTIVIDADES = [
+  ['reconocimiento', 'Reconocimiento de campo'],
+  ['deslinde', 'Deslinde / lindero'],
+  ['muestreo', 'Muestreo forestal'],
+  ['monitoreo', 'Monitoreo / vigilancia'],
+  ['aprovechamiento', 'Aprovechamiento / corta'],
+  ['sanidad', 'Sanidad forestal'],
+  ['incendio', 'Incendio / afectación'],
+  ['plantacion', 'Plantación / reforestación'],
+  ['camino', 'Camino / brecha'],
+  ['agua', 'Cuerpo de agua / manantial'],
+  ['otro', 'Otro']
+];
+const GPS_SALUD_OPCIONES = ['', 'Bueno', 'Regular', 'Malo', 'Muerto / seco', 'Plaga o enfermedad'];
+const GPS_REC_KEY = 'rodal.gps.rec.v1';
+
 /* ---------------- estado ---------------- */
 let db = load();
 let route = { name: 'predios' };
-const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general', ajustesTab: 'general', userFormOpen: false, userFilter: 'todos', userQuery: '' };
+const ui = { tab: 'marqueo', grupo: 'pino', especie: '', diam: null, editId: null, verTodos: false, marqueoId: null, rodalQuery: '', rodalYear: '', rodalStatus: 'all', mapPredio: '', mapRodal: '', heroPredioId: '', selectedRodalId: '', marqueoPredio: '', marqueoAnualidad: '', marqueoRodalId: '', mapFiltersOpen: false, anualidadOpen: '', sibiforEstado: '', sibiforQuery: '', bioPredio: '', bioRodal: '', bioGrupo: '', bioTipo: '', bioAnio: '', bioQuery: '', bioTab: 'registros', bioGuiaQuery: '', bioGuiaGrupo: '', bioGuiaAmbiente: '', bioGeoAmbiente: 'templado', bioGeoAlt: '2200', geoLat: '', geoLng: '', geoShow: false, geoError: '', geoZone: 'auto', bioId: { paso: 1, grupo: null, tamano: null, ambiente: null, actividad: null, evidencia: null }, nomView: 'norma', nomQuery: '', nomGrupo: '', nomCat: '', nomZona: '', nomEndemic: false, nomLimit: 30, nomBiblioQuery: '', nomBiblioLimit: 20, nomZonaEstado: 'CHIH', nomZonaCat: '', nomZonaQuery: '', nomZonaLimit: 30, guiaTab: 'general', ajustesTab: 'general', userFormOpen: false, userFilter: 'todos', userQuery: '', mapTab: 'mapa', gpsQuery: '', gpsTipo: 'todos' };
 let cloudCfg = loadCloudCfg();
 let cloudSyncTimer = null;
 let cloudBusy = false;
@@ -1637,6 +1660,112 @@ function manejoShortText(r) {
   return [m ? m.corto : '', t ? t.nombre : ''].filter(Boolean).join(' · ');
 }
 
+function gpsTipoInfo(tipo) { return GPS_TIPOS[tipo] || GPS_TIPOS.punto; }
+function gpsActividadLabel(id) {
+  const x = GPS_ACTIVIDADES.find((a) => a[0] === id);
+  return x ? x[1] : (id || 'Sin actividad');
+}
+function normalizeGpsPoint(p) {
+  if (!p) return null;
+  const lat = num(p.lat), lng = num(p.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  return {
+    lat: roundCoord(lat, 7), lng: roundCoord(lng, 7),
+    acc: p.acc != null && p.acc !== '' && Number.isFinite(num(p.acc)) ? round(num(p.acc), 1) : null,
+    alt: p.alt != null && p.alt !== '' && Number.isFinite(num(p.alt)) ? round(num(p.alt), 1) : null,
+    speed: p.speed != null && p.speed !== '' && Number.isFinite(num(p.speed)) ? round(num(p.speed), 2) : null,
+    heading: p.heading != null && p.heading !== '' && Number.isFinite(num(p.heading)) ? round(num(p.heading), 1) : null,
+    ts: p.ts || ''
+  };
+}
+function gpsGeomFromPoints(tipo, pts) {
+  const list = (pts || []).map(normalizeGpsPoint).filter(Boolean);
+  if (tipo === 'poligono' && list.length >= 3) {
+    const ring = list.map((p) => [p.lng, p.lat]);
+    const a = ring[0], b = ring[ring.length - 1];
+    if (a[0] !== b[0] || a[1] !== b[1]) ring.push([a[0], a[1]]);
+    return { type: 'Polygon', coordinates: [ring] };
+  }
+  if (tipo === 'track' && list.length >= 2) return { type: 'LineString', coordinates: list.map((p) => [p.lng, p.lat]) };
+  if (tipo === 'punto' && list.length >= 1) return { type: 'Point', coordinates: [list[0].lng, list[0].lat] };
+  return null;
+}
+function normalizeGpsGeom(g) {
+  if (!g || typeof g !== 'object') return null;
+  if (g.type === 'Feature' && g.geometry) g = g.geometry;
+  if (g.type === 'Point' && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
+    return { type: 'Point', coordinates: [roundCoord(num(g.coordinates[0]), 7), roundCoord(num(g.coordinates[1]), 7)] };
+  }
+  if (g.type === 'LineString' && Array.isArray(g.coordinates)) {
+    const coords = g.coordinates.map((c) => [roundCoord(num(c[0]), 7), roundCoord(num(c[1]), 7)]).filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]));
+    return coords.length >= 2 ? { type: 'LineString', coordinates: coords } : null;
+  }
+  if (g.type === 'Polygon' && Array.isArray(g.coordinates)) {
+    const vg = validGeometry(g);
+    return vg ? { type: 'Polygon', coordinates: vg.coordinates[0].map((c) => [roundCoord(c[0], 7), roundCoord(c[1], 7)]) } : null;
+  }
+  return null;
+}
+function normalizeGpsRegistro(r) {
+  r = r || {};
+  const tipo = GPS_TIPOS[r.tipo] ? r.tipo : 'punto';
+  let puntos = (Array.isArray(r.puntos) ? r.puntos : []).map(normalizeGpsPoint).filter(Boolean);
+  let geom = normalizeGpsGeom(r.geom);
+  if (!geom && puntos.length) geom = gpsGeomFromPoints(tipo, puntos);
+  if (!puntos.length && geom) {
+    if (geom.type === 'Point') puntos = [normalizeGpsPoint({ lat: geom.coordinates[1], lng: geom.coordinates[0] })].filter(Boolean);
+    else if (geom.type === 'LineString') puntos = geom.coordinates.map((c) => normalizeGpsPoint({ lat: c[1], lng: c[0] })).filter(Boolean);
+    else if (geom.type === 'Polygon' && geom.coordinates[0]) puntos = geom.coordinates[0].map((c) => normalizeGpsPoint({ lat: c[1], lng: c[0] })).filter(Boolean);
+  }
+  if (!geom && tipo === 'punto' && r.lat != null && r.lng != null) {
+    const pt = normalizeGpsPoint({ lat: r.lat, lng: r.lng, acc: r.acc, alt: r.alt });
+    if (pt) { geom = { type: 'Point', coordinates: [pt.lng, pt.lat] }; puntos = [pt]; }
+  }
+  const meta = (r.metadata && typeof r.metadata === 'object') ? r.metadata : {};
+  const creado = r.creado || r.fecha || nowISO();
+  const out = {
+    id: String(r.id || uid()),
+    tipo,
+    nombre: String(r.nombre || gpsTipoInfo(tipo).label + ' ' + new Date(creado).toLocaleDateString('es-MX')).trim(),
+    actividad: String(r.actividad || ''),
+    predioId: String(r.predioId || ''),
+    rodalId: String(r.rodalId || ''),
+    responsable: String(r.responsable || ''),
+    notas: String(r.notas || ''),
+    fecha: r.fecha || creado,
+    creado,
+    actualizado: r.actualizado || creado,
+    geom,
+    puntos,
+    distanciaM: round(num(r.distanciaM), 2),
+    duracionS: round(num(r.duracionS), 1),
+    areaHa: round(num(r.areaHa), 4),
+    perimetroM: round(num(r.perimetroM), 2),
+    metadata: {
+      especie: String(meta.especie || ''),
+      dap: meta.dap != null && meta.dap !== '' ? num(meta.dap) : null,
+      altura: meta.altura != null && meta.altura !== '' ? num(meta.altura) : null,
+      salud: String(meta.salud || ''),
+      coberturaPct: meta.coberturaPct != null && meta.coberturaPct !== '' ? num(meta.coberturaPct) : null,
+      observaciones: String(meta.observaciones || '')
+    },
+    creadoPor: String(r.creadoPor || ''),
+    color: String(r.color || gpsTipoInfo(tipo).color)
+  };
+  if (tipo === 'punto' && geom && geom.type === 'Point') {
+    out.lat = geom.coordinates[1];
+    out.lng = geom.coordinates[0];
+    out.acc = puntos[0] ? puntos[0].acc : (r.acc != null ? num(r.acc) : null);
+    out.alt = puntos[0] ? puntos[0].alt : (r.alt != null ? num(r.alt) : null);
+  }
+  if (!out.distanciaM && out.puntos.length >= 2) out.distanciaM = round(gpsPointsDistanceM(out.puntos), 2);
+  if (tipo === 'poligono' && geom && geom.type === 'Polygon') {
+    if (!out.areaHa) out.areaHa = round(areaHa(geom), 4);
+    if (!out.perimetroM) out.perimetroM = round(gpsPolygonPerimeterM(out.puntos), 2);
+  }
+  return out;
+}
+
 function normalize(d) {
   d = d || {};
   d.version = 5;
@@ -1796,6 +1925,7 @@ function normalize(d) {
       }
     } else a.predioId = '';
   }
+  d.gps = (Array.isArray(d.gps) ? d.gps : []).map(normalizeGpsRegistro);
   return d;
 }
 
@@ -4360,13 +4490,14 @@ function hv(v) { return hashStr(stableStringify(v)); }
 function cloneData(v) { return JSON.parse(JSON.stringify(v)); }
 
 function emptyManifest() {
-  return { predios: {}, rodales: {}, marqueos: {}, marcas: {}, fauna: {}, sanidad: {}, autorizaciones: {}, config: {} };
+  return { predios: {}, rodales: {}, marqueos: {}, marcas: {}, fauna: {}, sanidad: {}, autorizaciones: {}, gps: {}, config: {} };
 }
 function buildManifest(d) {
   d = d || {};
   const m = emptyManifest();
   m.config.config = { h: hv(d.config || {}) };
   for (const a of d.autorizaciones || []) m.autorizaciones[a.id] = { h: hv(a) };
+  for (const g of d.gps || []) m.gps[g.id] = { h: hv(g) };
   for (const p of d.predios || []) {
     m.predios[p.id] = {
       h: hv({
@@ -4399,7 +4530,7 @@ function buildManifest(d) {
 }
 function manifestsEqual(a, b) {
   if (!a || !b) return false;
-  for (const kind of ['predios', 'rodales', 'marqueos', 'marcas', 'fauna', 'sanidad', 'autorizaciones', 'config']) {
+  for (const kind of ['predios', 'rodales', 'marqueos', 'marcas', 'fauna', 'sanidad', 'autorizaciones', 'gps', 'config']) {
     const ma = a[kind] || {}, mb = b[kind] || {};
     const ka = Object.keys(ma), kb = Object.keys(mb);
     if (ka.length !== kb.length) return false;
@@ -4410,8 +4541,9 @@ function manifestsEqual(a, b) {
   return true;
 }
 function collectState(d) {
-  const out = { predios: new Map(), rodales: new Map(), marqueos: new Map(), marcas: new Map(), fauna: new Map(), sanidad: new Map(), autorizaciones: new Map() };
+  const out = { predios: new Map(), rodales: new Map(), marqueos: new Map(), marcas: new Map(), fauna: new Map(), sanidad: new Map(), autorizaciones: new Map(), gps: new Map() };
   for (const a of d.autorizaciones || []) out.autorizaciones.set(a.id, a);
+  for (const g of d.gps || []) out.gps.set(g.id, g);
   for (const p of d.predios || []) {
     out.predios.set(p.id, p);
     for (const r of p.rodales || []) {
@@ -4607,6 +4739,24 @@ function mergeStates(baseManifest, localDb, remoteDb, opts) {
     const parent = mergedPredios.get(rodalParent.get(rid));
     if (parent) parent.rodales.push(obj);
   }
+
+  /* Registros GPS de campo: se combinan por registro igual que autorizaciones. */
+  const gpsOut = [];
+  const gpsSeen = new Set();
+  for (const g of localDb.gps || []) {
+    const lab = 'GPS ' + gpsTipoInfo(g.tipo).label + ' “' + (g.nombre || g.id) + '”';
+    const s = pick('gps', g.id, lab);
+    if (s === 'local' && L.gps.has(g.id)) gpsOut.push(cloneData(L.gps.get(g.id)));
+    else if (s === 'remote' && R.gps.has(g.id)) gpsOut.push(cloneData(R.gps.get(g.id)));
+    gpsSeen.add(g.id);
+  }
+  for (const g of remoteDb.gps || []) {
+    if (gpsSeen.has(g.id)) continue;
+    const lab = 'GPS ' + gpsTipoInfo(g.tipo).label + ' “' + (g.nombre || g.id) + '”';
+    const s = pick('gps', g.id, lab);
+    if (s === 'remote' && R.gps.has(g.id)) gpsOut.push(cloneData(R.gps.get(g.id)));
+  }
+  data.gps = gpsOut;
 
   return { data, conflicts, localManifest: localM, remoteManifest: remoteM };
 }
@@ -5499,6 +5649,7 @@ async function cloudPushRaw(stateDb, baseRev) {
     config: stateDb.config,
     predios: stateDb.predios,
     autorizaciones: stateDb.autorizaciones || [],
+    gps: stateDb.gps || [],
     workspace: ws
   };
   const args = { payload: payload, p_workspace: ws, p_device: getDeviceId(), p_base_revision: num(baseRev) };
@@ -6626,6 +6777,7 @@ function go(next) {
   route = next;
   if (next.name === 'mapa') {
     ui.mapFiltersOpen = false;
+    ui.mapTab = next.tab === 'gps' ? 'gps' : 'mapa';
     if (next.predioId) ui.mapRodal = '';
   }
   if (next.name === 'rodal') { ui.tab = 'marqueo'; ui.diam = null; ui.verTodos = false; }
@@ -6638,10 +6790,11 @@ function go(next) {
 function render() {
   const top = $('#topbar');
   const view = $('#view');
-  const isMap = route.name === 'mapa';
+  const isMapRoute = route.name === 'mapa';
+  const isMap = isMapRoute && ui.mapTab !== 'gps';
   view.classList.toggle('map-view', isMap);
 
-  if (isMap) {
+  if (isMapRoute) {
     top.innerHTML = topbarMapa();
     view.innerHTML = viewMapa();
   } else if (route.name === 'predios') {
@@ -6686,6 +6839,11 @@ function render() {
 
   if (isMap) mountMap();
   else destroyMap();
+  if (isMapRoute && !isMap) {
+    updateGpsWorkspaceLive();
+    updateGpsRecorderUI();
+    applyGpsFilter();
+  }
 
   renderTabbar();
   detectScroll();
@@ -10341,7 +10499,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.36' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.37' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10443,7 +10601,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.36</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.37</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12329,8 +12487,25 @@ const ZOOM_SETS = {
   maximo: { min: 16, max: 18, nombre: 'Máximo · z16–18' }
 };
 
-const gps = { watchId: null, active: false, pos: null, error: null, insideId: null, centered: false };
+const gps = { watchId: null, active: false, pos: null, error: null, insideId: null, centered: false, speedCalc: null, prevTs: 0, prevPos: null };
 let mapState = null;
+let gpsRec = (function () {
+  try {
+    const raw = JSON.parse(localStorage.getItem('rodal.gps.rec.v1') || 'null');
+    if (!raw || (raw.mode !== 'track' && raw.mode !== 'poligono')) return null;
+    const pts = (Array.isArray(raw.points) ? raw.points : []).map(normalizeGpsPoint).filter(Boolean);
+    if (!pts.length && !raw.startedAt) return null;
+    return {
+      id: String(raw.id || uid()), mode: raw.mode, points: pts,
+      startedAt: num(raw.startedAt) || Date.now(), paused: !!raw.paused,
+      pausedAt: num(raw.pausedAt) || 0, pausedTotal: num(raw.pausedTotal) || 0,
+      nombre: String(raw.nombre || ''), actividad: String(raw.actividad || ''),
+      predioId: String(raw.predioId || ''), rodalId: String(raw.rodalId || ''),
+      responsable: String(raw.responsable || ''), notas: String(raw.notas || '')
+    };
+  } catch (e) { return null; }
+})();
+let gpsRecTimer = null;
 let drawState = null;
 let tileJob = null;
 let geoFiles = [];
@@ -12461,16 +12636,26 @@ function topbarMapa() {
   const back = p
     ? '<button class="icon-btn ghost" data-action="nav-predio" data-id="' + p.id + '" aria-label="Volver">' + ICON.back + '</button>'
     : '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>';
+  const onGpsTab = ui.mapTab === 'gps';
   return back +
-    '<div class="titles"><h1>' + (p ? esc(p.nombre) : 'Mapa') + '</h1>' +
-    '<p>' + n + ' rodales georreferenciados' + (p && p.municipio ? ' · ' + esc(p.municipio) : '') + '</p></div>' +
+    '<div class="titles"><h1>' + (onGpsTab ? 'GPS de campo' : (p ? esc(p.nombre) : 'Mapa')) + '</h1>' +
+    '<p>' + (onGpsTab ? 'Tracks, superficies, coordenadas Geo/UTM y formularios' : (n + ' rodales georreferenciados' + (p && p.municipio ? ' · ' + esc(p.municipio) : ''))) + '</p></div>' +
     (p && (p.rodales || []).length
       ? '<button class="icon-btn" data-action="open-anualidades-sheet" data-predio="' + esc(p.id) + '" aria-label="Resumen por anualidad" title="Resumen por anualidad">' + ICON.book + '</button>'
       : '') +
     '<button class="icon-btn" data-action="map-layers" aria-label="Capas">' + ICON.layers + '</button>';
 }
 
+function mapTabsHTML() {
+  const tab = ui.mapTab === 'gps' ? 'gps' : 'mapa';
+  return '<div class="map-mode-tabs" role="tablist" aria-label="Mapa y GPS de campo">' +
+    '<button type="button" role="tab" id="map-tab-mapa" aria-selected="' + (tab === 'mapa' ? 'true' : 'false') + '" class="map-mode-tab' + (tab === 'mapa' ? ' on' : '') + '" data-action="map-tab" data-tab="mapa">' + ICON.map + ' Mapa</button>' +
+    '<button type="button" role="tab" id="map-tab-gps" aria-selected="' + (tab === 'gps' ? 'true' : 'false') + '" class="map-mode-tab' + (tab === 'gps' ? ' on' : '') + '" data-action="map-tab" data-tab="gps">' + ICON.target + ' GPS de campo</button>' +
+  '</div>';
+}
+
 function viewMapa() {
+  if (ui.mapTab === 'gps') return mapTabsHTML() + gpsWorkspaceHTML();
   const auth = route.authId ? autorizacionById(route.authId) : null;
   const predioLimit = !auth && route.predioId ? getPredio(route.predioId) : null;
   const legend = auth
@@ -12535,7 +12720,7 @@ function viewMapa() {
       '</div>' +
     '</div>';
   }
-  return '<div class="map-shell">' +
+  return mapTabsHTML() + '<div class="map-shell">' +
     '<div id="map" class="map-canvas" aria-label="' + (auth ? 'Polígono autorizado' : 'Mapa de rodales') + '"></div>' +
     filterBar +
     '<div class="map-legend">' + legend + '</div>' +
@@ -12599,7 +12784,9 @@ function mountMap() {
     drawLayer: null,
     markersLayer: null,
     markersOn: showTreeMarkers,
-    fitDone: false
+    fitDone: false,
+    gpsLayers: null,
+    gpsRecordLayers: new Map()
   };
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 100 }).addTo(map);
@@ -12612,7 +12799,13 @@ function mountMap() {
   renderTreeMarkers();
   restoreGps();
   renderMapRoute();
+  renderGpsLayers();
   bindDraw();
+  if (route.gpsId) setTimeout(() => fitGpsRecordOnMap(route.gpsId), 120);
+  else if (ui.gpsCenterOnMap && gps.pos) {
+    ui.gpsCenterOnMap = false;
+    try { map.setView([gps.pos.lat, gps.pos.lng], Math.max(map.getZoom(), 17)); } catch (e) {}
+  }
   if (route.draw && route.rodalId) {
     drawState = { predioId: route.predioId, rodalId: route.rodalId, points: [] };
     delete route.draw;
@@ -13045,6 +13238,8 @@ function toggleGps() {
     updateGpsCard();
     refreshRodalGpsGates();
     updateMarqueoLive();
+    updateGpsWorkspaceLive();
+    updateGpsRecorderUI();
     toast('GPS desactivado');
     return;
   }
@@ -13057,6 +13252,8 @@ function toggleGps() {
   updateGpsUi();
   updateGpsCard();
   updateMarqueoLive();
+  updateGpsWorkspaceLive();
+  updateGpsRecorderUI();
   try {
     gps.watchId = navigator.geolocation.watchPosition(onGps, onGpsError, {
       enableHighAccuracy: true, maximumAge: 2000, timeout: 20000
@@ -13072,20 +13269,33 @@ function toggleGps() {
 
 function onGps(pos) {
   const c = pos.coords;
+  const ts = pos.timestamp || Date.now();
+  const prev = gps.pos;
+  let speedCalc = null;
+  if (c.speed != null && Number.isFinite(c.speed)) speedCalc = c.speed;
+  else if (prev && prev.ts && ts > prev.ts) {
+    const dt = (ts - prev.ts) / 1000;
+    if (dt > 0 && dt < 45) speedCalc = haversineMeters(prev.lat, prev.lng, c.latitude, c.longitude) / dt;
+  }
   gps.pos = {
     lat: c.latitude,
     lng: c.longitude,
     accuracy: c.accuracy || 0,
+    alt: c.altitude != null && Number.isFinite(Number(c.altitude)) ? Number(c.altitude) : null,
     heading: c.heading,
     speed: c.speed,
-    ts: pos.timestamp || Date.now()
+    speedCalc,
+    ts
   };
   gps.active = true;
   gps.error = null;
+  if (gpsRec && !gpsRec.paused) gpsAddRecPoint(false);
   updateGpsMarker();
   renderMapRoute();
   updateGpsCard();
   updateGpsUi();
+  updateGpsWorkspaceLive();
+  updateGpsRecorderUI();
   refreshRodalGpsGates();
   updateMarqueoLive();
   if (!gps.centered && mapState) {
@@ -13117,6 +13327,8 @@ function onGpsError(err) {
   updateGpsCard();
   refreshRodalGpsGates();
   updateMarqueoLive();
+  updateGpsWorkspaceLive();
+  updateGpsRecorderUI();
   toast(gps.error);
 }
 
@@ -13135,6 +13347,656 @@ function gpsCoordsHTML(lat, lng) {
     '<div><span>Coordenadas geográficas</span><b>' + esc(geoCoordsText(lat, lng)) + '</b></div>' +
     '<div><span>Coordenadas UTM' + (u ? ' · ' + esc(u.label) + ' · ' + esc(u.hemisphere) : '') + '</span><b>' + esc(utmCoordsText(lat, lng, zone)) + '</b></div>' +
   '</div>';
+}
+
+/* ---------------- GPS de campo (v3.37) ---------------- */
+function gpsPointsDistanceM(pts) {
+  let d = 0;
+  for (let i = 1; i < (pts || []).length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (!a || !b) continue;
+    d += haversineMeters(a.lat, a.lng, b.lat, b.lng);
+  }
+  return d;
+}
+function gpsPolygonPerimeterM(pts) {
+  const list = (pts || []).filter(Boolean);
+  if (list.length < 2) return 0;
+  let d = 0;
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i], b = list[(i + 1) % list.length];
+    d += haversineMeters(a.lat, a.lng, b.lat, b.lng);
+  }
+  return d;
+}
+function gpsPolygonAreaHa(pts) {
+  const list = (pts || []).filter(Boolean);
+  if (list.length < 3) return 0;
+  const ring = list.map((p) => [p.lng, p.lat]);
+  return geodesicRingArea(ring) / 10000;
+}
+function gpsElapsedText(sec) {
+  const s = Math.max(0, Math.round(num(sec)));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+function gpsDmsPart(v, pos, neg) {
+  const abs = Math.abs(num(v));
+  const d = Math.floor(abs);
+  const mf = (abs - d) * 60;
+  const m = Math.floor(mf);
+  const sec = (mf - m) * 60;
+  return d + '°' + String(m).padStart(2, '0') + "'" + sec.toFixed(1) + '"' + (num(v) >= 0 ? pos : neg);
+}
+function gpsDmsText(lat, lng) { return gpsDmsPart(lat, 'N', 'S') + '  ' + gpsDmsPart(lng, 'E', 'W'); }
+function gpsUtm(lat, lng) { return latLngToUtm(lat, lng); }
+function gpsPointFromCurrent() {
+  if (!gps.pos) return null;
+  return normalizeGpsPoint({
+    lat: gps.pos.lat, lng: gps.pos.lng, acc: gps.pos.accuracy,
+    alt: gps.pos.alt, speed: gps.pos.speedCalc != null ? gps.pos.speedCalc : gps.pos.speed,
+    heading: gps.pos.heading, ts: gps.pos.ts
+  });
+}
+function gpsUserResponsable() {
+  try { const saved = localStorage.getItem('rodal.gps.responsable'); if (saved) return saved; } catch (e) {}
+  const u = localCurrentUser();
+  return (u && (u.nombre || u.usuario)) || cloudCfg.nombre || cloudCfg.usuario || '';
+}
+function gpsCurrentCreatorId() {
+  const u = localCurrentUser();
+  return cloudCfg.userId || (u && u.cloudUserId) || '';
+}
+function gpsRecordDateValue(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  if (isNaN(d)) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function gpsDateTimeToIso(v) {
+  if (!v) return nowISO();
+  const d = new Date(v);
+  return isNaN(d) ? nowISO() : d.toISOString();
+}
+function gpsPredioName(id) {
+  const p = (db.predios || []).find((x) => x.id === id);
+  return p ? p.nombre : '';
+}
+function gpsRodalName(predioId, rodalId) {
+  const p = (db.predios || []).find((x) => x.id === predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === rodalId);
+  return r ? ('Rodal ' + r.numero) : '';
+}
+function gpsGuessContext(lat, lng, fallbackPredio) {
+  let predioId = fallbackPredio || (route && route.predioId) || '';
+  let rodalId = '';
+  if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+    const hit = findRodalAt(Number(lat), Number(lng));
+    if (hit && hit.p) { predioId = hit.p.id; rodalId = hit.r ? hit.r.id : ''; }
+    else if (!predioId) {
+      let best = null;
+      for (const p of visiblePredios()) {
+        const c = p.geometria ? geometryCenter(p.geometria) : null;
+        if (!c) continue;
+        const d = haversineMeters(Number(lat), Number(lng), c.lat, c.lng);
+        if (!best || d < best.d) best = { id: p.id, d };
+      }
+      if (best) predioId = best.id;
+    }
+  }
+  return { predioId, rodalId };
+}
+function gpsRecMetrics(rec) {
+  rec = rec || gpsRec;
+  if (!rec) return { n: 0, distanceM: 0, durationS: 0, areaHa: 0, perimeterM: 0 };
+  const pts = rec.points || [];
+  const end = rec.paused ? (rec.pausedAt || Date.now()) : Date.now();
+  const durationMs = Math.max(0, end - (rec.startedAt || end) - (rec.pausedTotal || 0));
+  return {
+    n: pts.length,
+    distanceM: gpsPointsDistanceM(pts),
+    durationS: durationMs / 1000,
+    areaHa: rec.mode === 'poligono' ? gpsPolygonAreaHa(pts) : 0,
+    perimeterM: rec.mode === 'poligono' ? gpsPolygonPerimeterM(pts) : 0
+  };
+}
+function gpsPersistRec() {
+  try {
+    if (gpsRec) localStorage.setItem(GPS_REC_KEY, JSON.stringify(gpsRec));
+    else localStorage.removeItem(GPS_REC_KEY);
+  } catch (e) {}
+}
+function gpsEnsureTimer() {
+  if (gpsRecTimer) { clearInterval(gpsRecTimer); gpsRecTimer = null; }
+  if (gpsRec && !gpsRec.paused) {
+    gpsRecTimer = setInterval(() => {
+      if (!gpsRec || gpsRec.paused) { if (gpsRecTimer) { clearInterval(gpsRecTimer); gpsRecTimer = null; } return; }
+      updateGpsRecorderUI();
+    }, 1000);
+  }
+}
+function gpsClearRec() {
+  if (gpsRecTimer) { clearInterval(gpsRecTimer); gpsRecTimer = null; }
+  gpsRec = null;
+  try { localStorage.removeItem(GPS_REC_KEY); } catch (e) {}
+}
+function gpsStartRec(mode) {
+  if (mode !== 'track' && mode !== 'poligono') return;
+  if (gpsRec) { toast('Ya hay una grabación activa'); return; }
+  const ctx = gps.pos ? gpsGuessContext(gps.pos.lat, gps.pos.lng) : { predioId: route.predioId || '', rodalId: '' };
+  gpsRec = {
+    id: uid(), mode, points: [], startedAt: Date.now(), paused: false, pausedAt: 0, pausedTotal: 0,
+    nombre: '', actividad: mode === 'poligono' ? 'deslinde' : 'reconocimiento',
+    predioId: ctx.predioId || '', rodalId: ctx.rodalId || '',
+    responsable: gpsUserResponsable(), notas: ''
+  };
+  gpsPersistRec();
+  gpsEnsureTimer();
+  updateGpsRecorderUI();
+  updateGpsWorkspaceLive();
+  toast(mode === 'track' ? 'Grabando track: camina con el GPS activo' : 'Grabando polígono: camina el contorno o agrega vértices');
+  if (!gps.active) toggleGps();
+}
+function gpsTogglePauseRec() {
+  if (!gpsRec) return;
+  if (gpsRec.paused) {
+    gpsRec.pausedTotal = (gpsRec.pausedTotal || 0) + Math.max(0, Date.now() - (gpsRec.pausedAt || Date.now()));
+    gpsRec.paused = false;
+    gpsRec.pausedAt = 0;
+    toast('Grabación reanudada');
+  } else {
+    gpsRec.paused = true;
+    gpsRec.pausedAt = Date.now();
+    toast('Grabación pausada');
+  }
+  gpsPersistRec();
+  gpsEnsureTimer();
+  updateGpsRecorderUI();
+}
+function gpsAddRecPoint(force) {
+  if (!gpsRec) return false;
+  if (!gps.pos) { if (force) toast('Espera señal GPS para agregar el punto'); return false; }
+  const pt = gpsPointFromCurrent();
+  if (!pt) return false;
+  const pts = gpsRec.points || [];
+  const last = pts[pts.length - 1];
+  const threshold = gpsRec.mode === 'track' ? 5 : 2.5;
+  if (last) {
+    const d = haversineMeters(last.lat, last.lng, pt.lat, pt.lng);
+    if (force && d < 0.35) { toast('Ya estás en ese punto; muévete o espera otra lectura'); return false; }
+    if (!force && d < threshold) return false;
+  }
+  pts.push(pt);
+  gpsRec.points = pts;
+  if (pts.length >= 5000) {
+    gpsRec.paused = true;
+    gpsRec.pausedAt = Date.now();
+    toast('Límite de 5,000 puntos alcanzado; finaliza la grabación');
+  }
+  gpsPersistRec();
+  updateGpsRecorderUI();
+  return true;
+}
+function gpsUndoRecPoint() {
+  if (!gpsRec || !(gpsRec.points || []).length) return;
+  gpsRec.points.pop();
+  gpsPersistRec();
+  updateGpsRecorderUI();
+  toast('Último punto eliminado');
+}
+function gpsFinishRec() {
+  if (!gpsRec) return;
+  const m = gpsRecMetrics(gpsRec);
+  if (gpsRec.mode === 'track' && m.n < 2) { toast('Necesitas al menos 2 puntos para guardar el track'); return; }
+  if (gpsRec.mode === 'poligono' && (m.n < 3 || m.areaHa <= 0)) { toast('Necesitas al menos 3 vértices para calcular la superficie'); return; }
+  gpsRec.paused = true;
+  gpsRec.pausedAt = Date.now();
+  gpsPersistRec();
+  gpsEnsureTimer();
+  updateGpsRecorderUI();
+  openGpsRecordFormSheet({ origin: 'rec', tipo: gpsRec.mode });
+}
+function gpsLiveBodyHTML() {
+  if (!gps.active && !gps.pos) {
+    return '<div class="gps-live-idle">' +
+      '<span class="gps-live-ico">' + ICON.target + '</span>' +
+      '<div><b>GPS apagado</b><p>Activa la ubicación del dispositivo para obtener coordenadas geográficas y UTM, grabar tracks y calcular superficies.</p></div>' +
+      '<button type="button" class="btn primary" data-action="gps-toggle">Activar GPS</button>' +
+      '</div>' + (gps.error ? '<p class="gps-live-error">' + esc(gps.error) + '</p>' : '');
+  }
+  if (!gps.pos) {
+    return '<div class="gps-live-idle"><span class="gps-live-ico wait">' + ICON.target + '</span>' +
+      '<div><b>Buscando señal GPS…</b><p>Sal a un espacio abierto; la precisión mejora en unos segundos.</p></div>' +
+      '<button type="button" class="btn" data-action="gps-toggle">Detener</button></div>';
+  }
+  const p = gps.pos;
+  const u = gpsUtm(p.lat, p.lng) || {};
+  const acc = p.accuracy != null ? fmt(p.accuracy, 0) + ' m' : '—';
+  const alt = p.alt != null ? fmt(p.alt, 0) + ' m' : '—';
+  const sp = p.speedCalc != null ? fmt(p.speedCalc * 3.6, 1) + ' km/h' : (p.speed != null ? fmt(p.speed * 3.6, 1) + ' km/h' : '—');
+  const hd = p.heading != null && Number.isFinite(Number(p.heading)) ? rumboTexto(p.heading) : '—';
+  const lowAcc = num(p.accuracy) > 30;
+  return '<div class="gps-live-statusline">' +
+      '<span class="gps-live-on"><span class="gps-dot"></span> GPS activo</span>' +
+      '<span class="gps-live-time">' + (p.ts ? new Date(p.ts).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '') + '</span>' +
+      '<span class="gps-live-actions"><button type="button" class="btn small" data-action="gps-copy-coords">Copiar</button><button type="button" class="btn small" data-action="gps-show-map">Ver mapa</button><button type="button" class="btn small" data-action="gps-toggle">Detener</button></span>' +
+    '</div>' +
+    (lowAcc ? '<p class="gps-live-warn">Precisión baja (±' + esc(acc) + '): para calcular superficies espera a mejorar la señal o usa más puntos.</p>' : '') +
+    '<div class="gps-live-grid">' +
+      '<div><span>Latitud</span><b>' + esc(round(p.lat, 7)) + '°</b></div>' +
+      '<div><span>Longitud</span><b>' + esc(round(p.lng, 7)) + '°</b></div>' +
+      '<div><span>UTM Este</span><b>' + esc(u.easting != null ? fmt(u.easting, 2) + ' m' : '—') + '</b></div>' +
+      '<div><span>UTM Norte</span><b>' + esc(u.northing != null ? fmt(u.northing, 2) + ' m' : '—') + '</b></div>' +
+      '<div><span>Zona UTM</span><b>' + esc(u.label ? u.label + ' · ' + u.hemisphere : '—') + '</b></div>' +
+      '<div><span>Precisión</span><b>' + esc(acc) + '</b></div>' +
+      '<div><span>Altitud</span><b>' + esc(alt) + '</b></div>' +
+      '<div><span>Velocidad</span><b>' + esc(sp) + '</b></div>' +
+      '<div><span>Rumbo</span><b>' + esc(hd) + '</b></div>' +
+    '</div>' +
+    '<div class="gps-coord-block"><div><span>Coordenadas geográficas (WGS84)</span><b>' + esc(geoCoordsText(p.lat, p.lng)) + '</b><small>' + esc(gpsDmsText(p.lat, p.lng)) + '</small></div>' +
+    '<div><span>Coordenadas UTM</span><b>' + esc(u.label ? u.label + ' · E ' + fmt(u.easting, 2) + ' m · N ' + fmt(u.northing, 2) + ' m' : '—') + '</b><small>' + esc(u.hemisphere === 'S' ? 'Hemisferio sur' : 'Hemisferio norte') + '</small></div></div>';
+}
+function gpsToolButtonsHTML() {
+  return '<div class="gps-tool-grid">' +
+    '<button type="button" class="gps-tool-btn" data-action="gps-rec-start" data-mode="track"><span class="gps-tool-ico track">' + ICON.compass + '</span><span><b>Grabar track</b><small>Recorre un camino o brecha y guarda la ruta</small></span></button>' +
+    '<button type="button" class="gps-tool-btn" data-action="gps-rec-start" data-mode="poligono"><span class="gps-tool-ico poly">' + ICON.draw + '</span><span><b>Medir superficie</b><small>Camina el contorno o agrega vértices y calcula hectáreas</small></span></button>' +
+    '<button type="button" class="gps-tool-btn" data-action="gps-add-point"><span class="gps-tool-ico point">' + ICON.target + '</span><span><b>Guardar punto GPS</b><small>Waypoint con coordenadas, actividad y datos forestales</small></span></button>' +
+    '<button type="button" class="gps-tool-btn" data-action="gps-new-form"><span class="gps-tool-ico form">' + ICON.book + '</span><span><b>Nuevo formulario</b><small>Ficha de campo GPS con datos del monte</small></span></button>' +
+    '</div><p class="micro-help" style="text-align:left;margin:10px 0 0">Los registros se guardan en este dispositivo y se sincronizan con Supabase en la tabla <code>rodal_gps_registros</code>.</p>';
+}
+function gpsRecorderBodyHTML() {
+  if (!gpsRec) return gpsToolButtonsHTML();
+  const info = gpsTipoInfo(gpsRec.mode);
+  const m = gpsRecMetrics(gpsRec);
+  const isPoly = gpsRec.mode === 'poligono';
+  return '<div class="gps-rec-panel' + (gpsRec.paused ? ' paused' : '') + '" id="gps-rec-panel" data-mode="' + esc(gpsRec.mode) + '">' +
+    '<div class="gps-rec-head"><span class="gps-rec-live"><span class="gps-dot' + (gpsRec.paused ? ' off' : '') + '"></span> ' + (gpsRec.paused ? 'Grabación pausada' : 'Grabando ' + info.label.toLowerCase()) + '</span>' +
+      '<span class="gps-rec-hint">' + (isPoly ? 'Camina el contorno o usa Agregar vértice' : 'Camina con el GPS activo') + '</span></div>' +
+    '<div class="gps-rec-metrics">' +
+      '<div><b>' + m.n + '</b><span>puntos</span></div>' +
+      '<div><b>' + esc(distanciaTexto(m.distanceM)) + '</b><span>distancia</span></div>' +
+      '<div><b>' + esc(gpsElapsedText(m.durationS)) + '</b><span>tiempo</span></div>' +
+      (isPoly ? '<div><b>' + fmt(m.areaHa, 3) + ' ha</b><span>superficie</span></div>' : '') +
+    '</div>' +
+    (isPoly ? '<div class="gps-rec-sub">Perímetro: <b>' + fmt(m.perimeterM, 1) + ' m</b> · Superficie estimada: <b>' + fmt(m.areaHa * 10000, 0) + ' m²</b></div>' : '') +
+    '<div class="gps-rec-actions">' +
+      '<button type="button" class="btn small" data-action="gps-rec-pause">' + (gpsRec.paused ? 'Reanudar' : 'Pausar') + '</button>' +
+      '<button type="button" class="btn small" data-action="gps-rec-vertex">' + (isPoly ? 'Agregar vértice' : 'Marcar punto') + '</button>' +
+      '<button type="button" class="btn small" data-action="gps-rec-undo"' + (m.n ? '' : ' disabled') + '>Deshacer</button>' +
+      '<button type="button" class="btn small primary" data-action="gps-rec-finish">Finalizar y guardar</button>' +
+      '<button type="button" class="btn small danger" data-action="gps-rec-cancel">Descartar</button>' +
+    '</div>' +
+    (m.n < (isPoly ? 3 : 2) ? '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + (isPoly ? 'Agrega al menos 3 vértices para calcular la superficie.' : 'Necesitas al menos 2 puntos para guardar el track.') + '</p>' : '') +
+  '</div>';
+}
+function gpsRecordsSorted() {
+  return (db.gps || []).slice().sort((a, b) => String(b.fecha || b.creado || '').localeCompare(String(a.fecha || a.creado || '')));
+}
+function gpsSearchText(g) {
+  const predio = gpsPredioName(g.predioId), rodal = gpsRodalName(g.predioId, g.rodalId);
+  const meta = g.metadata || {};
+  return stripAccents([g.nombre, g.notas, g.responsable, gpsActividadLabel(g.actividad), gpsTipoInfo(g.tipo).label, predio, rodal, meta.especie, meta.salud, meta.observaciones].join(' ')).toLowerCase();
+}
+function gpsMatchesFilters(g) {
+  if (ui.gpsTipo && ui.gpsTipo !== 'todos' && g.tipo !== ui.gpsTipo) return false;
+  const q = stripAccents(String(ui.gpsQuery || '')).toLowerCase().trim();
+  if (q && !gpsSearchText(g).includes(q)) return false;
+  return true;
+}
+function gpsRecordMetricsHTML(g) {
+  const bits = [];
+  if (g.tipo === 'track') { bits.push('<span><b>' + esc(distanciaTexto(g.distanciaM)) + '</b> recorrido</span>'); if (g.duracionS) bits.push('<span><b>' + esc(gpsElapsedText(g.duracionS)) + '</b> tiempo</span>'); }
+  else if (g.tipo === 'poligono') { bits.push('<span><b>' + fmt(g.areaHa, 3) + ' ha</b> superficie</span>'); bits.push('<span><b>' + fmt(g.perimetroM, 0) + ' m</b> perímetro</span>'); }
+  else if (g.geom && g.geom.type === 'Point') { const u = gpsUtm(g.geom.coordinates[1], g.geom.coordinates[0]); if (u) bits.push('<span><b>UTM ' + esc(u.label) + '</b> ' + fmt(u.easting, 0) + ' / ' + fmt(u.northing, 0) + '</span>'); }
+  if (g.tipo !== 'punto' && (g.puntos || []).length) bits.push('<span><b>' + g.puntos.length + '</b> pts</span>');
+  return bits.map((b) => '<span class="gps-record-tag">' + b + '</span>').join('');
+}
+function gpsRecordRowHTML(g) {
+  const info = gpsTipoInfo(g.tipo);
+  const predio = gpsPredioName(g.predioId), rodal = gpsRodalName(g.predioId, g.rodalId);
+  const place = [predio, rodal].filter(Boolean).join(' · ') || 'Sin predio asignado';
+  const meta = g.metadata || {};
+  const forestBits = [meta.especie, meta.dap != null ? ('DAP ' + meta.dap + ' cm') : '', meta.altura != null ? ('Alt. ' + meta.altura + ' m') : '', meta.salud].filter(Boolean).join(' · ');
+  const hidden = gpsMatchesFilters(g) ? '' : ' hidden';
+  return '<div class="gps-record-row" data-gps-id="' + esc(g.id) + '" data-tipo="' + esc(g.tipo) + '" data-search="' + esc(gpsSearchText(g)) + '"' + hidden + '>' +
+    '<div class="gps-record-head"><span class="gps-record-ico" style="--gps-col:' + esc(info.color) + '">' + ICON[info.icon] + '</span>' +
+      '<span class="gps-record-main"><strong>' + esc(g.nombre) + '</strong><small>' + esc(info.label) + ' · ' + esc(gpsActividadLabel(g.actividad)) + ' · ' + esc(place) + '</small>' +
+      '<small>' + esc(new Date(g.fecha || g.creado).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })) + (g.responsable ? ' · ' + esc(g.responsable) : '') + '</small></span>' +
+    '</div>' +
+    '<div class="gps-record-tags">' + gpsRecordMetricsHTML(g) + (forestBits ? '<span class="gps-record-tag forest">' + esc(forestBits) + '</span>' : '') + '</div>' +
+    (g.notas ? '<p class="gps-record-note">' + esc(g.notas) + '</p>' : '') +
+    '<div class="gps-row-actions">' +
+      '<button type="button" class="btn small" data-action="gps-view-map" data-id="' + esc(g.id) + '">' + ICON.map + ' Ver en mapa</button>' +
+      '<button type="button" class="btn small" data-action="gps-ficha-record" data-id="' + esc(g.id) + '">' + ICON.doc + ' Ficha</button>' +
+      '<button type="button" class="btn small" data-action="gps-edit-record" data-id="' + esc(g.id) + '">' + ICON.edit + ' Editar</button>' +
+      '<button type="button" class="btn small danger" data-action="gps-del-record" data-id="' + esc(g.id) + '" data-nombre="' + esc(g.nombre) + '">' + ICON.trash + '</button>' +
+    '</div></div>';
+}
+function gpsRecordsCardHTML() {
+  const list = gpsRecordsSorted();
+  const counts = { track: 0, poligono: 0, punto: 0, formulario: 0 };
+  let area = 0;
+  list.forEach((g) => { counts[g.tipo] = (counts[g.tipo] || 0) + 1; if (g.tipo === 'poligono') area += num(g.areaHa); });
+  const visible = list.filter(gpsMatchesFilters).length;
+  const chips = [
+    ['todos', 'Todos', list.length], ['track', 'Tracks', counts.track], ['poligono', 'Polígonos', counts.poligono],
+    ['punto', 'Puntos', counts.punto], ['formulario', 'Formularios', counts.formulario]
+  ];
+  return '<section class="card gps-records-card" id="gps-records-card">' +
+    '<div class="section-head"><h2>Registros GPS guardados</h2><span class="hint">este dispositivo + Supabase</span></div>' +
+    '<div class="gps-summary-grid">' +
+      '<div><b>' + list.length + '</b><span>Registros</span></div>' +
+      '<div><b>' + counts.track + '</b><span>Tracks</span></div>' +
+      '<div><b>' + counts.poligono + '</b><span>Polígonos</span></div>' +
+      '<div><b>' + fmt(area, 2) + ' ha</b><span>Superficie</span></div>' +
+    '</div>' +
+    '<div class="gps-toolbar">' +
+      '<label class="search-field"><span aria-hidden="true">' + ICON.search + '</span><input id="gps-search" type="search" inputmode="search" placeholder="Buscar nombre, actividad, especie o notas…" value="' + esc(ui.gpsQuery || '') + '" aria-label="Buscar registros GPS"></label>' +
+      '<div class="gps-filter-chips" role="group" aria-label="Filtrar registros GPS">' + chips.map((c) =>
+        '<button type="button" class="filter-chip' + ((ui.gpsTipo || 'todos') === c[0] ? ' on' : '') + '" data-action="gps-filter" data-filter="' + c[0] + '" aria-pressed="' + ((ui.gpsTipo || 'todos') === c[0] ? 'true' : 'false') + '">' + esc(c[1]) + ' <b>' + c[2] + '</b></button>'
+      ).join('') + '</div>' +
+      '<div class="gps-filter-line"><span id="gps-filter-count">' + visible + ' de ' + list.length + '</span>' +
+        '<span class="gps-export-actions">' +
+          '<button type="button" class="btn small" data-action="gps-export-gpx"' + (list.length ? '' : ' disabled') + '>GPX</button>' +
+          '<button type="button" class="btn small" data-action="gps-export-geojson"' + (list.length ? '' : ' disabled') + '>GeoJSON</button>' +
+          '<button type="button" class="btn small" data-action="gps-export-csv"' + (list.length ? '' : ' disabled') + '>CSV</button>' +
+        '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="gps-record-list" id="gps-record-list">' + (list.length ? list.map(gpsRecordRowHTML).join('') : '') + '</div>' +
+    '<p class="empty-inline" id="gps-empty"' + (list.length && visible ? ' hidden' : '') + '>' + (list.length ? 'No hay registros que coincidan con el filtro o la búsqueda.' : 'Aún no hay registros GPS. Activa el GPS y graba un track, mide una superficie o guarda un punto.') + '</p>' +
+  '</section>';
+}
+function gpsWorkspaceHTML() {
+  return '<div class="gps-workspace" id="gps-workspace">' +
+    '<section class="card gps-live-card" id="gps-live-card">' +
+      '<div class="gps-live-head"><div><span class="panel-kicker">GPS de campo · dispositivo</span><h2>Posición y coordenadas</h2></div><span class="gps-live-tag">WGS84 · UTM</span></div>' +
+      '<div id="gps-live-body">' + gpsLiveBodyHTML() + '</div>' +
+    '</section>' +
+    '<section class="card gps-tools-card">' +
+      '<div class="section-head"><h2>Grabar en campo</h2><span class="hint">track · superficie · punto · formulario</span></div>' +
+      '<div id="gps-recorder">' + gpsRecorderBodyHTML() + '</div>' +
+    '</section>' +
+    gpsRecordsCardHTML() +
+  '</div>';
+}
+function updateGpsWorkspaceLive() {
+  const body = $('#gps-live-body');
+  if (body) body.innerHTML = gpsLiveBodyHTML();
+}
+function updateGpsRecorderUI() {
+  const box = $('#gps-recorder');
+  if (box) box.innerHTML = gpsRecorderBodyHTML();
+}
+function applyGpsFilter() {
+  const list = $('#gps-record-list');
+  if (!list) return;
+  let visible = 0;
+  const total = $$('.gps-record-row', list).length;
+  $$('.gps-record-row', list).forEach((row) => {
+    const tipo = row.dataset.tipo || '';
+    const q = stripAccents(String(ui.gpsQuery || '')).toLowerCase().trim();
+    let ok = (ui.gpsTipo || 'todos') === 'todos' || tipo === ui.gpsTipo;
+    if (ok && q && !String(row.dataset.search || '').includes(q)) ok = false;
+    row.hidden = !ok;
+    if (ok) visible++;
+  });
+  const count = $('#gps-filter-count');
+  if (count) count.textContent = visible + ' de ' + total;
+  const empty = $('#gps-empty');
+  if (empty) {
+    empty.hidden = visible > 0;
+    if (total) empty.textContent = 'No hay registros que coincidan con el filtro o la búsqueda.';
+  }
+  $$('[data-action="gps-filter"]').forEach((b) => {
+    const on = (b.dataset.filter || 'todos') === (ui.gpsTipo || 'todos');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function syncGpsFormRodal() {
+  const form = $('#sheet form[data-form="gps-registro"]');
+  if (!form) return;
+  const pEl = form.querySelector('[name="gps_predio"]');
+  const rEl = form.querySelector('[name="gps_rodal"]');
+  if (!pEl || !rEl) return;
+  const p = getPredio(pEl.value);
+  const keep = rEl.value;
+  const rods = (p && p.rodales) || [];
+  rEl.innerHTML = '<option value="">Sin rodal / general</option>' + rods.map((r) => '<option value="' + esc(r.id) + '">Rodal ' + esc(r.numero) + (r.nombre ? ' · ' + esc(r.nombre) : '') + '</option>').join('');
+  if (rods.some((r) => r.id === keep)) rEl.value = keep;
+}
+function openGpsRecordFormSheet(opts) {
+  opts = opts || {};
+  const edit = opts.rec || null;
+  let tipo = opts.tipo || (edit ? edit.tipo : 'punto');
+  if (opts.origin === 'rec' && gpsRec) tipo = gpsRec.mode;
+  const base = opts.origin === 'rec' && gpsRec ? gpsRec : null;
+  const metrics = base ? gpsRecMetrics(base) : null;
+  let lat = null, lng = null, acc = null;
+  if (edit && edit.geom && edit.geom.type === 'Point') { lng = edit.geom.coordinates[0]; lat = edit.geom.coordinates[1]; acc = edit.acc != null ? edit.acc : null; }
+  else if (opts.origin === 'point' && gps.pos) { lat = gps.pos.lat; lng = gps.pos.lng; acc = gps.pos.accuracy; }
+  else if (edit && !base && edit.geom && edit.geom.type !== 'Point') { lat = null; lng = null; }
+  const ctx = base && base.points && base.points.length ? gpsGuessContext(base.points[0].lat, base.points[0].lng, base.predioId) : gpsGuessContext(lat, lng, (edit && edit.predioId) || '');
+  const predioId = (edit && edit.predioId) || (base && base.predioId) || ctx.predioId || '';
+  const rodalId = (edit && edit.rodalId) || (base && base.rodalId) || ctx.rodalId || '';
+  const predios = visiblePredios();
+  const selPredio = predios.find((p) => p.id === predioId);
+  const rodales = (selPredio && selPredio.rodales) || [];
+  const meta = (edit && edit.metadata) || {};
+  const nombreDefault = (edit && edit.nombre) || (base ? gpsTipoInfo(tipo).label + ' ' + new Date().toLocaleDateString('es-MX') : '');
+  const actividadDefault = (edit && edit.actividad) || (base && base.actividad) || (tipo === 'poligono' ? 'deslinde' : tipo === 'track' ? 'reconocimiento' : 'otro');
+  const responsableDefault = (edit && edit.responsable) || (base && base.responsable) || gpsUserResponsable();
+  const fechaDefault = gpsRecordDateValue((edit && edit.fecha) || (base ? new Date().toISOString() : ''));
+  const showPointCoords = (tipo === 'punto' || (tipo === 'formulario' && (lat != null || lng != null)));
+  const tipoHidden = base || edit;
+  const info = gpsTipoInfo(tipo);
+  let summary = '';
+  if (base && metrics) {
+    summary = '<div class="gps-form-summary"><b>' + esc(info.label) + ' capturado</b><span>' + metrics.n + ' puntos · ' + esc(distanciaTexto(metrics.distanceM)) + ' · ' + esc(gpsElapsedText(metrics.durationS)) +
+      (base.mode === 'poligono' ? ' · ' + fmt(metrics.areaHa, 4) + ' ha · perímetro ' + fmt(metrics.perimeterM, 1) + ' m' : '') + '</span></div>';
+  } else if (edit) {
+    summary = '<div class="gps-form-summary"><b>' + esc(info.label) + '</b><span>Geometría y puntos se conservan; aquí editas los datos del registro.</span></div>';
+  }
+  openSheet(
+    sheetHead(edit ? 'Editar registro GPS' : 'Generar formulario GPS', base ? ('Registro ' + info.label.toLowerCase() + ' · revisa y completa los datos') : 'Formulario de campo para guardar el registro en el dispositivo y Supabase') +
+    summary +
+    '<form data-form="gps-registro" data-id="' + (edit ? esc(edit.id) : '') + '" data-origen="' + esc(opts.origin || (edit ? 'edit' : 'manual')) + '" autocomplete="off" novalidate>' +
+      '<div class="field-row"><label class="field"><span>Nombre del registro *</span><input name="gps_nombre" value="' + esc(nombreDefault) + '" required placeholder="Ej. Recorrido brecha norte"></label>' +
+        '<label class="field"><span>Tipo</span>' + (tipoHidden
+          ? '<input value="' + esc(info.label) + '" disabled><input type="hidden" name="gps_tipo" value="' + esc(tipo) + '">'
+          : '<select name="gps_tipo">' + Object.entries(GPS_TIPOS).map(([k, v]) => '<option value="' + k + '"' + (k === tipo ? ' selected' : '') + '>' + esc(v.label) + '</option>').join('') + '</select>') + '</label></div>' +
+      '<div class="field-row"><label class="field"><span>Actividad</span><select name="gps_actividad">' + GPS_ACTIVIDADES.map((a) => '<option value="' + esc(a[0]) + '"' + (a[0] === actividadDefault ? ' selected' : '') + '>' + esc(a[1]) + '</option>').join('') + '</select></label>' +
+        '<label class="field"><span>Responsable</span><input name="gps_responsable" value="' + esc(responsableDefault) + '" placeholder="Nombre del técnico o brigadista"></label></div>' +
+      '<div class="field-row"><label class="field"><span>Predio</span><select id="gps-form-predio" name="gps_predio"><option value="">Sin predio / general</option>' +
+        predios.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === predioId ? ' selected' : '') + '>' + esc(p.nombre) + '</option>').join('') + '</select></label>' +
+        '<label class="field"><span>Rodal</span><select id="gps-form-rodal" name="gps_rodal"><option value="">Sin rodal / general</option>' +
+        rodales.map((r) => '<option value="' + esc(r.id) + '"' + (r.id === rodalId ? ' selected' : '') + '>Rodal ' + esc(r.numero) + (r.nombre ? ' · ' + esc(r.nombre) : '') + '</option>').join('') + '</select></label></div>' +
+      '<label class="field"><span>Fecha y hora</span><input name="gps_fecha" type="datetime-local" value="' + esc(fechaDefault) + '"></label>' +
+      (showPointCoords
+        ? '<div class="field-row"><label class="field"><span>Latitud (°)</span><input name="gps_lat" inputmode="decimal" value="' + (lat != null ? esc(round(lat, 7)) : '') + '" placeholder="29.123456"></label>' +
+          '<label class="field"><span>Longitud (°)</span><input name="gps_lng" inputmode="decimal" value="' + (lng != null ? esc(round(lng, 7)) : '') + '" placeholder="-108.123456"></label></div>' +
+          '<label class="field"><span>Precisión GPS (m)</span><input name="gps_acc" inputmode="decimal" value="' + (acc != null ? esc(round(acc, 1)) : '') + '"></label>'
+        : '') +
+      '<label class="field"><span>Notas de campo</span><textarea name="gps_notas" rows="2" placeholder="Observaciones del recorrido, linderos, afectaciones, acceso…">' + esc((edit && edit.notas) || (base && base.notas) || '') + '</textarea></label>' +
+      '<details class="predio-assign gps-meta-details"' + ((meta.especie || meta.dap != null || meta.altura != null || meta.salud || meta.observaciones) ? ' open' : '') + '><summary>Datos forestales (opcional)</summary>' +
+        '<div class="field-row"><label class="field"><span>Especie</span><input name="gps_especie" value="' + esc(meta.especie || '') + '" placeholder="Ej. Pinus durangensis"></label>' +
+          '<label class="field"><span>DAP (cm)</span><input name="gps_dap" inputmode="decimal" value="' + esc(meta.dap != null ? meta.dap : '') + '" placeholder="30"></label></div>' +
+        '<div class="field-row"><label class="field"><span>Altura (m)</span><input name="gps_altura" inputmode="decimal" value="' + esc(meta.altura != null ? meta.altura : '') + '" placeholder="18"></label>' +
+          '<label class="field"><span>Estado / salud</span><select name="gps_salud">' + GPS_SALUD_OPCIONES.map((s) => '<option value="' + esc(s) + '"' + (s === (meta.salud || '') ? ' selected' : '') + '>' + esc(s || 'Sin dato') + '</option>').join('') + '</select></label></div>' +
+        '<div class="field-row"><label class="field"><span>Cobertura (%)</span><input name="gps_cobertura" inputmode="decimal" value="' + esc(meta.coberturaPct != null ? meta.coberturaPct : '') + '" placeholder="70"></label>' +
+          '<label class="field"><span>Observaciones técnicas</span><input name="gps_obs_tec" value="' + esc(meta.observaciones || '') + '" placeholder="Pendiente, exposición, daño…"></label></div>' +
+      '</details>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="submit" class="btn primary">' + ICON.check + ' Guardar registro</button></div>' +
+    '</form>'
+  );
+  syncGpsFormRodal();
+}
+function gpsExportRecords(onlyId) {
+  const all = gpsRecordsSorted();
+  return onlyId ? all.filter((g) => g.id === onlyId) : all;
+}
+function gpsXmlEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+function gpsToGpx(records) {
+  let out = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Control Forestal MX" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  for (const g of records) {
+    const name = gpsXmlEsc(g.nombre || 'Registro GPS');
+    const desc = gpsXmlEsc([gpsTipoInfo(g.tipo).label, gpsActividadLabel(g.actividad), g.notas].filter(Boolean).join(' · '));
+    if (g.tipo === 'punto' && g.geom && g.geom.type === 'Point') {
+      out += '  <wpt lat="' + g.geom.coordinates[1] + '" lon="' + g.geom.coordinates[0] + '"><name>' + name + '</name><desc>' + desc + '</desc></wpt>\n';
+    } else if (g.tipo === 'track' && g.puntos && g.puntos.length >= 2) {
+      out += '  <trk><name>' + name + '</name><desc>' + desc + '</desc><trkseg>' + g.puntos.map((p) => '<trkpt lat="' + p.lat + '" lon="' + p.lng + '"></trkpt>').join('') + '</trkseg></trk>\n';
+    } else if (g.tipo === 'poligono' && g.geom && g.geom.type === 'Polygon') {
+      const ring = g.geom.coordinates[0] || [];
+      out += '  <trk><name>' + name + '</name><desc>' + desc + ' · ' + fmt(g.areaHa, 4) + ' ha</desc><trkseg>' + ring.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('') + '</trkseg></trk>\n';
+    }
+  }
+  out += '</gpx>\n';
+  return out;
+}
+function gpsToGeoJSON(records) {
+  const features = [];
+  for (const g of records) {
+    if (!g.geom) continue;
+    features.push({
+      type: 'Feature',
+      geometry: g.geom,
+      properties: {
+        id: g.id, tipo: g.tipo, nombre: g.nombre, actividad: g.actividad, predioId: g.predioId, rodalId: g.rodalId,
+        responsable: g.responsable, notas: g.notas, fecha: g.fecha, distanciaM: g.distanciaM, duracionS: g.duracionS,
+        areaHa: g.areaHa, perimetroM: g.perimetroM, metadata: g.metadata
+      }
+    });
+  }
+  return JSON.stringify({ type: 'FeatureCollection', name: 'gps_campo_control_forestal', features }, null, 2);
+}
+function gpsToCsv(records) {
+  const headers = ['id', 'tipo', 'nombre', 'actividad', 'fecha', 'predio', 'rodal', 'responsable', 'distancia_m', 'duracion_s', 'area_ha', 'perimetro_m', 'lat', 'lng', 'utm_este', 'utm_norte', 'zona_utm', 'especie', 'dap_cm', 'altura_m', 'salud', 'cobertura_pct', 'notas'];
+  const rows = records.map((g) => {
+    let lat = '', lng = '', u = null;
+    if (g.geom && g.geom.type === 'Point') { lng = g.geom.coordinates[0]; lat = g.geom.coordinates[1]; }
+    else if (g.puntos && g.puntos.length) { lat = g.puntos[0].lat; lng = g.puntos[0].lng; }
+    if (lat !== '' && lng !== '') u = gpsUtm(lat, lng);
+    const m = g.metadata || {};
+    return [g.id, g.tipo, g.nombre, g.actividad, g.fecha, gpsPredioName(g.predioId), gpsRodalName(g.predioId, g.rodalId), g.responsable, round(g.distanciaM, 2), round(g.duracionS, 1), round(g.areaHa, 4), round(g.perimetroM, 2), lat, lng, u ? u.easting : '', u ? u.northing : '', u ? u.label : '', m.especie || '', m.dap != null ? m.dap : '', m.altura != null ? m.altura : '', m.salud || '', m.coberturaPct != null ? m.coberturaPct : '', g.notas].map((v) => q(v)).join(',');
+  });
+  return headers.join(',') + '\n' + rows.join('\n');
+}
+function gpsFichaHTML(g, standalone) {
+  if (!g) return '';
+  const info = gpsTipoInfo(g.tipo);
+  const m = g.metadata || {};
+  const u = g.geom && g.geom.type === 'Point' ? gpsUtm(g.geom.coordinates[1], g.geom.coordinates[0]) : (g.puntos && g.puntos.length ? gpsUtm(g.puntos[0].lat, g.puntos[0].lng) : null);
+  const predio = gpsPredioName(g.predioId) || 'Sin predio';
+  const rodal = gpsRodalName(g.predioId, g.rodalId) || 'Sin rodal';
+  const fecha = new Date(g.fecha || g.creado).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
+  const pts = g.puntos || [];
+  const rows = [
+    ['Folio', g.id], ['Tipo', info.label], ['Actividad', gpsActividadLabel(g.actividad)], ['Fecha', fecha],
+    ['Predio', predio], ['Rodal', rodal], ['Responsable', g.responsable || '—'],
+    ['Distancia', g.distanciaM ? distanciaTexto(g.distanciaM) : '—'], ['Duración', g.duracionS ? gpsElapsedText(g.duracionS) : '—'],
+    ['Superficie', g.tipo === 'poligono' ? fmt(g.areaHa, 4) + ' ha (' + fmt(g.areaHa * 10000, 0) + ' m²)' : '—'],
+    ['Perímetro', g.tipo === 'poligono' ? fmt(g.perimetroM, 2) + ' m' : '—'],
+    ['Puntos capturados', pts.length ? String(pts.length) : '—'],
+    ['Especie', m.especie || '—'], ['DAP', m.dap != null ? fmt(m.dap, 1) + ' cm' : '—'], ['Altura', m.altura != null ? fmt(m.altura, 1) + ' m' : '—'],
+    ['Estado / salud', m.salud || '—'], ['Cobertura', m.coberturaPct != null ? fmt(m.coberturaPct, 0) + ' %' : '—']
+  ];
+  const coordRows = [];
+  if (u) {
+    const lat0 = g.puntos && g.puntos[0] ? g.puntos[0].lat : g.geom.coordinates[1];
+    const lng0 = g.puntos && g.puntos[0] ? g.puntos[0].lng : g.geom.coordinates[0];
+    coordRows.push(['Coordenadas geográficas', gpsDmsText(lat0, lng0)]);
+    coordRows.push(['Coordenadas UTM', (u.label || '') + ' · E ' + fmt(u.easting, 2) + ' m · N ' + fmt(u.northing, 2) + ' m']);
+  }
+  const table = (list) => '<table class="gps-ficha-table">' + list.map((r) => '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1] == null || r[1] === '' ? '—' : r[1]) + '</td></tr>').join('') + '</table>';
+  const body = '<div class="gps-ficha">' +
+    '<div class="gps-ficha-head"><span class="gps-record-ico" style="--gps-col:' + esc(info.color) + '">' + ICON[info.icon] + '</span><div><span class="panel-kicker">Formulario GPS de campo</span><h2>' + esc(g.nombre) + '</h2><p>' + esc(info.label) + ' · ' + esc(predio) + (rodal !== 'Sin rodal' ? ' · ' + esc(rodal) : '') + '</p></div></div>' +
+    table(rows) + (coordRows.length ? '<h3>Coordenadas</h3>' + table(coordRows) : '') +
+    '<h3>Notas de campo</h3><p class="gps-ficha-notas">' + esc(g.notas || 'Sin notas.') + '</p>' +
+    (m.observaciones ? '<h3>Observaciones técnicas</h3><p class="gps-ficha-notas">' + esc(m.observaciones) + '</p>' : '') +
+    (pts.length ? '<h3>Recorrido / vértices (' + pts.length + ')</h3><div class="gps-ficha-pts">' + pts.slice(0, 12).map((p, i) => '<span>' + (i + 1) + '. ' + round(p.lat, 6) + ', ' + round(p.lng, 6) + (p.acc != null ? ' (±' + fmt(p.acc, 0) + ' m)' : '') + '</span>').join('') + (pts.length > 12 ? '<span>… y ' + (pts.length - 12) + ' puntos más</span>' : '') + '</div>' : '') +
+    '<p class="gps-ficha-foot">Generado por Control Forestal MX · ' + esc(new Date().toLocaleString('es-MX')) + '</p>' +
+  '</div>';
+  if (!standalone) return body;
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc(g.nombre) + ' · Formulario GPS</title><style>body{font-family:Segoe UI,Arial,sans-serif;background:#f4f6f1;color:#14211a;padding:24px}.gps-ficha{max-width:820px;margin:auto;background:#fff;border:1px solid #dbe4d8;border-radius:14px;padding:24px}.gps-ficha-head{display:flex;gap:14px;align-items:center;border-bottom:2px solid #2c7a4b;padding-bottom:12px;margin-bottom:12px}.gps-record-ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#edf2e8;color:#2c7a4b}.gps-ficha h2{margin:2px 0}.gps-ficha h3{margin:18px 0 6px;color:#2c7a4b;font-size:15px}.gps-ficha-table{width:100%;border-collapse:collapse;margin:8px 0}.gps-ficha-table th{text-align:left;width:34%;padding:6px 8px;background:#edf2e8;border-bottom:1px solid #dbe4d8;font-size:12px}.gps-ficha-table td{padding:6px 8px;border-bottom:1px solid #dbe4d8;font-size:13px}.gps-ficha-notas{white-space:pre-wrap;line-height:1.45}.gps-ficha-pts{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px}.gps-ficha-foot{margin-top:18px;color:#5d7165;font-size:11px} .panel-kicker{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#2c7a4b;font-weight:700} svg{width:24px;height:24px}</style></head><body>' + body + '</body></html>';
+}
+function openGpsFichaSheet(id) {
+  const g = (db.gps || []).find((x) => x.id === id);
+  if (!g) { toast('Registro GPS no encontrado'); return; }
+  openSheet(
+    sheetHead('Formulario GPS de campo', 'Ficha del registro para imprimir, archivar o compartir') +
+    gpsFichaHTML(g, false) +
+    '<div class="sheet-actions gps-ficha-actions">' +
+      '<button type="button" class="btn" data-action="close-sheet">Cerrar</button>' +
+      '<button type="button" class="btn" data-action="gps-ficha-download" data-id="' + esc(g.id) + '">' + ICON.down + ' Descargar HTML</button>' +
+      '<button type="button" class="btn" data-action="gps-ficha-print" data-id="' + esc(g.id) + '">' + ICON.doc + ' Imprimir / PDF</button>' +
+      '<button type="button" class="btn primary" data-action="gps-export-record-gpx" data-id="' + esc(g.id) + '">' + ICON.up + ' Exportar GPX</button>' +
+    '</div>'
+  );
+}
+function gpsDownloadFicha(id) {
+  const g = (db.gps || []).find((x) => x.id === id);
+  if (!g) return;
+  const name = 'Formulario_GPS_' + slug(g.nombre || 'registro') + '_' + new Date().toISOString().slice(0, 10) + '.html';
+  download(name, gpsFichaHTML(g, true), 'text/html;charset=utf-8');
+  toast('Formulario descargado');
+}
+function gpsPrintFicha(id) {
+  const g = (db.gps || []).find((x) => x.id === id);
+  if (!g) return;
+  try {
+    const w = window.open('', '_blank');
+    if (!w) { toast('Permite ventanas emergentes para imprimir la ficha'); return; }
+    w.document.write(gpsFichaHTML(g, true));
+    w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+  } catch (e) { toast('No se pudo abrir la impresión'); }
+}
+function gpsExportFilename(ext) {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return 'gps_campo_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.' + ext;
+}
+function gpsCopyCoords() {
+  if (!gps.pos) { toast('Sin señal GPS disponible'); return; }
+  const p = gps.pos, u = gpsUtm(p.lat, p.lng);
+  const text = 'Lat ' + round(p.lat, 7) + ', Lon ' + round(p.lng, 7) + (u ? ' | UTM ' + u.label + ' E ' + fmt(u.easting, 2) + ' N ' + fmt(u.northing, 2) : '');
+  const done = () => toast('Coordenadas copiadas');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => { toast(text); });
+  else { try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) { toast(text); } }
+}
+function renderGpsLayers() {
+  if (!mapState || !mapState.map) return;
+  if (mapState.gpsLayers) { try { mapState.gpsLayers.clearLayers(); } catch (e) {} }
+  else { mapState.gpsLayers = L.layerGroup().addTo(mapState.map); }
+  mapState.gpsRecordLayers = new Map();
+  const list = (db.gps || []).filter((g) => !g.predioId || canAccessPredio(g.predioId));
+  for (const g of list) {
+    let layer = null;
+    if (g.tipo === 'poligono' && g.geom && g.geom.type === 'Polygon') {
+      layer = L.geoJSON(g.geom, { style: { color: g.color || '#c98a2e', weight: 2.5, fillColor: g.color || '#c98a2e', fillOpacity: 0.18 } });
+      layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + fmt(g.areaHa, 4) + ' ha · ' + fmt(g.perimetroM, 0) + ' m');
+    } else if (g.tipo === 'track' && g.puntos && g.puntos.length >= 2) {
+      layer = L.polyline(g.puntos.map((p) => [p.lat, p.lng]), { color: g.color || '#0e7490', weight: 4, opacity: 0.9 });
+      layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>Track · ' + esc(distanciaTexto(g.distanciaM)));
+    } else if (g.geom && g.geom.type === 'Point') {
+      layer = L.circleMarker([g.geom.coordinates[1], g.geom.coordinates[0]], { radius: 6, color: '#fff', weight: 2, fillColor: g.color || '#2c7a4b', fillOpacity: 1 });
+      layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + esc(gpsTipoInfo(g.tipo).label) + (g.actividad ? ' · ' + esc(gpsActividadLabel(g.actividad)) : ''));
+    }
+    if (layer) { layer.addTo(mapState.gpsLayers); mapState.gpsRecordLayers.set(g.id, layer); }
+  }
+}
+function fitGpsRecordOnMap(id) {
+  if (!mapState || !mapState.map) return;
+  const layer = mapState.gpsRecordLayers && mapState.gpsRecordLayers.get(id);
+  if (!layer) return;
+  try {
+    if (layer.getBounds) mapState.map.fitBounds(layer.getBounds().pad(0.25), { maxZoom: 18 });
+    else if (layer.getLatLng) mapState.map.setView(layer.getLatLng(), 18);
+  } catch (e) {}
 }
 
 function mapRouteContext() {
@@ -15293,6 +16155,118 @@ function onAction(action, el) {
     case 'validate-rodales': validateRodalesSheet(el.dataset.predio || route.id); break;
     case 'gps-toggle': toggleGps(); break;
     case 'gps-center': centerOnGps(); break;
+    case 'map-tab': {
+      ui.mapTab = el.dataset.tab === 'gps' ? 'gps' : 'mapa';
+      render();
+      break;
+    }
+    case 'gps-copy-coords': gpsCopyCoords(); break;
+    case 'gps-show-map': {
+      ui.mapTab = 'mapa';
+      ui.gpsCenterOnMap = true;
+      render();
+      break;
+    }
+    case 'gps-rec-start': {
+      gpsStartRec(el.dataset.mode || 'track');
+      render();
+      break;
+    }
+    case 'gps-rec-pause': gpsTogglePauseRec(); break;
+    case 'gps-rec-vertex': gpsAddRecPoint(true); break;
+    case 'gps-rec-undo': gpsUndoRecPoint(); break;
+    case 'gps-rec-finish': gpsFinishRec(); break;
+    case 'gps-rec-cancel': {
+      if (!gpsRec) break;
+      confirmSheet({
+        title: 'Descartar grabación GPS',
+        body: 'Se descartará la grabación activa con <strong>' + (gpsRec.points || []).length + '</strong> punto(s). Esta acción no se puede deshacer.',
+        label: 'Descartar grabación',
+        action: 'confirm-gps-rec-cancel'
+      });
+      break;
+    }
+    case 'confirm-gps-rec-cancel': {
+      closeSheet();
+      gpsClearRec();
+      render();
+      toast('Grabación descartada');
+      break;
+    }
+    case 'gps-add-point': {
+      if (!gps.pos) { toast('Activa el GPS y espera la ubicación para guardar el punto'); break; }
+      openGpsRecordFormSheet({ origin: 'point', tipo: 'punto' });
+      break;
+    }
+    case 'gps-new-form': openGpsRecordFormSheet({ origin: 'manual', tipo: 'formulario' }); break;
+    case 'gps-filter': {
+      ui.gpsTipo = el.dataset.filter || 'todos';
+      applyGpsFilter();
+      break;
+    }
+    case 'gps-edit-record': {
+      const g = (db.gps || []).find((x) => x.id === id);
+      if (!g) { toast('Registro GPS no encontrado'); break; }
+      openGpsRecordFormSheet({ rec: g });
+      break;
+    }
+    case 'gps-del-record': {
+      confirmSheet({
+        title: 'Eliminar registro GPS',
+        body: 'Se eliminará el registro <strong>' + esc(el.dataset.nombre || 'GPS') + '</strong> de este dispositivo y de Supabase al sincronizar.',
+        label: 'Eliminar registro',
+        action: 'confirm-gps-del',
+        id: id
+      });
+      break;
+    }
+    case 'confirm-gps-del': {
+      if (!id) break;
+      db.gps = (db.gps || []).filter((x) => x.id !== id);
+      save();
+      closeSheet();
+      render();
+      toast('Registro GPS eliminado');
+      break;
+    }
+    case 'gps-ficha-record': openGpsFichaSheet(id); break;
+    case 'gps-view-map': {
+      const g = (db.gps || []).find((x) => x.id === id);
+      ui.mapTab = 'mapa';
+      route = { name: 'mapa', predioId: g && g.predioId ? g.predioId : undefined, gpsId: id };
+      render();
+      break;
+    }
+    case 'gps-export-gpx': {
+      const list = gpsExportRecords();
+      if (!list.length) { toast('No hay registros GPS para exportar'); break; }
+      download(gpsExportFilename('gpx'), gpsToGpx(list), 'application/gpx+xml;charset=utf-8');
+      toast('GPX exportado · ' + list.length + ' registro(s)');
+      break;
+    }
+    case 'gps-export-geojson': {
+      const list = gpsExportRecords();
+      if (!list.length) { toast('No hay registros GPS para exportar'); break; }
+      download(gpsExportFilename('geojson'), gpsToGeoJSON(list), 'application/geo+json;charset=utf-8');
+      toast('GeoJSON exportado · ' + list.length + ' registro(s)');
+      break;
+    }
+    case 'gps-export-csv': {
+      const list = gpsExportRecords();
+      if (!list.length) { toast('No hay registros GPS para exportar'); break; }
+      download(gpsExportFilename('csv'), gpsToCsv(list), 'text/csv;charset=utf-8');
+      toast('CSV exportado · ' + list.length + ' registro(s)');
+      break;
+    }
+    case 'gps-export-record-gpx': {
+      const list = gpsExportRecords(id);
+      if (!list.length) { toast('Registro GPS no encontrado'); break; }
+      download('GPS_' + slug(list[0].nombre || 'registro') + '.gpx', gpsToGpx(list), 'application/gpx+xml;charset=utf-8');
+      toast('GPX del registro exportado');
+      break;
+    }
+    case 'gps-ficha-download': gpsDownloadFicha(id); break;
+    case 'gps-ficha-print': gpsPrintFicha(id); break;
     case 'map-filters-toggle': setMapFiltersOpen(!ui.mapFiltersOpen); break;
     case 'map-filters-close': setMapFiltersOpen(false); break;
     case 'map-filters-clear': {
@@ -16232,6 +17206,77 @@ function onSubmit(e) {
     return;
   }
 
+  if (type === 'gps-registro') {
+    const targetId = String(id || '');
+    const prev = targetId ? (db.gps || []).find((x) => x.id === targetId) : null;
+    const origen = form.dataset.origen || 'manual';
+    const base = origen === 'rec' && gpsRec ? gpsRec : null;
+    const nombre = String(data.get('gps_nombre') || '').trim();
+    if (!nombre) { toast('Escribe el nombre del registro'); return; }
+    let tipo = String(data.get('gps_tipo') || '').trim() || (prev ? prev.tipo : base ? base.mode : 'formulario');
+    if (!GPS_TIPOS[tipo]) tipo = 'punto';
+    const predioId = String(data.get('gps_predio') || '').trim();
+    const rodalId = String(data.get('gps_rodal') || '').trim();
+    const actividad = String(data.get('gps_actividad') || '').trim();
+    const responsable = String(data.get('gps_responsable') || '').trim();
+    const notas = String(data.get('gps_notas') || '').trim();
+    const fecha = gpsDateTimeToIso(String(data.get('gps_fecha') || '').trim());
+    const dapRaw = String(data.get('gps_dap') || '').trim();
+    const altRaw = String(data.get('gps_altura') || '').trim();
+    const cobRaw = String(data.get('gps_cobertura') || '').trim();
+    const metadata = {
+      especie: String(data.get('gps_especie') || '').trim(),
+      dap: dapRaw ? num(dapRaw) : null,
+      altura: altRaw ? num(altRaw) : null,
+      salud: String(data.get('gps_salud') || '').trim(),
+      coberturaPct: cobRaw ? num(cobRaw) : null,
+      observaciones: String(data.get('gps_obs_tec') || '').trim()
+    };
+    let rec = prev ? cloneData(prev) : { id: uid(), creado: nowISO(), creadoPor: gpsCurrentCreatorId(), puntos: [], geom: null };
+    if (base) {
+      tipo = base.mode;
+      rec.puntos = (base.points || []).map(normalizeGpsPoint).filter(Boolean);
+      rec.geom = gpsGeomFromPoints(tipo, rec.puntos);
+      const m = gpsRecMetrics(base);
+      rec.distanciaM = round(m.distanceM, 2);
+      rec.duracionS = round(m.durationS, 1);
+      rec.areaHa = round(m.areaHa, 4);
+      rec.perimetroM = round(m.perimeterM, 2);
+      rec.creado = new Date(base.startedAt || Date.now()).toISOString();
+    } else if (tipo === 'punto' || (tipo === 'formulario' && (String(data.get('gps_lat') || '').trim() || String(data.get('gps_lng') || '').trim()))) {
+      const latRaw = String(data.get('gps_lat') || '').trim();
+      const lngRaw = String(data.get('gps_lng') || '').trim();
+      if (latRaw || lngRaw) {
+        const lat = Number(latRaw.replace(',', '.')), lng = Number(lngRaw.replace(',', '.'));
+        if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) { toast('Coordenadas GPS inválidas'); return; }
+        const accRaw = String(data.get('gps_acc') || '').trim();
+        const pt = normalizeGpsPoint({ lat, lng, acc: accRaw ? Number(accRaw.replace(',', '.')) : null });
+        if (!pt) { toast('Coordenadas GPS inválidas'); return; }
+        rec.puntos = [pt];
+        rec.geom = { type: 'Point', coordinates: [pt.lng, pt.lat] };
+        rec.lat = pt.lat; rec.lng = pt.lng; rec.acc = pt.acc;
+        rec.distanciaM = 0; rec.duracionS = 0; rec.areaHa = 0; rec.perimetroM = 0;
+      } else if (tipo === 'punto') {
+        toast('Activa el GPS o escribe las coordenadas del punto'); return;
+      }
+    }
+    rec = normalizeGpsRegistro(Object.assign({}, rec, {
+      id: prev ? prev.id : rec.id, tipo, nombre, actividad, predioId, rodalId, responsable, notas, fecha,
+      metadata, actualizado: nowISO(),
+      creadoPor: (prev && prev.creadoPor) || rec.creadoPor || gpsCurrentCreatorId(),
+      creado: (prev && prev.creado) || rec.creado
+    }));
+    db.gps = (db.gps || []).filter((x) => x.id !== rec.id);
+    db.gps.push(rec);
+    try { localStorage.setItem('rodal.gps.responsable', rec.responsable || ''); } catch (err) {}
+    if (base) gpsClearRec();
+    save();
+    closeSheet();
+    render();
+    toast('Registro GPS guardado · ' + rec.nombre);
+    return;
+  }
+
   if (type === 'usuario-cloud') {
     if (!isAdminRole()) { toast('Solo un administrador puede registrar usuarios'); return; }
     if (!cloudSignedIn()) { toast('Inicia sesión en Supabase para registrar usuarios'); return; }
@@ -17150,6 +18195,11 @@ document.addEventListener('input', (e) => {
     applyUserFilter();
     return;
   }
+  if (t.id === 'gps-search') {
+    ui.gpsQuery = t.value;
+    applyGpsFilter();
+    return;
+  }
   if (t.id === 'bio-search') {
     ui.bioQuery = t.value;
     updateBiodiversidad();
@@ -17254,6 +18304,10 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
 
+  if (t.id === 'gps-form-predio') {
+    syncGpsFormRodal();
+    return;
+  }
   if (t.id === 'san-agente') {
     const cat = $('#san-categoria');
     if (cat) cat.value = SANIDAD_AGENTE_CATEGORIA[t.value] || '';
@@ -17823,8 +18877,15 @@ async function attemptLogin(identifier, pass) {
 
 function logoutLocal() {
   try { sessionStorage.removeItem(ACCESS_SESSION_KEY); } catch (e) {}
-  /* Al cambiar de usuario se limpia la sesión de Supabase y el espacio. */
+  /* Al cambiar de usuario se limpia la sesión de Supabase, el espacio y el GPS activo. */
   try { clearCloudSessionData(); } catch (e) {}
+  try {
+    if (gps.watchId != null) navigator.geolocation.clearWatch(gps.watchId);
+    gps.watchId = null; gps.active = false; gps.pos = null; gps.error = null; gps.insideId = null; gps.centered = false; gps.speedCalc = null;
+    if (gpsRecTimer) clearInterval(gpsRecTimer);
+    gpsRecTimer = null; gpsRec = null;
+    localStorage.removeItem(GPS_REC_KEY);
+  } catch (e) {}
   appStarted = false;
   route = { name: 'predios' };
   ui.editId = null;

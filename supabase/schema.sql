@@ -104,6 +104,38 @@ create unique index if not exists rodal_perfiles_usuario_idx
 comment on table public.rodal_perfiles is
   'Perfil de acceso a la app: usuario, nombre, correo y administrador creador (owner_id).';
 
+-- 1e. Registros GPS de campo (v3.37): tracks, polígonos, puntos y formularios.
+create table if not exists public.rodal_gps_registros (
+  user_id      uuid        not null references auth.users (id) on delete cascade,
+  workspace    text        not null default 'principal',
+  id           text        not null,
+  tipo         text        not null default 'punto',
+  nombre       text        not null default '',
+  actividad    text        not null default '',
+  predio_id    text,
+  rodal_id     text,
+  responsable  text        not null default '',
+  notas        text        not null default '',
+  fecha        timestamptz,
+  creado       timestamptz,
+  actualizado  timestamptz,
+  geom         jsonb,
+  puntos       jsonb       not null default '[]'::jsonb,
+  distancia_m  numeric,
+  duracion_s   numeric,
+  area_ha      numeric,
+  perimetro_m  numeric,
+  metadata     jsonb       not null default '{}'::jsonb,
+  creado_por   uuid,
+  color        text,
+  updated_at   timestamptz not null default now(),
+  primary key (user_id, workspace, id)
+);
+create index if not exists rodal_gps_registros_predio_idx
+  on public.rodal_gps_registros (user_id, workspace, predio_id);
+comment on table public.rodal_gps_registros is
+  'Registros GPS de campo: track, poligono, punto o formulario, con geometria y atributos dasometricos.';
+
 create index if not exists rodal_miembros_user_idx
   on public.rodal_miembros (user_id, activo);
 
@@ -517,6 +549,21 @@ as $$
     );
 $$;
 
+create or replace function public.rodal_puede_gps(p_owner uuid, p_workspace text, p_predio_id text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.rodal_es_miembro(p_owner, p_workspace)
+    and (
+      public.rodal_predios_permitidos(p_owner, p_workspace) is null
+      or coalesce(p_predio_id, '') = ''
+      or p_predio_id = any(public.rodal_predios_permitidos(p_owner, p_workspace))
+    );
+$$;
+
 create or replace function public.rodal_puede_autorizacion(p_owner uuid, p_workspace text, p_auth_id text)
 returns boolean
 language sql
@@ -548,6 +595,7 @@ declare
   v_all text[] := public.rodal_predios_permitidos(p_owner, p_workspace);
   v_predios jsonb;
   v_aut jsonb;
+  v_gps jsonb;
 begin
   if v_all is null or p_data is null then
     return p_data;
@@ -558,16 +606,22 @@ begin
   select coalesce(jsonb_agg(a order by ord), '[]'::jsonb) into v_aut
   from jsonb_array_elements(coalesce(p_data -> 'autorizaciones', '[]'::jsonb)) with ordinality as t(a, ord)
   where coalesce(a ->> 'predioId', '') = any(v_all);
-  return jsonb_set(jsonb_set(p_data, '{predios}', v_predios, true), '{autorizaciones}', v_aut, true);
+  select coalesce(jsonb_agg(g order by ord), '[]'::jsonb) into v_gps
+  from jsonb_array_elements(coalesce(p_data -> 'gps', '[]'::jsonb)) with ordinality as t(g, ord)
+  where coalesce(g ->> 'predioId', '') = ''
+     or coalesce(g ->> 'predioId', '') = any(v_all);
+  return jsonb_set(jsonb_set(jsonb_set(p_data, '{predios}', v_predios, true), '{autorizaciones}', v_aut, true), '{gps}', v_gps, true);
 end;
 $$;
 
 revoke all on function public.rodal_predios_permitidos(uuid, text) from public;
 revoke all on function public.rodal_puede_predio(uuid, text, text) from public;
+revoke all on function public.rodal_puede_gps(uuid, text, text) from public;
 revoke all on function public.rodal_puede_autorizacion(uuid, text, text) from public;
 revoke all on function public.rodal_filtrar_estado(jsonb, uuid, text) from public;
 grant execute on function public.rodal_predios_permitidos(uuid, text) to authenticated;
 grant execute on function public.rodal_puede_predio(uuid, text, text) to authenticated;
+grant execute on function public.rodal_puede_gps(uuid, text, text) to authenticated;
 grant execute on function public.rodal_puede_autorizacion(uuid, text, text) to authenticated;
 grant execute on function public.rodal_filtrar_estado(jsonb, uuid, text) to authenticated;
 
@@ -586,6 +640,7 @@ alter table public.rodal_autorizacion_vertices     enable row level security;
 alter table public.rodal_miembros                  enable row level security;
 alter table public.rodal_miembro_predios           enable row level security;
 alter table public.rodal_perfiles                  enable row level security;
+alter table public.rodal_gps_registros             enable row level security;
 
 drop policy if exists "rodal_snapshots_own" on public.rodal_snapshots;
 drop policy if exists "rodal_predios_own" on public.rodal_predios;
@@ -663,6 +718,12 @@ create policy "rodal_perfiles_select" on public.rodal_perfiles
     auth.uid() = user_id or owner_id = auth.uid()
   );
 
+drop policy if exists "rodal_gps_registros_miembro" on public.rodal_gps_registros;
+create policy "rodal_gps_registros_miembro" on public.rodal_gps_registros
+  for select to authenticated using (
+    public.rodal_puede_gps(user_id, workspace, predio_id)
+  );
+
 -- Sin DML directo: aunque alguien llame a PostgREST con su JWT, solo podrá
 -- escribir a través de las RPC (que validan rol y revisión).
 revoke all on table public.rodal_snapshots                    from public, anon, authenticated;
@@ -679,6 +740,7 @@ revoke all on table public.rodal_autorizacion_vertices        from public, anon,
 revoke all on table public.rodal_miembros                     from public, anon, authenticated;
 revoke all on table public.rodal_miembro_predios              from public, anon, authenticated;
 revoke all on table public.rodal_perfiles                     from public, anon, authenticated;
+revoke all on table public.rodal_gps_registros                from public, anon, authenticated;
 
 grant select on public.rodal_snapshots                to authenticated;
 grant select on public.rodal_predios                  to authenticated;
@@ -694,6 +756,7 @@ grant select on public.rodal_autorizacion_vertices    to authenticated;
 grant select on public.rodal_miembros                 to authenticated;
 grant select on public.rodal_miembro_predios          to authenticated;
 grant select on public.rodal_perfiles                 to authenticated;
+grant select on public.rodal_gps_registros            to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 4. Utilidades
@@ -766,6 +829,11 @@ create trigger rodal_auto_anualidades_touch
 drop trigger if exists rodal_auto_vertices_touch on public.rodal_autorizacion_vertices;
 create trigger rodal_auto_vertices_touch
   before update on public.rodal_autorizacion_vertices
+  for each row execute function public.rodal_touch_updated_at();
+
+drop trigger if exists rodal_gps_registros_touch on public.rodal_gps_registros;
+create trigger rodal_gps_registros_touch
+  before update on public.rodal_gps_registros
   for each row execute function public.rodal_touch_updated_at();
 
 -- Convierte texto ISO a timestamptz sin romper la sincronización si viene vacío.
@@ -1524,6 +1592,9 @@ declare
   v_permitidos text[];
   v_predios_filtrados jsonb;
   v_aut_filtradas jsonb;
+  v_gps_filtrados jsonb;
+  v_gps       integer := 0;
+  v_gps_ids   text[] := '{}';
 begin
   if v_uid is null then
     raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
@@ -1565,6 +1636,7 @@ begin
       'config', coalesce(payload -> 'config', '{}'::jsonb),
       'predios', coalesce(payload -> 'predios', '[]'::jsonb),
       'autorizaciones', coalesce(payload -> 'autorizaciones', '[]'::jsonb),
+      'gps', coalesce(payload -> 'gps', '[]'::jsonb),
       'workspace', v_ws
     );
   elsif v_rol = 'tecnico' then
@@ -1590,11 +1662,24 @@ begin
       from jsonb_array_elements(coalesce(payload -> 'autorizaciones', '[]'::jsonb)) a
       where coalesce(a ->> 'predioId', '') = any(v_permitidos)
     ) q;
+    select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_gps_filtrados
+    from (
+      select g as item, 0 as ord
+      from jsonb_array_elements(coalesce(v_existing -> 'gps', '[]'::jsonb)) g
+      where coalesce(g ->> 'predioId', '') <> ''
+        and not (coalesce(g ->> 'predioId', '') = any(v_permitidos))
+      union all
+      select g as item, 1 as ord
+      from jsonb_array_elements(coalesce(payload -> 'gps', '[]'::jsonb)) g
+      where coalesce(g ->> 'predioId', '') = ''
+         or coalesce(g ->> 'predioId', '') = any(v_permitidos)
+    ) q;
     v_final := jsonb_build_object(
       'version', coalesce(payload -> 'version', v_existing -> 'version', '5'::jsonb),
       'config', coalesce(payload -> 'config', v_existing -> 'config', '{}'::jsonb),
       'predios', v_predios_filtrados,
       'autorizaciones', v_aut_filtradas,
+      'gps', v_gps_filtrados,
       'workspace', v_ws
     );
   else
@@ -1618,11 +1703,26 @@ begin
       into v_predios_final
     from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) rp;
 
+    select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_gps_filtrados
+    from (
+      select g as item, 0 as ord
+      from jsonb_array_elements(coalesce(v_existing -> 'gps', '[]'::jsonb)) g
+      where v_permitidos is not null
+        and coalesce(g ->> 'predioId', '') <> ''
+        and not (coalesce(g ->> 'predioId', '') = any(v_permitidos))
+      union all
+      select g as item, 1 as ord
+      from jsonb_array_elements(coalesce(payload -> 'gps', '[]'::jsonb)) g
+      where v_permitidos is null
+         or coalesce(g ->> 'predioId', '') = ''
+         or coalesce(g ->> 'predioId', '') = any(v_permitidos)
+    ) q;
     v_final := jsonb_build_object(
       'version', coalesce(v_existing -> 'version', '5'::jsonb),
       'config', coalesce(v_existing -> 'config', '{}'::jsonb),
       'predios', v_predios_final,
       'autorizaciones', coalesce(v_existing -> 'autorizaciones', '[]'::jsonb),
+      'gps', v_gps_filtrados,
       'workspace', v_ws
     );
   end if;
@@ -2026,6 +2126,59 @@ begin
     x = excluded.x, y = excluded.y, updated_at = excluded.updated_at;
   get diagnostics v_aut_verts = row_count;
 
+  -- 5.4.7b Registros GPS de campo -------------------------------------------
+  insert into public.rodal_gps_registros
+    (user_id, workspace, id, tipo, nombre, actividad, predio_id, rodal_id, responsable, notas,
+     fecha, creado, actualizado, geom, puntos, distancia_m, duracion_s, area_ha, perimetro_m,
+     metadata, creado_por, color, updated_at)
+  select
+    v_owner, v_ws,
+    coalesce(nullif(g ->> 'id', ''), md5(g::text)),
+    coalesce(nullif(g ->> 'tipo', ''), 'punto'),
+    coalesce(nullif(g ->> 'nombre', ''), 'Registro GPS'),
+    coalesce(nullif(g ->> 'actividad', ''), ''),
+    nullif(g ->> 'predioId', ''),
+    nullif(g ->> 'rodalId', ''),
+    coalesce(g ->> 'responsable', ''),
+    coalesce(g ->> 'notas', ''),
+    public.rodal_ts(g ->> 'fecha'),
+    public.rodal_ts(g ->> 'creado'),
+    public.rodal_ts(g ->> 'actualizado'),
+    case when jsonb_typeof(g -> 'geom') = 'object' then g -> 'geom' else null end,
+    case when jsonb_typeof(g -> 'puntos') = 'array' then g -> 'puntos' else '[]'::jsonb end,
+    nullif(g ->> 'distanciaM', '')::numeric,
+    nullif(g ->> 'duracionS', '')::numeric,
+    nullif(g ->> 'areaHa', '')::numeric,
+    nullif(g ->> 'perimetroM', '')::numeric,
+    case when jsonb_typeof(g -> 'metadata') = 'object' then g -> 'metadata' else '{}'::jsonb end,
+    case when coalesce(g ->> 'creadoPor', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         then (g ->> 'creadoPor')::uuid else null end,
+    nullif(g ->> 'color', ''),
+    v_now
+  from jsonb_array_elements(coalesce(v_final -> 'gps', '[]'::jsonb)) g
+  on conflict (user_id, workspace, id) do update set
+    tipo        = excluded.tipo,
+    nombre      = excluded.nombre,
+    actividad   = excluded.actividad,
+    predio_id   = excluded.predio_id,
+    rodal_id    = excluded.rodal_id,
+    responsable = excluded.responsable,
+    notas       = excluded.notas,
+    fecha       = excluded.fecha,
+    creado      = excluded.creado,
+    actualizado = excluded.actualizado,
+    geom        = excluded.geom,
+    puntos      = excluded.puntos,
+    distancia_m = excluded.distancia_m,
+    duracion_s  = excluded.duracion_s,
+    area_ha     = excluded.area_ha,
+    perimetro_m = excluded.perimetro_m,
+    metadata    = excluded.metadata,
+    creado_por  = excluded.creado_por,
+    color       = excluded.color,
+    updated_at  = excluded.updated_at;
+  get diagnostics v_gps = row_count;
+
   -- 5.4.8 Copia exacta + revisión --------------------------------------------
   v_rev := v_cur_rev + 1;
   insert into public.rodal_snapshots
@@ -2080,6 +2233,10 @@ begin
     into v_auth_ids
   from jsonb_array_elements(coalesce(v_final -> 'autorizaciones', '[]'::jsonb)) a;
 
+  select coalesce(array_agg(distinct coalesce(nullif(g ->> 'id', ''), md5(g::text))), '{}')
+    into v_gps_ids
+  from jsonb_array_elements(coalesce(v_final -> 'gps', '[]'::jsonb)) g;
+
   delete from public.rodal_fauna t
   where t.user_id = v_owner and t.workspace = v_ws
     and not (t.id = any(v_fauna_ids));
@@ -2112,6 +2269,10 @@ begin
   where t.user_id = v_owner and t.workspace = v_ws
     and not (t.id = any(v_auth_ids));
 
+  delete from public.rodal_gps_registros t
+  where t.user_id = v_owner and t.workspace = v_ws
+    and not (t.id = any(v_gps_ids));
+
   delete from public.rodal_predios t
   where t.user_id = v_owner and t.workspace = v_ws
     and not (t.id = any(v_predio_ids));
@@ -2139,7 +2300,8 @@ begin
     'sanidad', v_sanidad,
     'autorizaciones', v_autores,
     'autorizacion_anualidades', v_aut_anios,
-    'autorizacion_vertices', v_aut_verts
+    'autorizacion_vertices', v_aut_verts,
+    'gps', v_gps
   );
 end;
 $$;
