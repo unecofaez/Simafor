@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.56 · 30 de diciembre de 2026
+**Versión del documento:** 1.57 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.43** optimiza la **captura de marqueo** en ambos modos. **Resumen de libreta** pasa a vista dividida con la matriz editable a la izquierda y el mapa del rodal a la derecha en mitades. **Árbol por árbol** mantiene teclado izquierdo, barra vertical y mapa derecho, y agrega debajo del split una **matriz automática de captura** (Ø × altura) que resume en vivo lo marcado, con totales, desglose por grupo y un botón **Guardar / editar desde la matriz** que abre la matriz editable precargada y conserva las marcas individuales. En ambos modos la vista de captura tiene desplazamiento vertical para mostrar a todo el ancho el cálculo de volumen, sanidad y manejo. Sin cambios SQL.
 
 La versión **3.42** incorpora el **nivel superior root**. En cada dispositivo se crea la cuenta local base **root** (usuario `root`, contraseña inicial `marqueo1`, cambiable) además de la base `admin`; root tiene todos los privilegios de administrador, puede crear/editar/eliminar cuentas locales incluidas las de administrador, y las cuentas root solo pueden ser modificadas por root. En Supabase se agrega `rodal_perfiles.es_root`/`activo`, el rol `root` en `rodal_miembros` y la lógica `rodal_rol`/`rodal_es_admin`/`rodal_acceso_actual` para que un perfil root tenga acceso global; la Edge Function `admin-usuario` permite crear la primera cuenta Root desde un administrador (bootstrap) y después solo root crea/modifica root, y agrega las acciones `global_listar`, `global_actualizar`, `global_password` y `global_eliminar` para que root controle todas las cuentas de todos los espacios desde cualquier dispositivo. La app muestra el **Gobierno global de cuentas** a root autenticado en Supabase (listar, activar/desactivar, restablecer contraseña y eliminar, protegiendo propietarios con datos). Requiere ejecutar `schema.sql` v3.42 y redesplegar `admin-usuario`.
 
@@ -1160,6 +1162,14 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.33 Captura de marqueo: resumen dividido, matriz automática y scroll (v3.43)
+
+- **Estructura común (`tabMarqueo`):** `.rodal-compact.marqueo-capture` es un contenedor flex en columna con `overflow-y:auto`; contiene `.capture-mode-bar` arriba, `.capture-split` de altura `clamp(330px,49vh,510px)` y `.capture-rest` debajo a todo el ancho (matriz automática en árbol, panel de avance en resumen, cálculo de volumen, sanidad y manejo). El desplazamiento exterior permite bajar al resto de la información; el teclado/matriz izquierda y el mapa derecho mantienen su propia vista.
+- **Árbol por árbol:** el panel izquierdo conserva especies, categorías diamétricas/altura y acciones; el centro la barra vertical; la derecha el mapa del rodal. Debajo se agrega `autoCaptureMatrixHTML(p,r,mq)` (`#auto-matrix-card`): matriz automática con solo filas/columnas que tienen capturas, totales por fila/columna, resumen de grupo (n · m³) y estado vacío cuando no hay marcas. `autoMarksResumenRows(r,mq)` agrupa las marcas por grupo/especie/Ø/altura; la acción `auto-resumen-edit` abre `resumenForm` precargado con ese resumen; al guardar, el marqueo pasa a modo resumen conservando las marcas individuales.
+- **Resumen de libreta:** `.capture-split.resumen-split` usa dos columnas `1fr 1fr`: `.capture-resumen-pane` con `#capture-resumen-scroll` (aviso, encabezado y formulario/matriz editable) a la izquierda y `.capture-map-pane` con el mapa a la derecha; debajo `.capture-rest` muestra panel de avance, cálculo de volumen, sanidad y manejo a todo el ancho.
+- **CSS:** estilos `.capture-resumen-pane/.capture-resumen-scroll`, `.capture-rest`, `.auto-matrix-*`, `.auto-g-chip`, `.auto-matrix-empty`, compactación de la matriz editable en la columna izquierda y ajustes móviles; sin desborde horizontal.
+- **Validación:** nueva prueba `marqueo-matriz-auto-test.mjs`; regresiones de captura de marqueo, mapas, resumen, especies, root y sincronización en verde. `app.js?v=3.43`, `styles.css?v=3.43`; caché `controlforestal-v91`; sin cambios SQL.
+
 ### 5.32 Cuenta root · nivel superior y gobierno global de cuentas (v3.42)
 
 - **Local (`forestal-pwa/usuarios.js`):** `ROLES` incluye `root`; `ensure()` siembra la cuenta base `root` (id `usr-root-base`, contraseña inicial `marqueo1`, `base:true`, `claveInicial:true`) en todos los dispositivos, conservando `admin`. `requireAdmin` acepta admin o root; solo root crea/asigna root y modifica/elimina/restablece cuentas root; las cuentas base root/admin no se pueden eliminar, desactivar ni cambiar de rol; root puede gestionar administradores y crear otros root. `upsertCloudUser`/`updateCloudMirror` aceptan rol root y lo tratan como administrador para predios.
@@ -2007,6 +2017,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.57 | 30 dic 2026 | **Captura de marqueo: resumen dividido, matriz automática y scroll** (v3.43, caché `controlforestal-v91`): Resumen de libreta con matriz izquierda y mapa derecha en mitades; árbol por árbol con matriz automática Ø × altura, totales y botón Guardar/editar desde la matriz; desplazamiento en ambos modos para ver Cálculo de volumen, sanidad y manejo a todo el ancho; `marqueo-matriz-auto-test.mjs`; sin cambios SQL. |
 | 1.56 | 30 dic 2026 | **Cuenta root · nivel superior y gobierno global de cuentas** (v3.42, caché `controlforestal-v90`): cuenta local `root` en cada dispositivo + rol Root en Supabase; governance global de todas las cuentas de todos los espacios (listar, activar/desactivar, contraseña, eliminar con protección de datos); bootstrap de la primera cuenta Root por un administrador; protección de cuentas root frente a admin; `schema-root-test.mjs`, `root-superadmin-test.mjs`, Edge ampliada; requiere `schema.sql` v3.42 y redesplegar `admin-usuario`. |
 | 1.55 | 30 dic 2026 | **Captura en campo del marqueo con vista dividida** (v3.41, caché `controlforestal-v89`): modo arriba, teclado de diámetros/alturas a la izquierda, barra de avance vertical al centro y mapa del rodal a la derecha; captura y barra vertical en vivo; resumen con modo arriba; `marqueo-captura-campo-test.mjs`; sin cambios SQL. |
 | 1.54 | 30 dic 2026 | **Puntero preciso y zoom automático en el mapa GPS** (v3.40, caché `controlforestal-v88`): cursor crosshair en el mapa de GPS de campo y zoom automático a la posición al activar el GPS (respetando el zoom manual posterior); prueba `gps-mapa-puntero-zoom-test.mjs`; sin cambios SQL. |

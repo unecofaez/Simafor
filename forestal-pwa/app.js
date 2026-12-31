@@ -6678,6 +6678,84 @@ function resumenMatrixGroups(mq, override) {
   }
   return groups.length ? groups : [{ id: 'pino', nombre: 'Pino', color: '#2f7d4f', coef: 0.5 }];
 }
+function autoMarksResumenRows(r, mq) {
+  const scopeId = mq && mq.id ? mq.id : (r && r.activoMarqueo ? r.activoMarqueo : '');
+  const list = scopeId ? marksFor(r, scopeId) : [];
+  const map = new Map();
+  for (const m of list) {
+    const d = num(m.diametro), h = num(m.altura);
+    if (!(d > 0) || !(h > 0)) continue;
+    const grupo = String(m.grupo || 'pino');
+    const especie = String(m.especie || '');
+    const key = grupo + '|' + especie + '|' + d + '|' + h;
+    const row = map.get(key);
+    if (row) row.arboles += 1;
+    else map.set(key, { id: uid(), grupo, especie, diametro: d, altura: h, arboles: 1 });
+  }
+  return Array.from(map.values()).sort((a, b) =>
+    String(a.grupo + a.especie).localeCompare(String(b.grupo + b.especie), 'es') ||
+    a.diametro - b.diametro || a.altura - b.altura);
+}
+function autoCaptureMatrixHTML(p, r, mq) {
+  const cfg = db.config;
+  const scopeId = ui.verTodos ? '' : (r.activoMarqueo || (mq && mq.id) || '');
+  const list = ui.verTodos ? (r.marcas || []) : (scopeId ? marksFor(r, scopeId) : []);
+  const dsMarked = new Set();
+  const hsMarked = new Set();
+  const cells = new Map();
+  const byGroup = {};
+  let totalN = 0, totalVol = 0;
+  for (const m of list) {
+    const d = num(m.diametro), h = num(m.altura);
+    if (!(d > 0) || !(h > 0)) continue;
+    dsMarked.add(d); hsMarked.add(h);
+    const key = d + '|' + h;
+    cells.set(key, (cells.get(key) || 0) + 1);
+    totalN += 1;
+    const vol = num(m.vol) || 0;
+    totalVol += vol;
+    const gid = m.grupo || 'pino';
+    if (!byGroup[gid]) byGroup[gid] = { n: 0, vol: 0 };
+    byGroup[gid].n += 1;
+    byGroup[gid].vol += vol;
+  }
+  /* Solo se muestran las filas/columnas con capturas para optimizar el espacio. */
+  const dsArr = Array.from(dsMarked).sort((a, b) => a - b);
+  const hsArr = Array.from(hsMarked).sort((a, b) => a - b);
+  const colTot = {};
+  const body = dsArr.map((d) => {
+    let rt = 0;
+    const tds = hsArr.map((h) => {
+      const n = cells.get(d + '|' + h) || 0;
+      rt += n;
+      colTot[h] = (colTot[h] || 0) + n;
+      return '<td class="' + (n ? 'on' : '') + '">' + (n || '') + '</td>';
+    }).join('');
+    return '<tr><th>' + d + ' <small>cm</small></th>' + tds + '<td class="auto-tot">' + (rt || '') + '</td></tr>';
+  }).join('');
+  const foot = '<tr><th class="auto-tot">Total</th>' +
+    hsArr.map((h) => '<td class="auto-tot">' + (colTot[h] || '') + '</td>').join('') +
+    '<td class="auto-tot auto-grand">' + (totalN || '') + '</td></tr>';
+  const tableHTML = totalN
+    ? '<div class="auto-matrix-wrap"><table class="auto-matrix"><thead><tr><th class="auto-corner">Ø \\ h</th>' +
+        hsArr.map((h) => '<th>' + h + ' <small>m</small></th>').join('') +
+        '<th class="auto-tot">Total</th></tr></thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>'
+    : '<p class="auto-matrix-empty">Aún no hay árboles marcados en este marqueo. La matriz aparecerá con las filas de diámetro y columnas de altura conforme captures.</p>';
+  const groupChips = Object.entries(byGroup).map(([gid, st]) => {
+    const g = grupoById(gid);
+    return '<span class="auto-g-chip" style="--c:' + g.color + '"><i></i>' + esc(g.nombre) + ' <b>' + fmt(st.n) + ' · ' + fmt(st.vol, 2) + ' m³</b></span>';
+  }).join('');
+  return '<section class="card auto-matrix-card" id="auto-matrix-card">' +
+    '<div class="section-head"><h2>Matriz automática de captura</h2><span class="hint">' +
+      (totalN ? fmt(totalN) + ' árboles · ' + fmt(totalVol, 3) + ' m³' : 'se llena al marcar') + '</span></div>' +
+    (groupChips ? '<div class="auto-matrix-groups">' + groupChips + '</div>' : '') +
+    tableHTML +
+    '<div class="auto-matrix-foot">' +
+      '<p class="micro-help">Resumen automático de lo marcado; se actualiza con cada árbol y se puede llevar al resumen editable de libreta.</p>' +
+      '<button type="button" class="btn primary" data-action="auto-resumen-edit" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" data-marqueo="' + esc(mq ? mq.id : '') + '">' + ICON.edit + ' Guardar / editar desde la matriz</button>' +
+    '</div>' +
+  '</section>';
+}
 function resumenMatrixHTML(mq, override, p) {
   const shape = resumenMatrixShape(mq);
   const groups = resumenMatrixGroups(mq, override);
@@ -8489,7 +8567,14 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return '<div class="rodal-compact resumen-mode"><div class="capture-mode-bar">' + modeHTML + '</div>' + mapCard + '<div class="rodal-compact-scroll">' + panel + resumenBody + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div></div>';
+    return '<div class="rodal-compact marqueo-capture resumen-mode">' +
+      '<div class="capture-mode-bar">' + modeHTML + '</div>' +
+      '<div class="capture-split resumen-split" id="capture-split">' +
+        '<div class="capture-resumen-pane"><div class="capture-resumen-scroll" id="capture-resumen-scroll">' + resumenBody + '</div></div>' +
+        '<div class="capture-map-pane">' + mapCard + '</div>' +
+      '</div>' +
+      '<div class="capture-rest" id="capture-rest">' + panel + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div>' +
+    '</div>';
   }
 
   const spHint = useSp
@@ -8527,13 +8612,14 @@ function tabMarqueo(p, r, s) {
     '<div class="capture-mode-bar">' + modeHTML + '</div>' +
     '<div class="capture-split" id="capture-split">' +
       '<div class="capture-keypad-pane">' +
-        '<div class="capture-keypad-scroll" id="capture-keypad-scroll">' +
-          treeBody +
-          '<div class="capture-extra">' + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div>' +
-        '</div>' +
+        '<div class="capture-keypad-scroll" id="capture-keypad-scroll">' + treeBody + '</div>' +
       '</div>' +
       panelV +
       '<div class="capture-map-pane">' + mapCard + '</div>' +
+    '</div>' +
+    '<div class="capture-rest" id="capture-rest">' +
+      autoCaptureMatrixHTML(p, r, activeMq) +
+      marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) +
     '</div>' +
   '</div>';
 }
@@ -10819,7 +10905,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.42' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.43' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10921,7 +11007,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.42</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.43</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -17402,6 +17488,23 @@ function onAction(action, el) {
       if (!rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
       const mq = marqueoById(r, marqueoId) || marqueoById(r, r.activoMarqueo) || null;
       resumenForm(p, r, mq);
+      break;
+    }
+    case 'auto-resumen-edit': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (!p || !r) return;
+      if (!rodalProgramado(r)) { toast(noProgramadoMSG(r)); return; }
+      const mq = marqueoById(r, marqueoId) || marqueoById(r, r.activoMarqueo) || ensureMarqueo(r);
+      const rows = autoMarksResumenRows(r, mq);
+      const target = Object.assign({}, mq, {
+        resumen: normalizeResumen({
+          filas: rows,
+          nota: (mq.resumen && mq.resumen.nota) || '',
+          actualizado: ''
+        })
+      });
+      resumenForm(p, r, target);
       break;
     }
     case 'res-grupo': {

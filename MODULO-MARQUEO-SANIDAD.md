@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.35** y actualizado en la **3.41** (caché `controlforestal-v89`)  
+**Estado:** implementado y validado en la versión **3.35** y actualizado en la **3.43** (caché `controlforestal-v91`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -221,6 +221,13 @@ conserva al salir y volver (salvo que se elija la opción vacía). La actualizac
 - **Columna derecha — mapa del rodal:** el mapa ocupa toda la altura disponible, con capas Satélite/Calles/Terreno, GPS en vivo, marcas georreferenciadas, controles de GPS/centrar/ajustar/abrir mapa y overlay compacto.
 - **Resumen de libreta:** conserva su editor y también muestra el selector de modo arriba, seguido del mapa y del editor desplazable.
 - **Validación:** `marqueo-captura-campo-test.mjs` (760×900 y 390×844) y regresiones `mapas-gps-marqueo-test.mjs`, `resumen-libreta-test.mjs`, `resumen-matriz-test.mjs`, `especies-anualidad-test.mjs` y `no-programado-test.mjs`. Sin cambios SQL.
+
+### 3.10 Resumen de libreta dividido y matriz automática (v3.43)
+
+- **Vista común con scroll:** `.rodal-compact.marqueo-capture` tiene desplazamiento vertical; arriba el modo de captura, luego el bloque dividido de captura (`.capture-split`) y debajo `.capture-rest` a todo el ancho con Cálculo de volumen, Sanidad y Manejo.
+- **Árbol por árbol:** izquierda teclado de especies/Ø/altura, centro barra vertical de avance y derecha mapa del rodal. Debajo, **Matriz automática de captura**: filas Ø × columnas altura con las capturas del marqueo activo, totales, total de árboles/volumen y desglose por grupo. El botón **Guardar / editar desde la matriz** abre la matriz editable de resumen de libreta precargada desde las marcas; al guardar se conservan las marcas individuales.
+- **Resumen de libreta:** vista dividida en mitades: matriz editable a la izquierda (con pestañas por especie/grupo y celdas editables) y mapa del rodal a la derecha; avance y Cálculo de volumen debajo a todo el ancho y con desplazamiento vertical.
+- **Validación:** `marqueo-matriz-auto-test.mjs` (matriz automática, celdas, totales, botón y guardado, mitades resumen/mapa, scroll hasta Cálculo de volumen); regresiones de marqueo y resumen en verde. Sin cambios SQL.
 
 ## 4. Fotografía de evidencia en fauna
 

@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 30 de diciembre de 2026 (v3.42, cuenta root con nivel superior y gobierno global de cuentas; captura de marqueo v3.41, GPS v3.40 y sincronización v3.39) · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 30 de diciembre de 2026 (v3.43, captura de marqueo con resumen dividido y matriz automática; root v3.42, GPS v3.40 y sincronización v3.39) · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.
