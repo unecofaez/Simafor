@@ -52,7 +52,7 @@
     layers: [], features: new Map(),
     groups: new Map(), featureSig: '', panelSig: '', layerSig: '',
     timer: null, loading: false, queued: false, fitted: false,
-    lastLoadedAt: 0, cloudError: '', pushesTried: {}, wmsErrors: {}
+    lastLoadedAt: 0, cloudError: '', pushesTried: {}, wmsErrors: {}, pushing: false
   };
 
   function newUuid() {
@@ -254,6 +254,8 @@
     if (!predio || !Array.isArray(features) || !features.length) return null;
     try {
       const { cache, loc, layer } = ensureDefaultLocal();
+      layer.activa = true;
+      delete ui.hidden[layer.id];
       const byKey = new Map();
       const existing = normalizeFeatures(loc.features[layer.id]);
       existing.forEach((f) => byKey.set(featureKey(f), f));
@@ -310,6 +312,8 @@
     }
     const list = typeof visiblePredios === 'function' ? visiblePredios() : ((typeof db !== 'undefined' && db && Array.isArray(db.predios)) ? db.predios : []);
     const { cache, loc, layer } = ensureDefaultLocal();
+    layer.activa = true;
+    delete ui.hidden[layer.id];
     const byKey = new Map();
     normalizeFeatures(loc.features[layer.id]).forEach((f) => byKey.set(featureKey(f), f));
     let predios = 0, rodales = 0, prediosConGeom = 0;
@@ -342,7 +346,10 @@
     if (st.map) {
       st.layers = currentLayers();
       renderAll();
-      if (!st.fitted) fitVisible(true);
+      const bb = L.latLngBounds([]);
+      features.forEach((f) => { try { const b = L.geoJSON(f).getBounds(); if (b && b.isValid()) bb.extend(b); } catch (e) {} });
+      if (bb.isValid()) { try { st.map.fitBounds(bb.pad(0.12), { maxZoom: 17, animate: false }); st.fitted = true; } catch (e) {} }
+      else if (!st.fitted) fitVisible(true);
       updateStatusDom();
     }
     if ((!opts || opts.push !== false) && canPushDefault()) {
@@ -401,6 +408,7 @@
     if (!force && loc.lastPushedHash === sig && !layer._pending) return false;
     if (st.pushesTried[sig] && !force) return false;
     st.pushesTried[sig] = Date.now();
+    st.pushing = true;
     let targetId = layer.id;
     try {
       const list = await cloudRpc('rodal_geo_capas_listar', cloudArgs());
@@ -409,6 +417,8 @@
       if (existing && String(existing.id) !== String(layer.id)) {
         const oldId = layer.id;
         targetId = String(existing.id);
+        /* Quitar la copia remota con el mismo id para no dejar dos "Predios importados". */
+        loc.capas = loc.capas.filter((c) => String(c.id) !== targetId);
         layer.id = targetId;
         loc.defaultId = targetId;
         loc.features[targetId] = features;
@@ -434,14 +444,23 @@
       }
       await cloudRpc('rodal_geo_poligonos_reemplazar', cloudArgs({ p_capa_id: layer.id, p_features: features }));
       loc.lastPushedHash = sig;
+      layer._pending = false;
       saveLocal(loc, cache);
+      if (targetId !== layer.id) { try { st.features.delete(targetId); } catch (err) {} }
       st.features.set(layer.id, { features, status: 'ok', updatedAt: Date.now(), sig });
-      if (st.layers.length) { st.layers = currentLayers(); refreshPanel(true); }
+      if (st.layers.length) {
+        st.layers = currentLayers();
+        if (st.map) renderAll(); else refreshPanel(true);
+      }
       return true;
     } catch (e) {
       layer._pending = true;
       saveLocal(loc, cache);
+      if (st.map) { st.layers = currentLayers(); renderAll(); }
       return false;
+    } finally {
+      st.pushing = false;
+      if (st.queued) { st.queued = false; setTimeout(() => { syncData(false).catch(() => {}); }, 50); }
     }
   }
 
@@ -449,9 +468,13 @@
     const { loc } = getLocal();
     return loc.capas.map(normalizeLayer).filter((l) => !!l.id).sort((a, b) => (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es'));
   }
+  function layerVisible(layer) {
+    if (!layer || layer.activa === false) return false;
+    return !ui.hidden[layer.id];
+  }
   function visibleLayers() {
     const admin = typeof isAdminRole === 'function' && isAdminRole();
-    return st.layers.filter((l) => (admin || l.activa !== false) && !ui.hidden[l.id]);
+    return st.layers.filter((l) => (admin || l.activa !== false) && layerVisible(l));
   }
   function panelLayers() {
     const admin = typeof isAdminRole === 'function' && isAdminRole();
@@ -573,7 +596,7 @@
   }
 
   async function syncData(force) {
-    if (st.loading) { if (force) st.queued = true; return; }
+    if (st.loading || st.pushing) { if (force) st.queued = true; return; }
     st.loading = true;
     updateStatusDom();
     try {
@@ -682,7 +705,11 @@
   }
   function renderLayers(force) {
     if (!st.map) return;
-    const list = visibleLayers();
+    const list = visibleLayers().slice().sort((a, b) => {
+      const aw = a.proveedor === 'wms' ? 0 : 1, bw = b.proveedor === 'wms' ? 0 : 1;
+      if (aw !== bw) return aw - bw;
+      return (Number(a.orden) || 100) - (Number(b.orden) || 100);
+    });
     const sigParts = list.map((l) => {
       if (l.proveedor === 'wms') {
         return 'wms:' + l.id + ':' + (l.origen.url || '') + ':' + (l.origen.layers || '') + ':' + (l.origen.version || '') + ':' + normalizeStyle(l.estilo).color;
@@ -812,7 +839,7 @@
     const rows = layers.map((layer) => {
       const isWms = layer.proveedor === 'wms';
       const fs = featureState(layer.id);
-      const visible = layer.activa !== false && !ui.hidden[layer.id];
+      const visible = layerVisible(layer);
       const style = normalizeStyle(layer.estilo);
       const err = isWms ? (!navigator.onLine || !!(st.wmsErrors && st.wmsErrors[layer.id])) : (fs.status === 'error' || fs.status === 'cache' || fs.status === 'offline');
       const errMsg = isWms ? statusText(layer) : fs.error;
@@ -840,7 +867,7 @@
       '</div>' : '') +
       (rows || '<div class="geo-empty"><b>Sin capas configuradas</b><p>' + (admin ? 'Agrega capas del <b>Catálogo WMS</b>, crea una capa PostGIS o Ellipsis Drive, o importa tus predios cargados en <b>Predios importados</b>.' : 'El administrador aún no ha configurado capas para este espacio.') + '</p></div>') +
       '<p class="geo-panel-foot">' + (admin ? 'Solo administradores configuran capas; todos los roles consultan y descargan las permitidas. ' : 'Consulta y descarga las capas permitidas. ') +
-        'Actualización automática cada ' + (REFRESH_MS / 1000) + ' s.</p>';
+        'Las capas WMS se muestran al agregarlas; puedes ocultarlas o volver a mostrarlas en la lista. Actualización automática cada ' + (REFRESH_MS / 1000) + ' s.</p>';
   }
   function updateStatusDom() {
     const el = $('#geoportal-status');
@@ -937,7 +964,7 @@
     }).join('');
     openSheet(
       sheetHead('Catálogo WMS', 'Capas públicas de INEGI, SEMARNAT y CONAFOR (WMS OGC, EPSG:4326)') +
-      '<p class="micro-help" style="text-align:left;margin:0 0 8px">Las capas WMS se visualizan en línea sobre el mapa; requieren conexión y no se descargan como GeoJSON. Puedes agregar solo las que necesites para el equipo de campo.</p>' +
+      '<p class="micro-help" style="text-align:left;margin:0 0 8px">Las capas WMS se visualizan en línea sobre el mapa; requieren conexión y no se descargan como GeoJSON. Se agregan <b>activas y visibles por defecto</b>; puedes ocultarlas con el interruptor de cada capa.</p>' +
       '<div class="geo-wms-list">' + rows + '</div>' +
       '<div class="sheet-actions">' +
         '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
@@ -965,7 +992,7 @@
     st.layers = currentLayers();
     renderAll();
     updateStatusDom();
-    toast(added.length + ' capa' + (added.length === 1 ? '' : 's') + ' WMS agregada' + (added.length === 1 ? '' : 's'));
+    toast(added.length + ' capa' + (added.length === 1 ? '' : 's') + ' WMS agregada' + (added.length === 1 ? '' : 's') + ' · visibles');
     if (canCloud()) {
       let failed = 0;
       for (const l of added) {

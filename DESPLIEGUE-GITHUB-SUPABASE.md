@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 31 de diciembre de 2026 (v3.47, GPS de campo con Go To decimal/DMS/UTM y brújula; v3.46 importar predios cargados y catálogo WMS de INEGI/SEMARNAT/CONAFOR; geoportal de capas de polígonos PostGIS/Ellipsis v3.45, Predios importados y zoom a rodales; zoom/consulta del rodal v3.44; captura de marqueo v3.43; root v3.42, GPS v3.40 y sincronización v3.39) · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 31 de diciembre de 2026 (v3.48, geoportal con predios importados persistentes y capas WMS visibles por defecto + Guía ambiental Restauración/Agua/Pastoreo; v3.47 GPS de campo con Go To decimal/DMS/UTM y brújula; v3.46 importar predios cargados y catálogo WMS de INEGI/SEMARNAT/CONAFOR; geoportal de capas de polígonos PostGIS/Ellipsis v3.45, Predios importados y zoom a rodales; zoom/consulta del rodal v3.44; captura de marqueo v3.43; root v3.42, GPS v3.40 y sincronización v3.39) · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.

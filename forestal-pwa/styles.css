@@ -4162,3 +4162,84 @@ body.app-fixed-view .view > .auth-note { flex: none; }
   .gps-compose-wrap { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
   .gps-compass { width: 96px; height: 96px; }
 }
+
+/* =====================================================================
+   Guía ambiental · Restauración ambiental, Agua y Pastoreo forestal (v3.48)
+   ===================================================================== */
+.amb-mod { display: flex; flex-direction: column; gap: 12px; }
+.amb-mod > .card + .card { margin-top: 0; }
+.amb-hero { border-radius: 18px; padding: 16px 15px 15px; color: #fff; background: linear-gradient(135deg, #173f29 0%, #235c3d 55%, #2c7a4b 100%); box-shadow: 0 10px 24px rgba(15, 46, 30, .22); }
+.amb-hero-kicker { font-size: .64rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #f0d9a8; }
+.amb-hero h2 { margin: 5px 0 6px; font-size: 1.45rem; line-height: 1.08; letter-spacing: -.02em; }
+.amb-hero p { margin: 0; color: #d7e5db; font-size: .84rem; line-height: 1.45; }
+.amb-aviso { display: flex; gap: 10px; align-items: flex-start; font-size: .8rem; line-height: 1.45; background: #fbf6e9; border-color: #ecd9a7; color: #5a4618; }
+.amb-aviso-mark { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #b7791f; color: #fff; font-weight: 800; font-size: .82rem; }
+.amb-sub { text-align: left; margin: 0 0 10px; }
+.amb-norms { display: flex; flex-direction: column; gap: 8px; }
+.amb-norm { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; background: var(--surface-2); }
+.amb-norm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.amb-norm-head strong { font-size: .82rem; color: var(--accent-strong); }
+.amb-norm-title { font-size: .8rem; font-weight: 700; margin: 3px 0 4px; line-height: 1.3; }
+.amb-norm p { margin: 0; font-size: .78rem; color: var(--muted); line-height: 1.42; }
+.amb-items { display: flex; flex-direction: column; gap: 10px; }
+.amb-item { padding: 10px 11px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.amb-item strong { display: block; font-size: .86rem; margin-bottom: 3px; line-height: 1.3; }
+.amb-item-sub { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 3px; }
+.amb-item p { margin: 0; font-size: .82rem; line-height: 1.45; }
+.amb-note { margin-top: 6px !important; font-size: .78rem !important; color: #7a5413 !important; background: #fbf3e0; border-radius: 8px; padding: 6px 8px; line-height: 1.4; }
+.amb-folds { display: flex; flex-direction: column; gap: 8px; }
+.amb-fold { padding: 0; overflow: hidden; }
+.amb-fold-body p { font-size: .82rem; line-height: 1.48; margin: 0 0 8px; }
+.amb-fold-body p:last-child { margin-bottom: 0; }
+.amb-table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; -webkit-overflow-scrolling: touch; }
+.amb-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: .78rem; }
+.amb-table th { text-align: left; padding: 8px 9px; background: var(--surface-2); color: var(--ink); font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; }
+.amb-table td { padding: 9px; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.42; }
+.amb-checks { display: flex; flex-direction: column; }
+.amb-check { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.amb-check:last-child { border-bottom: 0; }
+.amb-check input { width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: var(--accent); }
+.amb-check span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.amb-check strong { font-size: .83rem; line-height: 1.3; }
+.amb-check small { font-size: .74rem; color: var(--muted); line-height: 1.35; }
+.amb-check.on strong { color: var(--accent-strong); }
+.amb-acc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.amb-acc-head h3 { margin: 0 0 3px; }
+.amb-acc-head .micro-help { text-align: left; margin: 0; }
+.amb-acc-head .btn { flex: none; }
+.amb-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.amb-metrics div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; padding: 8px 4px; text-align: center; }
+.amb-metrics b { display: block; font-size: 1.1rem; color: var(--accent-strong); line-height: 1.1; }
+.amb-metrics span { font-size: .64rem; color: var(--muted); }
+.amb-presets-fold { margin: 0 0 10px; padding: 0; overflow: hidden; }
+.amb-presets { display: flex; flex-direction: column; gap: 6px; padding: 0 13px 13px; }
+.amb-preset { display: flex; align-items: flex-start; gap: 8px; text-align: left; width: 100%; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: .78rem; line-height: 1.35; padding: 9px 10px; cursor: pointer; }
+.amb-preset:hover { border-color: var(--accent); }
+.amb-preset-plus { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .8rem; line-height: 1; }
+.amb-records { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.amb-record { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; background: var(--surface); }
+.amb-record-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.amb-record-top strong { font-size: .84rem; line-height: 1.3; }
+.amb-badge { flex: none; font-size: .65rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.amb-badge.planeada { background: #eef2f7; color: #475569; border: 1px solid #cbd5e1; }
+.amb-badge.en_proceso { background: #fbf1da; color: #8a651d; border: 1px solid #ecd49b; }
+.amb-badge.realizada { background: #e6f4ea; color: #1f6b3a; border: 1px solid #b9e0c5; }
+.amb-record-meta { font-size: .72rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+.amb-record-obs { font-size: .8rem; margin: 6px 0 0; line-height: 1.42; }
+.amb-record-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.amb-empty { text-align: left; margin: 8px 0; }
+.amb-acc-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.amb-acc-tools .micro-help { margin: 0; text-align: left; }
+.amb-quick-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.amb-fuentes ul { margin: 0 0 8px; padding-left: 18px; }
+.amb-fuentes li { font-size: .78rem; color: var(--muted); line-height: 1.4; margin-bottom: 4px; }
+.guia-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+.guia-tabs::-webkit-scrollbar { display: none; }
+.guia-tabs .guia-tab { flex: 1 0 auto; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+@media (max-width: 560px) {
+  .guia-tabs { flex-wrap: nowrap; }
+  .guia-tabs .guia-tab { flex: 0 0 auto; }
+  .amb-acc-head { flex-direction: column; align-items: stretch; }
+  .amb-acc-head .btn { width: 100%; }
+  .amb-metrics { grid-template-columns: repeat(2, 1fr); }
+}

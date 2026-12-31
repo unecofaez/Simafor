@@ -7171,14 +7171,14 @@ function render() {
     top.innerHTML = topbarUsuarios();
     view.innerHTML = viewUsuarios();
   } else if (route.name === 'guia') {
-    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas, fauna, sanidad y SiBiFor');
+    top.innerHTML = topbarSimple('Guía de campo', 'Manejo, restauración, agua, pastoreo, fauna, sanidad y SiBiFor');
     view.innerHTML = viewGuia();
   } else if (route.name === 'biodiversidad') {
     top.innerHTML = topbarBiodiversidad();
     view.innerHTML = viewBiodiversidad();
   } else if (route.name === 'sibifor') {
     ui.guiaTab = 'sibifor';
-    top.innerHTML = topbarSimple('Guía de campo', 'Marqueo, mapas, fauna, sanidad y SiBiFor');
+    top.innerHTML = topbarSimple('Guía de campo', 'Manejo, restauración, agua, pastoreo, fauna, sanidad y SiBiFor');
     view.innerHTML = viewGuia();
   } else {
     top.innerHTML = topbarSimple('Ajustes', 'Configuración y respaldo');
@@ -10251,6 +10251,11 @@ function guiaGeneralHTML() {
       '<h3>Manejo forestal: base técnica del marqueo</h3>' +
       '<p>Cada rodal tiene un <strong>método de manejo</strong> (MMOBI, MDS, SICODESI, SICOSUP, etc.) y un <strong>tratamiento silvícola</strong> (cortas de selección, regeneración con árboles padres, liberación, aclareos, saneamiento…). El método y el tratamiento del programa de manejo definen <strong>qué árboles se marcan y cuáles se dejan</strong>.</p>' +
       '<button type="button" class="btn small" data-action="guia-tab" data-tab="manejo">' + ICON.book + ' Ver resumen de manejo forestal</button>' +
+      '<div class="amb-quick-links">' +
+        '<button type="button" class="btn small" data-action="guia-tab" data-tab="restauracion">Restauración ambiental</button>' +
+        '<button type="button" class="btn small" data-action="guia-tab" data-tab="agua">Agua y manantiales</button>' +
+        '<button type="button" class="btn small" data-action="guia-tab" data-tab="pastoreo">Pastoreo forestal</button>' +
+      '</div>' +
 
       '<h3>Buenas prácticas en campo</h3>' +
       '<ul>' +
@@ -10268,9 +10273,243 @@ function guiaGeneralHTML() {
     '</div>';
 }
 
+/* =========================================================================
+   Guía ambiental · Restauración ambiental, Agua y Pastoreo forestal (v3.48)
+   Contenido en guia-ambiental.js. Acciones y checklist se guardan sin conexión
+   en localStorage del dispositivo (independiente del respaldo/cloud principal).
+   ========================================================================= */
+const GUIA_AMB_KEY = 'rodal.guia.ambiental.v1';
+const GUIA_AMB_MODULO_LABEL = { restauracion: 'Restauración ambiental', agua: 'Agua', pastoreo: 'Pastoreo forestal' };
+const GUIA_AMB_ESTADOS = ['planeada', 'en_proceso', 'realizada'];
+
+function guiaAmbLoad() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GUIA_AMB_KEY) || '{}');
+    return {
+      acciones: Array.isArray(raw && raw.acciones) ? raw.acciones.filter((a) => a && typeof a === 'object' && a.id && a.modulo) : [],
+      checks: raw && raw.checks && typeof raw.checks === 'object' ? raw.checks : {}
+    };
+  } catch (e) {
+    return { acciones: [], checks: {} };
+  }
+}
+function guiaAmbSaveState(state) {
+  try { localStorage.setItem(GUIA_AMB_KEY, JSON.stringify(state)); return true; }
+  catch (e) { toast('No se pudo guardar en este dispositivo'); return false; }
+}
+function guiaAmbModuloData(modulo) {
+  return (window.GUIA_AMBIENTAL && window.GUIA_AMBIENTAL[modulo]) || null;
+}
+function guiaAmbEstadoLabel(estado) {
+  return estado === 'realizada' ? 'Realizada' : estado === 'en_proceso' ? 'En proceso' : 'Planeada';
+}
+function guiaAmbEstadoClass(estado) {
+  return estado === 'realizada' ? 'realizada' : estado === 'en_proceso' ? 'en_proceso' : 'planeada';
+}
+function guiaAmbRecordList(modulo) {
+  const st = guiaAmbLoad();
+  return st.acciones.filter((a) => a.modulo === modulo).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || String(b.creadoEn || '').localeCompare(String(a.creadoEn || '')));
+}
+function guiaAmbCanEditRecord(rec) {
+  if (!rec) return false;
+  if (typeof canManageData === 'function' && canManageData()) return true;
+  const who = typeof currentActorName === 'function' ? currentActorName() : '';
+  return !rec.creadoPor || rec.creadoPor === who;
+}
+function guiaAmbFecha(iso) {
+  const s = String(iso || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || 'Sin fecha';
+  return fechaCorta(s + 'T12:00:00');
+}
+function guiaAmbCheckStats(modulo) {
+  const data = guiaAmbModuloData(modulo);
+  const st = guiaAmbLoad();
+  const items = (data && data.checklist) || [];
+  const done = items.filter((it) => st.checks[modulo + ':' + it.id] === true).length;
+  return { done, total: items.length };
+}
+function guiaAmbUpdateCheckCount(modulo) {
+  const el = document.getElementById('guia-amb-check-count-' + modulo);
+  if (!el) return;
+  const c = guiaAmbCheckStats(modulo);
+  el.textContent = c.done + '/' + c.total + ' marcados';
+}
+function guiaAmbRecordHTML(r) {
+  const bits = [
+    guiaAmbFecha(r.fecha),
+    r.predioNombre || '',
+    r.rodal ? 'Rodal / paraje: ' + r.rodal : '',
+    (String(r.cantidad || '') + ' ' + String(r.unidad || '')).trim(),
+    r.responsable ? 'Resp.: ' + r.responsable : ''
+  ].filter(Boolean);
+  const editable = guiaAmbCanEditRecord(r);
+  return '<div class="amb-record" data-amb-record="' + esc(r.id) + '">' +
+    '<div class="amb-record-top"><strong>' + esc(r.titulo) + '</strong><span class="amb-badge ' + guiaAmbEstadoClass(r.estado) + '">' + esc(guiaAmbEstadoLabel(r.estado)) + '</span></div>' +
+    '<div class="amb-record-meta">' + esc(bits.join(' · ')) + '</div>' +
+    (r.observaciones ? '<p class="amb-record-obs">' + esc(r.observaciones) + '</p>' : '') +
+    (editable ? '<div class="amb-record-actions">' +
+      '<button type="button" class="btn small" data-action="guia-amb-estado" data-id="' + esc(r.id) + '">Cambiar estado</button>' +
+      '<button type="button" class="btn small danger" data-action="guia-amb-del" data-id="' + esc(r.id) + '">Eliminar</button>' +
+    '</div>' : '') +
+  '</div>';
+}
+function guiaAmbActionsHTML(modulo, data) {
+  const recs = guiaAmbRecordList(modulo);
+  const hechas = recs.filter((r) => r.estado === 'realizada').length;
+  const proceso = recs.filter((r) => r.estado === 'en_proceso').length;
+  const planeadas = recs.filter((r) => r.estado === 'planeada').length;
+  const presets = (data.acciones || []).map((p) =>
+    '<button type="button" class="amb-preset" data-action="guia-amb-nueva" data-modulo="' + esc(modulo) + '" data-accion="' + esc(p.id) + '">' +
+      '<span class="amb-preset-plus" aria-hidden="true">+</span><span>' + esc(p.titulo) + '</span>' +
+    '</button>'
+  ).join('');
+  return '<section class="card guide amb-acciones" id="guia-amb-acciones-' + esc(modulo) + '" data-amb-acciones="' + esc(modulo) + '">' +
+    '<div class="amb-acc-head"><div><h3>Acciones anotables</h3>' +
+      '<p class="micro-help">Registra lo planeado, en proceso o realizado. Se guarda sin conexión en este dispositivo y se puede exportar a CSV para el informe.</p></div>' +
+      '<button type="button" class="btn small primary" data-action="guia-amb-nueva" data-modulo="' + esc(modulo) + '">+ Nueva acción</button></div>' +
+    '<div class="amb-metrics" aria-label="Resumen de acciones">' +
+      '<div><b>' + recs.length + '</b><span>registradas</span></div>' +
+      '<div><b>' + hechas + '</b><span>realizadas</span></div>' +
+      '<div><b>' + proceso + '</b><span>en proceso</span></div>' +
+      '<div><b>' + planeadas + '</b><span>planeadas</span></div>' +
+    '</div>' +
+    (presets ? '<details class="bio-fold amb-presets-fold" open><summary><span class="bio-fold-title"><strong>Acciones sugeridas</strong><small>Toque una para anotarla con estado, fecha, predio y observaciones.</small></span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary><div class="amb-presets">' + presets + '</div></details>' : '') +
+    '<div class="amb-records" id="guia-amb-records-' + esc(modulo) + '">' +
+      (recs.length ? recs.map(guiaAmbRecordHTML).join('') : '<p class="micro-help amb-empty">Sin acciones registradas en este módulo. Use una acción sugerida o <b>Nueva acción</b>.</p>') +
+    '</div>' +
+    '<div class="amb-acc-tools">' +
+      '<button type="button" class="btn small" data-action="guia-amb-export" data-modulo="' + esc(modulo) + '">' + ICON.down + ' Exportar CSV</button>' +
+      '<span class="micro-help">' + recs.length + ' acción' + (recs.length === 1 ? '' : 'es') + ' en ' + esc(GUIA_AMB_MODULO_LABEL[modulo] || modulo) + '</span>' +
+    '</div>' +
+  '</section>';
+}
+function guiaAmbientalHTML(modulo) {
+  const data = guiaAmbModuloData(modulo);
+  if (!data) return '<div class="notice-card"><div><strong>Módulo no disponible.</strong> No se cargó <code>guia-ambiental.js</code>; recarga la app o revisa la caché sin conexión.</div></div>';
+  const st = guiaAmbLoad();
+  const checkHtml = (data.checklist || []).map((it) => {
+    const key = modulo + ':' + it.id;
+    const checked = st.checks[key] === true;
+    return '<label class="amb-check' + (checked ? ' on' : '') + '">' +
+      '<input type="checkbox" data-guia-check="' + esc(key) + '" data-amb-modulo="' + esc(modulo) + '"' + (checked ? ' checked' : '') + '>' +
+      '<span><strong>' + esc(it.titulo) + '</strong><small>' + esc(it.texto) + '</small></span>' +
+    '</label>';
+  }).join('');
+  const secHtml = (data.secciones || []).map((sec) => {
+    const items = sec.items || [];
+    let inner = '';
+    if (sec.plegable) {
+      inner = '<div class="amb-folds">' + items.map((it, idx) => {
+        const open = idx === 0 && (sec.id === 'obras-ladera' || sec.id === 'noms');
+        return '<details class="bio-fold amb-fold"' + (open ? ' open' : '') + '>' +
+          '<summary><span class="bio-fold-title"><strong>' + esc(it.titulo || it.nombre || '') + '</strong>' + ((it.subtitulo || it.pagina) ? '<small>' + esc(it.subtitulo || it.pagina) + '</small>' : '') + '</span><span class="chev" aria-hidden="true">' + ICON.chev + '</span></summary>' +
+          '<div class="bio-fold-body amb-fold-body">' +
+            (it.texto ? '<p>' + esc(it.texto) + '</p>' : '') +
+            (it.proposito ? '<p><b>Propósito:</b> ' + esc(it.proposito) + '</p>' : '') +
+            (it.donde ? '<p><b>Dónde aplica:</b> ' + esc(it.donde) + '</p>' : '') +
+            (it.medidas ? '<p><b>Medidas y trazo:</b> ' + esc(it.medidas) + '</p>' : '') +
+            (it.campo ? '<p><b>En campo:</b> ' + esc(it.campo) + '</p>' : '') +
+            (it.nota ? '<p class="amb-note"><b>Ojo:</b> ' + esc(it.nota) + '</p>' : '') +
+            (it.pagina && it.subtitulo ? '<p class="micro-help">' + esc(it.pagina) + '</p>' : '') +
+            (it.pagina && !it.subtitulo ? '<p class="micro-help">' + esc(it.pagina) + '</p>' : '') +
+          '</div></details>';
+      }).join('') + '</div>';
+    } else if (items.length) {
+      inner = '<div class="amb-items">' + items.map((it) =>
+        '<div class="amb-item"><strong>' + esc(it.titulo || it.nombre || '') + '</strong>' +
+        ((it.subtitulo) ? '<span class="amb-item-sub">' + esc(it.subtitulo) + '</span>' : '') +
+        ((it.texto) ? '<p>' + esc(it.texto) + '</p>' : '') +
+        ((it.nota) ? '<p class="amb-note"><b>Ojo:</b> ' + esc(it.nota) + '</p>' : '') +
+        '</div>'
+      ).join('') + '</div>';
+    }
+    let tabla = '';
+    if (Array.isArray(sec.tabla) && sec.tabla.length) {
+      tabla = '<div class="amb-table-wrap"><table class="amb-table"><thead><tr><th>Señal en campo</th><th>Posible causa</th><th>Qué hacer</th></tr></thead><tbody>' +
+        sec.tabla.map((row) => '<tr><td><strong>' + esc(row.senal) + '</strong></td><td>' + esc(row.causa) + '</td><td>' + esc(row.accion) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    }
+    return '<section class="card guide amb-sec" id="amb-sec-' + esc(sec.id) + '-' + esc(modulo) + '">' +
+      '<h3>' + esc(sec.titulo) + '</h3>' +
+      (sec.subtitulo ? '<p class="micro-help amb-sub">' + esc(sec.subtitulo) + '</p>' : '') +
+      (sec.parrafos || []).map((p) => '<p>' + esc(p) + '</p>').join('') +
+      inner + tabla +
+    '</section>';
+  }).join('');
+  const norms = (data.normativa || []).map((n) =>
+    '<div class="amb-norm" data-amb-norm="' + esc(n.clave) + '">' +
+      '<div class="amb-norm-head"><strong>' + esc(n.clave) + '</strong>' + (n.tag ? '<span class="tag ' + (/cancelada/i.test(n.tag) ? 'bad' : 'muted') + '">' + esc(n.tag) + '</span>' : '') + '</div>' +
+      '<div class="amb-norm-title">' + esc(n.titulo) + '</div>' +
+      '<p>' + esc(n.texto) + '</p>' +
+    '</div>'
+  ).join('');
+  const fuentes = (data.fuentes || []).map((f) => '<li>' + esc(f) + '</li>').join('');
+  const cstats = guiaAmbCheckStats(modulo);
+  return '<div class="amb-mod" data-amb-modulo="' + esc(modulo) + '">' +
+    '<div class="amb-hero"><div class="amb-hero-kicker">Guía de campo · ' + esc(data.icono || '') + '</div>' +
+      '<h2>' + esc(data.titulo) + '</h2><p>' + esc(data.lead) + '</p></div>' +
+    '<div class="notice-card amb-aviso"><span class="amb-aviso-mark" aria-hidden="true">!</span><div>' + esc(data.aviso) + '</div></div>' +
+    '<section class="card guide amb-sec" id="guia-amb-norm-' + esc(modulo) + '">' +
+      '<h3>Marco legal y normas vigentes</h3>' +
+      '<p class="micro-help amb-sub">Consulta la norma aplicable y verifica su versión vigente en el DOF. Esta guía es apoyo de campo y no sustituye asesoría jurídica o técnica.</p>' +
+      '<div class="amb-norms">' + norms + '</div>' +
+    '</section>' +
+    secHtml +
+    '<section class="card guide amb-sec" id="guia-amb-check-' + esc(modulo) + '">' +
+      '<h3>Checklist de campo</h3>' +
+      '<p class="micro-help amb-sub">Marca lo que ya verificaste en el recorrido. <span id="guia-amb-check-count-' + esc(modulo) + '">' + cstats.done + '/' + cstats.total + ' marcados</span> · se guarda en este dispositivo.</p>' +
+      '<div class="amb-checks">' + checkHtml + '</div>' +
+    '</section>' +
+    guiaAmbActionsHTML(modulo, data) +
+    '<div class="card credit amb-fuentes"><div class="credit-title">Fuentes y alcance</div><ul>' + fuentes + '</ul>' +
+      '<p class="micro-help">Las acciones y checklist son independientes del respaldo general de la app: use <b>Exportar CSV</b> para llevarlas al informe o respáldelas con el respaldo del dispositivo.</p></div>' +
+  '</div>';
+}
+function openGuiaAmbForm(modulo, accionId) {
+  const data = guiaAmbModuloData(modulo);
+  if (!data) { toast('Módulo no disponible'); return; }
+  const preset = (data.acciones || []).find((a) => a.id === accionId) || null;
+  const predios = typeof visiblePredios === 'function' ? visiblePredios() : [];
+  const opts = '<option value="">Sin predio / general</option>' + predios.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.nombre) + '</option>').join('');
+  const resp = typeof currentActorName === 'function' ? currentActorName() : '';
+  openSheet(
+    sheetHead('Registrar acción · ' + data.titulo, 'Se guarda en este dispositivo; funciona sin conexión.') +
+    '<form class="amb-form" data-form="guia-ambiental" data-modulo="' + esc(modulo) + '" autocomplete="off">' +
+      '<input type="hidden" name="amb_accion_id" value="' + esc(preset ? preset.id : '') + '">' +
+      '<label class="field"><span>Acción</span><input name="amb_titulo" required maxlength="160" value="' + esc(preset ? preset.titulo : '') + '" placeholder="Describe la acción de campo"></label>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Estado</span><select name="amb_estado"><option value="planeada">Planeada</option><option value="en_proceso">En proceso</option><option value="realizada">Realizada</option></select></label>' +
+        '<label class="field"><span>Fecha</span><input name="amb_fecha" type="date" value="' + esc(localDateInput(new Date())) + '"></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field"><span>Predio (opcional)</span><select name="amb_predio">' + opts + '</select></label>' +
+        '<label class="field"><span>Rodal / paraje / sitio</span><input name="amb_rodal" maxlength="90" placeholder="Ej. Rodal 4, manantial El Ojito"></label>' +
+      '</div>' +
+      '<div class="field-row three">' +
+        '<label class="field"><span>Cantidad</span><input name="amb_cantidad" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>' +
+        '<label class="field"><span>Unidad</span><input name="amb_unidad" maxlength="30" value="' + esc(preset && preset.unidad ? preset.unidad : '') + '" placeholder="ha, m, plantas"></label>' +
+        '<label class="field"><span>Responsable</span><input name="amb_responsable" maxlength="80" value="' + esc(resp) + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Observaciones de campo</span><textarea name="amb_obs" rows="3" maxlength="600" placeholder="Qué se observó, qué falta, coordenadas o acuerdos"></textarea></label>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button><button type="submit" class="btn primary">' + ICON.check + ' Guardar acción</button></div>' +
+    '</form>'
+  );
+}
+function guiaAmbExport(modulo) {
+  const recs = guiaAmbRecordList(modulo);
+  if (!recs.length) { toast('Aún no hay acciones para exportar'); return; }
+  const head = 'modulo,accion,estado,fecha,predio,rodal,cantidad,unidad,responsable,observaciones\n';
+  const rows = recs.map((r) => [GUIA_AMB_MODULO_LABEL[modulo] || modulo, r.titulo, guiaAmbEstadoLabel(r.estado), r.fecha, r.predioNombre, r.rodal, r.cantidad, r.unidad, r.responsable, r.observaciones].map(q).join(','));
+  download('acciones_' + slug(modulo) + '_' + localDateInput(new Date()) + '.csv', head + rows.join('\n') + '\n', 'text/csv;charset=utf-8');
+  toast('CSV de acciones descargado');
+}
+
 const GUIA_TABS = [
   { id: 'general', label: 'Guía general' },
   { id: 'manejo', label: 'Manejo forestal' },
+  { id: 'restauracion', label: 'Restauración ambiental' },
+  { id: 'agua', label: 'Agua' },
+  { id: 'pastoreo', label: 'Pastoreo forestal' },
   { id: 'fauna', label: 'Registro de fauna' },
   { id: 'sanidad', label: 'Sanidad forestal' },
   { id: 'sibifor', label: 'SiBiFor' }
@@ -10548,6 +10787,7 @@ function viewGuia() {
   else if (tab === 'sanidad') body = guiaSanidadHTML();
   else if (tab === 'sibifor') body = viewSibifor();
   else if (tab === 'manejo') body = guiaManejoHTML();
+  else if (tab === 'restauracion' || tab === 'agua' || tab === 'pastoreo') body = guiaAmbientalHTML(tab);
   else body = guiaGeneralHTML();
   return guiaTabsHTML(tab) + '<div id="guia-panel" role="tabpanel" aria-labelledby="guia-tab-' + tab + '">' + body + '</div>';
 }
@@ -10938,7 +11178,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.47' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.48' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11040,7 +11280,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.47</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.48</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -17150,8 +17390,34 @@ function onAction(action, el) {
     case 'nav-guia': go({ name: 'guia' }); break;
     case 'guia-tab': {
       const gt = el.dataset.tab || 'general';
-      ui.guiaTab = ['general', 'manejo', 'fauna', 'sanidad', 'sibifor'].includes(gt) ? gt : 'general';
+      ui.guiaTab = ['general', 'manejo', 'restauracion', 'agua', 'pastoreo', 'fauna', 'sanidad', 'sibifor'].includes(gt) ? gt : 'general';
       render();
+      break;
+    }
+    case 'guia-amb-nueva': openGuiaAmbForm(el.dataset.modulo || '', el.dataset.accion || ''); break;
+    case 'guia-amb-export': guiaAmbExport(el.dataset.modulo || ''); break;
+    case 'guia-amb-estado': {
+      const st = guiaAmbLoad();
+      const rec = st.acciones.find((x) => String(x.id) === String(id));
+      if (!rec) break;
+      if (!guiaAmbCanEditRecord(rec)) { toast('Solo quien registró la acción o un administrador/responsable puede cambiarla'); break; }
+      const idx = GUIA_AMB_ESTADOS.indexOf(rec.estado);
+      rec.estado = GUIA_AMB_ESTADOS[(idx + 1) % GUIA_AMB_ESTADOS.length];
+      rec.actualizadoEn = new Date().toISOString();
+      guiaAmbSaveState(st);
+      render();
+      toast('Acción · ' + guiaAmbEstadoLabel(rec.estado));
+      break;
+    }
+    case 'guia-amb-del': {
+      const st = guiaAmbLoad();
+      const rec = st.acciones.find((x) => String(x.id) === String(id));
+      if (!rec) break;
+      if (!guiaAmbCanEditRecord(rec)) { toast('Solo quien registró la acción o un administrador/responsable puede eliminarla'); break; }
+      st.acciones = st.acciones.filter((x) => String(x.id) !== String(id));
+      guiaAmbSaveState(st);
+      render();
+      toast('Acción eliminada');
       break;
     }
     case 'nav-ajustes': go({ name: 'ajustes' }); break;
@@ -18742,6 +19008,36 @@ function onSubmit(e) {
     return;
   }
   if (window.GEOPORTAL && GEOPORTAL.onSubmit(form, data)) return;
+  if (type === 'guia-ambiental') {
+    const modulo = form.dataset.modulo || '';
+    if (!guiaAmbModuloData(modulo)) { toast('Módulo no válido'); return; }
+    const titulo = String(data.get('amb_titulo') || '').trim();
+    if (!titulo) { toast('Escribe la acción de campo'); return; }
+    const predioId = String(data.get('amb_predio') || '');
+    const p = predioId && typeof getPredio === 'function' ? getPredio(predioId) : null;
+    const estadoRaw = String(data.get('amb_estado') || 'planeada');
+    const estado = GUIA_AMB_ESTADOS.includes(estadoRaw) ? estadoRaw : 'planeada';
+    const st = guiaAmbLoad();
+    st.acciones.push({
+      id: uid(), modulo,
+      accionId: String(data.get('amb_accion_id') || ''),
+      titulo, estado,
+      fecha: String(data.get('amb_fecha') || localDateInput(new Date())),
+      predioId, predioNombre: p ? p.nombre : '',
+      rodal: String(data.get('amb_rodal') || '').trim(),
+      cantidad: String(data.get('amb_cantidad') || '').trim(),
+      unidad: String(data.get('amb_unidad') || '').trim(),
+      responsable: String(data.get('amb_responsable') || '').trim(),
+      observaciones: String(data.get('amb_obs') || '').trim(),
+      creadoPor: typeof currentActorName === 'function' ? currentActorName() : '',
+      creadoEn: new Date().toISOString()
+    });
+    if (!guiaAmbSaveState(st)) return;
+    closeSheet();
+    render();
+    toast('Acción registrada en ' + (GUIA_AMB_MODULO_LABEL[modulo] || modulo));
+    return;
+  }
 
   if ((type === 'predio' || type === 'autorizacion') && !canManageData()) {
     toast('Solo un administrador o responsable técnico puede modificar ' + (type === 'predio' ? 'predios' : 'autorizaciones'));
@@ -19888,6 +20184,17 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
 
+  if (t && t.matches && t.matches('[data-guia-check]')) {
+    const key = t.dataset.guiaCheck || '';
+    const st = guiaAmbLoad();
+    if (t.checked) st.checks[key] = true; else delete st.checks[key];
+    if (guiaAmbSaveState(st)) {
+      const label = t.closest('label');
+      if (label) label.classList.toggle('on', t.checked);
+      guiaAmbUpdateCheckCount(t.dataset.ambModulo || '');
+    }
+    return;
+  }
   if (t.id === 'gps-form-predio') {
     syncGpsFormRodal();
     return;

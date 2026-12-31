@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.47 · formato de datos v5 · caché `controlforestal-v95`)  
+**Aplicación:** `forestal-pwa/` (versión 3.48 · formato de datos v5 · caché `controlforestal-v96`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.47) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 29 diapositivas para capacitación (v3.48) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -22,6 +22,7 @@
 | `MODULO-BIODIVERSIDAD.md` | Módulo Biodiversidad: fauna e indicios por rodal, campos, tablero de riqueza, Shannon/Pielou, filtros, CSV, guía de 26 fichas, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas), NOM-059 2026, permisos, sincronización y límites |
 | `MODULO-NOM-059.md` | NOM-059-SEMARNAT-2026: norma amigable (categorías, MER, texto íntegro y 362 referencias), Lista de 2,759 taxa, ficha NOM, match territorial GBIF, 21 fichas regionales y cruce con la Guía |
 | `MODULO-GPS-CAMPO.md` | GPS de campo en el menú Mapa: pestaña GPS, coordenadas Geo/DMS y UTM, tracks, superficies, puntos, formularios, ficha imprimible, GPX/GeoJSON/CSV y tabla Supabase `rodal_gps_registros` |
+| `MODULO-GUIA-AMBIENTAL.md` | Guía ambiental offline: Restauración ambiental (LGPEJA 2026, 26 obras CONAFOR, checklist y acciones anotables), Agua (NOM vigentes, lectura de manantiales) y Pastoreo forestal (bosques templados, UGM y carga animal) |
 | `MODULO-USUARIOS.md` | Control de usuarios en Supabase para acceso desde cualquier equipo: login usuario/correo, `rodal_perfiles`, espejo local cifrado sin conexión, panel admin con `admin-usuario`, migración de cuentas locales, roles, predios y RLS/RPC, pruebas |\n| `MODULO-MANEJO-FORESTAL.md` | Manejo forestal del rodal: método y tratamiento silvícola, catálogo de métodos (MMOBI, MDS, SICODESI, SICOSUP…), selección con ejemplos e ilustraciones, resumen de Guía, informe y sincronización |
 | `MODULO-SIBIFOR.md` | Módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, campos por UMAFOR, fórmulas, validaciones, selección en Marqueo, cita y límites |
 | `MODULO-GEOPORTAL.md` | Geoportal de capas de polígonos: Ellipsis Drive, PostGIS/Supabase + QGIS, Predios importados, roles, descarga GeoJSON y actualización en segundos |
@@ -40,6 +41,8 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.48:** el **Geoportal** corrige la importación de predios (la capa **Predios importados** permanece activa, encuadrada y sin duplicarse al publicarse en Supabase, refrescar o recargar) y las **capas WMS** se agregan **visibles y activas por defecto** (se pueden ocultar y volver a mostrar; siguen sin ser descargables). La **Guía** suma **Restauración ambiental** (LGPEJA 2026, 26 obras de conservación de suelos del Manual CONAFOR 2023 y acciones anotables), **Agua** (NOM vigentes, lectura de manantiales, señales y buenas prácticas) y **Pastoreo forestal** (manejo de ganado en bosques templados, UGM y regeneración). Checklists y acciones se guardan sin conexión y se exportan a CSV. Detalle en `MODULO-GEOPORTAL.md` y `MODULO-GUIA-AMBIENTAL.md`.
+>
 > **Novedades de la versión 3.47:** **GPS de campo** agrega **Ir a coordenada (Go To)** con entrada en **geográficas decimales**, **DMS** o **UTM con zona y región/hemisferio**; muestra dirección, rumbo, distancia y guía, dibuja marcador y línea en el mapa GPS y añade **brújula** del dispositivo (permiso en iOS) para orientar la rosa y la aguja hacia el destino. El destino persiste al recargar. Detalle en `MODULO-GPS-CAMPO.md`.
 >
 > **Novedades de la versión 3.46:** el geoportal suma **Importar predios** para cargar los predios y rodales ya existentes en la capa **Predios importados** (y publicarlos en Supabase/PostGIS) y el **Catálogo WMS** con 23 capas públicas de **INEGI**, **SEMARNAT** y **CONAFOR/IDEFor** (uso de suelo, marco geoestadístico, zonificación forestal, ANP, ecorregiones, erosión, incendios, etc.) que el administrador agrega con un clic. También permite configurar capas WMS manualmente. Las capas WMS son en línea, se solicitan en EPSG:4326 y no se descargan como GeoJSON; los demás roles solo las consultan. Detalle en `MODULO-GEOPORTAL.md`; ejecutar `supabase/schema.sql` v3.46.
@@ -384,7 +387,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.47).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.48).
 
 ---
 

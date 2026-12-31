@@ -28,12 +28,13 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.47, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.48, 29 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
 - **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[MODULO-NOM-059.md](../MODULO-NOM-059.md)** — NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, fichas, match territorial y cruce con la Guía de campo.
+- **[MODULO-GUIA-AMBIENTAL.md](../MODULO-GUIA-AMBIENTAL.md)** — Guía ambiental offline: Restauración ambiental, Agua y Pastoreo forestal con normativa vigente, lectura de campo, checklists y acciones anotables.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
 También se puede abrir `index.html` directamente, pero el service worker (uso offline
@@ -452,6 +453,10 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Geoportal: predios persistentes y WMS visibles (v3.48).** Al importar predios (KML/SHP/GeoJSON o **Importar predios**) la capa **Predios importados** se activa, encuadra los polígonos y conserva sus features al publicarse en Supabase/PostGIS, al refrescar y al recargar. Si en la nube ya existe una capa sistema con otro id, los polígonos se migran a esa capa y se elimina la copia local para no duplicar **Predios importados**; el guardado de sincronización espera a que termine la publicación para evitar carreras que vacíen la capa. Las capas **WMS** del catálogo (23 de INEGI, SEMARNAT y CONAFOR) y las creadas manualmente se agregan **visibles y activas por defecto** (se dibujan debajo de los polígonos vectoriales), se pueden ocultar y volver a mostrar, y siguen sin ser descargables. Versión 3.48, `geoportal.js?v=3.48`, caché `controlforestal-v96`; detalle en `MODULO-GEOPORTAL.md`.
+
+**Guía ambiental: Restauración, Agua y Pastoreo forestal (v3.48).** La pestaña **Guía** agrega tres pestañas con contenido offline (`guia-ambiental.js`): **Restauración ambiental** (LGPEJA 2026, reforma LGDFS, ruta de decisión, diagnóstico de campo, 26 obras del Manual CONAFOR 2023 con medidas y mantenimiento, cálculo de separación de presas y checklist); **Agua** (LGPEJA, NOM vigentes, lectura de manantiales, tabla de señales y buenas prácticas); y **Pastoreo forestal** (LGPEJA art. 165, NOM-152-SEMARNAT-2023, NOM-020 cancelada, UGM/carga animal, regeneración y buenas prácticas en bosques templados). Cada módulo permite anotar acciones con estado, fecha, predio, rodal, cantidad, responsable y observaciones, cambiar estado, eliminar (autor o admin/responsable), exportar CSV y marcar checklist; todo se guarda en `localStorage['rodal.guia.ambiental.v1']` y funciona sin conexión. Versión 3.48, `guia-ambiental.js?v=3.48`, caché `controlforestal-v96`; detalle en `MODULO-GUIA-AMBIENTAL.md`.
 
 **GPS de campo: Go To y brújula (v3.47).** En **Mapa → GPS de campo** se agrega **Ir a coordenada (Go To)** para ingresar un destino en **geográficas decimales**, **DMS** o **UTM con zona/región/hemisferio**; muestra la coordenada en los tres formatos, calcula distancia y rumbo, presenta guía de dirección y añade **brújula** (con permiso iOS y orientación absoluta/relativa) que orienta la rosa y la aguja hacia el destino. En el mapa GPS dibuja marcador de destino y línea desde la posición actual; el destino se guarda en el dispositivo y persiste al recargar. Versión 3.47, `app.js?v=3.47`, `styles.css?v=3.47`, caché `controlforestal-v95`; detalle en `MODULO-GPS-CAMPO.md`.
 
