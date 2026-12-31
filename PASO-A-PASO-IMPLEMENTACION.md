@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v93` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.45` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v94` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.46` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -987,6 +987,15 @@ internet en campo:
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-R. Importar predios cargados y catálogo WMS (v3.46)
+
+1. **Actualizar Supabase.** Ejecuta `supabase/schema.sql` v3.46 para habilitar el proveedor `wms` en `rodal_geo_capas` y su RPC de guardado.
+2. **Importar predios ya cargados.** En **Mapa → Geoportal**, como administrador, pulsa **Importar predios**: los predios y rodales existentes en la app se agregan/actualizan en la capa **Predios importados** y se publican en Supabase/PostGIS si hay sesión iniciada.
+3. **Agregar capas WMS.** En el panel de capas pulsa **Catálogo WMS**, selecciona las capas de **INEGI**, **SEMARNAT** o **CONAFOR/IDEFor** y pulsa **Agregar seleccionadas**. También puedes crear una capa WMS manual con **Nueva capa → WMS** (URL, capas, versión, fuente, estilos y atribución).
+4. **Usar en campo.** Las capas WMS se muestran en línea en el mapa (EPSG:4326), se pueden ocultar/mostrar y no se descargan como GeoJSON. Los demás roles solo consultan. Si el servidor WMS no responde, el panel indica **sin respuesta WMS** y las capas vectoriales siguen funcionando.
+5. **CONAFOR:** el GeoServer de IDEFor devolvió HTTP 503 durante la verificación; las capas se incluyen con aviso en el catálogo. Revisa su disponibilidad antes de usarlas en campo; las capas forestales de SEMARNAT están verificadas.
+6. **Validación:** `geoportal-capas-test.mjs` actualizado y `schema-geoportal-test.mjs`; regresiones en verde. `geoportal.js?v=3.46`, `app.js?v=3.46`, `styles.css?v=3.46`; caché `controlforestal-v94`.
+
 ## 10-Q. Geoportal de capas y zoom a rodales (v3.45)
 
 1. **Actualizar Supabase.** Ejecuta completo `supabase/schema.sql` v3.45 (tablas `rodal_geo_capas` y `rodal_geo_poligonos`, RLS, RPC del geoportal y publicación Realtime). Para editar con QGIS ejecuta también `supabase/geoportal-postgis.sql` (extensión PostGIS, columna `geom`, índice GIST y trigger `geom ↔ geom_geojson`).
@@ -1201,7 +1210,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.45` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.46` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

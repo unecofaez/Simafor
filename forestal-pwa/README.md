@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.45, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.46, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -452,6 +452,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Importar predios cargados y catálogo WMS (v3.46).** El panel admin de **Mapa → Geoportal** agrega **Importar predios**, que carga en la capa del sistema **Predios importados** los polígonos de los predios y rodales ya existentes en la app (deduplicados y publicados a Supabase/PostGIS si hay sesión admin), y **Catálogo WMS** con 23 capas públicas de **INEGI** (8), **SEMARNAT** (10) y **CONAFOR/IDEFor** (5, con aviso si el servidor está en mantenimiento); también se puede configurar una capa WMS manual (URL, capas, versión, fuente, estilos, atribución). Las capas WMS se dibujan en línea con `L.tileLayer.wms` en EPSG:4326, no se descargan como GeoJSON y los roles no administradores solo las consultan. Versión 3.46, `geoportal.js?v=3.46`, caché `controlforestal-v94`; detalle en `MODULO-GEOPORTAL.md`.
 
 **Geoportal de capas de polígonos y zoom a rodales (v3.45).** En **Mapa → Geoportal** se consultan capas de polígonos en campo: **PostGIS/Supabase** (QGIS edita directamente `rodal_geo_poligonos`; ver `supabase/geoportal-postgis.sql`), **Ellipsis Drive** (API v3 con `pathId`, `timestampId` y token opcional) y la capa local **Predios importados**, creada o actualizada al importar KML/SHP/GeoJSON y publicada en Supabase si hay sesión de administrador. Solo admin/root configura capas (RPC validadas en servidor); los demás roles consultan y descargan GeoJSON si la capa es descargable. Incluye panel de capas colapsable, capas base, popup de propiedades, caché local offline, refresco automático cada 4 s (Ellipsis 30 s o manual) y publicación Realtime. En **Marqueo → Rodales autorizados** cada rodal agrega **Zoom** (mapa enfocado y popup) y la tarjeta destino **Zoom al rodal**; la ruta de marqueo se conserva. El **filtro del mapa** encuadra los rodales filtrados y el panel agrega **Zoom**. Versión 3.45, `geoportal.js?v=3.45`, caché `controlforestal-v93`; detalle en `MODULO-GEOPORTAL.md`.
 

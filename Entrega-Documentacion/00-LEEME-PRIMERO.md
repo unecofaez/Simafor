@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.45 · formato de datos v5 · caché `controlforestal-v93`)  
+**Aplicación:** `forestal-pwa/` (versión 3.46 · formato de datos v5 · caché `controlforestal-v94`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.45) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.46) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -40,6 +40,8 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.46:** el geoportal suma **Importar predios** para cargar los predios y rodales ya existentes en la capa **Predios importados** (y publicarlos en Supabase/PostGIS) y el **Catálogo WMS** con 23 capas públicas de **INEGI**, **SEMARNAT** y **CONAFOR/IDEFor** (uso de suelo, marco geoestadístico, zonificación forestal, ANP, ecorregiones, erosión, incendios, etc.) que el administrador agrega con un clic. También permite configurar capas WMS manualmente. Las capas WMS son en línea, se solicitan en EPSG:4326 y no se descargan como GeoJSON; los demás roles solo las consultan. Detalle en `MODULO-GEOPORTAL.md`; ejecutar `supabase/schema.sql` v3.46.
+>
 > **Novedades de la versión 3.45:** se agrega el **Geoportal de capas de polígonos** en **Mapa → Geoportal** para consulta en campo. Solo el administrador/root configura capas; los demás roles visualizan y descargan GeoJSON de las capas permitidas. Soporta capas **PostGIS/Supabase** editables directamente desde **QGIS**, capas vectoriales de **Ellipsis Drive** por API v3 con token y la capa local del sistema **Predios importados**, que se crea/llena al importar KML/SHP/GeoJSON y se publica en Supabase para QGIS. La app refresca cada 4 s (Ellipsis cada 30 s), usa caché offline y conserva el bloqueo de marqueo por GPS. En **Marqueo → Rodales autorizados** se agrega **Zoom** por rodal y **Zoom al rodal** en la tarjeta destino; el **filtro del mapa** hace zoom a los rodales filtrados y agrega botón **Zoom** en el panel. Detalle en `MODULO-GEOPORTAL.md`; ejecutar `supabase/schema.sql` v3.45 y, para QGIS/PostGIS, `supabase/geoportal-postgis.sql`.
 >
 > **Novedades de la versión 3.44:** el popup del rodal en el mapa general agrega **Zoom al rodal** y **Consultar**; **Abrir marqueo** sigue bloqueado sin GPS activo o fuera del rodal. **Consultar** abre la ficha en **modo consulta sin captura**, con controles bloqueados y **Activar captura** solo con GPS dentro del rodal. En el mapa del rodal de la captura de marqueo, el polígono muestra una etiqueta al señalarlo y al tocarlo abre su ficha con avance, superficie, anualidad, tratamiento y botones **Zoom al rodal**, **Consultar** y **Mapa**.
@@ -380,7 +382,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.45).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.46).
 
 ---
 

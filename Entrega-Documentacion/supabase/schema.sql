@@ -2734,9 +2734,13 @@ create table if not exists public.rodal_geo_capas (
   actualizado_por uuid,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
-  constraint rodal_geo_capas_proveedor_chk check (proveedor in ('postgis', 'ellipsis', 'local')),
+  constraint rodal_geo_capas_proveedor_chk check (proveedor in ('postgis', 'ellipsis', 'local', 'wms')),
   constraint rodal_geo_capas_ws_id_key unique (user_id, workspace, id)
 );
+
+alter table public.rodal_geo_capas drop constraint if exists rodal_geo_capas_proveedor_chk;
+alter table public.rodal_geo_capas add constraint rodal_geo_capas_proveedor_chk
+  check (proveedor in ('postgis', 'ellipsis', 'local', 'wms'));
 
 create index if not exists rodal_geo_capas_owner_idx
   on public.rodal_geo_capas (user_id, workspace, orden);
@@ -2891,7 +2895,7 @@ begin
     raise exception 'CAPA_NOMBRE|Escribe el nombre de la capa';
   end if;
   v_prov := lower(coalesce(nullif(p_capa->>'proveedor', ''), 'postgis'));
-  if v_prov not in ('postgis', 'ellipsis', 'local') then
+  if v_prov not in ('postgis', 'ellipsis', 'local', 'wms') then
     v_prov := 'postgis';
   end if;
   select c.user_id, c.workspace, c.proveedor, c.sistema

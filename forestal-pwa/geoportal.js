@@ -13,6 +13,38 @@
   const ELLIPSIS_REFRESH_MS = 30000;
   const DEFAULT_LAYER_NAME = 'Predios importados';
   const ELLIPSIS_API = 'https://api.ellipsis-drive.com/v3';
+  const WMS_INEGI = 'https://gaia.inegi.org.mx/NLB/tunnel/wms/wms61';
+  const WMS_SEMARNAT = 'https://app.semarnat.gob.mx/geoserver/ows';
+  const WMS_CONAFOR = 'https://idefor.cnf.gob.mx/geoserver/wms';
+
+  /* Catálogo de servicios WMS públicos verificados (GetMap EPSG:4326).
+     Se agregan desde Mapa → Geoportal → Catálogo WMS; solo el administrador
+     los instala en el espacio y el resto de roles los consulta. */
+  const WMS_CATALOG = [
+    { key: 'inegi-usv-vii', fuente: 'INEGI', nombre: 'INEGI · Uso de suelo y vegetación Serie VII', descripcion: 'Cobertura nacional de uso del suelo y vegetación Serie VII (INEGI).', url: WMS_INEGI, layers: 'c783', color: '#15803d', orden: 30 },
+    { key: 'inegi-mge', fuente: 'INEGI', nombre: 'INEGI · Marco Geoestadístico Nacional', descripcion: 'Marco Geoestadístico Nacional: límites estatales, municipales, localidades y AGEB.', url: WMS_INEGI, layers: 'MGE', color: '#475569', orden: 31 },
+    { key: 'inegi-municipios', fuente: 'INEGI', nombre: 'INEGI · Áreas geoestadísticas municipales', descripcion: 'Límites de áreas geoestadísticas municipales (INEGI).', url: WMS_INEGI, layers: 'c101', color: '#7c3aed', orden: 32 },
+    { key: 'inegi-localidades-urbanas', fuente: 'INEGI', nombre: 'INEGI · Localidades urbanas', descripcion: 'Localidades urbanas del Marco Geoestadístico (INEGI).', url: WMS_INEGI, layers: 'c102', color: '#d97706', orden: 33 },
+    { key: 'inegi-cuencas', fuente: 'INEGI', nombre: 'INEGI · Cuencas hidrológicas', descripcion: 'Cuencas hidrológicas de México (INEGI).', url: WMS_INEGI, layers: 'c402', color: '#0284c7', orden: 34 },
+    { key: 'inegi-corrientes-agua', fuente: 'INEGI', nombre: 'INEGI · Corrientes de agua', descripcion: 'Ríos, arroyos y corrientes de agua (INEGI).', url: WMS_INEGI, layers: 'c310', color: '#0ea5e9', orden: 35 },
+    { key: 'inegi-cuerpos-agua', fuente: 'INEGI', nombre: 'INEGI · Cuerpos de agua', descripcion: 'Lagos, presas y cuerpos de agua (INEGI).', url: WMS_INEGI, layers: 'c311', color: '#0369a1', orden: 36 },
+    { key: 'inegi-anp', fuente: 'INEGI', nombre: 'INEGI · Áreas naturales y culturales', descripcion: 'Áreas naturales y culturales (INEGI).', url: WMS_INEGI, layers: 'c354', color: '#16a34a', orden: 37 },
+    { key: 'semarnat-zf-produccion', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Zonificación forestal (producción)', descripcion: 'Zonificación forestal: categoría de producción (SEMARNAT / DGPEE).', url: WMS_SEMARNAT, layers: 'DGPEE_Forestal:Zonificación forestal producción', color: '#15803d', orden: 40 },
+    { key: 'semarnat-zf-conservacion', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Zonificación forestal (conservación)', descripcion: 'Zonificación forestal: categoría de conservación (SEMARNAT / DGPEE).', url: WMS_SEMARNAT, layers: 'DGPEE_Forestal:Zonificacion forestal conservación', color: '#166534', orden: 41 },
+    { key: 'semarnat-zf-restauracion', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Zonificación forestal (restauración)', descripcion: 'Zonificación forestal: categoría de restauración (SEMARNAT / DGPEE).', url: WMS_SEMARNAT, layers: 'DGPEE_Forestal:Zonificación forestal restauración', color: '#65a30d', orden: 42 },
+    { key: 'semarnat-usv-2026', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Uso del suelo y vegetación 2026', descripcion: 'Uso del suelo y vegetación 2026 (GeoServer SEMARNAT).', url: WMS_SEMARNAT, layers: 'US:veg2026', color: '#4d7c0f', orden: 43 },
+    { key: 'semarnat-usv-vii', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Uso del suelo y vegetación Serie VII 2018', descripcion: 'Uso del suelo y vegetación Serie VII (INEGI 2018) publicado por SEMARNAT.', url: WMS_SEMARNAT, layers: 'US:serie_vii_inegi_2018', color: '#6b7280', orden: 44 },
+    { key: 'semarnat-anp-federal', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Áreas Naturales Protegidas federales', descripcion: 'Áreas Naturales Protegidas federales (poligonal, 2023).', url: WMS_SEMARNAT, layers: 'DGPEE_Biodiversidad_Ecosistemas:anp186_itrf08_19012023', color: '#059669', orden: 45 },
+    { key: 'semarnat-ecorregiones', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Ecorregiones terrestres nivel IV', descripcion: 'Ecorregiones terrestres nivel IV (SEMARNAT / CONABIO).', url: WMS_SEMARNAT, layers: 'MF:ecoregionestniv', color: '#a16207', orden: 46 },
+    { key: 'semarnat-regiones-prioritarias', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Regiones terrestres prioritarias', descripcion: 'Regiones terrestres prioritarias para la conservación.', url: WMS_SEMARNAT, layers: 'DGPEE_Biodiversidad_Ecosistemas:Regiones terrestres prioritarias', color: '#be123c', orden: 47 },
+    { key: 'semarnat-erosion-hidrica', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Erosión hídrica', descripcion: 'Erosión hídrica del suelo (SEMARNAT / DGPEE).', url: WMS_SEMARNAT, layers: 'DGPEE_Suelos:Erosión hídrica', color: '#b45309', orden: 48 },
+    { key: 'semarnat-municipios-2024', fuente: 'SEMARNAT', nombre: 'SEMARNAT · Límite municipal 2024', descripcion: 'Marco geográfico municipal 2024 publicado por SEMARNAT.', url: WMS_SEMARNAT, layers: 'MAB:mgi2024municipios', color: '#64748b', orden: 49 },
+    { key: 'conafor-incendios-2025', fuente: 'CONAFOR', nombre: 'CONAFOR · Polígonos de incendios forestales 2025', descripcion: 'Concentrado Nacional de Polígonos de Incendios Forestales 2025 (IDEFor CONAFOR).', url: WMS_CONAFOR, layers: 'geonode:poligonos_aq_2025', color: '#dc2626', orden: 60, nota: 'IDEFor CONAFOR puede estar en mantenimiento; verifica el servicio antes de usarlo en campo.' },
+    { key: 'conafor-zonas-criticas', fuente: 'CONAFOR', nombre: 'CONAFOR · Zonas críticas de deforestación 2001–2024', descripcion: 'Zonas críticas (hotspots) de deforestación 2001–2024 (CONAFOR).', url: WMS_CONAFOR, layers: 'geonode:hotspots_def_2001_2024_wgs84', color: '#ea580c', orden: 61, nota: 'IDEFor CONAFOR puede estar en mantenimiento.' },
+    { key: 'conafor-formaciones', fuente: 'CONAFOR', nombre: 'CONAFOR · Formaciones forestales Ciclo III (2015–2020)', descripcion: 'Formaciones forestales para el Inventario Nacional Forestal y de Suelos (CONAFOR).', url: WMS_CONAFOR, layers: 'geonode:gsmin003mxnal2020', color: '#15803d', orden: 62, nota: 'IDEFor CONAFOR puede estar en mantenimiento.' },
+    { key: 'conafor-volumen', fuente: 'CONAFOR', nombre: 'CONAFOR · Volumen maderable INFyS 2009–2014', descripcion: 'Volumen maderable del Inventario Nacional Forestal y de Suelos (CONAFOR).', url: WMS_CONAFOR, layers: 'geonode:pred_daso_a_vol_ha_tot_qr_reclass', color: '#7c3aed', orden: 63, nota: 'IDEFor CONAFOR puede estar en mantenimiento.' },
+    { key: 'conafor-carbono', fuente: 'CONAFOR', nombre: 'CONAFOR · Carbono aéreo INFyS 2009–2014', descripcion: 'Carbono aéreo del Inventario Nacional Forestal y de Suelos (CONAFOR).', url: WMS_CONAFOR, layers: 'geonode:pred_daso_a_co2_ha_aerea__reclass', color: '#0f766e', orden: 64, nota: 'IDEFor CONAFOR puede estar en mantenimiento.' }
+  ];
 
   const ui = { panelOpen: true, hidden: {}, baseId: '' };
   const st = {
@@ -20,7 +52,7 @@
     layers: [], features: new Map(),
     groups: new Map(), featureSig: '', panelSig: '', layerSig: '',
     timer: null, loading: false, queued: false, fitted: false,
-    lastLoadedAt: 0, cloudError: '', pushesTried: {}
+    lastLoadedAt: 0, cloudError: '', pushesTried: {}, wmsErrors: {}
   };
 
   function newUuid() {
@@ -103,13 +135,27 @@
     };
   }
   function providerLabel(proveedor) {
-    return proveedor === 'ellipsis' ? 'Ellipsis Drive' : proveedor === 'local' ? 'Local' : 'PostGIS · QGIS';
+    return proveedor === 'ellipsis' ? 'Ellipsis Drive' : proveedor === 'wms' ? 'WMS' : proveedor === 'local' ? 'Local' : 'PostGIS · QGIS';
+  }
+  function cleanWmsUrl(url) {
+    return String(url || '').trim().replace(/[?&]+$/, '');
   }
   function normalizeLayer(c) {
     c = c && typeof c === 'object' ? c : {};
-    const proveedor = ['postgis', 'ellipsis', 'local'].includes(c.proveedor) ? c.proveedor : 'postgis';
+    const proveedor = ['postgis', 'ellipsis', 'local', 'wms'].includes(c.proveedor) ? c.proveedor : 'postgis';
     let origen = c.origen && typeof c.origen === 'object' ? c.origen : {};
     if (typeof c.origen === 'string') { try { origen = JSON.parse(c.origen) || {}; } catch (e) { origen = {}; } }
+    origen = Object.assign({}, origen);
+    if (proveedor === 'wms') {
+      origen.url = cleanWmsUrl(origen.url);
+      origen.layers = String(origen.layers || '').trim();
+      origen.version = origen.version === '1.3.0' ? '1.3.0' : '1.1.1';
+      origen.format = String(origen.format || 'image/png').trim() || 'image/png';
+      origen.styles = String(origen.styles || '').trim();
+      origen.attribution = String(origen.attribution || '').trim();
+      origen.fuente = String(origen.fuente || '').trim();
+      origen.transparent = origen.transparent !== false;
+    }
     const id = String(c.id || '');
     const orden = Number(c.orden);
     return {
@@ -192,6 +238,18 @@
     return { cache, loc, layer };
   }
 
+  function loadedFeature(p, r, geom) {
+    const pnombre = String(p && p.nombre || 'Predio');
+    const numero = String(r && (r.numero || r.nombre) || '');
+    const props = {
+      nombre: pnombre + (numero ? ' · Rodal ' + numero : ' · Predio'),
+      predio: pnombre, predio_id: String(p && p.id || ''),
+      rodal: numero, anualidad: num(r && r.anualidad) || num(p && p.anualidad) || '',
+      superficie_ha: num(r && r.superficieHa) || round(areaHa(geom), 2),
+      tipo: r ? 'rodal' : 'predio', origen: 'cargado', importado_en: nowISO()
+    };
+    return { type: 'Feature', id: newUuid(), geometry: geom, properties: props };
+  }
   function registerImport(predio, features, opts) {
     if (!predio || !Array.isArray(features) || !features.length) return null;
     try {
@@ -243,6 +301,54 @@
       console.warn('Geoportal: no se pudo registrar la importación', e);
       return null;
     }
+  }
+
+  function importLoadedPredios(opts) {
+    if (typeof isAdminRole === 'function' && !isAdminRole()) {
+      try { toast('Solo un administrador puede importar los predios cargados al geoportal'); } catch (e) {}
+      return { ok: false, error: 'SIN_PERMISO' };
+    }
+    const list = typeof visiblePredios === 'function' ? visiblePredios() : ((typeof db !== 'undefined' && db && Array.isArray(db.predios)) ? db.predios : []);
+    const { cache, loc, layer } = ensureDefaultLocal();
+    const byKey = new Map();
+    normalizeFeatures(loc.features[layer.id]).forEach((f) => byKey.set(featureKey(f), f));
+    let predios = 0, rodales = 0, prediosConGeom = 0;
+    (list || []).forEach((p) => {
+      if (!p) return;
+      let has = false;
+      const pg = polygonGeom(p.geometria);
+      if (pg) {
+        const pf = loadedFeature(p, null, pg);
+        byKey.set(featureKey(pf), pf);
+        has = true; predios++;
+      }
+      const rs = Array.isArray(p.rodales) ? p.rodales : [];
+      rs.forEach((r) => {
+        const rg = polygonGeom(r && r.geometria);
+        if (!rg) return;
+        const rf = loadedFeature(p, r, rg);
+        byKey.set(featureKey(rf), rf);
+        has = true; rodales++;
+      });
+      if (has) prediosConGeom++;
+    });
+    const features = Array.from(byKey.values());
+    loc.features[layer.id] = features;
+    loc.featuresUpdatedAt[layer.id] = Date.now();
+    layer.updated_at = nowISO();
+    saveLocal(loc, cache);
+    const sig = jsonHash(features);
+    st.features.set(layer.id, { features, status: 'ok', updatedAt: Date.now(), sig });
+    if (st.map) {
+      st.layers = currentLayers();
+      renderAll();
+      if (!st.fitted) fitVisible(true);
+      updateStatusDom();
+    }
+    if ((!opts || opts.push !== false) && canPushDefault()) {
+      setTimeout(() => { pushDefaultLayerToCloud(true).catch(() => {}); }, 0);
+    }
+    return { ok: true, predios: prediosConGeom, rodales, features: features.length, layer };
   }
 
   function canCloud() {
@@ -409,6 +515,7 @@
   }
 
   async function refreshLayerFeatures(layer, force, cloudOk) {
+    if (layer.proveedor === 'wms') return;
     const prev = st.features.get(layer.id) || { features: cachedFeatures(layer.id), status: 'cache', updatedAt: 0, sig: '' };
     if (layer.proveedor === 'local') {
       const features = cachedFeatures(layer.id);
@@ -540,16 +647,59 @@
     lyr.bindTooltip(title, { sticky: true, direction: 'top', className: 'rodal-tip' });
     lyr.bindPopup(propRowsHTML(props, layer.nombre), { maxWidth: 320, minWidth: 210, className: 'rodal-pop geo-pop-wrap', autoPan: true });
   }
+  function addWmsLayer(layer) {
+    const o = layer.origen || {};
+    if (!o.url || !o.layers) return null;
+    try {
+      const opts = {
+        layers: o.layers,
+        styles: o.styles || '',
+        format: o.format || 'image/png',
+        version: o.version === '1.3.0' ? '1.3.0' : '1.1.1',
+        transparent: o.transparent !== false,
+        attribution: o.attribution || o.fuente || '',
+        opacity: 1,
+        maxZoom: 19,
+        crs: L.CRS.EPSG4326
+      };
+      const tl = L.tileLayer.wms(cleanWmsUrl(o.url), opts);
+      tl.on('tileerror', () => {
+        if (!st.wmsErrors[layer.id]) {
+          st.wmsErrors[layer.id] = true;
+          setTimeout(() => { if (st.map) { refreshPanel(true); updateStatusDom(); } }, 250);
+        }
+      });
+      tl.on('tileload', () => {
+        if (st.wmsErrors[layer.id]) { delete st.wmsErrors[layer.id]; refreshPanel(true); updateStatusDom(); }
+      });
+      tl.addTo(st.map);
+      return tl;
+    } catch (e) {
+      st.wmsErrors[layer.id] = true;
+      console.warn('Geoportal: no se pudo crear la capa WMS', layer.nombre, e);
+      return null;
+    }
+  }
   function renderLayers(force) {
     if (!st.map) return;
     const list = visibleLayers();
-    const sigParts = list.map((l) => l.id + ':' + normalizeStyle(l.estilo).color + ':' + normalizeStyle(l.estilo).fillOpacity + ':' + (featureState(l.id).sig || ''));
+    const sigParts = list.map((l) => {
+      if (l.proveedor === 'wms') {
+        return 'wms:' + l.id + ':' + (l.origen.url || '') + ':' + (l.origen.layers || '') + ':' + (l.origen.version || '') + ':' + normalizeStyle(l.estilo).color;
+      }
+      return l.id + ':' + normalizeStyle(l.estilo).color + ':' + normalizeStyle(l.estilo).fillOpacity + ':' + (featureState(l.id).sig || '');
+    });
     const sig = sigParts.join('|');
     if (!force && sig === st.featureSig) return;
     st.featureSig = sig;
     for (const [, group] of st.groups) { try { st.map.removeLayer(group); } catch (e) {} }
     st.groups.clear();
     list.forEach((layer) => {
+      if (layer.proveedor === 'wms') {
+        const wl = addWmsLayer(layer);
+        if (wl) st.groups.set(layer.id, wl);
+        return;
+      }
       const fs = featureState(layer.id);
       const features = fs.features || [];
       if (!features.length) return;
@@ -630,11 +780,18 @@
 
   /* ---------------------------------- UI ------------------------------------ */
   function layerCountText(layer) {
+    if (layer.proveedor === 'wms') return 'Capa WMS';
     const fs = featureState(layer.id);
     return (fs.features || []).length + ' polígono' + ((fs.features || []).length === 1 ? '' : 's');
   }
   function statusText(layer) {
     if (layer.activa === false) return 'Inactiva';
+    if (layer.proveedor === 'wms') {
+      const src = layer.origen && layer.origen.fuente ? layer.origen.fuente + ' · ' : '';
+      if (!navigator.onLine) return src + 'requiere conexión';
+      if (st.wmsErrors && st.wmsErrors[layer.id]) return src + 'sin respuesta WMS';
+      return src + 'WMS en línea';
+    }
     const fs = featureState(layer.id);
     if (fs.status === 'error') return fs.error ? 'Error: ' + fs.error : 'Error de carga';
     if (fs.status === 'cache') return 'Caché local' + (fs.error ? ' · ' + fs.error : '');
@@ -653,16 +810,18 @@
     const admin = typeof isAdminRole === 'function' && isAdminRole();
     const layers = panelLayers();
     const rows = layers.map((layer) => {
+      const isWms = layer.proveedor === 'wms';
       const fs = featureState(layer.id);
       const visible = layer.activa !== false && !ui.hidden[layer.id];
       const style = normalizeStyle(layer.estilo);
-      const err = fs.status === 'error' || fs.status === 'cache' || fs.status === 'offline';
+      const err = isWms ? (!navigator.onLine || !!(st.wmsErrors && st.wmsErrors[layer.id])) : (fs.status === 'error' || fs.status === 'cache' || fs.status === 'offline');
+      const errMsg = isWms ? statusText(layer) : fs.error;
       return '<div class="geo-layer-row' + (visible ? ' on' : '') + (layer.activa === false ? ' inactive' : '') + '" data-geo-layer="' + esc(layer.id) + '">' +
         '<button type="button" class="geo-layer-toggle" data-action="geoportal-layer-toggle" data-id="' + esc(layer.id) + '" aria-pressed="' + visible + '"' + (layer.activa === false ? ' disabled' : '') + ' title="' + esc(layer.descripcion || layer.nombre) + '">' +
           '<span class="geo-layer-color" style="background:' + esc(style.color) + '"></span>' +
           '<span class="geo-layer-body"><b>' + esc(layer.nombre) + '</b>' +
             '<small>' + esc(layerCountText(layer)) + ' · ' + esc(statusText(layer)) + '</small>' +
-            (err && fs.error && fs.status !== 'cache' ? '<small class="geo-layer-err">' + esc(fs.error) + '</small>' : '') +
+            (err && errMsg && (isWms || fs.status !== 'cache') ? '<small class="geo-layer-err">' + esc(errMsg) + '</small>' : '') +
           '</span>' +
           '<span class="geo-layer-eye">' + (layer.activa === false ? 'Inactiva' : visible ? 'Visible' : 'Oculta') + '</span>' +
         '</button>' +
@@ -673,10 +832,13 @@
         '</div>' +
       '</div>';
     }).join('');
-    return '<div class="geo-panel-head"><div><b>Capas del geoportal</b><span>' + layers.length + ' capa' + (layers.length === 1 ? '' : 's') + '</span></div>' +
-        (admin ? '<button type="button" class="btn small primary" data-action="geoportal-layer-add">' + ICON.plus + ' Nueva capa</button>' : '') +
-      '</div>' +
-      (rows || '<div class="geo-empty"><b>Sin capas configuradas</b><p>' + (admin ? 'Crea una capa PostGIS o Ellipsis Drive; también puedes importar un KML/SHP para llenar <b>Predios importados</b>.' : 'El administrador aún no ha configurado capas para este espacio.') + '</p></div>') +
+    return '<div class="geo-panel-head"><div><b>Capas del geoportal</b><span>' + layers.length + ' capa' + (layers.length === 1 ? '' : 's') + '</span></div></div>' +
+      (admin ? '<div class="geo-panel-tools">' +
+        '<button type="button" class="btn small" data-action="geoportal-import-loaded" title="Importar predios y rodales ya cargados en la app">' + ICON.up + ' Importar predios</button>' +
+        '<button type="button" class="btn small" data-action="geoportal-wms-catalog" title="Agregar capas WMS públicas de INEGI, SEMARNAT y CONAFOR">' + ICON.layers + ' Catálogo WMS</button>' +
+        '<button type="button" class="btn small primary" data-action="geoportal-layer-add">' + ICON.plus + ' Nueva capa</button>' +
+      '</div>' : '') +
+      (rows || '<div class="geo-empty"><b>Sin capas configuradas</b><p>' + (admin ? 'Agrega capas del <b>Catálogo WMS</b>, crea una capa PostGIS o Ellipsis Drive, o importa tus predios cargados en <b>Predios importados</b>.' : 'El administrador aún no ha configurado capas para este espacio.') + '</p></div>') +
       '<p class="geo-panel-foot">' + (admin ? 'Solo administradores configuran capas; todos los roles consultan y descargan las permitidas. ' : 'Consulta y descarga las capas permitidas. ') +
         'Actualización automática cada ' + (REFRESH_MS / 1000) + ' s.</p>';
   }
@@ -733,6 +895,99 @@
     '</div>';
   }
 
+  /* ------------------------------ catálogo WMS ------------------------------ */
+  function wmsEntryExists(entry) {
+    return currentLayers().some((c) => {
+      if (c.proveedor !== 'wms') return false;
+      const l = normalizeLayer(c);
+      return l.origen.url === cleanWmsUrl(entry.url) && l.origen.layers === String(entry.layers || '').trim();
+    });
+  }
+  function layerFromWmsEntry(entry) {
+    return normalizeLayer({
+      id: newUuid(),
+      nombre: entry.nombre,
+      descripcion: entry.descripcion + (entry.nota ? ' · ' + entry.nota : ''),
+      proveedor: 'wms',
+      origen: {
+        url: cleanWmsUrl(entry.url), layers: entry.layers, version: '1.1.1',
+        format: 'image/png', styles: '', transparent: true,
+        attribution: entry.fuente || 'WMS', fuente: entry.fuente || '',
+        nota: entry.nota || ''
+      },
+      estilo: { color: entry.color || '#2563eb', fillOpacity: 0.12, weight: 2 },
+      orden: entry.orden || 100, activa: true, descargable: false, sistema: false
+    });
+  }
+  function openWmsCatalog() {
+    if (typeof isAdminRole !== 'function' || !isAdminRole()) { toast('Solo un administrador puede agregar capas WMS'); return; }
+    const rows = WMS_CATALOG.map((entry, idx) => {
+      const exists = wmsEntryExists(entry);
+      const badge = entry.fuente === 'INEGI' ? 'in' : entry.fuente === 'SEMARNAT' ? 'se' : 'co';
+      return '<label class="geo-wms-row' + (exists ? ' added' : '') + '">' +
+        '<input type="checkbox" data-geo-wms-key="' + esc(entry.key) + '"' + (exists ? ' disabled' : ' checked') + '>' +
+        '<span class="geo-wms-badge ' + badge + '">' + esc(entry.fuente) + '</span>' +
+        '<span class="geo-wms-body"><b>' + esc(entry.nombre) + '</b>' +
+          '<small>' + esc(entry.descripcion) + '</small>' +
+          '<code>' + esc(entry.layers) + '</code>' +
+          (entry.nota ? '<small class="geo-wms-note">' + esc(entry.nota) + '</small>' : '') +
+          (exists ? '<small class="geo-wms-added">Ya agregada en este espacio</small>' : '') +
+        '</span>' +
+      '</label>';
+    }).join('');
+    openSheet(
+      sheetHead('Catálogo WMS', 'Capas públicas de INEGI, SEMARNAT y CONAFOR (WMS OGC, EPSG:4326)') +
+      '<p class="micro-help" style="text-align:left;margin:0 0 8px">Las capas WMS se visualizan en línea sobre el mapa; requieren conexión y no se descargan como GeoJSON. Puedes agregar solo las que necesites para el equipo de campo.</p>' +
+      '<div class="geo-wms-list">' + rows + '</div>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+        '<button type="button" class="btn primary" data-action="geoportal-wms-add-selected">' + ICON.plus + ' Agregar seleccionadas</button>' +
+      '</div>'
+    );
+  }
+  async function addWmsCatalogSelected() {
+    if (typeof isAdminRole !== 'function' || !isAdminRole()) { toast('Solo un administrador puede agregar capas WMS'); return; }
+    const keys = Array.from(document.querySelectorAll('[data-geo-wms-key]:checked')).map((el) => el.dataset.geoWmsKey);
+    if (!keys.length) { toast('Selecciona al menos una capa WMS'); return; }
+    const { cache, loc } = getLocal();
+    const added = [];
+    keys.forEach((key) => {
+      const entry = WMS_CATALOG.find((e) => e.key === key);
+      if (!entry || wmsEntryExists(entry)) return;
+      const layer = layerFromWmsEntry(entry);
+      layer._pending = !canCloud();
+      loc.capas.push(layer);
+      added.push(layer);
+    });
+    if (!added.length) { toast('Las capas seleccionadas ya están agregadas'); return; }
+    saveLocal(loc, cache);
+    closeSheet();
+    st.layers = currentLayers();
+    renderAll();
+    updateStatusDom();
+    toast(added.length + ' capa' + (added.length === 1 ? '' : 's') + ' WMS agregada' + (added.length === 1 ? '' : 's'));
+    if (canCloud()) {
+      let failed = 0;
+      for (const l of added) {
+        try {
+          const res = await cloudRpc('rodal_geo_capas_guardar', cloudArgs({ p_capa: cleanLayerForRpc(l) }));
+          if (res && res.ok && res.capa && res.capa.id) l.id = String(res.capa.id);
+          l._pending = false;
+        } catch (e) { l._pending = true; failed++; }
+      }
+      const { cache: c2, loc: loc2 } = getLocal();
+      added.forEach((l) => {
+        const i = loc2.capas.findIndex((x) => String(x.id) === String(l.id) || (x.proveedor === 'wms' && x.origen && x.origen.layers === l.origen.layers && x.origen.url === l.origen.url));
+        if (i >= 0) loc2.capas[i] = l; else loc2.capas.push(l);
+      });
+      saveLocal(loc2, c2);
+      st.layers = currentLayers();
+      renderAll();
+      if (failed) toast('Algunas capas WMS quedaron locales; no se pudieron publicar en Supabase');
+      syncData(false).catch(() => {});
+    }
+  }
+
   /* ------------------------------ formulario capa --------------------------- */
   function openLayerForm(layer) {
     if (typeof isAdminRole !== 'function' || !isAdminRole()) { toast('Solo un administrador puede configurar capas del geoportal'); return; }
@@ -746,6 +1001,7 @@
       : '<label class="field"><span>Proveedor de la capa</span><select name="geo_proveedor" id="geoportal-capa-proveedor">' +
           '<option value="postgis"' + (l.proveedor === 'postgis' ? ' selected' : '') + '>PostGIS / Supabase · editable en QGIS</option>' +
           '<option value="ellipsis"' + (l.proveedor === 'ellipsis' ? ' selected' : '') + '>Ellipsis Drive · vectorial (polígonos)</option>' +
+          '<option value="wms"' + (l.proveedor === 'wms' ? ' selected' : '') + '>WMS · servicio OGC (INEGI, SEMARNAT, CONAFOR…)</option>' +
         '</select></label>' +
         '<div class="geo-provider-note" data-geo-fields="postgis"' + (l.proveedor === 'postgis' ? '' : ' hidden') + '><b>PostGIS en Supabase</b><span>Los polígonos se editan directo en la tabla <code>rodal_geo_poligonos</code> con QGIS (o se llenan al importar <b>Predios importados</b>). La app lee la capa y se actualiza en segundos.</span></div>' +
         '<div class="geo-provider-box" data-geo-fields="ellipsis"' + (l.proveedor === 'ellipsis' ? '' : ' hidden') + '>' +
@@ -754,6 +1010,17 @@
           '<label class="field"><span>Token de acceso Ellipsis Drive (opcional)</span><input name="geo_ellipsis_token" type="password" autocomplete="off" value="' + esc(o.token || '') + '" placeholder="Bearer token para capas privadas o con enlace"></label>' +
           '<label class="field"><span>URL GeoJSON directa (opcional)</span><input name="geo_ellipsis_url" value="' + esc(o.url || '') + '" placeholder="https://… (reemplaza la consulta por API si la tienes)"></label>' +
           '<p class="micro-help" style="text-align:left;margin:4px 0 0">Ellipsis Drive es un servicio de archivos geográficos (vector/raster) tipo Google Drive. Se consulta por API v3 con <code>pathId</code>, <code>timestampId</code> y token; la app pide polígonos GeoJSON y los guarda en caché para uso sin conexión. Solo se muestran capas de polígonos en esta versión.</p>' +
+        '</div>' +
+        '<div class="geo-provider-box" data-geo-fields="wms"' + (l.proveedor === 'wms' ? '' : ' hidden') + '>' +
+          '<label class="field"><span>URL del servicio WMS</span><input name="geo_wms_url" value="' + esc(o.url || '') + '" placeholder="https://app.semarnat.gob.mx/geoserver/ows"></label>' +
+          '<label class="field"><span>Capas (layer / layers)</span><input name="geo_wms_layers" value="' + esc(o.layers || '') + '" placeholder="c783 o DGPEE_Forestal:Zonificación forestal producción"></label>' +
+          '<div class="geo-form-grid">' +
+            '<label class="field"><span>Versión WMS</span><select name="geo_wms_version"><option value="1.1.1"' + (o.version !== '1.3.0' ? ' selected' : '') + '>1.1.1</option><option value="1.3.0"' + (o.version === '1.3.0' ? ' selected' : '') + '>1.3.0</option></select></label>' +
+            '<label class="field"><span>Fuente</span><input name="geo_wms_fuente" value="' + esc(o.fuente || '') + '" placeholder="INEGI, SEMARNAT, CONAFOR"></label>' +
+            '<label class="field"><span>Estilos (opcional)</span><input name="geo_wms_styles" value="' + esc(o.styles || '') + '" placeholder="default"></label>' +
+          '</div>' +
+          '<label class="field"><span>Atribución (opcional)</span><input name="geo_wms_attribution" value="' + esc(o.attribution || '') + '" placeholder="Fuente de la cartografía"></label>' +
+          '<p class="micro-help" style="text-align:left;margin:4px 0 0">Las capas WMS se visualizan en línea (requieren conexión) y se solicitan en EPSG:4326 al servidor; no se guardan como GeoJSON ni se pueden descargar. Para capas prediseñadas usa <b>Catálogo WMS</b> en el panel de capas.</p>' +
         '</div>';
     openSheet(
       sheetHead(isEdit ? 'Configurar capa' : 'Nueva capa del geoportal', 'Capas de polígonos · solo administrador') +
@@ -770,7 +1037,7 @@
           '<label class="geo-check"><input name="geo_activa" type="checkbox"' + (l.activa ? ' checked' : '') + '><span>Activa (visible para los usuarios)</span></label>' +
           '<label class="geo-check"><input name="geo_descargable" type="checkbox"' + (l.descargable ? ' checked' : '') + '><span>Permitir descargar GeoJSON</span></label>' +
         '</div>' +
-        '<p class="micro-help" style="text-align:left;margin:6px 0 0">' + (isSystem ? 'La capa <b>Predios importados</b> es del sistema: no se elimina y su proveedor es local.' : 'Los polígonos se editan en PostGIS con QGIS o directamente en Ellipsis Drive; la app solo consulta y descarga.') + '</p>' +
+        '<p class="micro-help" style="text-align:left;margin:6px 0 0">' + (isSystem ? 'La capa <b>Predios importados</b> es del sistema: no se elimina y su proveedor es local.' : l.proveedor === 'wms' ? 'Las capas WMS son de solo visualización en línea; no se descargan como GeoJSON.' : 'Los polígonos se editan en PostGIS con QGIS o directamente en Ellipsis Drive; la app solo consulta y descarga.') + '</p>' +
         '<div class="sheet-actions">' +
           '<button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
           '<button type="submit" class="btn primary">' + ICON.check + ' Guardar capa</button>' +
@@ -785,6 +1052,11 @@
     const sel = form.querySelector('#geoportal-capa-proveedor');
     const prov = sel ? sel.value : 'local';
     form.querySelectorAll('[data-geo-fields]').forEach((el) => { el.hidden = el.dataset.geoFields !== prov; });
+    const dl = form.querySelector('input[name="geo_descargable"]');
+    if (dl) {
+      if (prov === 'wms') { dl.checked = false; dl.disabled = true; }
+      else dl.disabled = false;
+    }
   }
   function cleanLayerForRpc(layer) {
     const l = normalizeLayer(layer);
@@ -803,6 +1075,20 @@
     const nombre = String(fd.get('geo_nombre') || '').trim();
     if (!nombre) { toast('Escribe el nombre de la capa'); return null; }
     const origen = prov === 'local' ? { local: 'predios-importados' } : prov === 'ellipsis' ? {} : {};
+    if (prov === 'wms') {
+      const url = cleanWmsUrl(fd.get('geo_wms_url'));
+      const layers = String(fd.get('geo_wms_layers') || '').trim();
+      if (!/^https?:\/\//i.test(url)) { toast('Escribe la URL http(s) del servicio WMS'); return null; }
+      if (!layers) { toast('Escribe la capa o capas WMS (por ejemplo c783)'); return null; }
+      origen.url = url;
+      origen.layers = layers;
+      origen.version = String(fd.get('geo_wms_version') || '1.1.1') === '1.3.0' ? '1.3.0' : '1.1.1';
+      origen.format = 'image/png';
+      origen.styles = String(fd.get('geo_wms_styles') || '').trim();
+      origen.transparent = true;
+      origen.fuente = String(fd.get('geo_wms_fuente') || '').trim();
+      origen.attribution = String(fd.get('geo_wms_attribution') || origen.fuente || '').trim();
+    }
     if (prov === 'ellipsis') {
       const pathId = String(fd.get('geo_ellipsis_path') || '').trim();
       const ts = String(fd.get('geo_ellipsis_ts') || '').trim();
@@ -822,7 +1108,7 @@
       id, nombre, descripcion: String(fd.get('geo_desc') || '').trim(),
       proveedor: prov, origen,
       estilo: { color, fillOpacity: Number.isFinite(fill) ? fill : 0.18, weight: 2.4 },
-      orden, activa: fd.get('geo_activa') === 'on', descargable: fd.get('geo_descargable') === 'on',
+      orden, activa: fd.get('geo_activa') === 'on', descargable: prov === 'wms' ? false : fd.get('geo_descargable') === 'on',
       sistema: !!isSys, _local: !!isSys, _pending: false,
       created_at: existing && existing.created_at || nowISO(),
       updated_at: nowISO()
@@ -906,6 +1192,7 @@
   async function downloadLayer(id) {
     const layer = currentLayers().find((c) => c.id === id);
     if (!layer) return;
+    if (layer.proveedor === 'wms') { toast('Las capas WMS son de visualización en línea y no tienen descarga GeoJSON'); return; }
     const admin = typeof isAdminRole === 'function' && isAdminRole();
     if (!layer.descargable && !admin) { toast('Esta capa no está habilitada para descarga'); return; }
     let fs = featureState(id);
@@ -953,6 +1240,15 @@
       return;
     }
     if (action === 'geoportal-layer-download') { await downloadLayer(id); return; }
+    if (action === 'geoportal-import-loaded') {
+      if (typeof isAdminRole !== 'function' || !isAdminRole()) { toast('Solo un administrador puede importar los predios cargados al geoportal'); return; }
+      const res = importLoadedPredios({ push: true });
+      if (res && res.ok) toast(res.predios + ' predio(s) y ' + res.rodales + ' rodal(es) en Predios importados · ' + res.features + ' polígonos');
+      else if (res && res.error) toast('No se pudieron importar los predios');
+      return;
+    }
+    if (action === 'geoportal-wms-catalog') { openWmsCatalog(); return; }
+    if (action === 'geoportal-wms-add-selected') { await addWmsCatalogSelected(); return; }
     if (action === 'geoportal-layer-add') {
       if (typeof isAdminRole !== 'function' || !isAdminRole()) { toast('Solo un administrador puede configurar capas del geoportal'); return; }
       openLayerForm(null);
@@ -1002,6 +1298,10 @@
     recompute: () => renderAll(),
     openLayerForm,
     layerCount: () => currentLayers().length,
+    importLoadedPredios,
+    openWmsCatalog,
+    addWmsCatalogSelected,
+    WMS_CATALOG,
     visibleLayers,
     currentLayers,
     featureState,

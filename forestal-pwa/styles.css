@@ -4075,3 +4075,28 @@ body.app-fixed-view .view > .auth-note { flex: none; }
   .map-mode-tabs .map-mode-tab { font-size: .62rem; gap: 3px; padding: 0 3px; }
   .map-mode-tabs .map-mode-tab svg { width: 12px; height: 12px; }
 }
+
+/* Catálogo WMS y herramientas del geoportal (v3.46) */
+.geo-panel-tools { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
+.geo-panel-tools .btn { min-height: 30px; padding: 4px 7px; font-size: .6rem; gap: 4px; }
+.geo-panel-tools .btn svg { width: 12px; height: 12px; flex: none; }
+.geo-panel-tools .btn.primary { flex: 1 1 auto; justify-content: center; }
+.geo-wms-list { display: flex; flex-direction: column; gap: 7px; max-height: 55vh; overflow-y: auto; padding-right: 2px; }
+.geo-wms-row {
+  display: flex; gap: 8px; align-items: flex-start; padding: 8px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer;
+}
+.geo-wms-row input { flex: none; width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); }
+.geo-wms-row.added { opacity: .72; cursor: default; }
+.geo-wms-badge {
+  flex: none; font-size: .5rem; font-weight: 800; letter-spacing: .03em;
+  padding: 3px 5px; border-radius: 6px; background: #e0f2fe; color: #0369a1;
+}
+.geo-wms-badge.se { background: #dcfce7; color: #166534; }
+.geo-wms-badge.co { background: #fee2e2; color: #b91c1c; }
+.geo-wms-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.geo-wms-body b { font-size: .68rem; line-height: 1.25; color: var(--ink); }
+.geo-wms-body small { font-size: .58rem; color: var(--muted); line-height: 1.3; }
+.geo-wms-body code { font-size: .56rem; color: var(--ink); background: var(--surface); border-radius: 5px; padding: 2px 4px; overflow-wrap: anywhere; }
+.geo-wms-note { color: #b45309 !important; }
+.geo-wms-added { color: var(--accent-strong) !important; font-weight: 700; }

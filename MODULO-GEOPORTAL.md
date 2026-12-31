@@ -1,7 +1,7 @@
 # Módulo Geoportal de capas de polígonos (v3.45)
 
 **Fecha de incorporación:** 30 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.45** (caché `controlforestal-v93`)  
+**Estado:** implementado y validado en la versión **3.46** (caché `controlforestal-v94`)  
 **Ámbito:** `forestal-pwa/geoportal.js`, pestaña **Mapa → Geoportal**, tablas `rodal_geo_capas` y `rodal_geo_poligonos` de Supabase/PostGIS, importación KML/SHP/GeoJSON y preparación de Ellipsis Drive.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de SiMarFor.**
 
@@ -14,7 +14,7 @@ La pestaña **Mapa → Geoportal** es un visor de consulta en campo para capas d
 - **Solo consulta en campo:** no dibuja ni modifica geometrías dentro de la app.
 - **Configuración solo para administrador/root:** crear, editar, activar/desactivar y eliminar capas; la regla también se valida en Supabase con RPC.
 - **Lectura para todos los roles:** Responsable Técnico y Auxiliar de campo visualizan y descargan las capas permitidas (`descargable`).
-- **Capas iniciales:** polígonos (Polygon/MultiPolygon WGS84); los registros no poligonales se ignoran en esta primera versión.
+- **Capas iniciales:** polígonos (Polygon/MultiPolygon WGS84) desde PostGIS, Ellipsis Drive y capa local; además superposiciones **WMS** públicas (INEGI, SEMARNAT y CONAFOR) en modo consulta. Los registros no poligonales se ignoran en esta primera versión.
 - **Al menos 3 capas de menos de 20 MB:** el modelo no limita a 3 capas; se recomienda mantener capas por debajo de 20 MB para carga rápida en móvil. La app dibuja todas las capas activas y guarda caché GeoJSON en `localStorage`.
 - **Tiempo real por segundos:** la app refresca automáticamente cada **4 segundos** mientras el geoportal está abierto (y al volver a la pestaña), además de publicar las tablas en `supabase_realtime` para integraciones Realtime. Para Ellipsis Drive se refresca cada **30 segundos** o al pulsar Actualizar.
 - **Importación KML/SHP/GeoJSON:** crea/actualiza la capa general del sistema **Predios importados** y publica sus polígonos en PostGIS si el administrador tiene sesión en Supabase.
@@ -162,6 +162,39 @@ La app integra Ellipsis Drive sin agregar dependencias externas al PWA (funciona
 
 ---
 
+## 5.1 Importar los predios ya cargados (v3.46)
+
+La capa del sistema **Predios importados** se puede llenar sin volver a importar archivos:
+
+- Botón **Importar predios** en el panel admin de **Mapa → Geoportal** (`data-action="geoportal-import-loaded"`).
+- Recorre los predios visibles para el usuario y agrega/actualiza en la capa:
+  - un polígono por cada rodal con geometría (`tipo: rodal`);
+  - el polígono del predio si tiene límite propio (`tipo: predio`).
+- Deduplica por `predio_id + tipo + rodal`, conserva lo que ya se hubiera importado por KML/SHP/GeoJSON y marca `origen: cargado`.
+- Si el administrador tiene sesión en Supabase, publica la capa y todos sus polígonos con `rodal_geo_capas_guardar` y `rodal_geo_poligonos_reemplazar` para que QGIS los vea; si está sin conexión queda en caché local y se migra al iniciar sesión.
+- También se puede ejecutar desde consola con `GEOPORTAL.importLoadedPredios()`.
+
+## 5.2 Capas WMS públicas: INEGI, SEMARNAT y CONAFOR (v3.46)
+
+El geoportal soporta capas **WMS** (Web Map Service OGC) como superposición en línea, además de PostGIS/Ellipsis. Se agregó el botón **Catálogo WMS** en el panel admin con 23 capas preseleccionadas (checkboxes) para instalar en un clic; también se puede configurar una capa WMS manual desde **Nueva capa → WMS** con URL, capa(s), versión, estilos, fuente y atribución.
+
+### Servicios investigados y verificados (30 de diciembre de 2026)
+
+| Portal | URL WMS base | Estado | Capas agregadas al catálogo |
+|---|---|---|---|
+| **INEGI** | `https://gaia.inegi.org.mx/NLB/tunnel/wms/wms61` (WMS 1.1.1/1.3.0, Mapa Digital de México v61) | Verificado con GetMap/GetCapabilities; responde en EPSG:4326 | Uso de suelo y vegetación Serie VII (`c783`), Marco Geoestadístico (`MGE`), Áreas geoestadísticas municipales (`c101`), Localidades urbanas (`c102`), Cuencas hidrológicas (`c402`), Corrientes de agua (`c310`), Cuerpos de agua (`c311`), Áreas naturales y culturales (`c354`) |
+| **SEMARNAT** | `https://app.semarnat.gob.mx/geoserver/ows` (GeoServer, WMS 1.1.1/1.3.0) | Verificado con GetCapabilities y GetMap; responde en EPSG:4326 | Zonificación forestal producción / conservación / restauración (`DGPEE_Forestal:*`), Uso del suelo y vegetación 2026 (`US:veg2026`), Uso del suelo Serie VII 2018 (`US:serie_vii_inegi_2018`), Áreas Naturales Protegidas federales (`anp186_itrf08_19012023`), Ecorregiones terrestres nivel IV (`MF:ecoregionestniv`), Regiones terrestres prioritarias, Erosión hídrica (`DGPEE_Suelos:Erosión hídrica`), Límite municipal 2024 (`MAB:mgi2024municipios`) |
+| **CONAFOR / IDEFor** | `https://idefor.cnf.gob.mx/geoserver/wms` (GeoServer/GeoNode; metadatos públicos en `https://idefor.cnf.gob.mx/api/layers`) | **GetCapabilities/GetMap devolvió HTTP 503** el 30 dic 2026 (servicio en mantenimiento); se incluyen capas del catálogo con aviso para reintentar | Polígonos de incendios forestales 2025 (`geonode:poligonos_aq_2025`), Zonas críticas de deforestación 2001–2024 (`geonode:hotspots_def_2001_2024_wgs84`), Formaciones forestales Ciclo III 2015–2020 (`geonode:gsmin003mxnal2020`), Volumen maderable INFyS 2009–2014 (`geonode:pred_daso_a_vol_ha_tot_qr_reclass`), Carbono aéreo INFyS 2009–2014 (`geonode:pred_daso_a_co2_ha_aerea__reclass`) |
+
+También se revisaron CONABIO (`geoportal.conabio.gob.mx`, `modis2.conabio.gob.mx`) y otros portales estatales; sus WMS localizados usan HTTP o no ofrecen HTTPS estable, por lo que no se agregan como capas por defecto para no romper la PWA servida por HTTPS. Se pueden agregar manualmente si el administrador dispone de una URL HTTPS.
+
+### Comportamiento técnico
+
+- Cada capa WMS se dibuja con `L.tileLayer.wms(url, { layers, version: '1.1.1', format: 'image/png', transparent: true, crs: L.CRS.EPSG4326 })`; se solicita al servidor en **EPSG:4326** con elbbox calculado por Leaflet, compatible con INEGI y SEMARNAT.
+- Las capas WMS requieren **conexión a internet** (no se guardan como GeoJSON ni se pueden descargar; `descargable = false`). Si no hay red o el servidor falla, el panel muestra **requiere conexión** / **sin respuesta WMS** sin afectar las demás capas.
+- El resto de roles solo las visualizan (mostrar/ocultar); solo admin/root agrega, edita o elimina capas WMS.
+- El administrador puede editar una capa WMS desde el lápiz del panel (URL, capas, versión, fuente, estilos, atribución, orden, activa). Las capas agregadas se guardan en Supabase (`proveedor: wms`) y se sincronizan a los demás usuarios.
+
 ## 6. Privacidad, rendimiento y límites
 
 - Los polígonos se guardan como GeoJSON en la base (`geom_geojson`) y opcionalmente en PostGIS (`geom`); las consultas de la app son por RPC con filtro de espacio/rol.
@@ -174,23 +207,26 @@ La app integra Ellipsis Drive sin agregar dependencias externas al PWA (funciona
 
 ## 7. Validación
 
-- `geoportal-capas-test.mjs` (nueva, Edge/Playwright 412×915):
+- `geoportal-capas-test.mjs` (Edge/Playwright 412×915):
   - importación KML crea **Predios importados** con el polígono importado;
   - capa local visible, popup, descarga GeoJSON, mostrar/ocultar, panel y capas base;
   - navegación Mapa / GPS de campo / Geoportal sin errores;
   - publicación de **Predios importados** en Supabase/PostGIS;
   - administrador crea capa PostGIS, aparecen polígonos desde Supabase y se actualizan en segundos;
   - administrador configura Ellipsis Drive (pathId, timestamp y token), carga polígonos por API v3 y elimina la capa;
-  - rol de campo no ve configuración ni puede abrirla.
-- `schema-geoportal-test.mjs` (PGlite): idempotencia del esquema, permisos admin/campo, capas activas/inactivas, reemplazo/lectura de polígonos, capa del sistema no eliminable, cascada y aislamiento entre espacios.
+  - **Importar predios** carga los predios/rodales ya existentes en Predios importados y los publica;
+  - **Catálogo WMS** agrega capas de INEGI, SEMARNAT y CONAFOR, se dibujan con `L.tileLayer.wms` en EPSG:4326 y no son descargables;
+  - rol de campo no ve configuración ni puede abrirla, pero sí consulta las capas WMS.
+- `schema-geoportal-test.mjs` (PGlite): idempotencia del esquema, permisos admin/campo, capas activas/inactivas, reemplazo/lectura de polígonos, capa del sistema no eliminable, cascada, proveedor WMS y aislamiento entre espacios.
 - Regresiones de mapas, GPS, marqueo, importación, roles, resumen y sincronización en verde.
-- `app.js?v=3.45`, `styles.css?v=3.45`, `geoportal.js?v=3.45`; caché `controlforestal-v93`.
+- `app.js?v=3.46`, `styles.css?v=3.46`, `geoportal.js?v=3.46`; caché `controlforestal-v94`; `schema.sql` admite proveedor `wms`.
 
 ---
 
 ## 8. Próximos pasos sugeridos
 
-1. Ejecutar `supabase/schema.sql` v3.45 y `supabase/geoportal-postgis.sql` en Supabase.
+1. Ejecutar `supabase/schema.sql` v3.46 y `supabase/geoportal-postgis.sql` en Supabase.
 2. Conectar QGIS a Postgres/PostGIS de Supabase y cargar las 3 primeras capas de polígonos (<20 MB).
-3. (Opcional) Crear un token restringido en Ellipsis Drive y registrar las capas vectoriales que se consultarán en campo.
-4. Verificar en **Mapa → Geoportal** que los cambios de QGIS aparecen en segundos y que un usuario de campo solo consulta/descarga las capas permitidas.
+3. Importar los predios ya cargados con **Importar predios** y agregar las capas WMS necesarias desde **Catálogo WMS** (revisar primero las de CONAFOR si su servidor sigue en mantenimiento).
+4. (Opcional) Crear un token restringido en Ellipsis Drive y registrar las capas vectoriales que se consultarán en campo.
+5. Verificar en **Mapa → Geoportal** que los cambios de QGIS aparecen en segundos y que un usuario de campo solo consulta/descarga las capas permitidas.
