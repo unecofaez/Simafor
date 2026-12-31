@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.51 · 30 de diciembre de 2026
+**Versión del documento:** 1.52 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.38** mejora la integración de mapas: la pestaña **GPS de campo** incorpora un **mapa fijo** (Leaflet) con capas base Satélite, Calles y **Terreno (curvas de nivel)**, controles de GPS/centrado/ajuste y **dibujo manual de polígonos, líneas y puntos** con clics en el mapa, con superficie/distancia en vivo, **Deshacer/Finalizar/Cancelar** y formulario de guardado; la grabación con GPS activo y los registros guardados se dibujan en el mapa. La **captura manual de marqueo** del rodal integra un **mapa del rodal fijo** (capas base, polígono resaltado, límite del predio/rodales hermanos, GPS en vivo con aviso dentro/fuera del rodal y marcas georreferenciadas) y un **panel de captura compacto desplazable** debajo, logrando vista simultánea mapa/captura sin solapes. Sin cambios de esquema SQL.
 
 La versión **3.37** agrega el **GPS de campo** dentro del menú **Mapa** como pestaña junto al visor: panel en vivo con coordenadas **geográficas** (decimal y DMS) y **UTM** (zona, banda, hemisferio, Este y Norte), precisión, altitud, velocidad y rumbo; grabación de **tracks** con distancia/tiempo, **medición de superficies** por polígono con superficie geodésica en hectáreas y perímetro, **puntos/waypoints**, **formularios de campo** con datos forestales (especie, DAP, altura, salud, cobertura) y **ficha imprimible/HTML**; filtros, búsqueda y exportación **GPX, GeoJSON y CSV**; visualización de tracks, polígonos y puntos en el mapa. Los registros se guardan offline en `db.gps` y se sincronizan en Supabase con la nueva tabla **`rodal_gps_registros`**, RLS y filtrado por predio en `rodal_estado` y `rodal_sync`. La ficha detallada está en `MODULO-GPS-CAMPO.md`.
 
@@ -1150,6 +1152,29 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.28 Mapas integrados en GPS de campo y captura de marqueo (v3.38)
+
+- **Vista fija sin solape (`body.app-fixed-view`, `.gps-workspace-scroll`, `.rodal-compact-scroll`):**
+  el mapa queda fijo arriba y el resto de controles se desplaza en su propio panel; se
+  evita que la cabecera fija tape botones o campos.
+- **GPS de campo (`gpsMapCardHTML`, `mountGpsMap`, `gpsRecordLayer`, `gpsDraw*`):** mapa
+  Leaflet con capas Satélite/Calles/Terreno (preferencia `rodal.gps.base`), botones de
+  GPS, centrar y ajustar; dibujo manual de polígono/línea/punto con clics
+  (`gps-draw-start`, `gps-draw-finish`, etc.), overlay con vértices/superficie/perímetro
+  o distancia, borrador y grabación GPS dibujados en vivo, registros guardados como capas.
+  El formulario acepta `origin:'draw'` y guarda geometrías manuales igual que las de GPS.
+- **Captura de marqueo (`marqueoMapCardHTML`, `mountMarqueoMap`, `updateMarqueoMapLive`):**
+  mapa del rodal fijo con capas Satélite/Calles/Terreno (`rodal.marqueo.base`), polígono
+  del rodal resaltado, límite del predio/rodales hermanos, marcador GPS + precisión,
+  aviso *Dentro del rodal* / *GPS fuera del rodal (a X m)*, botones centrar/ajustar/abrir
+  mapa completo y marcas georreferenciadas por grupo. El panel de captura se compacta
+  (`.rodal-compact`) y se desplaza independientemente del mapa.
+- **Validación:** nueva prueba `mapas-gps-marqueo-test.mjs`; regresiones `gps-campo-test.mjs`,
+  `nuevas-funciones-test.mjs`, `no-programado-test.mjs`, `ajustes-panel-test.mjs`,
+  `roles-panel-test.mjs`, `usuarios-supabase-test.mjs`, `cloud-sync-test.mjs` y
+  `net-test.mjs` actualizadas a 3.38. `app.js?v=3.38`, `styles.css?v=3.38`; caché
+  `controlforestal-v86`; sin cambios SQL (`rodal_gps_registros` ya existe).
+
 ### 5.27 GPS de campo en el menú Mapa (v3.37)
 
 - **Pestañas (`ui.mapTab`, `mapTabsHTML`, `viewMapa`, `render`):** Mapa conserva el visor
@@ -1940,6 +1965,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.52 | 30 dic 2026 | **Mapas integrados en GPS de campo y captura de marqueo** (v3.38, caché `controlforestal-v86`): GPS de campo con mapa fijo, capas Satélite/Calles/Terreno y dibujo manual de polígonos/líneas/puntos; grabación y registros dibujados en vivo; captura de marqueo con mapa del rodal fijo, GPS en vivo, aviso dentro/fuera del rodal, marcas georreferenciadas y panel compacto desplazable; vista fija sin solapes; prueba `mapas-gps-marqueo-test.mjs`; sin cambios SQL. |
 | 1.51 | 30 dic 2026 | **GPS de campo en el menú Mapa** (v3.37, caché `controlforestal-v85`): pestaña GPS junto al visor; coordenadas geográficas/DMS y UTM; tracks con distancia/tiempo; polígonos con superficie y perímetro; puntos GPS; formularios forestales; ficha HTML/imprimible; exportación GPX/GeoJSON/CSV; capas en mapa; tabla Supabase `rodal_gps_registros` con RLS, sincronización y filtrado por predio; pruebas `gps-campo-test.mjs` y `schema-gps-test.mjs`. |
 | 1.50 | 30 dic 2026 | **Control de usuarios en Supabase para acceso desde cualquier equipo** (v3.36, caché `controlforestal-v84`): login con usuario/correo contra Supabase Auth (`rodal_usuario_email` + `rodal_acceso_actual`), tabla `rodal_perfiles`, bloqueo de cuentas desactivadas/retiradas, espejo local PBKDF2 para ingreso sin conexión, panel `#cloud-users-card` con alta/edición/contraseña/desactivación/eliminación vía `admin-usuario`, migración de cuentas locales pendientes, cambio de contraseña propio en Supabase y sincronización para todos los roles con sesión; pestaña Nube sigue solo admin; pruebas nuevas `usuarios-supabase-test.mjs`, `edge-admin-usuario-test.mjs` y `schema-acceso-test.mjs`. |
 | 1.49 | 30 dic 2026 | **Panel de accesos solo app y nube solo administrador** (v3.35, caché `controlforestal-v83`): panel de usuarios dedicado a cuentas locales con estadísticas, botón Crear nuevo usuario y formulario desplegable; pestaña Nube y equipo Supabase solo admin; bloqueo de login/sync/acciones de nube para otros roles y limpieza de sesión heredada; pruebas de roles/usuarios/ajustes actualizadas y suite 32 en verde |\n| 1.48 | 30 dic 2026 | **Caminos OSM y ruta sin conexión** (v3.34, caché `controlforestal-v82`): descarga previa de vías OpenStreetMap por predio desde Ajustes → Datos a IndexedDB, ruteo local con Dijkstra sin internet, integración en mapa/Marqueo/panel, borrado/actualización y pruebas; `rutas-offline-test.mjs` y suite 32 en verde; sin cambios de esquema |\n| 1.47 | 30 dic 2026 | **Ajustes con pestañas, panel amigable y ruta por caminos** (v3.33, caché `controlforestal-v81`): pestañas General/Marqueo/Datos/Nube/App; panel con estadísticas, búsqueda y filtros; ruta OSRM/OpenStreetMap por carretera con caché, recálculo y respaldo en línea directa; 31 pruebas en verde; sin cambios de esquema |\n| 1.46 | 29 dic 2026 | **Exportación del informe a Excel** (v3.32, caché `controlforestal-v80`): botón Exportar Excel en el informe, `informe-xlsx.js` con JSZip, hojas por sección + Índice, estilos y números, descarga para rodal/marqueo/anualidad/consolidado; `informe-excel-test.mjs` y suite 29 en verde; sin cambios de esquema |\n| 1.45 | 29 dic 2026 | **Control de usuarios, privilegios y predios** (v3.31, caché `controlforestal-v79`): `usuarios.js` con PBKDF2-SHA256, bloqueo, auditoría y sesión; panel solo admin con alta, rol, predios, edición, baja protegida y contraseñas; filtrado de predios para no administradores; Supabase con `rodal_miembro_predios`, RLS/RPC y Edge Function `admin-usuario`; pruebas nuevas y suite 28 en verde |\n| 1.44 | 29 dic 2026 | **Esquemas de tratamientos, apartado de selección y captura optimizada** (v3.30, caché `controlforestal-v78`): `manejo-arte.js` con 15 SVG; `#manejo-seleccion` (>80 % de predios, semáforo, ejemplo de 8 árboles, De Liocourt, selección en grupos); popup del mapa con Tratamiento silvícola; captura del marqueo reordenada con diámetros en la primera pantalla; `manejo-forestal-test.mjs`, suite de 27 y PGlite en verde |

@@ -274,6 +274,8 @@ const GPS_ACTIVIDADES = [
 ];
 const GPS_SALUD_OPCIONES = ['', 'Bueno', 'Regular', 'Malo', 'Muerto / seco', 'Plaga o enfermedad'];
 const GPS_REC_KEY = 'rodal.gps.rec.v1';
+const GPS_MAP_PREF_KEY = 'rodal.gps.base';
+const MARQUEO_MAP_PREF_KEY = 'rodal.marqueo.base';
 
 /* ---------------- estado ---------------- */
 let db = load();
@@ -1702,7 +1704,7 @@ function normalizeGpsGeom(g) {
   }
   if (g.type === 'Polygon' && Array.isArray(g.coordinates)) {
     const vg = validGeometry(g);
-    return vg ? { type: 'Polygon', coordinates: vg.coordinates[0].map((c) => [roundCoord(c[0], 7), roundCoord(c[1], 7)]) } : null;
+    return vg ? { type: 'Polygon', coordinates: [vg.coordinates[0].map((c) => [roundCoord(c[0], 7), roundCoord(c[1], 7)])] } : null;
   }
   return null;
 }
@@ -6839,11 +6841,19 @@ function render() {
 
   if (isMap) mountMap();
   else destroyMap();
-  if (isMapRoute && !isMap) {
+  const isGpsTab = isMapRoute && !isMap;
+  const isRodalCapture = route.name === 'rodal' && ui.tab === 'marqueo' && !!view.querySelector('.rodal-compact');
+  document.body.classList.toggle('app-fixed-view', isGpsTab || isRodalCapture);
+  if (isGpsTab) {
     updateGpsWorkspaceLive();
     updateGpsRecorderUI();
     applyGpsFilter();
+    mountGpsMap();
+  } else {
+    destroyGpsMap();
   }
+  if (route.name === 'rodal' && ui.tab === 'marqueo') mountMarqueoMap();
+  else destroyMarqueoMap();
 
   renderTabbar();
   detectScroll();
@@ -8164,6 +8174,7 @@ function tabMarqueo(p, r, s) {
   }).join('');
 
   const pctTxt = s.aut > 0 ? fmt(s.pct * 100, 1) + '%' : '—';
+  const mapCard = marqueoMapCardHTML(p, r);
 
   const panel =
     '<section class="mark-panel' + (s.sobrepasado ? ' over' : '') + '">' +
@@ -8202,7 +8213,7 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return modeHTML + panel + resumenBody + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + manejoRodalCardHTML(p, r);
+    return '<div class="rodal-compact">' + mapCard + '<div class="rodal-compact-scroll">' + modeHTML + panel + resumenBody + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div></div>';
   }
 
   const spHint = useSp
@@ -8236,7 +8247,7 @@ function tabMarqueo(p, r, s) {
       ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
       : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
-  return modeHTML + panel + treeBody + marqueoVolCardHTML(p, r, grupo, spSel) + geoHTML + sanidadEntry + manejoRodalCardHTML(p, r);
+  return '<div class="rodal-compact">' + mapCard + '<div class="rodal-compact-scroll">' + modeHTML + panel + treeBody + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div></div>';
 }
 
 /* ---------------- resumen ---------------- */
@@ -10499,7 +10510,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.37' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.38' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10601,7 +10612,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.37</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.38</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12506,6 +12517,9 @@ let gpsRec = (function () {
   } catch (e) { return null; }
 })();
 let gpsRecTimer = null;
+let gpsMapState = null;
+let gpsDraw = null;
+let marqueoMapState = null;
 let drawState = null;
 let tileJob = null;
 let geoFiles = [];
@@ -13240,6 +13254,7 @@ function toggleGps() {
     updateMarqueoLive();
     updateGpsWorkspaceLive();
     updateGpsRecorderUI();
+    if (marqueoMapState) updateMarqueoMapLive();
     toast('GPS desactivado');
     return;
   }
@@ -13254,6 +13269,7 @@ function toggleGps() {
   updateMarqueoLive();
   updateGpsWorkspaceLive();
   updateGpsRecorderUI();
+  if (marqueoMapState) updateMarqueoMapLive();
   try {
     gps.watchId = navigator.geolocation.watchPosition(onGps, onGpsError, {
       enableHighAccuracy: true, maximumAge: 2000, timeout: 20000
@@ -13298,6 +13314,7 @@ function onGps(pos) {
   updateGpsRecorderUI();
   refreshRodalGpsGates();
   updateMarqueoLive();
+  if (marqueoMapState) updateMarqueoMapLive();
   if (!gps.centered && mapState) {
     try {
       if (route.rutaRodalId) {
@@ -13329,6 +13346,7 @@ function onGpsError(err) {
   updateMarqueoLive();
   updateGpsWorkspaceLive();
   updateGpsRecorderUI();
+  if (marqueoMapState) updateMarqueoMapLive();
   toast(gps.error);
 }
 
@@ -13349,7 +13367,7 @@ function gpsCoordsHTML(lat, lng) {
   '</div>';
 }
 
-/* ---------------- GPS de campo (v3.37) ---------------- */
+/* ---------------- GPS de campo (v3.38) ---------------- */
 function gpsPointsDistanceM(pts) {
   let d = 0;
   for (let i = 1; i < (pts || []).length; i++) {
@@ -13709,6 +13727,8 @@ function gpsRecordsCardHTML() {
 }
 function gpsWorkspaceHTML() {
   return '<div class="gps-workspace" id="gps-workspace">' +
+    gpsMapCardHTML() +
+    '<div class="gps-workspace-scroll" id="gps-workspace-scroll">' +
     '<section class="card gps-live-card" id="gps-live-card">' +
       '<div class="gps-live-head"><div><span class="panel-kicker">GPS de campo · dispositivo</span><h2>Posición y coordenadas</h2></div><span class="gps-live-tag">WGS84 · UTM</span></div>' +
       '<div id="gps-live-body">' + gpsLiveBodyHTML() + '</div>' +
@@ -13718,6 +13738,7 @@ function gpsWorkspaceHTML() {
       '<div id="gps-recorder">' + gpsRecorderBodyHTML() + '</div>' +
     '</section>' +
     gpsRecordsCardHTML() +
+    '</div>' +
   '</div>';
 }
 function updateGpsWorkspaceLive() {
@@ -13727,6 +13748,7 @@ function updateGpsWorkspaceLive() {
 function updateGpsRecorderUI() {
   const box = $('#gps-recorder');
   if (box) box.innerHTML = gpsRecorderBodyHTML();
+  if (typeof gpsMapState !== 'undefined' && gpsMapState) updateGpsMapLive();
 }
 function applyGpsFilter() {
   const list = $('#gps-record-list');
@@ -13771,10 +13793,11 @@ function openGpsRecordFormSheet(opts) {
   const edit = opts.rec || null;
   let tipo = opts.tipo || (edit ? edit.tipo : 'punto');
   if (opts.origin === 'rec' && gpsRec) tipo = gpsRec.mode;
-  const base = opts.origin === 'rec' && gpsRec ? gpsRec : null;
+  const base = opts.origin === 'rec' && gpsRec ? gpsRec : (opts.origin === 'draw' && gpsDraw ? gpsDrawAsRec(tipo) : null);
   const metrics = base ? gpsRecMetrics(base) : null;
   let lat = null, lng = null, acc = null;
   if (edit && edit.geom && edit.geom.type === 'Point') { lng = edit.geom.coordinates[0]; lat = edit.geom.coordinates[1]; acc = edit.acc != null ? edit.acc : null; }
+  else if (opts.point) { lat = opts.point.lat; lng = opts.point.lng; acc = opts.point.acc != null ? opts.point.acc : null; }
   else if (opts.origin === 'point' && gps.pos) { lat = gps.pos.lat; lng = gps.pos.lng; acc = gps.pos.accuracy; }
   else if (edit && !base && edit.geom && edit.geom.type !== 'Point') { lat = null; lng = null; }
   const ctx = base && base.points && base.points.length ? gpsGuessContext(base.points[0].lat, base.points[0].lng, base.predioId) : gpsGuessContext(lat, lng, (edit && edit.predioId) || '');
@@ -13793,7 +13816,9 @@ function openGpsRecordFormSheet(opts) {
   const info = gpsTipoInfo(tipo);
   let summary = '';
   if (base && metrics) {
-    summary = '<div class="gps-form-summary"><b>' + esc(info.label) + ' capturado</b><span>' + metrics.n + ' puntos · ' + esc(distanciaTexto(metrics.distanceM)) + ' · ' + esc(gpsElapsedText(metrics.durationS)) +
+    const btxt = opts.origin === 'draw' ? (info.label + ' manual') : (esc(info.label) + ' capturado');
+    summary = '<div class="gps-form-summary"><b>' + (opts.origin === 'draw' ? esc(info.label) + ' manual' : esc(info.label) + ' capturado') + '</b><span>' + metrics.n + ' puntos · ' + esc(distanciaTexto(metrics.distanceM)) +
+      (opts.origin === 'draw' ? '' : ' · ' + esc(gpsElapsedText(metrics.durationS))) +
       (base.mode === 'poligono' ? ' · ' + fmt(metrics.areaHa, 4) + ' ha · perímetro ' + fmt(metrics.perimeterM, 1) + ' m' : '') + '</span></div>';
   } else if (edit) {
     summary = '<div class="gps-form-summary"><b>' + esc(info.label) + '</b><span>Geometría y puntos se conservan; aquí editas los datos del registro.</span></div>';
@@ -13975,18 +14000,11 @@ function renderGpsLayers() {
   mapState.gpsRecordLayers = new Map();
   const list = (db.gps || []).filter((g) => !g.predioId || canAccessPredio(g.predioId));
   for (const g of list) {
-    let layer = null;
-    if (g.tipo === 'poligono' && g.geom && g.geom.type === 'Polygon') {
-      layer = L.geoJSON(g.geom, { style: { color: g.color || '#c98a2e', weight: 2.5, fillColor: g.color || '#c98a2e', fillOpacity: 0.18 } });
-      layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + fmt(g.areaHa, 4) + ' ha · ' + fmt(g.perimetroM, 0) + ' m');
-    } else if (g.tipo === 'track' && g.puntos && g.puntos.length >= 2) {
-      layer = L.polyline(g.puntos.map((p) => [p.lat, p.lng]), { color: g.color || '#0e7490', weight: 4, opacity: 0.9 });
-      layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>Track · ' + esc(distanciaTexto(g.distanciaM)));
-    } else if (g.geom && g.geom.type === 'Point') {
-      layer = L.circleMarker([g.geom.coordinates[1], g.geom.coordinates[0]], { radius: 6, color: '#fff', weight: 2, fillColor: g.color || '#2c7a4b', fillOpacity: 1 });
-      layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + esc(gpsTipoInfo(g.tipo).label) + (g.actividad ? ' · ' + esc(gpsActividadLabel(g.actividad)) : ''));
+    const layer = gpsRecordLayer(g);
+    if (layer) {
+      layer.addTo(mapState.gpsLayers);
+      mapState.gpsRecordLayers.set(g.id, layer);
     }
-    if (layer) { layer.addTo(mapState.gpsLayers); mapState.gpsRecordLayers.set(g.id, layer); }
   }
 }
 function fitGpsRecordOnMap(id) {
@@ -13997,6 +14015,503 @@ function fitGpsRecordOnMap(id) {
     if (layer.getBounds) mapState.map.fitBounds(layer.getBounds().pad(0.25), { maxZoom: 18 });
     else if (layer.getLatLng) mapState.map.setView(layer.getLatLng(), 18);
   } catch (e) {}
+}
+
+/* ---------------- GPS de campo: mapa interactivo y dibujo manual ---------------- */
+function gpsMapBaseId() {
+  try {
+    const saved = localStorage.getItem(GPS_MAP_PREF_KEY);
+    if (BASES[saved]) return saved;
+    const globalPref = localStorage.getItem(MAP_PREF_KEY);
+    if (BASES[globalPref]) return globalPref;
+  } catch (e) {}
+  return 'sat';
+}
+function gpsMapBaseButtonsHTML() {
+  const base = gpsMapBaseId();
+  return Object.entries(BASES).map(([id, b]) =>
+    '<button type="button" class="gps-map-base-btn' + (id === base ? ' on' : '') + '" data-action="gps-map-base" data-base="' + id + '" title="' + esc(id === 'terreno' ? 'Curvas de nivel y relieve topográfico' : id === 'sat' ? 'Imagen satelital' : 'Calles y caminos') + '">' + esc(b.nombre) + '</button>'
+  ).join('');
+}
+function gpsMapCardHTML() {
+  return '<section class="card gps-map-card" id="gps-map-card">' +
+    '<div class="gps-map-head">' +
+      '<div class="gps-map-layers" role="group" aria-label="Capas base del mapa">' + gpsMapBaseButtonsHTML() + '</div>' +
+      '<div class="gps-map-head-actions">' +
+        '<button type="button" class="gps-map-icon-btn' + (gps.active ? ' on' : '') + '" data-action="gps-toggle" aria-label="' + (gps.active ? 'Detener GPS' : 'Activar GPS') + '" title="' + (gps.active ? 'Detener GPS' : 'Activar GPS') + '">' + ICON.target + '</button>' +
+        '<button type="button" class="gps-map-icon-btn" data-action="gps-map-center" aria-label="Centrar GPS" title="Centrar GPS">' + ICON.compass + '</button>' +
+        '<button type="button" class="gps-map-icon-btn" data-action="gps-map-fit" aria-label="Ver todos los registros" title="Ver todos los registros">' + ICON.layers + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="gps-map-wrap">' +
+      '<div id="gps-map" class="gps-map-canvas" aria-label="Mapa GPS de campo"></div>' +
+      '<div class="gps-map-overlay" id="gps-map-overlay">' + gpsMapOverlayHTML() + '</div>' +
+    '</div>' +
+    '<div class="gps-map-actions" id="gps-map-actions">' + gpsMapActionsHTML() + '</div>' +
+  '</section>';
+}
+function gpsDrawMetrics() {
+  if (!gpsDraw) return { n: 0, distanceM: 0, areaHa: 0, perimeterM: 0 };
+  const pts = gpsDraw.points || [];
+  return {
+    n: pts.length,
+    distanceM: gpsPointsDistanceM(pts),
+    areaHa: gpsDraw.mode === 'poligono' ? gpsPolygonAreaHa(pts) : 0,
+    perimeterM: gpsDraw.mode === 'poligono' ? gpsPolygonPerimeterM(pts) : 0
+  };
+}
+function gpsMapOverlayHTML() {
+  if (gpsDraw) {
+    const m = gpsDrawMetrics();
+    const lbl = gpsDraw.mode === 'poligono' ? 'Polígono manual' : gpsDraw.mode === 'linea' ? 'Línea manual' : 'Punto manual';
+    return '<b>' + lbl + '</b> · ' + m.n + ' punto(s)' +
+      (gpsDraw.mode === 'poligono' ? ' · ' + fmt(m.areaHa, 3) + ' ha · ' + fmt(m.perimeterM, 0) + ' m' : gpsDraw.mode === 'linea' ? ' · ' + esc(distanciaTexto(m.distanceM)) : '') +
+      ' · toca el mapa';
+  }
+  if (gpsRec) {
+    const m = gpsRecMetrics(gpsRec);
+    return '<b>' + (gpsRec.paused ? 'Grabación pausada' : 'Grabando ' + (gpsRec.mode === 'track' ? 'track' : 'polígono')) + '</b> · ' + m.n + ' pts' +
+      (gpsRec.mode === 'poligono' ? ' · ' + fmt(m.areaHa, 3) + ' ha · ' + fmt(m.perimeterM, 0) + ' m' : ' · ' + esc(distanciaTexto(m.distanceM)));
+  }
+  if (gps.active && gps.pos) {
+    const u = gpsUtm(gps.pos.lat, gps.pos.lng) || {};
+    return '<span class="gps-dot"></span> GPS ±' + fmt(gps.pos.accuracy || 0, 0) + ' m' +
+      (u.easting != null ? ' · UTM E ' + fmt(u.easting, 0) + ' N ' + fmt(u.northing, 0) : '');
+  }
+  return gps.active ? 'Buscando señal GPS…' : 'GPS apagado · activa la ubicación para grabar o centrar el mapa';
+}
+function gpsMapActionsHTML() {
+  if (gpsDraw) {
+    const m = gpsDrawMetrics();
+    const lbl = gpsDraw.mode === 'poligono' ? 'Dibujando polígono' : gpsDraw.mode === 'linea' ? 'Dibujando línea' : 'Colocando punto';
+    const canFinish = (gpsDraw.mode === 'poligono' && m.n >= 3) || (gpsDraw.mode === 'linea' && m.n >= 2) || (gpsDraw.mode === 'punto' && m.n >= 1);
+    return '<div class="gps-draw-info"><b>' + lbl + '</b><span>' + m.n + ' punto(s)' +
+      (gpsDraw.mode === 'poligono' ? ' · ' + fmt(m.areaHa, 3) + ' ha' : gpsDraw.mode === 'linea' ? ' · ' + esc(distanciaTexto(m.distanceM)) : '') + '</span></div>' +
+      '<div class="gps-draw-btns">' +
+        '<button type="button" class="btn small" data-action="gps-draw-undo"' + (m.n ? '' : ' disabled') + '>' + ICON.undo + ' Deshacer</button>' +
+        '<button type="button" class="btn small primary" data-action="gps-draw-finish"' + (canFinish ? '' : ' disabled') + '>' + ICON.check + ' Finalizar</button>' +
+        '<button type="button" class="btn small" data-action="gps-draw-cancel">Cancelar</button>' +
+      '</div>';
+  }
+  return '<div class="gps-draw-info"><b>Dibujo manual en el mapa</b><span>Toca una herramienta y luego el mapa</span></div>' +
+    '<div class="gps-draw-btns">' +
+      '<button type="button" class="btn small" data-action="gps-draw-start" data-mode="poligono">' + ICON.draw + ' Polígono</button>' +
+      '<button type="button" class="btn small" data-action="gps-draw-start" data-mode="linea">' + ICON.compass + ' Línea</button>' +
+      '<button type="button" class="btn small" data-action="gps-draw-start" data-mode="punto">' + ICON.target + ' Punto</button>' +
+    '</div>';
+}
+function setGpsMapBase(id, initial) {
+  const key = BASES[id] ? id : 'sat';
+  try { localStorage.setItem(GPS_MAP_PREF_KEY, key); } catch (e) {}
+  if (!gpsMapState || !gpsMapState.map) return;
+  if (gpsMapState.baseLayer) { try { gpsMapState.map.removeLayer(gpsMapState.baseLayer); } catch (e) {} }
+  const b = BASES[key];
+  const opts = { maxZoom: b.maxZoom, attribution: b.attribution };
+  if (b.subdomains) opts.subdomains = b.subdomains;
+  gpsMapState.baseLayer = L.tileLayer(b.url, opts).addTo(gpsMapState.map);
+  gpsMapState.baseId = key;
+  if (!initial) {
+    $$('#gps-map-card [data-action="gps-map-base"]').forEach((btn) => btn.classList.toggle('on', btn.dataset.base === key));
+    toast('Capa: ' + b.nombre);
+  }
+}
+function gpsRecordLayer(g) {
+  let layer = null;
+  if (!g) return null;
+  if (g.tipo === 'poligono' && g.geom && g.geom.type === 'Polygon') {
+    layer = L.geoJSON(g.geom, { style: { color: g.color || '#c98a2e', weight: 2.5, fillColor: g.color || '#c98a2e', fillOpacity: 0.18 } });
+    layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + fmt(g.areaHa, 4) + ' ha · ' + fmt(g.perimetroM, 0) + ' m');
+  } else if (g.tipo === 'track' && g.puntos && g.puntos.length >= 2) {
+    layer = L.polyline(g.puntos.map((p) => [p.lat, p.lng]), { color: g.color || '#0e7490', weight: 4, opacity: 0.9 });
+    layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>Track · ' + esc(distanciaTexto(g.distanciaM)));
+  } else if (g.geom && g.geom.type === 'Point') {
+    layer = L.circleMarker([g.geom.coordinates[1], g.geom.coordinates[0]], { radius: 6, color: '#fff', weight: 2, fillColor: g.color || '#2c7a4b', fillOpacity: 1 });
+    layer.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + esc(gpsTipoInfo(g.tipo).label) + (g.actividad ? ' · ' + esc(gpsActividadLabel(g.actividad)) : ''));
+  }
+  return layer;
+}
+function updateGpsMapGpsMarker() {
+  if (!gpsMapState || !gpsMapState.map) return;
+  if (!gps.pos) {
+    if (gpsMapState.gpsMarker) { try { gpsMapState.gpsLayer.removeLayer(gpsMapState.gpsMarker); } catch (e) {} gpsMapState.gpsMarker = null; }
+    if (gpsMapState.gpsAccuracy) { try { gpsMapState.gpsLayer.removeLayer(gpsMapState.gpsAccuracy); } catch (e) {} gpsMapState.gpsAccuracy = null; }
+    return;
+  }
+  const ll = [gps.pos.lat, gps.pos.lng];
+  if (!gpsMapState.gpsMarker) {
+    const icon = L.divIcon({ className: 'gps-live', html: '<span class="gps-halo"></span><span class="gps-pin"></span>', iconSize: [28, 28], iconAnchor: [14, 14] });
+    gpsMapState.gpsMarker = L.marker(ll, { icon, interactive: false, zIndexOffset: 1000 }).addTo(gpsMapState.gpsLayer);
+    gpsMapState.gpsAccuracy = L.circle(ll, { radius: gps.pos.accuracy || 0, color: '#2f7d4f', weight: 1, opacity: 0.55, fillColor: '#2f7d4f', fillOpacity: 0.08, interactive: false }).addTo(gpsMapState.gpsLayer);
+  } else {
+    gpsMapState.gpsMarker.setLatLng(ll);
+    gpsMapState.gpsAccuracy.setLatLng(ll).setRadius(gps.pos.accuracy || 0);
+  }
+}
+function updateGpsMapDynamic() {
+  if (!gpsMapState || !gpsMapState.map) return;
+  const dl = gpsMapState.draftLayer;
+  const rl = gpsMapState.recLayer;
+  if (dl) dl.clearLayers();
+  if (rl) rl.clearLayers();
+  if (gpsDraw && (gpsDraw.points || []).length) {
+    const pts = gpsDraw.points.map((p) => [p.lat, p.lng]);
+    if (gpsDraw.mode === 'poligono' && pts.length >= 2) {
+      L.polygon(pts, { color: '#f59e0b', weight: 3, fillColor: '#f59e0b', fillOpacity: 0.18, dashArray: '5 4' }).addTo(dl);
+    } else if ((gpsDraw.mode === 'linea' || gpsDraw.mode === 'punto') && pts.length >= 2) {
+      L.polyline(pts, { color: '#f59e0b', weight: 4, dashArray: '5 4' }).addTo(dl);
+    }
+    pts.forEach((pt, i) => {
+      L.circleMarker(pt, { radius: gpsDraw.mode === 'punto' ? 7 : 5, color: '#fff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1 })
+        .bindTooltip(String(i + 1), { direction: 'top' }).addTo(dl);
+    });
+  }
+  if (gpsRec && (gpsRec.points || []).length) {
+    const pts = gpsRec.points.map((p) => [p.lat, p.lng]);
+    const col = gpsRec.mode === 'poligono' ? '#f59e0b' : '#38bdf8';
+    if (gpsRec.mode === 'poligono' && pts.length >= 2) {
+      L.polygon(pts, { color: col, weight: 3.5, fillColor: col, fillOpacity: 0.18 }).addTo(rl);
+    } else if (pts.length >= 2) {
+      L.polyline(pts, { color: col, weight: 4 }).addTo(rl);
+    }
+    pts.forEach((pt, i) => {
+      if (i === 0 || i === pts.length - 1) {
+        L.circleMarker(pt, { radius: i === 0 ? 4 : 5, color: '#fff', weight: 2, fillColor: i === 0 ? '#22c55e' : col, fillOpacity: 1 }).addTo(rl);
+      }
+    });
+  }
+}
+function updateGpsMapChrome() {
+  const ov = $('#gps-map-overlay');
+  if (ov) ov.innerHTML = gpsMapOverlayHTML();
+  const ac = $('#gps-map-actions');
+  if (ac) ac.innerHTML = gpsMapActionsHTML();
+  const card = $('#gps-map-card');
+  if (card) {
+    const btn = card.querySelector('.gps-map-head-actions [data-action="gps-toggle"]');
+    if (btn) {
+      btn.classList.toggle('on', gps.active);
+      btn.setAttribute('aria-label', gps.active ? 'Detener GPS' : 'Activar GPS');
+      btn.title = gps.active ? 'Detener GPS' : 'Activar GPS';
+    }
+  }
+}
+function updateGpsMapLive() {
+  if (!gpsMapState || !gpsMapState.map) { updateGpsMapChrome(); return; }
+  updateGpsMapGpsMarker();
+  updateGpsMapDynamic();
+  updateGpsMapChrome();
+}
+function renderGpsMapRecords() {
+  if (!gpsMapState || !gpsMapState.map) return;
+  gpsMapState.recordsLayer.clearLayers();
+  gpsMapState.recordLayers = new Map();
+  const list = (db.gps || []).filter((g) => !g.predioId || canAccessPredio(g.predioId));
+  for (const g of list) {
+    const layer = gpsRecordLayer(g);
+    if (layer) {
+      layer.addTo(gpsMapState.recordsLayer);
+      gpsMapState.recordLayers.set(g.id, layer);
+    }
+  }
+}
+function fitGpsMap(centerGps) {
+  if (!gpsMapState || !gpsMapState.map) return;
+  const map = gpsMapState.map;
+  if (centerGps) {
+    if (gps.pos) { try { map.setView([gps.pos.lat, gps.pos.lng], Math.max(map.getZoom(), 17)); } catch (e) {} return; }
+    toggleGps();
+    return;
+  }
+  const bounds = L.latLngBounds([]);
+  for (const layer of gpsMapState.recordLayers.values()) {
+    try {
+      if (layer.getBounds) bounds.extend(layer.getBounds());
+      else if (layer.getLatLng) bounds.extend(layer.getLatLng());
+    } catch (e) {}
+  }
+  if (!bounds.isValid()) {
+    for (const p of visiblePredios()) {
+      if (p.geometria) { try { bounds.extend(L.geoJSON(p.geometria).getBounds()); } catch (e) {} }
+      for (const r of p.rodales || []) {
+        if (r.geometria) { try { bounds.extend(L.geoJSON(r.geometria).getBounds()); } catch (e) {} }
+      }
+    }
+  }
+  if (!bounds.isValid() && route.predioId) {
+    const p = getPredio(route.predioId);
+    if (p && p.geometria) { try { bounds.extend(L.geoJSON(p.geometria).getBounds()); } catch (e) {} }
+  }
+  if (!bounds.isValid() && gps.pos) bounds.extend([gps.pos.lat, gps.pos.lng]);
+  if (bounds.isValid()) {
+    try { map.fitBounds(bounds.pad(0.22), { maxZoom: 17 }); } catch (e) {}
+  } else {
+    try { map.setView([23.6345, -102.5528], 5); } catch (e) {}
+  }
+}
+function destroyGpsMap() {
+  if (gpsMapState && gpsMapState.map) {
+    try { gpsMapState.map.remove(); } catch (e) {}
+  }
+  gpsMapState = null;
+}
+function mountGpsMap() {
+  destroyGpsMap();
+  const el = $('#gps-map');
+  if (!el) return;
+  if (!window.L || typeof L.map !== 'function') {
+    el.innerHTML = '<div class="map-error">No se pudo cargar el motor de mapas.</div>';
+    return;
+  }
+  let map;
+  try {
+    map = L.map(el, { zoomControl: false, attributionControl: true, minZoom: 4, maxZoom: 19, zoomSnap: 0.5, preferCanvas: false });
+  } catch (e) {
+    el.innerHTML = '<div class="map-error">No se pudo cargar el motor de mapas.</div>';
+    return;
+  }
+  gpsMapState = {
+    map, baseLayer: null, baseId: null,
+    recordsLayer: L.layerGroup().addTo(map),
+    draftLayer: L.layerGroup().addTo(map),
+    recLayer: L.layerGroup().addTo(map),
+    gpsLayer: L.layerGroup().addTo(map),
+    recordLayers: new Map(), gpsMarker: null, gpsAccuracy: null
+  };
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  map.on('click', (e) => {
+    if (gpsDraw) gpsDrawAddPoint(e.latlng);
+  });
+  setGpsMapBase(gpsMapBaseId(), true);
+  renderGpsMapRecords();
+  updateGpsMapLive();
+  fitGpsMap(false);
+  setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 140);
+}
+function gpsDrawStart(mode) {
+  if (!['poligono', 'linea', 'punto'].includes(mode)) return;
+  if (gpsRec) { toast('Finaliza o descarta la grabación GPS activa antes de dibujar en el mapa'); return; }
+  gpsDraw = { mode, points: [], startedAt: Date.now() };
+  updateGpsMapLive();
+  toast(mode === 'punto' ? 'Toca el mapa para colocar el punto' : mode === 'poligono' ? 'Toca el mapa para agregar los vértices del polígono' : 'Toca el mapa para trazar la línea');
+}
+function gpsDrawAddPoint(latlng) {
+  if (!gpsDraw || !latlng) return;
+  const pt = normalizeGpsPoint({ lat: latlng.lat, lng: latlng.lng, ts: nowISO() });
+  if (!pt) return;
+  if (gpsDraw.mode === 'punto') gpsDraw.points = [pt];
+  else gpsDraw.points.push(pt);
+  updateGpsMapLive();
+  if (gpsDraw.mode === 'punto') {
+    openGpsRecordFormSheet({ origin: 'draw', tipo: 'punto', point: { lat: pt.lat, lng: pt.lng } });
+  }
+}
+function gpsDrawUndo() {
+  if (!gpsDraw || !gpsDraw.points.length) return;
+  gpsDraw.points.pop();
+  updateGpsMapLive();
+}
+function gpsDrawCancel() {
+  gpsDraw = null;
+  updateGpsMapLive();
+  toast('Dibujo manual cancelado');
+}
+function gpsDrawFinish() {
+  if (!gpsDraw) return;
+  const m = gpsDrawMetrics();
+  if (gpsDraw.mode === 'poligono' && (m.n < 3 || m.areaHa <= 0)) { toast('Agrega al menos 3 vértices en el mapa para cerrar el polígono'); return; }
+  if (gpsDraw.mode === 'linea' && m.n < 2) { toast('Agrega al menos 2 puntos en el mapa para trazar la línea'); return; }
+  if (gpsDraw.mode === 'punto' && m.n < 1) { toast('Toca el mapa para colocar el punto'); return; }
+  const tipo = gpsDraw.mode === 'linea' ? 'track' : gpsDraw.mode === 'poligono' ? 'poligono' : 'punto';
+  const pt = gpsDraw.points[0];
+  openGpsRecordFormSheet({ origin: 'draw', tipo, point: gpsDraw.mode === 'punto' && pt ? { lat: pt.lat, lng: pt.lng } : undefined });
+}
+function gpsDrawAsRec(tipo) {
+  if (!gpsDraw) return null;
+  const mode = tipo === 'poligono' ? 'poligono' : (tipo === 'punto' ? 'punto' : 'track');
+  return {
+    mode, points: (gpsDraw.points || []).slice(), startedAt: gpsDraw.startedAt || Date.now(),
+    nombre: '', actividad: mode === 'poligono' ? 'deslinde' : mode === 'punto' ? 'muestreo' : 'reconocimiento',
+    predioId: '', rodalId: '', responsable: gpsUserResponsable(), notas: ''
+  };
+}
+function gpsClearDraw() {
+  gpsDraw = null;
+  if (gpsMapState) updateGpsMapLive();
+}
+
+/* ---------------- Mapa del rodal en la captura de marqueo ---------------- */
+function marqueoMapBaseId() {
+  try {
+    const saved = localStorage.getItem(MARQUEO_MAP_PREF_KEY);
+    if (BASES[saved]) return saved;
+    const globalPref = localStorage.getItem(MAP_PREF_KEY);
+    if (BASES[globalPref]) return globalPref;
+  } catch (e) {}
+  return 'sat';
+}
+function marqueoMapBaseButtonsHTML() {
+  const base = marqueoMapBaseId();
+  return Object.entries(BASES).map(([id, b]) =>
+    '<button type="button" class="gps-map-base-btn' + (id === base ? ' on' : '') + '" data-action="marqueo-map-base" data-base="' + id + '" title="' + esc(id === 'terreno' ? 'Curvas de nivel y relieve topográfico' : id === 'sat' ? 'Imagen satelital' : 'Calles y caminos') + '">' + esc(b.nombre) + '</button>'
+  ).join('');
+}
+function marqueoMapOverlayHTML(p, r) {
+  if (!gps.active && !gps.pos) return '<span class="gps-dot off"></span> GPS apagado · actívalo para georreferenciar las marcas';
+  if (!gps.pos) return '<span class="gps-dot wait"></span> Buscando señal GPS…';
+  const inside = r && r.geometria ? pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria) : false;
+  const acc = '±' + fmt(gps.pos.accuracy || 0, 0) + ' m';
+  const u = gpsUtm(gps.pos.lat, gps.pos.lng) || {};
+  const coords = u.easting != null ? ' · E ' + fmt(u.easting, 0) + ' N ' + fmt(u.northing, 0) : '';
+  if (inside) return '<span class="gps-dot"></span> Dentro del rodal ' + esc(r.numero) + ' · ' + acc + coords;
+  const dist = r && r.geometria ? distanceToGeometry(gps.pos.lat, gps.pos.lng, r.geometria) : null;
+  return '<span class="gps-dot off"></span> GPS fuera del rodal' + (dist != null ? ' · a ' + esc(distanciaTexto(dist)) : '') + ' · ' + acc;
+}
+function marqueoMapCardHTML(p, r) {
+  return '<section class="card marqueo-map-card" id="marqueo-map-card">' +
+    '<div class="marqueo-map-head">' +
+      '<div class="gps-map-layers" role="group" aria-label="Capas base del mapa del rodal">' + marqueoMapBaseButtonsHTML() + '</div>' +
+      '<div class="gps-map-head-actions">' +
+        '<button type="button" class="gps-map-icon-btn' + (gps.active ? ' on' : '') + '" data-action="gps-toggle" aria-label="' + (gps.active ? 'Detener GPS' : 'Activar GPS') + '" title="' + (gps.active ? 'Detener GPS' : 'Activar GPS') + '">' + ICON.target + '</button>' +
+        '<button type="button" class="gps-map-icon-btn" data-action="marqueo-map-center" aria-label="Centrar GPS" title="Centrar GPS">' + ICON.compass + '</button>' +
+        '<button type="button" class="gps-map-icon-btn" data-action="marqueo-map-fit" aria-label="Ajustar al rodal" title="Ajustar al rodal">' + ICON.draw + '</button>' +
+        '<button type="button" class="gps-map-icon-btn" data-action="map-rodal" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" aria-label="Abrir mapa completo" title="Abrir mapa completo">' + ICON.map + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="marqueo-map-wrap">' +
+      '<div id="marqueo-map" class="marqueo-map-canvas" aria-label="Mapa del rodal para captura de marqueo"></div>' +
+      '<div class="marqueo-map-overlay" id="marqueo-map-overlay">' + marqueoMapOverlayHTML(p, r) + '</div>' +
+    '</div>' +
+  '</section>';
+}
+function setMarqueoBase(id, initial) {
+  const key = BASES[id] ? id : 'sat';
+  try { localStorage.setItem(MARQUEO_MAP_PREF_KEY, key); } catch (e) {}
+  if (!marqueoMapState || !marqueoMapState.map) return;
+  if (marqueoMapState.baseLayer) { try { marqueoMapState.map.removeLayer(marqueoMapState.baseLayer); } catch (e) {} }
+  const b = BASES[key];
+  const opts = { maxZoom: b.maxZoom, attribution: b.attribution };
+  if (b.subdomains) opts.subdomains = b.subdomains;
+  marqueoMapState.baseLayer = L.tileLayer(b.url, opts).addTo(marqueoMapState.map);
+  marqueoMapState.baseId = key;
+  if (!initial) {
+    $$('#marqueo-map-card [data-action="marqueo-map-base"]').forEach((btn) => btn.classList.toggle('on', btn.dataset.base === key));
+    toast('Capa: ' + b.nombre);
+  }
+}
+function destroyMarqueoMap() {
+  if (marqueoMapState && marqueoMapState.map) {
+    try { marqueoMapState.map.remove(); } catch (e) {}
+  }
+  marqueoMapState = null;
+}
+function renderMarqueoMapPoints() {
+  if (!marqueoMapState || !marqueoMapState.map) return;
+  const layer = marqueoMapState.marksLayer;
+  if (!layer) return;
+  layer.clearLayers();
+  const r = marqueoMapState.r;
+  if (!r) return;
+  const scope = ui.verTodos ? null : (r.activoMarqueo || null);
+  const list = scope ? marksFor(r, scope) : (r.marcas || []);
+  for (const m of list) {
+    if (m.lat == null || m.lng == null) continue;
+    const g = grupoById(m.grupo);
+    const cm = L.circleMarker([num(m.lat), num(m.lng)], {
+      radius: 4.5, color: '#fff', weight: 1.5, fillColor: g.color || '#2f7d4f', fillOpacity: 1
+    });
+    cm.bindPopup('<b>' + esc(g.nombre) + '</b><br>' + fmt(m.diametro) + ' cm · ' + fmt(m.altura) + ' m · ' + fmt(m.vol, 3) + ' m³');
+    cm.addTo(layer);
+  }
+}
+function updateMarqueoMapGpsMarker() {
+  if (!marqueoMapState || !marqueoMapState.map) return;
+  if (!gps.pos) {
+    if (marqueoMapState.gpsMarker) { try { marqueoMapState.gpsLayer.removeLayer(marqueoMapState.gpsMarker); } catch (e) {} marqueoMapState.gpsMarker = null; }
+    if (marqueoMapState.gpsAccuracy) { try { marqueoMapState.gpsLayer.removeLayer(marqueoMapState.gpsAccuracy); } catch (e) {} marqueoMapState.gpsAccuracy = null; }
+    return;
+  }
+  const ll = [gps.pos.lat, gps.pos.lng];
+  if (!marqueoMapState.gpsMarker) {
+    const icon = L.divIcon({ className: 'gps-live', html: '<span class="gps-halo"></span><span class="gps-pin"></span>', iconSize: [28, 28], iconAnchor: [14, 14] });
+    marqueoMapState.gpsMarker = L.marker(ll, { icon, interactive: false, zIndexOffset: 1000 }).addTo(marqueoMapState.gpsLayer);
+    marqueoMapState.gpsAccuracy = L.circle(ll, { radius: gps.pos.accuracy || 0, color: '#2f7d4f', weight: 1, opacity: 0.55, fillColor: '#2f7d4f', fillOpacity: 0.08, interactive: false }).addTo(marqueoMapState.gpsLayer);
+  } else {
+    marqueoMapState.gpsMarker.setLatLng(ll);
+    marqueoMapState.gpsAccuracy.setLatLng(ll).setRadius(gps.pos.accuracy || 0);
+  }
+}
+function updateMarqueoMapLive() {
+  if (!marqueoMapState || !marqueoMapState.map) return;
+  updateMarqueoMapGpsMarker();
+  const ov = $('#marqueo-map-overlay');
+  if (ov) ov.innerHTML = marqueoMapOverlayHTML(marqueoMapState.p, marqueoMapState.r);
+  const btn = $('#marqueo-map-card .gps-map-head-actions [data-action="gps-toggle"]');
+  if (btn) {
+    btn.classList.toggle('on', gps.active);
+    btn.setAttribute('aria-label', gps.active ? 'Detener GPS' : 'Activar GPS');
+    btn.title = gps.active ? 'Detener GPS' : 'Activar GPS';
+  }
+}
+function fitMarqueoMap() {
+  if (!marqueoMapState || !marqueoMapState.map) return;
+  const { map, p, r } = marqueoMapState;
+  let bounds = null;
+  if (r && r.geometria) {
+    try { bounds = L.geoJSON(r.geometria).getBounds(); } catch (e) {}
+  }
+  if ((!bounds || !bounds.isValid()) && p && p.geometria) {
+    try { bounds = L.geoJSON(p.geometria).getBounds(); } catch (e) {}
+  }
+  if (bounds && bounds.isValid()) {
+    try { map.fitBounds(bounds.pad(0.28), { maxZoom: 18 }); } catch (e) {}
+  } else if (gps.pos) {
+    try { map.setView([gps.pos.lat, gps.pos.lng], 16); } catch (e) {}
+  } else {
+    try { map.setView([23.6345, -102.5528], 5); } catch (e) {}
+  }
+}
+function mountMarqueoMap() {
+  destroyMarqueoMap();
+  const el = $('#marqueo-map');
+  if (!el) return;
+  const p = getPredio(route.predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === route.id);
+  if (!p || !r) return;
+  if (!window.L || typeof L.map !== 'function') {
+    el.innerHTML = '<div class="map-error">No se pudo cargar el motor de mapas.</div>';
+    return;
+  }
+  let map;
+  try {
+    map = L.map(el, { zoomControl: false, attributionControl: true, minZoom: 4, maxZoom: 19, zoomSnap: 0.5, preferCanvas: false });
+  } catch (e) {
+    el.innerHTML = '<div class="map-error">No se pudo cargar el motor de mapas.</div>';
+    return;
+  }
+  marqueoMapState = {
+    map, baseLayer: null, baseId: null, p, r,
+    marksLayer: L.layerGroup().addTo(map),
+    gpsLayer: L.layerGroup().addTo(map),
+    gpsMarker: null, gpsAccuracy: null
+  };
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  setMarqueoBase(marqueoMapBaseId(), true);
+  if (p.geometria) {
+    try { L.geoJSON(p.geometria, { style: { color: '#60a5fa', weight: 1.4, dashArray: '5 4', fill: false }, interactive: false }).addTo(map); } catch (e) {}
+  }
+  for (const other of p.rodales || []) {
+    if (other.id === r.id || !other.geometria) continue;
+    try { L.geoJSON(other.geometria, { style: { color: '#94a3b8', weight: 1, opacity: 0.5, fill: false }, interactive: false }).addTo(map); } catch (e) {}
+  }
+  if (r.geometria) {
+    try {
+      marqueoMapState.rodalLayer = L.geoJSON(r.geometria, { style: { color: '#f59e0b', weight: 3, fillColor: '#f59e0b', fillOpacity: 0.15 }, interactive: false }).addTo(map);
+    } catch (e) {}
+  }
+  renderMarqueoMapPoints();
+  updateMarqueoMapLive();
+  fitMarqueoMap();
+  setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 130);
 }
 
 function mapRouteContext() {
@@ -16155,6 +16670,21 @@ function onAction(action, el) {
     case 'validate-rodales': validateRodalesSheet(el.dataset.predio || route.id); break;
     case 'gps-toggle': toggleGps(); break;
     case 'gps-center': centerOnGps(); break;
+    case 'gps-map-base': setGpsMapBase(el.dataset.base || 'sat', false); break;
+    case 'gps-map-center': fitGpsMap(true); break;
+    case 'gps-map-fit': fitGpsMap(false); break;
+    case 'gps-draw-start': gpsDrawStart(el.dataset.mode || 'poligono'); break;
+    case 'gps-draw-undo': gpsDrawUndo(); break;
+    case 'gps-draw-finish': gpsDrawFinish(); break;
+    case 'gps-draw-cancel': gpsDrawCancel(); break;
+    case 'marqueo-map-base': setMarqueoBase(el.dataset.base || 'sat', false); break;
+    case 'marqueo-map-center': {
+      if (marqueoMapState && marqueoMapState.map && gps.pos) {
+        try { marqueoMapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(marqueoMapState.map.getZoom(), 17)); } catch (e) {}
+      } else toggleGps();
+      break;
+    }
+    case 'marqueo-map-fit': fitMarqueoMap(); break;
     case 'map-tab': {
       ui.mapTab = el.dataset.tab === 'gps' ? 'gps' : 'mapa';
       render();
@@ -17210,11 +17740,11 @@ function onSubmit(e) {
     const targetId = String(id || '');
     const prev = targetId ? (db.gps || []).find((x) => x.id === targetId) : null;
     const origen = form.dataset.origen || 'manual';
-    const base = origen === 'rec' && gpsRec ? gpsRec : null;
     const nombre = String(data.get('gps_nombre') || '').trim();
     if (!nombre) { toast('Escribe el nombre del registro'); return; }
-    let tipo = String(data.get('gps_tipo') || '').trim() || (prev ? prev.tipo : base ? base.mode : 'formulario');
+    let tipo = String(data.get('gps_tipo') || '').trim() || (prev ? prev.tipo : origen === 'rec' && gpsRec ? gpsRec.mode : 'formulario');
     if (!GPS_TIPOS[tipo]) tipo = 'punto';
+    const base = origen === 'rec' && gpsRec ? gpsRec : (origen === 'draw' && gpsDraw ? gpsDrawAsRec(tipo) : null);
     const predioId = String(data.get('gps_predio') || '').trim();
     const rodalId = String(data.get('gps_rodal') || '').trim();
     const actividad = String(data.get('gps_actividad') || '').trim();
@@ -17269,7 +17799,8 @@ function onSubmit(e) {
     db.gps = (db.gps || []).filter((x) => x.id !== rec.id);
     db.gps.push(rec);
     try { localStorage.setItem('rodal.gps.responsable', rec.responsable || ''); } catch (err) {}
-    if (base) gpsClearRec();
+    if (origen === 'rec' && gpsRec) gpsClearRec();
+    if (origen === 'draw' && gpsDraw) gpsDraw = null;
     save();
     closeSheet();
     render();
@@ -18883,7 +19414,7 @@ function logoutLocal() {
     if (gps.watchId != null) navigator.geolocation.clearWatch(gps.watchId);
     gps.watchId = null; gps.active = false; gps.pos = null; gps.error = null; gps.insideId = null; gps.centered = false; gps.speedCalc = null;
     if (gpsRecTimer) clearInterval(gpsRecTimer);
-    gpsRecTimer = null; gpsRec = null;
+    gpsRecTimer = null; gpsRec = null; gpsDraw = null;
     localStorage.removeItem(GPS_REC_KEY);
   } catch (e) {}
   appStarted = false;

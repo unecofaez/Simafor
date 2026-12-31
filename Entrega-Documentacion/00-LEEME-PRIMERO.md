@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.37 · formato de datos v5 · caché `controlforestal-v85`)  
+**Aplicación:** `forestal-pwa/` (versión 3.38 · formato de datos v5 · caché `controlforestal-v86`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.37) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.38) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -38,6 +38,8 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.38:** la pestaña **GPS de campo** integra un **mapa fijo** con capas Satélite, Calles y Terreno (curvas de nivel) y **dibujo manual de polígonos, líneas y puntos** directamente en el mapa, además de la grabación GPS dibujada en vivo. La **captura manual de marqueo** del rodal muestra un **mapa del rodal fijo** (satélite/curvas, GPS en vivo y marcas georreferenciadas) y un panel de captura compacto desplazable debajo. Versión 3.38, caché `controlforestal-v86`; sin cambios de esquema SQL.
+>
 > **Novedades de la versión 3.37:** el menú **Mapa** agrega la pestaña **GPS de campo** para usar el dispositivo como GPS forestal: coordenadas **geográficas (decimal y DMS)** y **UTM**, precisión, altitud, velocidad y rumbo; **tracks** con distancia/tiempo, **superficies** por polígono en hectáreas y perímetro, **puntos GPS**, **formularios de campo** con datos forestales, **ficha imprimible/HTML**, exportación **GPX/GeoJSON/CSV** y capas en el mapa. Todo se guarda sin conexión y se sincroniza en Supabase (`rodal_gps_registros`). Versión 3.37, caché `controlforestal-v85`.
 >
 > **Novedades de la versión 3.36:** el **control de usuarios pasa a Supabase** para que las personas ingresen **desde cualquier equipo**. La pantalla de ingreso pide **usuario o correo** y contraseña: la app resuelve el correo con `rodal_usuario_email()`, autentica en **Supabase Auth** y obtiene rol, espacio, predios y estado activo con `rodal_acceso_actual()` y la tabla **`rodal_perfiles`**. El **panel de control de usuarios** (`#cloud-users-card`) crea, edita, desactiva, restablece contraseña y elimina cuentas mediante la Edge Function `admin-usuario` (`crear`, `actualizar`, `password`, `eliminar`), y permite **migrar cuentas locales pendientes**. Tras el primer acceso en un dispositivo se guarda un espejo local PBKDF2 para entrar **sin conexión**; las cuentas desactivadas o retiradas quedan bloqueadas en línea. Requiere ejecutar el `supabase/schema.sql` actualizado y desplegar `admin-usuario`. Versión 3.36, caché `controlforestal-v84`.
@@ -362,7 +364,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.37).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.38).
 
 ---
 

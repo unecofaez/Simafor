@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.37, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.38, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -452,6 +452,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Mapas integrados en GPS y captura de marqueo (v3.38).** La pestaña **GPS de campo** muestra un mapa fijo con capas Satélite/Calles/Terreno y herramientas para dibujar manualmente polígonos, líneas y puntos tocando el mapa (con superficie/distancia en vivo), además de la grabación con GPS dibujada en vivo. En **Rodal → Marqueo** se mantiene un mapa del rodal fijo con el polígono resaltado, capas base, GPS en vivo (dentro/fuera del rodal) y marcas georreferenciadas junto al panel de captura compacto desplazable. Versión 3.38, caché `controlforestal-v86`; sin cambios SQL.
 
 **GPS de campo en el menú Mapa (v3.37).** La vista **Mapa** agrega la pestaña **GPS de campo**: posición en vivo con coordenadas geográficas (decimal y DMS) y UTM, precisión, altitud, velocidad y rumbo; grabación de tracks con distancia/tiempo, medición de superficies por polígono con hectáreas y perímetro, puntos GPS y formularios con datos forestales; ficha imprimible/HTML; filtros, búsqueda y exportación GPX/GeoJSON/CSV; capas GPS en el mapa. Los registros se guardan en `db.gps` offline y se sincronizan con la tabla Supabase `rodal_gps_registros` (RLS y permisos por predio). Versión 3.37, caché `controlforestal-v85`.
 

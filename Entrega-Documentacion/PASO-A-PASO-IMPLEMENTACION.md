@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v85` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.37` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v86` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.38` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -987,6 +987,29 @@ internet en campo:
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-K. Mapas integrados en GPS y captura de marqueo (v3.38)
+
+1. **GPS de campo con mapa.** En **Mapa → GPS de campo**, el mapa queda fijo arriba con
+   capas **Satélite**, **Calles** y **Terreno** (curvas de nivel). Usa los iconos para
+   activar/detener GPS, centrar o ajustar; el panel inferior se desplaza sin tapar el mapa.
+2. **Dibujo manual en el mapa.** Elige **Polígono**, **Línea** o **Punto** en la barra
+   *Dibujo manual en el mapa* y toca el mapa para agregar vértices/puntos. Revisa en la
+   barra de estado puntos, distancia, superficie y perímetro; usa **Deshacer**,
+   **Finalizar** y **Cancelar**. Al finalizar se abre el formulario GPS y se guarda como
+   un registro normal.
+3. **Grabación GPS en el mapa.** Al iniciar **Grabar track** o **Medir superficie** con
+   GPS activo, el recorrido se dibuja en vivo sobre el mapa junto con la posición y su
+   precisión.
+4. **Captura de marqueo con mapa del rodal.** En **Rodal → Marqueo** (rodal programado),
+   el mapa del rodal queda fijo arriba con el polígono resaltado, capas base, GPS en vivo
+   (aviso *Dentro del rodal* / *GPS fuera del rodal*), marcas georreferenciadas y botones
+   para centrar, ajustar o abrir el mapa completo. El panel de captura compacto se
+   desplaza debajo manteniendo siempre la referencia del mapa.
+5. **Validación:** `mapas-gps-marqueo-test.mjs` (nueva); regresiones `gps-campo-test.mjs`,
+   `nuevas-funciones-test.mjs`, `no-programado-test.mjs`, `ajustes-panel-test.mjs`,
+   `roles-panel-test.mjs`, `usuarios-supabase-test.mjs`, `cloud-sync-test.mjs` y
+   `net-test.mjs`. Sin cambios de esquema SQL.
+
 ## 10-J. GPS de campo en el menú Mapa (v3.37)
 
 1. **Abrir GPS de campo.** En la barra principal entra a **Mapa** y toca la pestaña
@@ -1120,7 +1143,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.37` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.38` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.
@@ -1147,6 +1170,9 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Respaldo del día guardado.
 
 ### GPS de campo
+- [ ] **Mapa → GPS de campo** muestra mapa fijo con capas Satélite/Calles/Terreno y permite dibujar manualmente polígono, línea o punto tocando el mapa.
+- [ ] La grabación con GPS se dibuja en vivo en el mapa.
+- [ ] En **Rodal → Marqueo** se ve simultáneamente el mapa del rodal (satélite/curvas) y el panel de captura; las marcas guardan coordenadas si el GPS está dentro.
 - [ ] **Mapa → GPS de campo** activa el GPS y muestra coordenadas geográficas (decimal/DMS) y UTM (zona, Este, Norte).
 - [ ] Se grabó un track y se guardó con distancia y puntos.
 - [ ] Se midió una superficie por polígono y se guardó con hectáreas y perímetro.

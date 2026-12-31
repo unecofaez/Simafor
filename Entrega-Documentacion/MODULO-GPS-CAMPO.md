@@ -1,7 +1,7 @@
 # Módulo GPS de campo
 
-**Fecha de incorporación:** 30 de diciembre de 2026  
-**Estado:** implementado en la versión **3.37** de `forestal-pwa` (caché `controlforestal-v85`)  
+**Fecha de actualización:** 30 de diciembre de 2026  
+**Estado:** implementado en la versión **3.38** de `forestal-pwa` (caché `controlforestal-v86`)  
 **Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `forestal-pwa/sw.js`, `supabase/schema.sql`
 
 ## 1. Objetivo
@@ -19,6 +19,48 @@ La pestaña vive dentro de **Mapa** con dos pestañas superiores:
 
 En el mapa se dibujan los tracks, polígonos y puntos guardados; al tocar **Ver en mapa**
 en un registro, se abre la pestaña Mapa y se encuadra esa geometría.
+
+## 1.1 Diseño integrado con mapa (v3.38)
+
+La pestaña **GPS de campo** integra un **mapa Leaflet** propio en la parte superior y un panel
+desplazable debajo, dentro de una vista de altura fija para que el mapa permanezca visible
+mientras se usan los controles (sin solaparse con ellos):
+
+- **Capas base:** **Satélite**, **Calles** y **Terreno** (curvas de nivel/relieve de
+  OpenTopoMap). La capa elegida se recuerda en `localStorage['rodal.gps.base']`.
+- **Controles del mapa:** activar/detener GPS, centrar en la posición actual y ajustar la
+  vista a todos los registros.
+- **Dibujo manual directamente en el mapa:** herramientas **Polígono**, **Línea** y
+  **Punto** (`gps-draw-start`). Cada toque en el mapa agrega un vértice; la barra de
+  dibujo muestra puntos, distancia, superficie y perímetro en vivo, con **Deshacer**,
+  **Finalizar** y **Cancelar**. Al finalizar se abre el mismo formulario GPS con la
+  geometría manual (polígono, track/línea o punto) y se guarda igual que una captura con
+  GPS. La barra de estado sobre el mapa indica el avance del dibujo.
+- **Grabación con GPS visible en el mapa:** al iniciar un track o polígono con el GPS
+  activo, los puntos y la geometría se dibujan en vivo sobre el mapa junto con el marcador
+  de posición y su círculo de precisión.
+- **Registros guardados:** los tracks, polígonos y puntos existentes se dibujan en el mapa
+  de la pestaña; al guardar/editar/eliminar se refrescan las capas.
+- Los botones de grabación con GPS y los formularios siguen en el panel desplazable
+  inferior, de modo que el mapa y el control de grabación se ven simultáneamente.
+
+## 1.2 Mapa del rodal en la captura manual de marqueo (v3.38)
+
+La pestaña **Marqueo** de un rodal programado integra ahora un **mapa del rodal** fijo en la
+parte superior y el panel de captura desplazable debajo:
+
+- **Capas base:** Satélite, Calles y **Terreno** (curvas de nivel topográficas); preferencia
+  guardada en `localStorage['rodal.marqueo.base']`.
+- **Polígono del rodal** resaltado en ámbar, límite del predio y rodales hermanos como
+  referencia; se encuadra automáticamente al abrir.
+- **Marcador GPS en vivo** con precisión y aviso de estado: *Dentro del rodal* o *GPS fuera
+  del rodal (a X m)*; botón para centrar en la posición y ajustar al rodal, además de abrir
+  el mapa completo.
+- **Marcas georreferenciadas:** cada árbol capturado con GPS se dibuja como punto del color
+  de su grupo; al tocarlo muestra DAP, altura y volumen.
+- **Espacio optimizado:** la barra de modo, el panel de avance y los pasos de captura
+  (especie/grupo, diámetro, altura) se compactan y desplazan en su propio panel bajo el
+  mapa, manteniéndolo visible durante el recorrido dentro del rodal.
 
 ## 2. Panel de posición GPS
 
@@ -219,6 +261,11 @@ create table if not exists public.rodal_gps_registros (
 
 ## 7. Pruebas
 
+- **`mapas-gps-marqueo-test.mjs`** (nueva, Edge/Playwright 390 × 844): mapa del rodal fijo
+  en la captura de marqueo con capas Satélite/Terreno/Calles, aviso *Dentro del rodal*,
+  captura de marca con lat/lng y marcas dibujadas; mapa GPS con capas, dibujo manual de
+  polígono/línea/punto por clics en el mapa con superficie/distancia en vivo, formulario y
+  guardado; grabación GPS dibujada en vivo; sin errores JS ni desbordes.
 - **`gps-campo-test.mjs`** (nueva, Edge/Playwright 390 × 844): pestañas Mapa/GPS, mapa
   Leaflet conservado, panel GPS con geolocalización simulada (Geo, DMS, UTM, precisión,
   altitud y velocidad), grabación de polígono por 4 vértices (superficie ≈ 0.097 ha),

@@ -3377,3 +3377,188 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
   .gps-ficha-pts { grid-template-columns: 1fr; }
   .gps-live-actions { margin-left: 0; width: 100%; }
 }
+
+
+/* ================= Mapas integrados: GPS y marqueo (v3.38) ================= */
+.gps-map-card,
+.marqueo-map-card {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  padding: 9px;
+  border-radius: 18px;
+  box-shadow: 0 10px 26px rgba(12, 32, 20, .16);
+}
+.gps-map-card { margin-bottom: 2px; }
+.marqueo-map-card { margin-bottom: 10px; }
+.gps-map-head,
+.marqueo-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.gps-map-layers { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.gps-map-layers::-webkit-scrollbar { display: none; }
+.gps-map-base-btn {
+  flex: none;
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 9px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: .64rem;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gps-map-base-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gps-map-head-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.gps-map-icon-btn {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+.gps-map-icon-btn svg { width: 16px; height: 16px; }
+.gps-map-icon-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gps-map-wrap,
+.marqueo-map-wrap {
+  position: relative;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #0e1511;
+}
+.gps-map-canvas { width: 100%; height: clamp(205px, 33vh, 305px); background: #0e1511; }
+.marqueo-map-canvas { width: 100%; height: clamp(180px, 27vh, 245px); background: #0e1511; }
+.gps-map-overlay,
+.marqueo-map-overlay {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 520;
+  max-width: calc(100% - 16px);
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(11, 23, 16, .84);
+  color: #eaf5ee;
+  font-size: .64rem;
+  line-height: 1.3;
+  font-weight: 600;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gps-map-overlay b,
+.marqueo-map-overlay b { color: #fff; }
+.marqueo-map-overlay { font-size: .62rem; }
+.gps-map-canvas .leaflet-control-zoom,
+.marqueo-map-canvas .leaflet-control-zoom { margin-top: 7px; margin-right: 7px; }
+.gps-map-canvas .leaflet-control-zoom a,
+.marqueo-map-canvas .leaflet-control-zoom a { width: 28px; height: 28px; line-height: 27px; font-size: 15px; }
+.gps-map-canvas .leaflet-control-attribution,
+.marqueo-map-canvas .leaflet-control-attribution { font-size: 8px; background: rgba(255,255,255,.72); }
+.gps-map-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.gps-draw-info { flex: 1; min-width: 130px; display: flex; flex-direction: column; gap: 1px; }
+.gps-draw-info b { font-size: .74rem; color: var(--ink); }
+.gps-draw-info span { font-size: .64rem; color: var(--muted); line-height: 1.25; }
+.gps-draw-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+.gps-draw-btns .btn { min-height: 32px; padding: 4px 8px; font-size: .68rem; }
+.gps-draw-btns .btn svg { width: 14px; height: 14px; }
+
+/* Captura de marqueo compacta con mapa fijo */
+.rodal-compact .mark-panel { margin-top: 4px; padding: 12px 14px; border-radius: 16px; }
+.rodal-compact .mark-top .big { font-size: 1.62rem; }
+.rodal-compact .mark-top .med { font-size: 1.02rem; }
+.rodal-compact .mark-facts { gap: 6px 10px; margin-top: 6px; font-size: .68rem; }
+.rodal-compact .mode-seg { margin-bottom: 4px; }
+.rodal-compact .mode-help { margin: 4px 0 8px; font-size: .68rem; }
+.rodal-compact .mark-step { padding: 9px 10px; margin-bottom: 8px; border-radius: 14px; }
+.rodal-compact .step-head { margin-bottom: 7px; }
+.rodal-compact .cat-grid { gap: 5px; }
+.rodal-compact .cat { min-height: 48px; padding: 5px 2px 4px; font-size: 1rem; border-radius: 10px; }
+.rodal-compact .cat small { font-size: .54rem; }
+.rodal-compact .cat em { font-size: .54rem; }
+.rodal-compact .chips { gap: 5px; }
+.rodal-compact .mark-actions { gap: 6px; }
+.rodal-compact .mark-actions .btn { min-height: 36px; padding: 6px 9px; font-size: .74rem; }
+.rodal-compact .micro-help { line-height: 1.3; }
+.rodal-compact .section-head { margin-bottom: 7px; }
+.rodal-compact .vol-calc-card { padding: 11px 12px; }
+.rodal-compact .sanidad-entry { margin-top: 9px; padding: 9px 11px; }
+.rodal-compact .geo-strip { display: none; }
+
+@media (max-width: 430px) {
+  .gps-map-canvas { height: clamp(195px, 31vh, 280px); }
+  .marqueo-map-canvas { height: clamp(170px, 25vh, 225px); }
+  .gps-map-base-btn { padding: 5px 6px; font-size: .6rem; }
+  .gps-map-icon-btn { width: 28px; height: 28px; }
+}
+
+/* Evita que la barra fija del mapa tape controles al desplazarse o enfocar */
+.gps-workspace .card,
+.gps-workspace .btn,
+.gps-workspace input,
+.gps-workspace select,
+.gps-workspace textarea,
+.rodal-compact .mark-step,
+.rodal-compact .cat,
+.rodal-compact .chip,
+.rodal-compact .btn,
+.rodal-compact select,
+.rodal-compact input { scroll-margin-top: 430px; scroll-margin-bottom: 90px; }
+
+
+/* Vista fija: mapa arriba y panel desplazable debajo, sin solape */
+body.app-fixed-view .app { height: 100dvh; overflow: hidden; }
+body.app-fixed-view .view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+body.app-fixed-view .view .map-mode-tabs { flex: none; }
+body.app-fixed-view .view .segmented { position: static; top: auto; }
+body.app-fixed-view .view > .segmented,
+body.app-fixed-view .view > .mq-bar,
+body.app-fixed-view .view > .auth-note { flex: none; }
+.gps-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.gps-workspace-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 2px calc(var(--tabbar) + 22px + env(safe-area-inset-bottom)) 0;
+}
+.rodal-compact { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rodal-compact-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 2px calc(var(--tabbar) + 22px + env(safe-area-inset-bottom)) 0;
+}
+.marqueo-map-canvas { height: clamp(160px, 23vh, 215px); }

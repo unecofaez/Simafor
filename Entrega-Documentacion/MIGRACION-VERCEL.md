@@ -32,7 +32,7 @@ desde la carpeta `forestal-pwa/`.
 - `forestal-pwa/app.js`: la descarga del PDF intenta primero `/api/descargar-resolutivo`
   en Vercel; en GitHub Pages u otro sitio estático usa la Edge Function de Supabase y,
   si ninguna función está disponible, guía a **Abrir PDF oficial** y la pestaña **PDF**.
-- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v85` (v3.37, **Control Forestal MX**, GPS de campo en Mapa con tracks, superficies, coordenadas Geo/UTM y tabla `rodal_gps_registros` en Supabase, control de usuarios en Supabase, ruta sin conexión con caminos OSM en `rutas-offline.js`, Ajustes con pestañas, ruta OSRM/OpenStreetMap con caché local y exportación del informe a Excel en `informe-xlsx.js`, además de control de usuarios/predios en `usuarios.js`, manejo forestal y esquemas; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js`, `manejo-arte.js`, `usuarios.js`, `rutas-offline.js` e `informe-xlsx.js` precacheados).
+- `forestal-pwa/sw.js`: caché actualizada a `controlforestal-v86` (v3.38, **Control Forestal MX**, GPS de campo y captura de marqueo integrados al mapa con capas base, dibujo manual y tabla `rodal_gps_registros` en Supabase, control de usuarios en Supabase, ruta sin conexión con caminos OSM en `rutas-offline.js`, Ajustes con pestañas, ruta OSRM/OpenStreetMap con caché local y exportación del informe a Excel en `informe-xlsx.js`, además de control de usuarios/predios en `usuarios.js`, manejo forestal y esquemas; `guia-arte.js`, `umafor-geo.js`, `manejo-forestal.js`, `manejo-arte.js`, `usuarios.js`, `rutas-offline.js` e `informe-xlsx.js` precacheados).
 - `supabase/schema.sql` (v3.37): además de lo anterior, `rodal_gps_registros` (GPS de campo) y `rodal_puede_gps`; `rodal_perfiles`, `rodal_perfiles` (usuario, nombre, correo, `owner_id`, `creada_por_admin`), `rodal_miembros.predios_todos`, la tabla `rodal_miembro_predios` con RLS y las RPC de acceso `rodal_perfil_actual`, `rodal_acceso_actual`, `rodal_usuario_email` y `rodal_hay_perfiles`; helpers `rodal_predios_permitidos`, `rodal_puede_predio`, `rodal_puede_autorizacion` y `rodal_filtrar_estado`; RPC de equipo con `p_predios`/`p_todos`; `rodal_estado` y `rodal_sync` filtran por predios asignados. Desplegar también la Edge Function `admin-usuario` (`supabase functions deploy admin-usuario`).\n- `supabase/schema.sql` (v3.29): además de `rodal_fauna.foto`, `rodal_sanidad` (v3.25), `rodal_predios.umafor/umafor_nombre/vol_modo` y `rodal_marcas.especie` (v3.28), agrega `rodal_rodales.metodo_manejo` y `rodal_rodales.tratamiento_silvicola` (aditivo, con RPC `rodal_sync` actualizado); vuelve a ejecutarlo en instalaciones existentes.
 - `MIGRACION-VERCEL.md`: esta guía.
 - `README.md`: enlace a esta guía.
@@ -225,7 +225,7 @@ where table_schema = 'public'
 - **La herramienta se ve vacía en la URL nueva:** los datos locales eran del dominio
   anterior; inicia sesión y sincroniza o importa el respaldo JSON.
 - **Sigue apareciendo la versión anterior:** recarga dos veces o borra la caché del
-  sitio; la versión actual del service worker es `controlforestal-v85`.
+  sitio; la versión actual del service worker es `controlforestal-v86`.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
