@@ -4329,6 +4329,7 @@ function loadCloudCfg() {
       userId: String(c.userId || ''),
       ownerId: String(c.ownerId || ''),
       role: c.role ? normalizeRole(c.role) : 'admin',
+      esRoot: c.esRoot === true,
       usuario: String(c.usuario || ''),
       nombre: String(c.nombre || ''),
       rev: Number(c.rev) || 0,
@@ -4342,7 +4343,7 @@ function loadCloudCfg() {
       auto: c.auto !== false
     };
   } catch (e) {
-    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', ownerId: '', role: 'admin', usuario: '', nombre: '', rev: 0, lastSync: null, lastSyncBy: '', lastSyncUsuario: '', lastSyncNombre: '', lastSyncRol: '', lastSyncDevice: '', lastSyncMeta: {}, auto: true };
+    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', ownerId: '', role: 'admin', esRoot: false, usuario: '', nombre: '', rev: 0, lastSync: null, lastSyncBy: '', lastSyncUsuario: '', lastSyncNombre: '', lastSyncRol: '', lastSyncDevice: '', lastSyncMeta: {}, auto: true };
   }
 }
 
@@ -4371,7 +4372,7 @@ function cloudApplyServerMeta(res) {
   const nombre = String(res.updated_by_nombre || '').trim();
   if (nombre) cloudCfg.lastSyncNombre = nombre;
   const rol = String(res.updated_by_rol || '').trim().toLowerCase();
-  if (rol === 'admin' || rol === 'tecnico' || rol === 'campo') cloudCfg.lastSyncRol = rol;
+  if (rol === 'root' || rol === 'admin' || rol === 'tecnico' || rol === 'campo') cloudCfg.lastSyncRol = rol;
   const device = String(res.device_id || '').trim();
   if (device) cloudCfg.lastSyncDevice = device;
   if (res.updated_meta && typeof res.updated_meta === 'object') cloudCfg.lastSyncMeta = res.updated_meta;
@@ -4384,15 +4385,16 @@ function cloudApplyServerMeta(res) {
    campo    → Auxiliar de campo: marqueo, rodales existentes, fauna, mapas y reportes.
    El rol solo restringe cuando hay una sesión de Supabase iniciada.
    Sin sesión, la app es local y el usuario del dispositivo tiene control total. */
-const ROLE_LABELS = { admin: 'Administrador', tecnico: 'Responsable Técnico', campo: 'Auxiliar de campo' };
-const ROLE_SHORT = { admin: 'Admin', tecnico: 'Responsable', campo: 'Auxiliar' };
+const ROLE_LABELS = { root: 'Root', admin: 'Administrador', tecnico: 'Responsable Técnico', campo: 'Auxiliar de campo' };
+const ROLE_SHORT = { root: 'Root', admin: 'Admin', tecnico: 'Responsable', campo: 'Auxiliar' };
 function normalizeRole(rol) {
   const r = String(rol || '').toLowerCase();
-  return r === 'admin' || r === 'tecnico' || r === 'campo' ? r : 'campo';
+  return r === 'root' || r === 'admin' || r === 'tecnico' || r === 'campo' ? r : 'campo';
 }
 function roleLabel(rol) { return ROLE_LABELS[normalizeRole(rol)]; }
-function roleCanEdit(rol) { const r = normalizeRole(rol); return r === 'admin' || r === 'tecnico'; }
-const ROLE_RANK = { campo: 1, tecnico: 2, admin: 3 };
+function roleIsAdmin(rol) { const r = normalizeRole(rol); return r === 'root' || r === 'admin'; }
+function roleCanEdit(rol) { const r = normalizeRole(rol); return r === 'root' || r === 'admin' || r === 'tecnico'; }
+const ROLE_RANK = { campo: 1, tecnico: 2, admin: 3, root: 4 };
 /* Usuario local autenticado en la pantalla de ingreso. */
 function localCurrentUser() {
   if (typeof FOREST_USERS === 'undefined') return null;
@@ -4411,15 +4413,17 @@ function currentActorName() {
    Sin sesión de Supabase manda el rol del usuario local. */
 function effectiveRole() {
   const local = localCurrentUser();
-  if (!local) return cloudSignedIn() ? normalizeRole(cloudCfg.role) : 'campo';
-  let r = normalizeRole(local.rol);
-  if (cloudSignedIn()) {
-    const c = normalizeRole(cloudCfg.role);
-    if (ROLE_RANK[c] < ROLE_RANK[r]) r = c;
-  }
+  const lr = local ? normalizeRole(local.rol) : '';
+  const cr = cloudSignedIn() ? normalizeRole(cloudCfg.role) : '';
+  /* Root es el nivel superior y prevalece sobre admin/allá donde inicie sesión. */
+  if (lr === 'root' || cr === 'root') return 'root';
+  if (!local) return cr || 'campo';
+  let r = lr;
+  if (cloudSignedIn() && ROLE_RANK[cr] < ROLE_RANK[r]) r = cr;
   return r;
 }
-function isAdminRole() { return effectiveRole() === 'admin'; }
+function isRootRole() { return effectiveRole() === 'root'; }
+function isAdminRole() { return roleIsAdmin(effectiveRole()); }
 function isTecnicoRole() { return effectiveRole() === 'tecnico'; }
 function canManageData() { return roleCanEdit(effectiveRole()); }
 function isCampoRole() { return effectiveRole() === 'campo'; }
@@ -4442,13 +4446,13 @@ function cloudCreatedPredioIds() {
   return out;
 }
 function allowedPredioSet() {
-  if (effectiveRole() === 'admin') return null;
+  if (isAdminRole()) return null;
   const sets = [];
   const u = localCurrentUser();
-  if (u && normalizeRole(u.rol) !== 'admin' && u.prediosTodos !== true) {
+  if (u && !roleIsAdmin(u.rol) && u.prediosTodos !== true) {
     sets.push(new Set((u.predios || []).map(String)));
   }
-  if (cloudSignedIn() && normalizeRole(cloudCfg.role) !== 'admin') {
+  if (cloudSignedIn() && !roleIsAdmin(cloudCfg.role)) {
     const member = ((cloudTeam && cloudTeam.miembros) || []).find((m) => m.user_id === cloudCfg.userId);
     if (member && !member.propietario && Array.isArray(member.predios) && member.prediosTodos !== true) {
       sets.push(new Set(member.predios.map(String)));
@@ -4877,6 +4881,11 @@ function cloudErrorText(e) {
   if (code === 'ROL_INVALIDO') return detail || 'Rol no válido.';
   if (code === 'SIN_ESPACIO') return detail || 'El espacio aún no tiene datos publicados por un administrador.';
   if (code === 'MIEMBRO_NO_ENCONTRADO') return detail || 'El usuario ya no pertenece al equipo.';
+  if (code === 'USUARIO_NO_ENCONTRADO') return detail || 'No se encontró la cuenta.';
+  if (code === 'ES_ROOT_ACTUAL') return detail || 'No puedes aplicar esa acción a tu propia cuenta root.';
+  if (code === 'ULTIMO_ROOT') return detail || 'Debe quedar al menos una cuenta root activa.';
+  if (code === 'TIENE_DATOS') return detail || 'La cuenta es propietaria de un espacio con datos; desactívala para conservar la información.';
+  if (code === 'ES_ROOT') return detail || 'Usa la gestión global de root para esta cuenta.';
   if (code === 'CORREO_REQUERIDO') return detail || 'Escribe el correo del usuario.';
   if (code === 'CORREO_INVALIDO') return detail || 'Escribe un correo válido.';
   if (code === 'CORREO_YA_EXISTE') return detail || 'Ya existe una cuenta con ese correo.';
@@ -4934,6 +4943,7 @@ function clearCloudSessionData() {
   cloudCfg.userId = '';
   cloudCfg.ownerId = '';
   cloudCfg.role = 'admin';
+  cloudCfg.esRoot = false;
   cloudCfg.rev = 0;
   clearCloudLastSyncInfo();
   cloudCfg.usuario = '';
@@ -4993,6 +5003,7 @@ async function cloudLoginEmail(email, password) {
   cloudCfg.nombre = String(acc.nombre || '');
   cloudCfg.email = String(acc.email || email);
   cloudCfg.role = normalizeRole(acc.rol);
+  cloudCfg.esRoot = acc.es_root === true || normalizeRole(acc.rol) === 'root';
   cloudCfg.ownerId = String(acc.owner_id || '');
   cloudCfg.workspace = String(acc.workspace || 'principal');
   saveCloudCfg();
@@ -5009,7 +5020,7 @@ async function cloudLoginEmail(email, password) {
       rol: acc.rol || 'campo',
       activo: true,
       predios: acc.predios || [],
-      prediosTodos: acc.prediosTodos === true || acc.rol === 'admin',
+      prediosTodos: acc.prediosTodos === true || roleIsAdmin(acc.rol),
       clave: password
     }, { actor: 'Supabase' });
     if (mirror) {
@@ -5050,12 +5061,13 @@ async function cloudVerifyAccess() {
         await FOREST_USERS.updateCloudMirror(acc.user_id || cloudCfg.userId, {
           usuario: acc.usuario, nombre: acc.nombre, email: acc.email, rol: acc.rol,
           activo: true, predios: acc.predios || [],
-          prediosTodos: acc.prediosTodos === true || acc.rol === 'admin'
+          prediosTodos: acc.prediosTodos === true || roleIsAdmin(acc.rol)
         }, { actor: 'sistema' });
       } catch (e) {}
     }
     const prevRole = cloudCfg.role;
     cloudCfg.role = normalizeRole(acc.rol);
+    cloudCfg.esRoot = acc.es_root === true || normalizeRole(acc.rol) === 'root';
     cloudCfg.ownerId = String(acc.owner_id || cloudCfg.ownerId || '');
     cloudCfg.workspace = String(acc.workspace || cloudCfg.workspace || 'principal');
     cloudCfg.usuario = String(acc.usuario || cloudCfg.usuario || '');
@@ -5098,7 +5110,7 @@ async function cloudChangePassword(current, next) {
 
 async function cloudSignIn(email, password) {
   const actor = localCurrentUser();
-  if (actor && normalizeRole(actor.rol) !== 'admin') throw new Error('Solo un administrador puede acceder a la nube y Supabase');
+  if (actor && !roleIsAdmin(actor.rol)) throw new Error('Solo un administrador o root puede acceder a la nube y Supabase');
   const body = await cloudRequest('/auth/v1/token?grant_type=password', {
     method: 'POST',
     noAuth: true,
@@ -5129,6 +5141,8 @@ async function cloudSignIn(email, password) {
       cloudCfg.usuario = String(acc.usuario || '');
       cloudCfg.nombre = String(acc.nombre || '');
       cloudCfg.email = String(acc.email || email);
+      cloudCfg.role = normalizeRole(acc.rol || cloudCfg.role);
+      cloudCfg.esRoot = acc.es_root === true || normalizeRole(acc.rol) === 'root';
       saveCloudCfg();
     }
   } catch (e) {}
@@ -5157,6 +5171,95 @@ async function cloudCreateMember(payload) {
     timeoutMs: 30000
   });
   return body || { ok: true };
+}
+
+/* ---------------- root: gobierno global de cuentas (v3.42) ---------------- */
+let rootGlobalUsers = null;
+let rootGlobalBusy = false;
+let rootGlobalError = '';
+let rootGlobalAt = 0;
+
+function cloudRootAccount() { return !!(isRootRole() && cloudCfg.esRoot === true); }
+async function refreshRootGlobalUsers(force) {
+  if (!cloudRootAccount() || !cloudSignedIn()) return;
+  if (rootGlobalBusy) return;
+  if (!navigator.onLine) { rootGlobalError = 'Sin conexión: inicia sesión con internet para consultar todas las cuentas.'; return; }
+  if (!force && rootGlobalUsers && Date.now() - rootGlobalAt < 12000) return;
+  rootGlobalBusy = true;
+  rootGlobalError = '';
+  try {
+    const res = await cloudRequest('/functions/v1/admin-usuario', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'global_listar', workspace: cloudCfg.workspace || 'principal', owner_id: cloudCfg.ownerId || null }),
+      timeoutMs: 30000
+    });
+    rootGlobalUsers = Array.isArray(res && res.users) ? res.users : [];
+    rootGlobalAt = Date.now();
+  } catch (e) {
+    rootGlobalError = cloudErrorText(e);
+  } finally {
+    rootGlobalBusy = false;
+    if (route.name === 'usuarios' && !sheetOpen) { try { render(); } catch (e) {} }
+  }
+}
+function rootGlobalRowHTML(u) {
+  const isMe = String(u.user_id || '') === String(cloudCfg.userId || '');
+  const rol = normalizeRole(u.rol);
+  const memberships = Array.isArray(u.memberships) ? u.memberships : [];
+  const wsList = Array.from(new Set(memberships.map((m) => m.workspace || 'principal')));
+  const wsTxt = wsList.length ? wsList.slice(0, 3).join(', ') + (wsList.length > 3 ? '…' : '') : 'Sin espacio';
+  const actions = isMe
+    ? '<div class="user-meta"><span class="hint">Tu cuenta root actual</span></div>'
+    : '<div class="user-actions">' +
+        '<button type="button" class="btn small" data-action="root-global-pass" data-id="' + esc(u.user_id) + '" data-usuario="' + esc(u.usuario || '') + '">Contraseña</button>' +
+        '<button type="button" class="btn small" data-action="root-global-toggle" data-id="' + esc(u.user_id) + '" data-activo="' + (u.activo ? 'false' : 'true') + '">' + (u.activo ? 'Desactivar' : 'Activar') + '</button>' +
+        '<button type="button" class="btn small danger" data-action="root-global-del" data-id="' + esc(u.user_id) + '" data-usuario="' + esc(u.usuario || '') + '">Eliminar</button>' +
+      '</div>';
+  return '<div class="root-global-row' + (u.activo ? '' : ' inactive') + '" data-root-user-id="' + esc(u.user_id) + '" data-rol="' + esc(rol) + '" data-activo="' + (u.activo ? 'true' : 'false') + '">' +
+    '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc(String(u.nombre || u.usuario || '?').slice(0, 1).toUpperCase()) + '</span>' +
+      '<span class="user-main"><strong>' + esc(u.nombre || u.usuario || 'Cuenta') + (isMe ? ' · tú' : '') + '</strong>' +
+        '<small>@' + esc(u.usuario || '') + (u.email ? ' · ' + esc(u.email) : '') + '</small></span>' +
+      '<span class="user-side">' + roleBadge(rol) + '<span class="user-state-dot ' + (u.activo ? 'ok' : 'off') + '" title="' + (u.activo ? 'Activo' : 'Desactivado') + '"></span></span></div>' +
+    '<div class="root-global-meta"><span><b>Estado:</b> ' + (u.activo ? 'Activo' : 'Desactivado') + '</span><span><b>Espacios:</b> ' + esc(wsTxt) + '</span><span><b>Cuenta:</b> ' + esc(u.es_root ? 'Root global' : 'Usuario') + '</span></div>' +
+    actions + '</div>';
+}
+function rootGlobalSectionHTML() {
+  if (!cloudRootAccount()) return '';
+  const users = Array.isArray(rootGlobalUsers) ? rootGlobalUsers.slice().sort((a, b) =>
+    (Number(!!b.es_root) - Number(!!a.es_root)) ||
+    String(a.usuario || '').localeCompare(String(b.usuario || ''), 'es')) : null;
+  const activeCount = users ? users.filter((u) => u.activo).length : 0;
+  let body = '';
+  if (rootGlobalError) {
+    body = '<p class="conflict-note" style="margin:0 0 8px">' + esc(rootGlobalError) + '</p>';
+  } else if (!users) {
+    body = '<p class="hint-text" style="margin:0 0 8px">' + (rootGlobalBusy ? 'Cargando todas las cuentas…' : 'Pulsa Actualizar para consultar todas las cuentas.') + '</p>';
+  } else if (!users.length) {
+    body = '<p class="hint-text" style="margin:0 0 8px">Aún no hay cuentas registradas en Supabase.</p>';
+  } else {
+    body = '<div class="user-list" id="root-global-list">' + users.map(rootGlobalRowHTML).join('') + '</div>';
+  }
+  return '<div class="section-head" style="margin-top:20px"><h2>Gobierno global de cuentas</h2><span class="hint">root · ' +
+      (users ? users.length + ' cuentas · ' + activeCount + ' activas' : 'todos los dispositivos') + '</span></div>' +
+    '<div class="card root-global-card" id="root-global-card">' +
+      '<div class="root-banner root-super" style="margin-bottom:10px"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Nivel root</b><p>Desde aquí controlas <strong>todas las cuentas de la app en cualquier dispositivo</strong>, incluidas las de administrador de otros espacios: restablecer contraseña, activar/desactivar o eliminar. Desactivar conserva los datos; eliminar solo se permite si la cuenta no es propietaria de un espacio con datos.</p></div></div>' +
+      '<div class="row-actions" style="margin:0 0 10px"><button type="button" class="btn primary" data-action="root-global-refresh"' + (rootGlobalBusy ? ' disabled' : '') + '>' + ICON.layers + (rootGlobalBusy ? ' Actualizando…' : ' Actualizar cuentas globales') + '</button></div>' +
+      body +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los cambios se guardan en Supabase Auth, <strong>rodal_perfiles</strong> y las membresías; aplican al siguiente inicio de sesión de la persona en cualquier equipo. La gestión por espacio de abajo sigue disponible para roles y predios.</p>' +
+    '</div>';
+}
+function openRootGlobalPassSheet(userId, usuario) {
+  if (!cloudRootAccount()) { toast('Inicia sesión con una cuenta root de Supabase'); return; }
+  openSheet(
+    sheetHead('Restablecer contraseña global', '@' + (usuario || '') + ' · Supabase Auth') +
+    '<form data-form="root-global-pass" data-id="' + esc(userId) + '" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
+      '<label class="field"><span>Confirmar contraseña</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label>' +
+      '<p class="micro-help" style="text-align:left">La contraseña anterior deja de funcionar de inmediato en todos los equipos. Se guarda en Supabase Auth.</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cancelar</button>' +
+      '<button type="submit" class="btn primary">Guardar contraseña</button></div>' +
+    '</form>'
+  );
 }
 
 async function cloudTest() {
@@ -5211,7 +5314,7 @@ function syncMirrorsFromTeam(team) {
     if (!m || !m.user_id) return;
     const local = FOREST_USERS.findByCloudUserId(m.user_id);
     if (!local) return;
-    const todos = !!m.propietario || normalizeRole(m.rol) === 'admin' || m.prediosTodos === true;
+    const todos = !!m.propietario || roleIsAdmin(m.rol) || m.prediosTodos === true;
     FOREST_USERS.updateCloudMirror(m.user_id, {
       usuario: m.usuario || local.usuario,
       nombre: m.nombre || local.nombre,
@@ -5331,7 +5434,8 @@ function roleCountsHTML(miembros) {
   const counts = { admin: 0, tecnico: 0, campo: 0 };
   let activos = 0;
   (miembros || []).forEach((m) => {
-    counts[normalizeRole(m.rol)] += 1;
+    const r = normalizeRole(m.rol);
+    counts[r === 'root' ? 'admin' : r] += 1;
     if (m.activo) activos += 1;
   });
   const total = (miembros || []).length;
@@ -5386,16 +5490,16 @@ function syncPredioChecks(form, changed) {
   if (changed && changed.name === 'predios' && changed.checked && todosBox) todosBox.checked = false;
 }
 function localUsersSorted() {
-  return FOREST_USERS.list().sort((a, b) => (Number(b.rol === 'admin') - Number(a.rol === 'admin')) || String(a.usuario).localeCompare(String(b.usuario), 'es'));
+  return FOREST_USERS.list().sort((a, b) => (ROLE_RANK[normalizeRole(b.rol)] || 0) - (ROLE_RANK[normalizeRole(a.rol)] || 0) || String(a.usuario).localeCompare(String(b.usuario), 'es'));
 }
 function userSearchText(u) {
-  const prediosTxt = normalizeRole(u.rol) === 'admin' || u.prediosTodos ? 'todos los predios' : prediosLabelForList(u.predios, false);
+  const prediosTxt = roleIsAdmin(u.rol) || u.prediosTodos ? 'todos los predios' : prediosLabelForList(u.predios, false);
   return stripAccents([u.nombre, u.usuario, u.email, roleLabel(u.rol), prediosTxt].join(' ')).toLowerCase();
 }
 function userMatchesFilter(u) {
   const f = ui.userFilter || 'todos';
   if (f === 'inactivos' && u.activo) return false;
-  if (['admin', 'tecnico', 'campo'].includes(f) && normalizeRole(u.rol) !== f) return false;
+  if (['root', 'admin', 'tecnico', 'campo'].includes(f) && normalizeRole(u.rol) !== f) return false;
   const q = stripAccents(String(ui.userQuery || '')).toLowerCase().trim();
   if (q && !userSearchText(u).includes(q)) return false;
   return true;
@@ -5410,7 +5514,7 @@ function applyUserFilter() {
     const q = stripAccents(String(ui.userQuery || '')).toLowerCase().trim();
     let ok = true;
     if (f === 'inactivos' && row.dataset.activo === 'true') ok = false;
-    if (['admin', 'tecnico', 'campo'].includes(f) && row.dataset.rol !== f) ok = false;
+    if (['root', 'admin', 'tecnico', 'campo'].includes(f) && row.dataset.rol !== f) ok = false;
     if (q && !String(row.dataset.search || '').includes(q)) ok = false;
     row.hidden = !ok;
     if (ok) visible++;
@@ -5426,18 +5530,21 @@ function applyUserFilter() {
   });
 }
 function localUserRowHTML(u, me) {
-  const admin = normalizeRole(u.rol) === 'admin';
+  const admin = roleIsAdmin(u.rol);
   const base = !!u.base;
   const isMe = me && me.id === u.id;
+  const rootTarget = normalizeRole(u.rol) === 'root';
+  const canTouch = !rootTarget || isRootRole();
   const prediosTxt = admin || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false);
   const last = u.ultimoAcceso ? 'Último acceso ' + fechaCorta(u.ultimoAcceso) : 'Sin acceso aún';
-  const actions =
-    '<div class="user-actions">' +
-      '<button type="button" class="btn small" data-action="edit-local-user" data-id="' + esc(u.id) + '">' + ICON.edit + ' Editar</button>' +
-      '<button type="button" class="btn small" data-action="reset-local-pass" data-id="' + esc(u.id) + '">Contraseña</button>' +
-      (isMe ? '' : '<button type="button" class="btn small" data-action="toggle-local-user" data-id="' + esc(u.id) + '" data-activo="' + (u.activo ? 'false' : 'true') + '">' + (u.activo ? 'Desactivar' : 'Activar') + '</button>') +
-      (isMe ? '' : '<button type="button" class="btn small danger" data-action="del-local-user" data-id="' + esc(u.id) + '" data-usuario="' + esc(u.usuario) + '">Eliminar</button>') +
-    '</div>';
+  const actions = canTouch
+    ? '<div class="user-actions">' +
+        '<button type="button" class="btn small" data-action="edit-local-user" data-id="' + esc(u.id) + '">' + ICON.edit + ' Editar</button>' +
+        '<button type="button" class="btn small" data-action="reset-local-pass" data-id="' + esc(u.id) + '">Contraseña</button>' +
+        (isMe ? '' : '<button type="button" class="btn small" data-action="toggle-local-user" data-id="' + esc(u.id) + '" data-activo="' + (u.activo ? 'false' : 'true') + '">' + (u.activo ? 'Desactivar' : 'Activar') + '</button>') +
+        (isMe || (rootTarget && base) ? '' : '<button type="button" class="btn small danger" data-action="del-local-user" data-id="' + esc(u.id) + '" data-usuario="' + esc(u.usuario) + '">Eliminar</button>') +
+      '</div>'
+    : '<div class="user-meta"><span class="hint">Solo la cuenta root puede modificar esta cuenta.</span></div>';
   return '<div class="user-row' + (u.activo ? '' : ' inactive') + (isMe ? ' me' : '') + '" data-user-id="' + esc(u.id) + '" data-rol="' + esc(normalizeRole(u.rol)) + '" data-activo="' + (u.activo ? 'true' : 'false') + '" data-search="' + esc(userSearchText(u)) + '"' + (userMatchesFilter(u) ? '' : ' hidden') + '>' +
     '<div class="user-head"><span class="user-avatar" aria-hidden="true">' + esc((u.nombre || u.usuario).slice(0, 1).toUpperCase()) + '</span>' +
       '<span class="user-main"><strong>' + esc(u.nombre || u.usuario) + (isMe ? ' · tú' : '') + '</strong>' +
@@ -5459,12 +5566,13 @@ function localUsersSectionHTML() {
   if (!isAdminRole()) return '';
   const users = localUsersSorted();
   const me = localCurrentUser();
-  const counts = { admin: 0, tecnico: 0, campo: 0, activos: 0 };
+  const counts = { root: 0, admin: 0, tecnico: 0, campo: 0, activos: 0 };
   users.forEach((u) => { counts[normalizeRole(u.rol)]++; if (u.activo) counts.activos++; });
   const visibleCount = users.filter(userMatchesFilter).length;
   const prediosCount = visiblePredios().length;
   const filters = [
     ['todos', 'Todos', users.length],
+    ['root', 'Root', counts.root],
     ['admin', 'Admin', counts.admin],
     ['tecnico', 'Técnicos', counts.tecnico],
     ['campo', 'Campo', counts.campo],
@@ -5485,10 +5593,11 @@ function localUsersSectionHTML() {
             '<option value="campo">Auxiliar de campo · marqueo, rodales, fauna, mapas y reportes</option>' +
             '<option value="tecnico">Responsable Técnico · también predios, autorizaciones y configuración</option>' +
             '<option value="admin">Administrador · control total y gestión de usuarios</option>' +
+            (isRootRole() ? '<option value="root">Root · superadministrador global, controla todas las cuentas</option>' : '') +
           '</select></label>' +
           '<div class="field-row"><label class="field"><span>Contraseña *</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
           '<label class="field"><span>Confirmar contraseña *</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
-          '<p class="micro-help" style="text-align:left;margin:0 0 6px">La contraseña se guarda cifrada (PBKDF2-SHA256 con sal) en este dispositivo; nunca en texto plano. El administrador siempre ve todos los predios.</p>' +
+          '<p class="micro-help" style="text-align:left;margin:0 0 6px">La contraseña se guarda cifrada (PBKDF2-SHA256 con sal) en este dispositivo; nunca en texto plano. El administrador y root siempre ven todos los predios; solo root puede crear o modificar cuentas root.</p>' +
           '<details class="predio-assign" open><summary>Predios asignados</summary>' + checks + '</details>' +
           '<div class="sheet-actions user-form-actions"><button type="button" class="btn" data-action="toggle-user-form">Cancelar</button><button type="submit" class="btn primary">' + ICON.check + ' Guardar usuario</button></div>' +
         '</form>' +
@@ -5500,7 +5609,7 @@ function localUsersSectionHTML() {
       '<div class="user-summary user-stat-grid">' +
         '<div class="user-stat total"><span class="user-stat-ico">' + ICON.users + '</span><b>' + users.length + '</b><span>Usuarios</span></div>' +
         '<div class="user-stat activos"><span class="user-stat-ico">' + ICON.check + '</span><b>' + counts.activos + '</b><span>Activos</span></div>' +
-        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + counts.admin + '</b><span>Administradores</span></div>' +
+        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + (counts.admin + counts.root) + '</b><span>Administradores</span></div>' +
         '<div class="user-stat predios"><span class="user-stat-ico">' + ICON.tree + '</span><b>' + prediosCount + '</b><span>Predios</span></div>' +
       '</div>' +
       formHtml +
@@ -5521,9 +5630,10 @@ function localUsersSectionHTML() {
     '</div>';
 }
 function openEditLocalUserSheet(id) {
-  if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); return; }
+  if (!isAdminRole()) { toast('Solo un administrador o root puede editar usuarios'); return; }
   const u = FOREST_USERS.find(id);
   if (!u) { toast('Usuario no encontrado'); return; }
+  if (normalizeRole(u.rol) === 'root' && !isRootRole()) { toast('Solo la cuenta root puede modificar cuentas root'); return; }
   const me = localCurrentUser();
   const isMe = me && me.id === u.id;
   const checks = predioChecksHTML({ selected: u.predios, todos: u.prediosTodos, allowTodos: true });
@@ -5537,6 +5647,7 @@ function openEditLocalUserSheet(id) {
         '<option value="campo"' + (u.rol === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
         '<option value="tecnico"' + (u.rol === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
         '<option value="admin"' + (u.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+        (isRootRole() ? '<option value="root"' + (u.rol === 'root' ? ' selected' : '') + '>Root · superadministrador global</option>' : '') +
       '</select></label>' +
       '<label class="check-row"><input type="checkbox" name="activo"' + (u.activo ? ' checked' : '') + (isMe ? ' disabled' : '') + '> Cuenta activa (puede iniciar sesión)</label>' +
       '<div class="form-sub">Predios asignados</div>' + checks +
@@ -5546,9 +5657,10 @@ function openEditLocalUserSheet(id) {
   );
 }
 function openResetLocalPassSheet(id) {
-  if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); return; }
+  if (!isAdminRole()) { toast('Solo un administrador o root puede restablecer contraseñas'); return; }
   const u = FOREST_USERS.find(id);
   if (!u) return;
+  if (normalizeRole(u.rol) === 'root' && !isRootRole()) { toast('Solo la cuenta root puede restablecer contraseñas root'); return; }
   openSheet(
     sheetHead('Restablecer contraseña', '@' + u.usuario + ' · ' + (u.nombre || roleLabel(u.rol))) +
     '<form data-form="reset-user-pass" data-id="' + esc(u.id) + '" autocomplete="off" novalidate>' +
@@ -5580,7 +5692,8 @@ function openCloudMemberPrediosSheet(userId, email) {
   if (!isAdminRole()) { toast('Solo un administrador puede asignar predios'); return; }
   const member = ((cloudTeam && cloudTeam.miembros) || []).find((m) => m.user_id === userId);
   if (!member) { toast('Miembro no encontrado'); return; }
-  const checks = predioChecksHTML({ selected: member.predios || [], todos: member.prediosTodos === true || member.rol === 'admin', allowTodos: true });
+  if (normalizeRole(member.rol) === 'root' && !isRootRole()) { toast('Solo la cuenta root puede modificar cuentas root'); return; }
+  const checks = predioChecksHTML({ selected: member.predios || [], todos: member.prediosTodos === true || roleIsAdmin(member.rol), allowTodos: true });
   openSheet(
     sheetHead('Predios del miembro', (email || member.email || '') + ' · ' + roleLabel(member.rol)) +
     '<form data-form="miembro-predios" data-id="' + esc(userId) + '">' +
@@ -5602,19 +5715,21 @@ function teamCardBody() {
     const isOwner = !!m.propietario;
     const isMe = m.user_id === cloudCfg.userId;
     let actions = '';
-    if (admin && !isOwner) {
+    const canTouchMember = normalizeRole(m.rol) !== 'root' || isRootRole();
+    if (admin && !isOwner && canTouchMember) {
       actions = '<span class="member-actions">' +
         '<select data-member-role="' + esc(m.user_id) + '" aria-label="Rol de ' + esc(m.email) + '">' +
           '<option value="admin"' + (normalizeRole(m.rol) === 'admin' ? ' selected' : '') + '>Admin</option>' +
           '<option value="tecnico"' + (normalizeRole(m.rol) === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
           '<option value="campo"' + (normalizeRole(m.rol) === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
+          (isRootRole() ? '<option value="root"' + (normalizeRole(m.rol) === 'root' ? ' selected' : '') + '>Root</option>' : '') +
         '</select>' +
         '<button type="button" class="btn small" data-action="edit-cloud-predios" data-user="' + esc(m.user_id) + '" data-email="' + esc(m.email) + '">Predios</button>' +
         '<button type="button" class="btn small" data-action="member-toggle" data-user="' + esc(m.user_id) + '" data-activo="' + (m.activo ? 'false' : 'true') + '">' + (m.activo ? 'Desactivar' : 'Activar') + '</button>' +
         '<button type="button" class="btn small danger" data-action="member-remove" data-user="' + esc(m.user_id) + '" data-email="' + esc(m.email) + '">Quitar</button>' +
       '</span>';
     }
-    const prediosTxt = m.propietario || normalizeRole(m.rol) === 'admin' ? 'Todos los predios' : prediosLabelForList(m.predios, m.prediosTodos === true);
+    const prediosTxt = m.propietario || roleIsAdmin(m.rol) ? 'Todos los predios' : prediosLabelForList(m.predios, m.prediosTodos === true);
     return '<div class="member-row' + (m.activo ? '' : ' inactive') + '">' +
       '<span class="member-main"><strong>' + esc(m.email || m.user_id) + (isMe ? ' · tú' : '') + '</strong>' +
         '<small>' + (isOwner ? 'Propietario · ' : '') + (m.activo ? 'Activo' : 'Desactivado') + ' · Predios: ' + esc(prediosTxt) + '</small></span>' +
@@ -5629,6 +5744,7 @@ function teamCardBody() {
           '<option value="campo">Auxiliar de campo</option>' +
           '<option value="tecnico">Responsable Técnico</option>' +
           '<option value="admin">Administrador</option>' +
+          (isRootRole() ? '<option value="root">Root · superadministrador global</option>' : '') +
         '</select></label>' +
         '<p class="micro-help" style="text-align:left;margin:0 0 6px">Campo: marqueo, rodales existentes, fauna, mapas y reportes. Técnico: también predios, autorizaciones y configuración. Admin: además usuarios y equipo.</p>' +
         '<div class="form-sub">Predios permitidos</div>' + checksAdd +
@@ -10361,30 +10477,33 @@ function cloudMemberModel(m) {
     activo: !m || m.activo !== false,
     propietario: !!(m && m.propietario),
     predios: Array.isArray(m && m.predios) ? m.predios.map(String) : [],
-    prediosTodos: !!(m && m.propietario) || rol === 'admin' || !!(m && m.prediosTodos === true),
+    prediosTodos: !!(m && m.propietario) || roleIsAdmin(rol) || !!(m && m.prediosTodos === true),
     creado: (m && m.creado) || '',
     cloud: true
   };
 }
 function cloudMembersView() {
   return ((cloudTeam && cloudTeam.miembros) || []).map(cloudMemberModel).sort((a, b) =>
+    (Number(b.rol === 'root') - Number(a.rol === 'root')) ||
     (Number(b.propietario) - Number(a.propietario)) ||
-    (Number(b.rol === 'admin') - Number(a.rol === 'admin')) ||
+    ((ROLE_RANK[b.rol] || 0) - (ROLE_RANK[a.rol] || 0)) ||
     String(a.usuario).localeCompare(String(b.usuario), 'es'));
 }
 function localPendingUsers() {
   if (typeof FOREST_USERS === 'undefined') return [];
-  return FOREST_USERS.list().filter((u) => !u.cloudUserId).sort((a, b) =>
-    (Number(b.rol === 'admin') - Number(a.rol === 'admin')) ||
+  return FOREST_USERS.list().filter((u) => !u.cloudUserId && !(u.base && normalizeRole(u.rol) === 'root')).sort((a, b) =>
+    ((ROLE_RANK[normalizeRole(b.rol)] || 0) - (ROLE_RANK[normalizeRole(a.rol)] || 0)) ||
     String(a.usuario).localeCompare(String(b.usuario), 'es'));
 }
 function cloudUserRowHTML(m, meCloudId) {
-  const admin = m.rol === 'admin';
+  const admin = roleIsAdmin(m.rol);
   const isMe = !!meCloudId && m.id === meCloudId;
+  const rootTarget = normalizeRole(m.rol) === 'root';
+  const canTouch = !rootTarget || isRootRole();
   const prediosTxt = admin || m.prediosTodos ? 'Todos los predios' : prediosLabelForList(m.predios, false);
   const last = m.propietario ? 'Propietario del espacio' : (m.creado ? 'Cuenta Supabase · ' + fechaCorta(m.creado) : 'Cuenta Supabase');
   let actions = '';
-  if (!m.propietario) {
+  if (!m.propietario && canTouch) {
     actions = '<div class="user-actions">' +
       '<button type="button" class="btn small" data-action="edit-cloud-user" data-id="' + esc(m.id) + '">' + ICON.edit + ' Editar</button>' +
       (isMe ? '' : '<button type="button" class="btn small" data-action="reset-cloud-pass" data-id="' + esc(m.id) + '">Contraseña</button>') +
@@ -10404,12 +10523,13 @@ function cloudUserRowHTML(m, meCloudId) {
 function cloudUsersSectionHTML() {
   const members = cloudMembersView();
   const meCloudId = cloudCfg.userId || '';
-  const counts = { admin: 0, tecnico: 0, campo: 0, activos: 0 };
-  members.forEach((u) => { counts[u.rol]++; if (u.activo) counts.activos++; });
+  const counts = { root: 0, admin: 0, tecnico: 0, campo: 0, activos: 0 };
+  members.forEach((u) => { counts[normalizeRole(u.rol)]++; if (u.activo) counts.activos++; });
   const visibleCount = members.filter(userMatchesFilter).length;
   const prediosCount = visiblePredios().length;
   const filters = [
     ['todos', 'Todos', members.length],
+    ['root', 'Root', counts.root],
     ['admin', 'Admin', counts.admin],
     ['tecnico', 'Técnicos', counts.tecnico],
     ['campo', 'Campo', counts.campo],
@@ -10430,10 +10550,11 @@ function cloudUsersSectionHTML() {
             '<option value="campo">Auxiliar de campo · marqueo, rodales, fauna, mapas y reportes</option>' +
             '<option value="tecnico">Responsable Técnico · también predios, autorizaciones y configuración</option>' +
             '<option value="admin">Administrador · control total y gestión de usuarios</option>' +
+            '<option value="root">Root · superadministrador global (solo si aún no existe root; después solo root crea root)</option>' +
           '</select></label>' +
           '<div class="field-row"><label class="field"><span>Contraseña inicial *</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
           '<label class="field"><span>Confirmar contraseña *</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
-          '<p class="micro-help" style="text-align:left;margin:0 0 6px">La cuenta se crea en <strong>Supabase Auth</strong> y podrá ingresar desde cualquier equipo con su usuario/correo y contraseña. En este dispositivo se guarda solo un espejo cifrado para uso sin conexión. El administrador siempre ve todos los predios.</p>' +
+          '<p class="micro-help" style="text-align:left;margin:0 0 6px">La cuenta se crea en <strong>Supabase Auth</strong> y podrá ingresar desde cualquier equipo con su usuario/correo y contraseña. En este dispositivo se guarda solo un espejo cifrado para uso sin conexión. El administrador siempre ve todos los predios. El rol Root solo puede crearse si aún no existe una cuenta root; después solo root puede crear o modificar cuentas root.</p>' +
           '<details class="predio-assign" open><summary>Predios asignados</summary>' + checks + '</details>' +
           '<div class="sheet-actions user-form-actions"><button type="button" class="btn" data-action="toggle-user-form">Cancelar</button><button type="submit" class="btn primary">' + ICON.check + ' Guardar en Supabase</button></div>' +
         '</form>' +
@@ -10449,7 +10570,7 @@ function cloudUsersSectionHTML() {
       '<div class="user-summary user-stat-grid">' +
         '<div class="user-stat total"><span class="user-stat-ico">' + ICON.users + '</span><b>' + members.length + '</b><span>Usuarios</span></div>' +
         '<div class="user-stat activos"><span class="user-stat-ico">' + ICON.check + '</span><b>' + counts.activos + '</b><span>Activos</span></div>' +
-        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + counts.admin + '</b><span>Administradores</span></div>' +
+        '<div class="user-stat admin"><span class="user-stat-ico">' + ICON.health + '</span><b>' + (counts.admin + counts.root) + '</b><span>Administradores</span></div>' +
         '<div class="user-stat predios"><span class="user-stat-ico">' + ICON.tree + '</span><b>' + prediosCount + '</b><span>Predios</span></div>' +
       '</div>' +
       formHtml +
@@ -10465,7 +10586,7 @@ function cloudUsersSectionHTML() {
       '</div>' +
       '<div class="user-list">' + rows + '</div>' +
       '<p class="empty-inline" id="user-filter-empty"' + (visibleCount ? ' hidden' : '') + '>No hay usuarios que coincidan con el filtro o la búsqueda.</p>' +
-      '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Control centralizado:</b> las cuentas, roles, contraseñas y predios se guardan en Supabase. Para desactivar o retirar a alguien, usa las acciones de su fila; el cambio aplica al siguiente inicio de sesión en cualquier equipo.</p>' +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0"><b>Control centralizado:</b> las cuentas, roles, contraseñas y predios se guardan en Supabase. Para desactivar o retirar a alguien, usa las acciones de su fila; el cambio aplica al siguiente inicio de sesión en cualquier equipo. Solo root puede modificar cuentas root.</p>' +
     '</div>';
 }
 function localPendingRowHTML(u) {
@@ -10475,7 +10596,7 @@ function localPendingRowHTML(u) {
         '<small>@' + esc(u.usuario) + (u.email ? ' · ' + esc(u.email) : '') + ' · solo local</small></span>' +
       '<span class="user-side">' + roleBadge(u.rol) + '</span></div>' +
     '<div class="user-meta"><span class="tag ' + (u.activo ? 'ok' : 'bad') + '">' + (u.activo ? 'Activo' : 'Desactivado') + '</span>' +
-      '<span class="user-predios"><b>Predios:</b> ' + esc(normalizeRole(u.rol) === 'admin' || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false)) + '</span></div>' +
+      '<span class="user-predios"><b>Predios:</b> ' + esc(roleIsAdmin(u.rol) || u.prediosTodos ? 'Todos los predios' : prediosLabelForList(u.predios, false)) + '</span></div>' +
     '<div class="user-actions">' +
       '<button type="button" class="btn small primary" data-action="import-local-user" data-id="' + esc(u.id) + '">' + ICON.up + ' Migrar a Supabase</button>' +
       '<button type="button" class="btn small danger" data-action="del-local-pending" data-id="' + esc(u.id) + '" data-usuario="' + esc(u.usuario) + '">Eliminar local</button>' +
@@ -10491,10 +10612,11 @@ function localPendingSectionHTML() {
     '</div>';
 }
 function openEditCloudUserSheet(userId) {
-  if (!isAdminRole()) { toast('Solo un administrador puede editar usuarios'); return; }
+  if (!isAdminRole()) { toast('Solo un administrador o root puede editar usuarios'); return; }
   const m = cloudMembersView().find((x) => x.id === userId);
   if (!m) { toast('Usuario no encontrado en Supabase'); return; }
-  if (m.propietario) { toast('La cuenta propietaria se administra desde Mi cuenta'); return; }
+  if (normalizeRole(m.rol) === 'root' && !isRootRole()) { toast('Solo la cuenta root puede modificar cuentas root'); return; }
+  if (m.propietario && !isRootRole()) { toast('La cuenta propietaria se administra desde Mi cuenta'); return; }
   const isMe = cloudCfg.userId === m.id;
   const checks = predioChecksHTML({ selected: m.predios, todos: m.prediosTodos, allowTodos: true });
   openSheet(
@@ -10507,6 +10629,7 @@ function openEditCloudUserSheet(userId) {
         '<option value="campo"' + (m.rol === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
         '<option value="tecnico"' + (m.rol === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
         '<option value="admin"' + (m.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+        (isRootRole() ? '<option value="root"' + (m.rol === 'root' ? ' selected' : '') + '>Root · superadministrador global</option>' : '') +
       '</select></label>' +
       '<label class="check-row"><input type="checkbox" name="activo"' + (m.activo ? ' checked' : '') + (isMe ? ' disabled' : '') + '> Cuenta activa (puede iniciar sesión)</label>' +
       '<div class="form-sub">Predios asignados</div>' + checks +
@@ -10517,10 +10640,11 @@ function openEditCloudUserSheet(userId) {
   );
 }
 function openResetCloudPassSheet(userId) {
-  if (!isAdminRole()) { toast('Solo un administrador puede restablecer contraseñas'); return; }
+  if (!isAdminRole()) { toast('Solo un administrador o root puede restablecer contraseñas'); return; }
   const m = cloudMembersView().find((x) => x.id === userId);
   if (!m) { toast('Usuario no encontrado en Supabase'); return; }
-  if (m.propietario) { toast('La contraseña del propietario se cambia desde Mi cuenta'); return; }
+  if (normalizeRole(m.rol) === 'root' && !isRootRole()) { toast('Solo la cuenta root puede restablecer contraseñas root'); return; }
+  if (m.propietario && !isRootRole()) { toast('La contraseña del propietario se cambia desde Mi cuenta'); return; }
   openSheet(
     sheetHead('Restablecer contraseña', '@' + m.usuario + ' · ' + (m.nombre || roleLabel(m.rol))) +
     '<form data-form="cloud-reset-pass" data-id="' + esc(m.id) + '" autocomplete="off" novalidate>' +
@@ -10549,6 +10673,7 @@ function openImportLocalUserSheet(localId) {
         '<option value="campo"' + (u.rol === 'campo' ? ' selected' : '') + '>Auxiliar de campo</option>' +
         '<option value="tecnico"' + (u.rol === 'tecnico' ? ' selected' : '') + '>Responsable Técnico</option>' +
         '<option value="admin"' + (u.rol === 'admin' ? ' selected' : '') + '>Administrador</option>' +
+      (isRootRole() ? '<option value="root"' + (u.rol === 'root' ? ' selected' : '') + '>Root · superadministrador global</option>' : '') +
       '</select></label>' +
       '<div class="field-row"><label class="field"><span>Contraseña inicial *</span><input name="clave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mín. 8 con letras y números"></label>' +
       '<label class="field"><span>Confirmar contraseña *</span><input name="clave2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"></label></div>' +
@@ -10569,6 +10694,7 @@ function openCloudUsersPanel() {
 }
 function viewUsuarios() {
   const admin = isAdminRole();
+  const root = isRootRole();
   const local = localCurrentUser();
   const cloudMode = cloudSignedIn() && cloudReady();
   if (!admin) {
@@ -10582,6 +10708,9 @@ function viewUsuarios() {
   }
   if (cloudMode) {
     const key = currentSpaceKey();
+    if (cloudRootAccount() && navigator.onLine && !rootGlobalBusy && (!rootGlobalUsers || Date.now() - rootGlobalAt > 12000)) {
+      setTimeout(() => { refreshRootGlobalUsers(false); }, 0);
+    }
     if (navigator.onLine && !cloudTeamBusy && (!cloudTeam || cloudTeam.key !== key || Date.now() - cloudTeamAt > 12000)) {
       setTimeout(() => { openCloudUsersPanel(); }, 0);
     } else if (!cloudTeam) {
@@ -10590,50 +10719,58 @@ function viewUsuarios() {
     }
     if (!cloudTeam || cloudTeam.key !== key) {
       return '<section class="panel-hero root-hero">' +
-          '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase</span>' +
+          '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase' + (root ? ' · Root global' : '') + '</span>' +
             '<h2>Panel de control de usuarios</h2>' +
             '<p>Cuentas de la aplicación administradas en Supabase. Sesión de <strong>@' + esc(local ? local.usuario : (cloudCfg.usuario || 'admin')) + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · ' + esc(cloudCfg.workspace || 'principal') + '</p></div>' +
           '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
         '</section>' +
+        rootGlobalSectionHTML() +
         '<div class="card user-panel" id="cloud-users-card"><p class="hint-text" style="margin:0">Cargando usuarios de Supabase…</p>' +
           '<div class="row-actions" style="margin-top:10px"><button type="button" class="btn" data-action="refresh-team">Actualizar</button></div></div>';
     }
     const team = cloudTeam || {};
     if (team.error && !(team.miembros || []).length) {
       return '<section class="panel-hero root-hero">' +
-          '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase</span>' +
+          '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase' + (root ? ' · Root global' : '') + '</span>' +
             '<h2>Panel de control de usuarios</h2>' +
             '<p>Cuentas de la aplicación administradas en Supabase.</p></div>' +
           '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
         '</section>' +
+        rootGlobalSectionHTML() +
         '<div class="card user-panel" id="cloud-users-card"><p class="conflict-note" style="margin:0 0 10px">' + esc(team.error) + '</p>' +
           '<p class="hint-text" style="margin:0 0 10px">Revisa la conexión y vuelve a intentar. Si el esquema de Supabase aún no está actualizado, ejecuta <code>supabase/schema.sql</code>.</p>' +
           '<button type="button" class="btn primary" data-action="refresh-team">Reintentar</button></div>';
     }
     return '<section class="panel-hero root-hero">' +
-        '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase · solo administrador</span>' +
+        '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · Supabase' + (root ? ' · Root global' : ' · solo administrador') + '</span>' +
           '<h2>Panel de control de usuarios</h2>' +
           '<p>Cuentas, roles, contraseñas y predios centralizados en <strong>Supabase</strong>. Sesión de <strong>@' + esc(local ? local.usuario : (cloudCfg.usuario || 'admin')) + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · espacio ' + esc(cloudCfg.workspace || 'principal') + '</p></div>' +
         '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
       '</section>' +
-      '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso centralizado</b><p>Los usuarios creados aquí se guardan en <strong>Supabase Auth</strong> y su perfil en <strong>rodal_perfiles</strong>. Pueden iniciar sesión desde cualquier equipo con internet; este dispositivo conserva un espejo cifrado para ingresar sin conexión después de su primer acceso.</p></div></div>' +
+      rootGlobalSectionHTML() +
+      '<div class="root-banner' + (root ? ' root-super' : '') + '"><span class="root-banner-ico">' + ICON.health + '</span><div><b>' + (root ? 'Sesión root · control total' : 'Acceso centralizado') + '</b><p>' + (root
+        ? 'Como root puedes gestionar todas las cuentas de la app en cualquier dispositivo desde el gobierno global de arriba y, además, administrar roles, contraseñas y predios de este espacio.'
+        : 'Los usuarios creados aquí se guardan en <strong>Supabase Auth</strong> y su perfil en <strong>rodal_perfiles</strong>. Pueden iniciar sesión desde cualquier equipo con internet; este dispositivo conserva un espejo cifrado para ingresar sin conexión después de su primer acceso.') + '</p></div></div>' +
+      '<div class="section-head" style="margin-top:16px"><h2>Equipo del espacio</h2><span class="hint">' + esc(cloudCfg.workspace || 'principal') + '</span></div>' +
       cloudUsersSectionHTML() +
       localPendingSectionHTML() +
       '<div class="section-head" style="margin-top:20px"><h2>Privilegios por rol</h2><span class="hint">referencia</span></div>' +
       rolePermissionMatrix() +
-      '<p class="micro-help" style="text-align:left;margin:8px 0 0">El administrador siempre ve todos los predios. En Supabase, los cambios de rol, estado o contraseña aplican al siguiente inicio de sesión de la persona en cualquier equipo.</p>';
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">El administrador siempre ve todos los predios. Root es el nivel superior: puede gestionar todas las cuentas (incluidas las de administrador) en cualquier dispositivo. En Supabase, los cambios de rol, estado o contraseña aplican al siguiente inicio de sesión de la persona en cualquier equipo.</p>';
   }
   return '<section class="panel-hero root-hero">' +
-      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · modo local</span>' +
+      '<div class="panel-hero-main"><span class="panel-kicker">Administración de acceso · modo local' + (root ? ' · Root' : '') + '</span>' +
         '<h2>Panel de control de usuarios</h2>' +
         '<p>Cuentas locales que pueden iniciar sesión en la aplicación. Sesión de <strong>@' + esc(local ? local.usuario : 'admin') + '</strong> · ' + esc(roleLabel(effectiveRole())) + ' · dispositivo local.</p></div>' +
       '<div class="panel-hero-side">' + (local ? roleBadge(effectiveRole()) : '') + '</div>' +
     '</section>' +
-    '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso de administrador</b><p>Sin sesión de Supabase activa, este panel administra <strong>únicamente los accesos locales</strong> a la aplicación. Para administrar las cuentas centralizadas, inicia sesión con tu cuenta de Supabase.</p></div></div>' +
+    (root
+      ? '<div class="root-banner root-super"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Sesión root · nivel superior</b><p>Administras todas las cuentas locales de este dispositivo, incluidas las de administrador. Para controlar <strong>todas las cuentas en cualquier dispositivo</strong>, inicia sesión en Supabase con tu cuenta root (o crea la primera cuenta root desde el panel de nube con un administrador).</p></div></div>'
+      : '<div class="root-banner"><span class="root-banner-ico">' + ICON.health + '</span><div><b>Acceso de administrador</b><p>Sin sesión de Supabase activa, este panel administra <strong>únicamente los accesos locales</strong> a la aplicación. Para administrar las cuentas centralizadas, inicia sesión con tu cuenta de Supabase.</p></div></div>') +
     localUsersSectionHTML() +
     '<div class="section-head" style="margin-top:20px"><h2>Privilegios por rol</h2><span class="hint">referencia</span></div>' +
     rolePermissionMatrix() +
-    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. La asignación de predios limita lo que cada usuario no administrador puede ver y trabajar.</p>';
+    '<p class="micro-help" style="text-align:left;margin:8px 0 0">Los usuarios locales inician sesión en la pantalla de ingreso de la app. La asignación de predios limita lo que cada usuario no administrador puede ver y trabajar. Root es el nivel superior: controla todas las cuentas locales y, con una cuenta root de Supabase, todas las cuentas en cualquier dispositivo.</p>';
 }
 const AJUSTES_TABS = [
   { id: 'general', label: 'General' },
@@ -10682,7 +10819,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.41' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.42' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10784,7 +10921,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.41</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.42</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -16696,6 +16833,63 @@ function onAction(action, el) {
     }
     case 'logout-local': logoutLocal(); break;
     case 'refresh-team': refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); }); toast('Actualizando equipo…'); break;
+    case 'root-global-refresh': {
+      if (!cloudRootAccount()) { toast('Inicia sesión con una cuenta root de Supabase'); break; }
+      refreshRootGlobalUsers(true).then(() => { if (!rootGlobalError) toast('Cuentas globales actualizadas'); });
+      break;
+    }
+    case 'root-global-pass': {
+      if (!cloudRootAccount()) { toast('Inicia sesión con una cuenta root de Supabase'); break; }
+      openRootGlobalPassSheet(id, el.dataset.usuario || '');
+      break;
+    }
+    case 'root-global-toggle': {
+      if (!cloudRootAccount()) { toast('Inicia sesión con una cuenta root de Supabase'); break; }
+      if (!cloudSignedIn()) { toast('Inicia sesión en Supabase con tu cuenta root'); break; }
+      const rootUid = String(id || '');
+      const rootAct = el.dataset.activo === 'true';
+      if (!rootUid || cloudBusy) break;
+      cloudBusy = true;
+      cloudCreateMember({ action: 'global_actualizar', user_id: rootUid, activo: rootAct })
+        .then(async () => {
+          try { await FOREST_USERS.updateCloudMirror(rootUid, { activo: rootAct }, { actor: currentActorName() }); } catch (e) {}
+          toast(rootAct ? 'Cuenta activada en todos los dispositivos' : 'Cuenta desactivada en todos los dispositivos');
+          refreshCloudTeam(true);
+          return refreshRootGlobalUsers(true);
+        })
+        .catch((e) => toast('No se pudo actualizar la cuenta: ' + cloudErrorText(e)))
+        .then(() => { cloudBusy = false; });
+      break;
+    }
+    case 'root-global-del': {
+      if (!cloudRootAccount()) { toast('Inicia sesión con una cuenta root de Supabase'); break; }
+      if (!cloudSignedIn()) { toast('Inicia sesión en Supabase con tu cuenta root'); break; }
+      confirmSheet({
+        title: 'Eliminar cuenta global',
+        body: 'Se eliminará la cuenta de <strong>@' + esc(el.dataset.usuario || '') + '</strong> en Supabase Auth y sus membresías. Si la cuenta es propietaria de un espacio con datos, no se eliminará: desactívala para conservar la información.',
+        label: 'Eliminar cuenta',
+        action: 'confirm-root-global-del',
+        id: id
+      });
+      break;
+    }
+    case 'confirm-root-global-del': {
+      if (!cloudRootAccount() || !id) break;
+      if (!cloudSignedIn()) { toast('Inicia sesión en Supabase con tu cuenta root'); break; }
+      if (cloudBusy) break;
+      cloudBusy = true;
+      cloudCreateMember({ action: 'global_eliminar', user_id: id })
+        .then(async () => {
+          try { FOREST_USERS.removeCloudMirror(id); } catch (e) {}
+          closeSheet();
+          toast('Cuenta global eliminada');
+          refreshCloudTeam(true);
+          return refreshRootGlobalUsers(true);
+        })
+        .catch((e) => { closeSheet(); toast('No se pudo eliminar: ' + cloudErrorText(e)); })
+        .then(() => { cloudBusy = false; });
+      break;
+    }
     case 'open-predio': ui.heroPredioId = id; go({ name: 'predio', id }); break;
     case 'open-rodal': {
       const p = getPredio(predioId);
@@ -18016,7 +18210,7 @@ function onSubmit(e) {
     cloudBusy = true;
     cloudCreateMember({
       action: 'crear', email, password: clave, usuario, nombre, rol,
-      predios: pred.todos ? [] : pred.predios, todos: rol === 'admin' ? true : pred.todos
+      predios: pred.todos ? [] : pred.predios, todos: roleIsAdmin(rol) ? true : pred.todos
     })
       .then(() => {
         ui.userFormOpen = false;
@@ -18048,7 +18242,7 @@ function onSubmit(e) {
     const rol = isMe ? prev.rol : normalizeRole(data.get('rol'));
     const activo = isMe ? prev.activo : !!data.get('activo');
     const pred = readPredioChecks(form);
-    const todos = rol === 'admin' ? true : pred.todos;
+    const todos = roleIsAdmin(rol) ? true : pred.todos;
     const predios = todos ? [] : pred.predios;
     if (cloudBusy) return;
     cloudBusy = true;
@@ -18064,6 +18258,23 @@ function onSubmit(e) {
         refreshCloudTeam(true).then(() => { if (route.name === 'usuarios' && !sheetOpen) render(); });
       })
       .catch((e) => toast('No se pudo actualizar: ' + cloudErrorText(e)))
+      .then(() => { cloudBusy = false; });
+    return;
+  }
+
+  if (type === 'root-global-pass') {
+    if (!cloudRootAccount()) { toast('Inicia sesión con una cuenta root de Supabase'); return; }
+    if (!cloudSignedIn()) { toast('Inicia sesión en Supabase con tu cuenta root'); return; }
+    const clave = String(data.get('clave') || '');
+    const clave2 = String(data.get('clave2') || '');
+    const errP = FOREST_USERS.validatePassword(clave);
+    if (errP) { toast(errP); return; }
+    if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
+    if (cloudBusy) return;
+    cloudBusy = true;
+    cloudCreateMember({ action: 'global_password', user_id: String(id || ''), password: clave })
+      .then(() => { closeSheet(); toast('Contraseña actualizada en Supabase Auth'); })
+      .catch((e) => toast('No se pudo cambiar la contraseña: ' + cloudErrorText(e)))
       .then(() => { cloudBusy = false; });
     return;
   }
@@ -18105,7 +18316,7 @@ function onSubmit(e) {
     if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
     if (cloudBusy) return;
     const pred = readPredioChecks(form);
-    const todos = rol === 'admin' ? true : pred.todos;
+    const todos = roleIsAdmin(rol) ? true : pred.todos;
     const predios = todos ? [] : pred.predios;
     cloudBusy = true;
     cloudCreateMember({ action: 'crear', email, password: clave, usuario, nombre, rol, predios, todos })
@@ -18123,7 +18334,7 @@ function onSubmit(e) {
               rol: (res && res.rol) || rol,
               activo: true,
               predios: Array.isArray(res && res.predios) ? res.predios : predios,
-              prediosTodos: (res && res.prediosTodos === true) || rol === 'admin',
+              prediosTodos: (res && res.prediosTodos === true) || roleIsAdmin(rol),
               clave
             }, { actor: currentActorName() });
           } catch (e) { console.warn('No se pudo enlazar el espejo local', e); }
@@ -18156,7 +18367,7 @@ function onSubmit(e) {
     if (errP) { toast(errP); return; }
     if (clave !== clave2) { toast('Las contraseñas no coinciden'); return; }
     const pred = readPredioChecks(form);
-    FOREST_USERS.create({ usuario, nombre, email, rol, clave, predios: pred.predios, prediosTodos: rol === 'admin' ? true : pred.todos }, { actor: currentActorName() })
+    FOREST_USERS.create({ usuario, nombre, email, rol, clave, predios: pred.predios, prediosTodos: roleIsAdmin(rol) ? true : pred.todos }, { actor: currentActorName() })
       .then((u) => {
         ui.userFormOpen = false;
         toast('Usuario registrado · @' + u.usuario);
@@ -18181,7 +18392,7 @@ function onSubmit(e) {
       nombre: String(data.get('nombre') || ''),
       email: String(data.get('email') || ''),
       rol, activo,
-      predios: pred.predios, prediosTodos: rol === 'admin' ? true : pred.todos
+      predios: pred.predios, prediosTodos: roleIsAdmin(rol) ? true : pred.todos
     }, { selfId: me && me.id, actor: currentActorName() })
       .then((u) => { closeSheet(); render(); toast('Usuario actualizado · @' + u.usuario); })
       .catch((err) => toast(err.message || 'No se pudo actualizar el usuario'));
@@ -19473,7 +19684,7 @@ function getAccess() {
      usuario administrador activo para etiquetas de la interfaz. */
   try {
     if (typeof FOREST_USERS !== 'undefined') {
-      const admins = FOREST_USERS.list().filter((u) => u.rol === 'admin' && u.activo);
+      const admins = FOREST_USERS.list().filter((u) => roleIsAdmin(u.rol) && u.activo);
       if (admins.length) return { usuario: admins[0].usuario, clave: '' };
     }
   } catch (e) {}

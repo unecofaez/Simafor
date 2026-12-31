@@ -3768,3 +3768,14 @@ body.app-fixed-view .view > .auth-note { flex: none; }
   .capture-map-pane .gps-map-base-btn { padding: 3px 4px; font-size: .52rem; }
   .capture-map-pane .gps-map-icon-btn { width: 23px; height: 23px; }
 }
+
+/* Rol superior root (v3.42) */
+.role-badge.root { background: #173f29; color: #f4d58d; }
+:root[data-theme="dark"] .role-badge.root { background: #f4d58d; color: #173f29; }
+.root-banner.root-super { border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); }
+.root-global-card { margin-bottom: 12px; }
+.root-global-row { border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; background: var(--surface); }
+.root-global-row .user-actions { margin-top: 7px; }
+.root-global-meta { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 5px; font-size: .66rem; color: var(--muted); }
+.root-global-meta b { color: var(--ink); }
+.root-global-note { margin: 0 0 10px; }

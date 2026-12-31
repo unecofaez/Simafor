@@ -18,11 +18,13 @@
   const AUDIT_KEY = 'rodal.usuarios.auditoria.v1';
   const DEFAULT_USER = 'admin';
   const DEFAULT_PASS = 'marqueo1';
+  const DEFAULT_ROOT_USER = 'root';
+  const DEFAULT_ROOT_PASS = 'marqueo1';
   const PBKDF2_ITER = 120000;
   const PBKDF2_ITER_FALLBACK = 20000;
   const MAX_FAILS = 5;
   const LOCK_MS = 5 * 60 * 1000;
-  const ROLES = ['admin', 'tecnico', 'campo'];
+  const ROLES = ['root', 'admin', 'tecnico', 'campo'];
 
   let registry = null;
   const enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
@@ -201,19 +203,45 @@
   }
   async function ensure() {
     const r = loadRaw();
-    if (r.users.length && r.users.some((u) => u.rol === 'admin' && u.activo !== false)) return;
-    if (!r.users.length) {
+    const ts = nowISO();
+    let changed = false;
+    /* Cuenta root: nivel superior, presente en todos los dispositivos. */
+    const rootBase = r.users.find((u) => u.rol === 'root');
+    if (!rootBase) {
+      const namedRoot = r.users.find((u) => norm(u.usuario) === DEFAULT_ROOT_USER);
+      if (namedRoot) {
+        namedRoot.rol = 'root';
+        namedRoot.activo = true;
+        namedRoot.prediosTodos = true;
+        namedRoot.predios = [];
+        namedRoot.base = true;
+        namedRoot.actualizado = ts;
+        changed = true;
+        audit('Cuenta root habilitada', 'La cuenta root existente recibió el nivel superior', 'sistema');
+      } else {
+        const hashRoot = await hashPassword(DEFAULT_ROOT_PASS);
+        r.users.push({
+          id: 'usr-root-base', usuario: DEFAULT_ROOT_USER, nombre: 'Root · Administración superior', email: '',
+          rol: 'root', activo: true, prediosTodos: true, predios: [],
+          clave: hashRoot, creado: ts, actualizado: ts, ultimoAcceso: '',
+          bloqueadoHasta: '', intentosFallidos: 0, base: true, claveInicial: true
+        });
+        changed = true;
+        audit('Cuenta inicial', 'Se creó la cuenta base root en este dispositivo', 'sistema');
+      }
+    }
+    if (!r.users.some((u) => norm(u.usuario) === DEFAULT_USER)) {
       const hash = await hashPassword(DEFAULT_PASS);
-      const ts = nowISO();
       r.users.push({
         id: 'usr-admin-base', usuario: DEFAULT_USER, nombre: 'Administrador', email: '',
         rol: 'admin', activo: true, prediosTodos: true, predios: [],
         clave: hash, creado: ts, actualizado: ts, ultimoAcceso: '',
         bloqueadoHasta: '', intentosFallidos: 0, base: true, claveInicial: true
       });
-      saveRaw();
+      changed = true;
       audit('Cuenta inicial', 'Se creó la cuenta base admin en este dispositivo', 'sistema');
     }
+    if (changed) saveRaw();
   }
   function list() { return loadRaw().users.map(sanitize); }
   function find(id) { return sanitize(loadRaw().users.find((u) => u.id === id)); }
@@ -234,13 +262,17 @@
       return u && u.activo !== false ? u : null;
     } catch (e) { return null; }
   }
+  function isAdminEquivalent(rol) { return rol === 'admin' || rol === 'root'; }
   function requireAdmin() {
     const u = sessionUserRaw();
-    if (!u || u.rol !== 'admin') throw new Error('Solo un administrador puede gestionar usuarios.');
+    if (!u || !isAdminEquivalent(u.rol)) throw new Error('Solo un administrador o root puede gestionar usuarios.');
     return u;
   }
   function activeAdmins(exceptId) {
     return loadRaw().users.filter((u) => u.rol === 'admin' && u.activo !== false && u.id !== exceptId);
+  }
+  function activeRoots(exceptId) {
+    return loadRaw().users.filter((u) => u.rol === 'root' && u.activo !== false && u.id !== exceptId);
   }
   async function create(data, opts) {
     opts = opts || {};
@@ -255,6 +287,7 @@
     const errP = validatePassword(data && data.clave);
     if (errP) throw new Error(errP);
     const rol = ROLES.includes(data && data.rol) ? data.rol : 'campo';
+    if (rol === 'root' && actor.rol !== 'root') throw new Error('Solo la cuenta root puede crear otra cuenta root.');
     const hash = await hashPassword(data.clave);
     const ts = nowISO();
     const user = {
@@ -262,8 +295,8 @@
       usuario, nombre: String(data.nombre || '').trim() || usuario,
       email: emailNew,
       rol, activo: true,
-      prediosTodos: rol === 'admin' ? true : !!(data.prediosTodos),
-      predios: rol === 'admin' ? [] : Array.from(new Set((data.predios || []).map(String).filter(Boolean))),
+      prediosTodos: isAdminEquivalent(rol) ? true : !!(data.prediosTodos),
+      predios: isAdminEquivalent(rol) ? [] : Array.from(new Set((data.predios || []).map(String).filter(Boolean))),
       clave: hash, creado: ts, actualizado: ts, ultimoAcceso: '',
       bloqueadoHasta: '', intentosFallidos: 0
     };
@@ -278,6 +311,7 @@
     const u = findRaw(id);
     if (!u) throw new Error('Usuario no encontrado.');
     patch = patch || {};
+    if (u.rol === 'root' && actor.rol !== 'root' && u.id !== actor.id) throw new Error('Solo la cuenta root puede modificar cuentas root.');
     if (u.base && patch.usuario && norm(patch.usuario) !== norm(u.usuario)) throw new Error('El usuario de la cuenta base no se puede cambiar.');
     if (patch.usuario != null) {
       const usuario = norm(patch.usuario);
@@ -294,19 +328,26 @@
     }
     const nextRol = patch.rol != null ? (ROLES.includes(patch.rol) ? patch.rol : null) : u.rol;
     if (!nextRol) throw new Error('Rol no válido.');
+    if (nextRol === 'root' && actor.rol !== 'root') throw new Error('Solo la cuenta root puede asignar el nivel root.');
     const nextActivo = patch.activo != null ? !!patch.activo : u.activo !== false;
-    if (opts.selfId && opts.selfId === u.id && (nextRol !== 'admin' || !nextActivo) && u.rol === 'admin') {
-      throw new Error('No puedes quitarte tu propio rol de administrador ni desactivar tu cuenta.');
+    if (opts.selfId && opts.selfId === u.id && isAdminEquivalent(u.rol) && (nextRol !== u.rol || !nextActivo)) {
+      throw new Error('No puedes quitarte tu propio rol de administrador/root ni desactivar tu cuenta.');
     }
-    if (u.rol === 'admin' && (nextRol !== 'admin' || !nextActivo) && activeAdmins(u.id).length === 0) {
+    if (u.base && isAdminEquivalent(u.rol) && (nextRol !== u.rol || !nextActivo)) {
+      throw new Error('La cuenta base ' + u.rol + ' no se puede desactivar ni cambiar de rol.');
+    }
+    if (u.rol === 'root' && (!isAdminEquivalent(nextRol) || !nextActivo) && activeRoots(u.id).length === 0) {
+      throw new Error('Debe existir al menos una cuenta root activa.');
+    }
+    if (u.rol === 'admin' && (nextRol === 'campo' || nextRol === 'tecnico' || !nextActivo) && actor.rol !== 'root' && activeAdmins(u.id).length === 0) {
       throw new Error('Debe existir al menos un administrador activo.');
     }
     u.rol = nextRol;
     u.activo = nextActivo;
-    if (u.rol === 'admin') { u.prediosTodos = true; u.predios = []; }
+    if (isAdminEquivalent(u.rol)) { u.prediosTodos = true; u.predios = []; }
     else {
       if (patch.prediosTodos != null) u.prediosTodos = !!patch.prediosTodos;
-      else if (patch.rol != null && u.rol !== 'admin') { /* conservar */ }
+      else if (patch.rol != null && !isAdminEquivalent(u.rol)) { /* conservar */ }
       if (patch.predios != null) u.predios = Array.from(new Set(patch.predios.map(String).filter(Boolean)));
       if (patch.prediosTodos === true) u.predios = [];
     }
@@ -325,7 +366,10 @@
     if (idx < 0) throw new Error('Usuario no encontrado.');
     const u = r.users[idx];
     if (opts.selfId && opts.selfId === id) throw new Error('No puedes eliminar tu propia cuenta.');
-    if (u.rol === 'admin' && u.activo !== false && activeAdmins(u.id).length === 0) throw new Error('No puedes eliminar al último administrador activo.');
+    if (u.rol === 'root' && actor.rol !== 'root') throw new Error('Solo la cuenta root puede eliminar cuentas root.');
+    if (u.base && isAdminEquivalent(u.rol)) throw new Error('La cuenta base ' + u.rol + ' no se puede eliminar.');
+    if (u.rol === 'root' && u.activo !== false && activeRoots(u.id).length === 0) throw new Error('No puedes eliminar la última cuenta root activa.');
+    if (u.rol === 'admin' && u.activo !== false && actor.rol !== 'root' && activeAdmins(u.id).length === 0) throw new Error('No puedes eliminar al último administrador activo.');
     r.users.splice(idx, 1);
     saveRaw();
     audit('Usuario eliminado', u.usuario, opts.actor || actor.usuario);
@@ -336,6 +380,7 @@
     const actor = requireAdmin();
     const u = findRaw(id);
     if (!u) throw new Error('Usuario no encontrado.');
+    if (u.rol === 'root' && actor.rol !== 'root' && u.id !== actor.id) throw new Error('Solo la cuenta root puede restablecer contraseñas root.');
     const errP = validatePassword(pass);
     if (errP) throw new Error(errP);
     u.clave = await hashPassword(pass);
@@ -428,7 +473,7 @@
       u = {
         id: 'usr-cloud-' + (cloudId ? cloudId.slice(0, 8) : Date.now().toString(36)) + '-' + Math.random().toString(36).slice(2, 6),
         usuario: finalName, nombre: '', email: '', rol, activo: true,
-        prediosTodos: rol === 'admin', predios: [], clave: '',
+        prediosTodos: isAdminEquivalent(rol), predios: [], clave: '',
         creado: ts, actualizado: ts, ultimoAcceso: '', bloqueadoHasta: '', intentosFallidos: 0
       };
       r.users.push(u);
@@ -443,8 +488,8 @@
     u.email = emailNew;
     u.rol = rol;
     u.activo = data && data.activo === false ? false : true;
-    u.prediosTodos = rol === 'admin' ? true : !!(data && data.prediosTodos);
-    u.predios = rol === 'admin' || u.prediosTodos ? [] : Array.from(new Set((data && data.predios || []).map(String).filter(Boolean)));
+    u.prediosTodos = isAdminEquivalent(rol) ? true : !!(data && data.prediosTodos);
+    u.predios = isAdminEquivalent(rol) || u.prediosTodos ? [] : Array.from(new Set((data && data.predios || []).map(String).filter(Boolean)));
     if (data && data.clave != null) {
       u.clave = await hashPassword(data.clave);
       u.claveInicial = false;
@@ -492,7 +537,7 @@
       const next = Array.from(new Set(patch.predios.map(String).filter(Boolean)));
       if (JSON.stringify(next) !== JSON.stringify(u.predios || [])) { u.predios = next; changed = true; }
     }
-    if (u.rol === 'admin' && (!u.prediosTodos || (u.predios || []).length)) { u.prediosTodos = true; u.predios = []; changed = true; }
+    if (isAdminEquivalent(u.rol) && (!u.prediosTodos || (u.predios || []).length)) { u.prediosTodos = true; u.predios = []; changed = true; }
     u.cloudOwnerId = String(patch.cloudOwnerId || u.cloudOwnerId || (opts && opts.ownerId) || '');
     u.cloudWorkspace = String(patch.cloudWorkspace || u.cloudWorkspace || (opts && opts.workspace) || '');
     if (patch.clave != null && String(patch.clave)) {
@@ -544,7 +589,7 @@
   function reset() { registry = null; }
 
   window.FOREST_USERS = {
-    KEY, AUDIT_KEY, DEFAULT_USER, DEFAULT_PASS, PBKDF2_ITER, MAX_FAILS, LOCK_MS, ROLES,
+    KEY, AUDIT_KEY, DEFAULT_USER, DEFAULT_PASS, DEFAULT_ROOT_USER, DEFAULT_ROOT_PASS, PBKDF2_ITER, MAX_FAILS, LOCK_MS, ROLES,
     validateUsername, validatePassword, hashPassword, verifyPassword,
     ensure, list, find, findByUsername, findByCloudUserId, create, update, remove, setPassword,
     authenticate, changeOwnPassword, assignCreatedPredio, audit, auditList, reset,

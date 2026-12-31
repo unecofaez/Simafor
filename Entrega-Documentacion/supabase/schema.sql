@@ -55,7 +55,7 @@ create table if not exists public.rodal_miembros (
   workspace  text        not null default 'principal',
   user_id    uuid        not null references auth.users (id) on delete cascade,
   email      text        not null default '',
-  rol        text        not null default 'campo' check (rol in ('admin', 'tecnico', 'campo')),
+  rol        text        not null default 'campo' check (rol in ('root', 'admin', 'tecnico', 'campo')),
   activo     boolean     not null default true,
   predios_todos boolean  not null default true,
   created_at timestamptz not null default now(),
@@ -83,10 +83,10 @@ create index if not exists rodal_miembro_predios_user_idx
 -- Migración para proyectos ya creados: amplía la restricción de rol a tres niveles.
 alter table public.rodal_miembros drop constraint if exists rodal_miembros_rol_check;
 alter table public.rodal_miembros add constraint rodal_miembros_rol_check
-  check (rol in ('admin', 'tecnico', 'campo'));
+  check (rol in ('root', 'admin', 'tecnico', 'campo'));
 
 comment on table public.rodal_miembros is
-  'Equipo autorizado por espacio de trabajo. rol: admin (control total), tecnico (Responsable Técnico) o campo (Auxiliar de campo). predios_todos restringe o habilita predios asignados.';
+  'Equipo autorizado por espacio de trabajo. rol: root (superadmin global), admin (control total), tecnico (Responsable Técnico) o campo (Auxiliar de campo). predios_todos restringe o habilita predios asignados.';
 comment on table public.rodal_miembro_predios is
   'Predios asignados a un miembro cuando predios_todos = false. Controla lectura RPC y RLS por predio.';
 
@@ -104,6 +104,8 @@ create table if not exists public.rodal_perfiles (
   creado     timestamptz not null default now(),
   actualizado timestamptz not null default now()
 );
+alter table public.rodal_perfiles add column if not exists es_root boolean not null default false;
+alter table public.rodal_perfiles add column if not exists activo boolean not null default true;
 create unique index if not exists rodal_perfiles_usuario_idx
   on public.rodal_perfiles (lower(usuario));
 comment on table public.rodal_perfiles is
@@ -457,6 +459,12 @@ begin
   if v_uid is null or p_owner is null then
     return null;
   end if;
+  if exists (
+    select 1 from public.rodal_perfiles p
+    where p.user_id = v_uid and p.es_root = true and p.activo = true
+  ) then
+    return 'root';
+  end if;
   if v_uid = p_owner then
     return 'admin';
   end if;
@@ -488,7 +496,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select public.rodal_rol(p_owner, p_workspace) = 'admin';
+  select public.rodal_rol(p_owner, p_workspace) in ('admin', 'root');
 $$;
 
 revoke all on function public.rodal_rol(uuid, text) from public;
@@ -523,6 +531,9 @@ begin
   if v_uid = p_owner then
     return null;
   end if;
+  if public.rodal_rol(p_owner, v_ws) = 'root' then
+    return null;
+  end if;
   select m.rol, m.predios_todos into v_rol, v_todos
   from public.rodal_miembros m
   where m.owner_id = p_owner
@@ -533,7 +544,7 @@ begin
   if v_rol is null then
     return '{}'::text[];
   end if;
-  if v_rol = 'admin' or coalesce(v_todos, true) then
+  if v_rol in ('root', 'admin') or coalesce(v_todos, true) then
     return null;
   end if;
   -- Predios asignados por el administrador + predios creados/dados de alta por
@@ -993,7 +1004,7 @@ begin
       'email', coalesce(u.email, ''),
       'usuario', coalesce(p.usuario, split_part(coalesce(u.email, ''), '@', 1)),
       'nombre', coalesce(p.nombre, ''),
-      'rol', 'admin',
+      'rol', case when p.es_root then 'root' else 'admin' end,
       'activo', true,
       'propietario', true,
       'creado', null,
@@ -1009,7 +1020,7 @@ begin
       'email', coalesce(u.email, m.email, ''),
       'usuario', coalesce(p.usuario, split_part(coalesce(u.email, m.email, ''), '@', 1)),
       'nombre', coalesce(p.nombre, ''),
-      'rol', m.rol,
+      'rol', case when p.es_root then 'root' else m.rol end,
       'activo', m.activo,
       'propietario', false,
       'creado', m.created_at,
@@ -1064,8 +1075,11 @@ begin
   if not public.rodal_es_admin(v_owner, v_ws) then
     raise exception 'SIN_PERMISO|Solo un administrador puede gestionar el equipo' using errcode = '42501';
   end if;
-  if v_rol not in ('admin', 'tecnico', 'campo') then
-    raise exception 'ROL_INVALIDO|El rol debe ser admin, tecnico o campo';
+  if v_rol not in ('root', 'admin', 'tecnico', 'campo') then
+    raise exception 'ROL_INVALIDO|El rol debe ser root, admin, tecnico o campo';
+  end if;
+  if v_rol = 'root' and public.rodal_rol(v_owner, v_ws) <> 'root' then
+    raise exception 'SIN_PERMISO|Solo root puede asignar el rol root' using errcode = '42501';
   end if;
   if v_email = '' then
     raise exception 'CORREO_REQUERIDO|Escribe el correo del usuario';
@@ -1102,7 +1116,7 @@ begin
   -- Compatibilidad: sin lista explícita ni bandera, el miembro conserva acceso
   -- a todos los predios (comportamiento anterior). La app siempre envía la
   -- asignación explícita.
-  v_todos := case when v_rol = 'admin' then true else coalesce(p_todos, p_predios is null) end;
+  v_todos := case when v_rol in ('root', 'admin') then true else coalesce(p_todos, p_predios is null) end;
 
   insert into public.rodal_miembros (owner_id, workspace, user_id, email, rol, activo, predios_todos, updated_at)
   values (v_owner, v_ws, v_target, coalesce(v_temail, v_email), v_rol, true, v_todos, now())
@@ -1170,8 +1184,15 @@ begin
   if p_user_id = v_owner then
     raise exception 'ES_PROPIETARIO|El propietario del espacio no se puede modificar';
   end if;
-  if v_rol is not null and v_rol not in ('admin', 'tecnico', 'campo') then
-    raise exception 'ROL_INVALIDO|El rol debe ser admin, tecnico o campo';
+  if v_rol is not null and v_rol not in ('root', 'admin', 'tecnico', 'campo') then
+    raise exception 'ROL_INVALIDO|El rol debe ser root, admin, tecnico o campo';
+  end if;
+  if v_rol = 'root' and public.rodal_rol(v_owner, v_ws) <> 'root' then
+    raise exception 'SIN_PERMISO|Solo root puede asignar el rol root' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.rodal_perfiles p where p.user_id = p_user_id and p.es_root = true)
+     and public.rodal_rol(v_owner, v_ws) <> 'root' then
+    raise exception 'SIN_PERMISO|Solo root puede modificar cuentas root' using errcode = '42501';
   end if;
   select m.rol, m.predios_todos into v_old_rol, v_old_todos
   from public.rodal_miembros m
@@ -1183,8 +1204,8 @@ begin
 
   v_next_rol := coalesce(v_rol, v_old_rol);
   if p_predios is not null or p_todos is not null then
-    v_todos := case when v_next_rol = 'admin' then true else coalesce(p_todos, false) end;
-  elsif v_rol is not null and v_next_rol <> 'admin' and v_old_rol = 'admin' then
+    v_todos := case when v_next_rol in ('admin', 'root') then true else coalesce(p_todos, false) end;
+  elsif v_rol is not null and v_next_rol not in ('admin', 'root') and v_old_rol in ('admin', 'root') then
     -- Al retirar el rol admin se aplica mínimo privilegio: sin predios hasta
     -- que el administrador los asigne explícitamente.
     v_todos := false;
@@ -1199,7 +1220,7 @@ begin
          updated_at = now()
    where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
 
-  if p_predios is not null or p_todos is not null or (v_rol is not null and v_next_rol <> 'admin' and v_old_rol = 'admin') then
+  if p_predios is not null or p_todos is not null or (v_rol is not null and v_next_rol not in ('admin', 'root') and v_old_rol in ('admin', 'root')) then
     delete from public.rodal_miembro_predios
      where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
     if not v_todos and p_predios is not null then
@@ -1247,6 +1268,10 @@ begin
   if p_user_id = v_owner then
     raise exception 'ES_PROPIETARIO|El propietario del espacio no se puede quitar';
   end if;
+  if exists (select 1 from public.rodal_perfiles p where p.user_id = p_user_id and p.es_root = true)
+     and public.rodal_rol(v_owner, v_ws) <> 'root' then
+    raise exception 'SIN_PERMISO|Solo root puede quitar cuentas root' using errcode = '42501';
+  end if;
   delete from public.rodal_miembros
    where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
   if not found then
@@ -1281,7 +1306,8 @@ begin
   if found then
     return jsonb_build_object(
       'user_id', v_prof.user_id, 'usuario', v_prof.usuario, 'nombre', v_prof.nombre,
-      'email', v_prof.email, 'owner_id', v_prof.owner_id
+      'email', v_prof.email, 'owner_id', v_prof.owner_id,
+      'es_root', coalesce(v_prof.es_root, false), 'activo', coalesce(v_prof.activo, true)
     );
   end if;
   select lower(coalesce(
@@ -1316,7 +1342,8 @@ begin
   select * into v_prof from public.rodal_perfiles where user_id = v_uid;
   return jsonb_build_object(
     'user_id', v_prof.user_id, 'usuario', v_prof.usuario, 'nombre', v_prof.nombre,
-    'email', v_prof.email, 'owner_id', v_prof.owner_id
+    'email', v_prof.email, 'owner_id', v_prof.owner_id,
+    'es_root', coalesce(v_prof.es_root, false), 'activo', coalesce(v_prof.activo, true)
   );
 end;
 $$;
@@ -1343,12 +1370,17 @@ declare
   v_predios jsonb;
   v_prof_owner uuid;
   v_own_ws text;
+  v_es_root boolean;
 begin
   if v_uid is null then
     raise exception 'Se requiere una sesión autenticada en Supabase' using errcode = '28000';
   end if;
   v_prof := public.rodal_perfil_actual();
+  if coalesce((v_prof ->> 'activo')::boolean, true) = false then
+    return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta está desactivada. Contacta al administrador.');
+  end if;
   v_prof_owner := nullif(v_prof ->> 'owner_id', '')::uuid;
+  v_es_root := coalesce((v_prof ->> 'es_root')::boolean, false);
 
   select m.owner_id, m.workspace, m.rol, m.predios_todos
     into v_member
@@ -1363,6 +1395,14 @@ begin
   if found then
     v_owner := v_member.owner_id;
     v_ws := v_member.workspace;
+    if v_es_root then
+      return jsonb_build_object(
+        'ok', true, 'user_id', v_uid,
+        'email', v_prof ->> 'email', 'usuario', v_prof ->> 'usuario', 'nombre', v_prof ->> 'nombre',
+        'owner_id', v_owner, 'workspace', v_ws, 'rol', 'root', 'propio', false, 'activo', true,
+        'predios', '[]'::jsonb, 'prediosTodos', true, 'es_root', true
+      );
+    end if;
     v_rol := v_member.rol;
     v_todos := coalesce(v_member.predios_todos, true);
     select coalesce(jsonb_agg(mp.predio_id order by mp.predio_id), '[]'::jsonb)
@@ -1370,18 +1410,26 @@ begin
     from public.rodal_miembro_predios mp
     where mp.owner_id = v_owner and mp.workspace = v_ws and mp.user_id = v_uid;
     return jsonb_build_object(
-      'ok', true,
-      'user_id', v_uid,
-      'email', v_prof ->> 'email',
-      'usuario', v_prof ->> 'usuario',
-      'nombre', v_prof ->> 'nombre',
-      'owner_id', v_owner,
-      'workspace', v_ws,
-      'rol', v_rol,
-      'propio', false,
-      'activo', true,
-      'predios', v_predios,
-      'prediosTodos', v_todos
+      'ok', true, 'user_id', v_uid,
+      'email', v_prof ->> 'email', 'usuario', v_prof ->> 'usuario', 'nombre', v_prof ->> 'nombre',
+      'owner_id', v_owner, 'workspace', v_ws, 'rol', v_rol, 'propio', false, 'activo', true,
+      'predios', v_predios, 'prediosTodos', v_todos, 'es_root', false
+    );
+  end if;
+
+  /* Cuenta root global: puede usar su propio espacio aunque no tenga membresía. */
+  if v_es_root then
+    select coalesce(
+      (select s.workspace from public.rodal_snapshots s where s.user_id = v_uid order by s.updated_at desc nulls last limit 1),
+      (select pr.workspace from public.rodal_predios pr where pr.user_id = v_uid order by pr.updated_at limit 1),
+      nullif(btrim(p_workspace), ''),
+      'principal'
+    ) into v_own_ws;
+    return jsonb_build_object(
+      'ok', true, 'user_id', v_uid,
+      'email', v_prof ->> 'email', 'usuario', v_prof ->> 'usuario', 'nombre', v_prof ->> 'nombre',
+      'owner_id', v_uid, 'workspace', v_own_ws, 'rol', 'root', 'propio', true, 'activo', true,
+      'predios', '[]'::jsonb, 'prediosTodos', true, 'es_root', true
     );
   end if;
 
@@ -1389,45 +1437,28 @@ begin
     return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta no tiene acceso activo a este espacio de trabajo.');
   end if;
   if v_prof_owner is not null and v_prof_owner <> v_uid then
-    -- Si la cuenta también es propietaria de su propio espacio con datos,
-    -- se le permite seguir trabajando en él; si no, fue retirada del equipo.
     if exists (select 1 from public.rodal_snapshots s where s.user_id = v_uid)
        or exists (select 1 from public.rodal_predios pr where pr.user_id = v_uid) then
       select coalesce(
         (select s.workspace from public.rodal_snapshots s where s.user_id = v_uid order by s.updated_at desc nulls last limit 1),
-        (select pr.workspace from public.rodal_predios pr where pr.user_id = v_uid order by pr.created_at limit 1),
+        (select pr.workspace from public.rodal_predios pr where pr.user_id = v_uid order by pr.updated_at limit 1),
         'principal'
       ) into v_own_ws;
       return jsonb_build_object(
-        'ok', true,
-        'user_id', v_uid,
-        'email', v_prof ->> 'email',
-        'usuario', v_prof ->> 'usuario',
-        'nombre', v_prof ->> 'nombre',
-        'owner_id', v_uid,
-        'workspace', coalesce(nullif(btrim(p_workspace), ''), v_own_ws),
-        'rol', 'admin',
-        'propio', true,
-        'activo', true,
-        'predios', '[]'::jsonb,
-        'prediosTodos', true
+        'ok', true, 'user_id', v_uid,
+        'email', v_prof ->> 'email', 'usuario', v_prof ->> 'usuario', 'nombre', v_prof ->> 'nombre',
+        'owner_id', v_uid, 'workspace', coalesce(nullif(btrim(p_workspace), ''), v_own_ws),
+        'rol', 'admin', 'propio', true, 'activo', true, 'predios', '[]'::jsonb, 'prediosTodos', true,
+        'es_root', false
       );
     end if;
     return jsonb_build_object('ok', false, 'code', 'CUENTA_INACTIVA', 'message', 'Tu cuenta está desactivada o fue retirada del equipo. Contacta al administrador.');
   end if;
   return jsonb_build_object(
-    'ok', true,
-    'user_id', v_uid,
-    'email', v_prof ->> 'email',
-    'usuario', v_prof ->> 'usuario',
-    'nombre', v_prof ->> 'nombre',
-    'owner_id', v_uid,
-    'workspace', v_ws,
-    'rol', 'admin',
-    'propio', true,
-    'activo', true,
-    'predios', '[]'::jsonb,
-    'prediosTodos', true
+    'ok', true, 'user_id', v_uid,
+    'email', v_prof ->> 'email', 'usuario', v_prof ->> 'usuario', 'nombre', v_prof ->> 'nombre',
+    'owner_id', v_uid, 'workspace', v_ws, 'rol', 'admin', 'propio', true, 'activo', true,
+    'predios', '[]'::jsonb, 'prediosTodos', true, 'es_root', false
   );
 end;
 $$;
@@ -1525,7 +1556,7 @@ begin
     'updated_by_nombre', coalesce(nullif(v_row.updated_by_nombre, ''), v_prof_nombre, ''),
     'updated_by_rol', coalesce(v_row.updated_by_rol, ''),
     'updated_meta', coalesce(v_row.updated_meta, '{}'::jsonb),
-    'puede_sincronizar', (v_rol = 'admin' or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
+    'puede_sincronizar', (v_rol in ('admin', 'root') or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
     'rol', v_rol
   );
 end;
@@ -1571,7 +1602,7 @@ begin
       'owner_id', v_owner,
       'workspace', v_ws,
       'revision', 0,
-      'puede_sincronizar', (v_rol = 'admin' or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
+      'puede_sincronizar', (v_rol in ('admin', 'root') or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
       'rol', v_rol
     );
   end if;
@@ -1590,7 +1621,7 @@ begin
     'updated_by_nombre', coalesce(nullif(v_row.updated_by_nombre, ''), v_prof_nombre, ''),
     'updated_by_rol', coalesce(v_row.updated_by_rol, ''),
     'updated_meta', coalesce(v_row.updated_meta, '{}'::jsonb),
-    'puede_sincronizar', (v_rol = 'admin' or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
+    'puede_sincronizar', (v_rol in ('admin', 'root') or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
     'rol', v_rol
   );
 end;
@@ -1739,7 +1770,7 @@ begin
     from unnest(v_permitidos || v_new_creados) x;
   end if;
 
-  if v_rol <> 'admin' and v_permitidos is not null
+  if v_rol not in ('admin', 'root') and v_permitidos is not null
      and coalesce(cardinality(v_allowed), 0) = 0 then
     raise exception 'SIN_PERMISO|No tienes predios asignados ni predios creados por ti para sincronizar' using errcode = '42501';
   end if;
@@ -1748,7 +1779,7 @@ begin
     raise exception 'CONFLICTO_REVISION|%', v_cur_rev using errcode = '40001';
   end if;
 
-  if v_rol in ('admin', 'tecnico') and v_permitidos is null then
+  if v_rol in ('admin', 'root', 'tecnico') and v_permitidos is null then
     -- Propietario/admin o miembro con todos los predios: estado completo.
     v_final := jsonb_build_object(
       'version', coalesce(payload -> 'version', '5'::jsonb),
@@ -2354,7 +2385,7 @@ begin
 
   -- El Responsable Técnico que da de alta un predio nuevo queda asignado a él
   -- para que pueda seguir sincronizándolo sin esperar al administrador.
-  if v_rol <> 'admin' and coalesce(cardinality(v_new_creados), 0) > 0 then
+  if v_rol not in ('admin', 'root') and coalesce(cardinality(v_new_creados), 0) > 0 then
     insert into public.rodal_miembro_predios (owner_id, workspace, user_id, predio_id)
     select v_owner, v_ws, v_uid, pid
     from unnest(v_new_creados) pid

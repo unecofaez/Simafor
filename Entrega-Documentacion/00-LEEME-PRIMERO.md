@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.41 · formato de datos v5 · caché `controlforestal-v89`)  
+**Aplicación:** `forestal-pwa/` (versión 3.42 · formato de datos v5 · caché `controlforestal-v90`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.41) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 27 diapositivas para capacitación (v3.42) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -38,6 +38,8 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
+> **Novedades de la versión 3.42:** se crea la cuenta **root**, nivel superior al administrador. En cada dispositivo se siembra la cuenta local `root` (contraseña inicial `marqueo1`, cambiable) que controla todas las cuentas locales, incluidas las de administrador; las cuentas root solo pueden ser modificadas por root. En Supabase, un administrador puede crear la primera cuenta con rol Root; después solo root crea o modifica cuentas root. Al iniciar sesión como root en cualquier dispositivo se muestra el **Gobierno global de cuentas** para listar, restablecer contraseña, activar/desactivar o eliminar cuentas de todos los espacios (con protección de propietarios con datos). Versión 3.42, caché `controlforestal-v90`; requiere ejecutar `supabase/schema.sql` v3.42 y redesplegar la Edge Function `admin-usuario`.
+>
 > **Novedades de la versión 3.41:** la **captura en campo del marqueo** se rediseña: modo de captura arriba; teclado de diámetros y alturas a la izquierda con desplazamiento propio; barra de avance vertical al centro (porcentaje, volumen y árboles); mapa del rodal a la derecha ocupando el alto disponible. Versión 3.41, caché `controlforestal-v89`; sin cambios SQL.
 >
 > **Novedades de la versión 3.40:** el mapa de **GPS de campo** usa un puntero de precisión (crosshair) en lugar de la mano/pan y, al activar el GPS, hace zoom automático sobre la posición actual (nivel 17), respetando después el zoom manual. Versión 3.40, caché `controlforestal-v88`; sin cambios de esquema respecto a v3.39.
@@ -370,7 +372,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.41).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.42).
 
 ---
 

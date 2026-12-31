@@ -1,7 +1,7 @@
 # Módulo de control de usuarios, privilegios y predios
 
 **Fecha de actualización:** 30 de diciembre de 2026
-**Estado:** implementado en la versión **3.36** y ampliado en la **3.39** de `forestal-pwa` (caché `controlforestal-v87`)
+**Estado:** implementado en la versión **3.36**, ampliado en la **3.39** y con nivel **root** en la **3.42** de `forestal-pwa` (caché `controlforestal-v90`)
 **Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/usuarios.js`, `forestal-pwa/index.html`, `forestal-pwa/sw.js`, `forestal-pwa/cloud-config.json`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo
@@ -22,22 +22,24 @@ guarda un **espejo local cifrado** que permite volver a entrar sin conexión.
 
 ## 2. Roles y privilegios
 
-| Privilegio | Administrador | Responsable Técnico | Auxiliar de campo |
-| --- | :---: | :---: | :---: |
-| Ver predios, rodales, mapa y reportes | ✓ | ✓ | ✓ |
-| Marcar árboles, marqueos y fauna | ✓ | ✓ | ✓ |
-| Crear y editar rodales e importar geometrías | ✓ | ✓ | ✓ |
-| Crear, editar y eliminar predios | ✓ | ✓ | — |
-| Cargar, editar y vincular autorizaciones SEMARNAT | ✓ | ✓ | — |
-| Ajustar categorías de marqueo y coeficiente mórfico | ✓ | ✓ | — |
-| Sincronizar con Supabase | ✓ | Solo predios asignados o creados por el usuario | Solo predios asignados |
-| Importar respaldo o restablecer demo | ✓ | — | — |
-| Reemplazar la nube con los datos del dispositivo | ✓ | — | — |
-| Agregar, cambiar rol, desactivar o quitar usuarios | ✓ | — | — |
-| Registrar usuarios, asignar predios y restablecer contraseñas | ✓ | — | — |
-| Ver solo los predios asignados a su cuenta | ✓ | ✓ | ✓ |
+| Privilegio | Root | Administrador | Responsable Técnico | Auxiliar de campo |
+| --- | :---: | :---: | :---: | :---: |
+| Ver predios, rodales, mapa y reportes | ✓ | ✓ | ✓ | ✓ |
+| Marcar árboles, marqueos y fauna | ✓ | ✓ | ✓ | ✓ |
+| Crear y editar rodales e importar geometrías | ✓ | ✓ | ✓ | ✓ |
+| Crear, editar y eliminar predios | ✓ | ✓ | ✓ | — |
+| Cargar, editar y vincular autorizaciones SEMARNAT | ✓ | ✓ | ✓ | — |
+| Ajustar categorías de marqueo y coeficiente mórfico | ✓ | ✓ | ✓ | — |
+| Sincronizar con Supabase | ✓ | ✓ | Solo predios asignados o creados por el usuario | Solo predios asignados |
+| Importar respaldo o restablecer demo | ✓ | ✓ | — | — |
+| Reemplazar la nube con los datos del dispositivo | ✓ | ✓ | — | — |
+| Agregar, cambiar rol, desactivar o quitar usuarios | ✓ | ✓ | — | — |
+| Gestionar cuentas root | ✓ | — | — | — |
+| Gobierno global: todas las cuentas de todos los espacios | ✓ | — | — | — |
+| Registrar usuarios, asignar predios y restablecer contraseñas | ✓ | ✓ | — | — |
+| Ver solo los predios asignados a su cuenta | ✓ | ✓ | ✓ | ✓ |
 
-El **administrador siempre ve todos los predios**.
+El **administrador siempre ve todos los predios**. **Root** es el nivel superior: tiene todos los privilegios del administrador y además controla todas las cuentas, incluidas las de administrador, en cualquier dispositivo.
 
 ### 2.1 Controles de sincronización y auditoría (v3.39)
 
@@ -53,6 +55,15 @@ Al iniciar sesión en Supabase, la app guarda el rol y los predios en el espejo 
 **rol efectivo** sigue siendo el más restrictivo entre el espejo local y la sesión de
 Supabase. La **pestaña Nube** de Ajustes continúa siendo exclusiva del administrador; el
 resto de los roles sincroniza con la sesión de Supabase iniciada en la pantalla de ingreso.
+
+### 2.2 Cuenta root · nivel superior y gobierno global (v3.42)
+
+- **Root local en cada dispositivo:** `FOREST_USERS.ensure()` crea la cuenta base `root` (usuario `root`, contraseña inicial `marqueo1`, `base:true`) junto con `admin`. La pantalla de ingreso no muestra pistas de credenciales. Root puede iniciar sesión sin conexión, gestionar todas las cuentas locales (incluidas las de administrador) y crear otras cuentas root; un administrador normal no puede editar, eliminar, desactivar ni cambiar la contraseña de una cuenta root. Las cuentas base root y admin están protegidas: no se pueden eliminar, desactivar ni cambiar de rol; root sí puede cambiar su propia contraseña desde **Mi cuenta**.
+- **Root en Supabase:** `rodal_perfiles` agrega `es_root boolean` y `activo boolean`; `rodal_miembros.rol` acepta `root`; `rodal_rol` devuelve `root` para un perfil root activo; `rodal_es_admin` incluye root; `rodal_predios_permitidos` devuelve `null` (todos) para root; `rodal_acceso_actual` reconoce root en cualquier espacio o en su propio espacio y bloquea perfiles inactivos. `rodal_sync`/`rodal_estado`/`rodal_estado_meta` tratan a root como administrador. Las funciones de miembros impiden que un administrador normal modifique o quite cuentas root.
+- **Crear la primera cuenta Root en Supabase:** un administrador puede crear una cuenta con rol **Root** desde **Panel de control de usuarios → Crear nuevo usuario** únicamente si aún no existe ninguna cuenta root (bootstrap). Una vez creada, solo root puede crear, editar o eliminar cuentas root. El formulario de equipo normal sigue ofreciendo Admin/Responsable/Auxiliar; root ve además la opción Root.
+- **Gobierno global de cuentas:** la Edge Function `admin-usuario` incorpora `isRoot` (perfil `es_root` activo) y las acciones `global_listar`, `global_actualizar`, `global_password` y `global_eliminar`. Al iniciar sesión como root de Supabase, el panel muestra **Gobierno global de cuentas** con todas las cuentas de todos los espacios/dispositivos: restablecer contraseña (Supabase Auth), activar/desactivar (perfil + membresías) y eliminar (Auth + perfil + membresías). Se protege la propia cuenta root, el último root activo y los propietarios de espacios con datos (para ellos solo se permite desactivar). Root también puede restablecer la contraseña del propietario.
+- **Despliegue:** ejecutar `supabase/schema.sql` v3.42 y redesplegar la Edge Function `admin-usuario` (`supabase functions deploy admin-usuario`).
+- **Pruebas:** `schema-root-test.mjs`, `edge-admin-usuario-test.mjs` ampliada, `root-superadmin-test.mjs` (local y Supabase) y regresiones de usuarios/login/roles/ajustes/nube.
 
 ## 3. Inicio de sesión desde cualquier equipo (v3.36)
 

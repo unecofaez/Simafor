@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.55 · 30 de diciembre de 2026
+**Versión del documento:** 1.56 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.42** incorpora el **nivel superior root**. En cada dispositivo se crea la cuenta local base **root** (usuario `root`, contraseña inicial `marqueo1`, cambiable) además de la base `admin`; root tiene todos los privilegios de administrador, puede crear/editar/eliminar cuentas locales incluidas las de administrador, y las cuentas root solo pueden ser modificadas por root. En Supabase se agrega `rodal_perfiles.es_root`/`activo`, el rol `root` en `rodal_miembros` y la lógica `rodal_rol`/`rodal_es_admin`/`rodal_acceso_actual` para que un perfil root tenga acceso global; la Edge Function `admin-usuario` permite crear la primera cuenta Root desde un administrador (bootstrap) y después solo root crea/modifica root, y agrega las acciones `global_listar`, `global_actualizar`, `global_password` y `global_eliminar` para que root controle todas las cuentas de todos los espacios desde cualquier dispositivo. La app muestra el **Gobierno global de cuentas** a root autenticado en Supabase (listar, activar/desactivar, restablecer contraseña y eliminar, protegiendo propietarios con datos). Requiere ejecutar `schema.sql` v3.42 y redesplegar `admin-usuario`.
 
 La versión **3.41** rediseña la **captura en campo del marqueo** para optimizar el espacio en móvil y tableta: el **modo de captura** queda arriba; abajo se divide en tres columnas: **teclado de diámetros y alturas** a la izquierda con desplazamiento propio, **barra de avance vertical** al centro (porcentaje, volumen marcado/autorizado y árboles) y **mapa del rodal** a la derecha ocupando todo el alto disponible. Las tarjetas de cálculo de volumen, sanidad y manejo se conservan al final del panel izquierdo. Resumen de libreta mantiene su editor con el modo arriba. Sin cambios de esquema SQL.
 
@@ -1158,6 +1160,15 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.32 Cuenta root · nivel superior y gobierno global de cuentas (v3.42)
+
+- **Local (`forestal-pwa/usuarios.js`):** `ROLES` incluye `root`; `ensure()` siembra la cuenta base `root` (id `usr-root-base`, contraseña inicial `marqueo1`, `base:true`, `claveInicial:true`) en todos los dispositivos, conservando `admin`. `requireAdmin` acepta admin o root; solo root crea/asigna root y modifica/elimina/restablece cuentas root; las cuentas base root/admin no se pueden eliminar, desactivar ni cambiar de rol; root puede gestionar administradores y crear otros root. `upsertCloudUser`/`updateCloudMirror` aceptan rol root y lo tratan como administrador para predios.
+- **App (`forestal-pwa/app.js`):** `ROLE_LABELS`/`ROLE_RANK` agregan root (4); `normalizeRole` acepta root; `roleIsAdmin`, `roleCanEdit`, `effectiveRole` (root prevalece), `isRootRole`, `isAdminRole`; filtros y contadores incluyen root; los administradores ven la cuenta root protegida sin acciones; formularios de creación local/cloud permiten Root cuando corresponde; `cloudCfg.esRoot` registra si la sesión Supabase es root.
+- **Supabase (`supabase/schema.sql`):** `rodal_perfiles.es_root` y `activo`; `rodal_miembros.rol` acepta root; `rodal_rol` devuelve root para perfiles root activos; `rodal_es_admin` incluye root; `rodal_predios_permitidos` devuelve null para root; `rodal_acceso_actual` reconoce root (miembro o espacio propio) y bloquea perfiles inactivos; `rodal_miembros_listar` expone root; `rodal_miembro_agregar`/`actualizar`/`quitar` impiden a un admin tocar cuentas root; `rodal_sync`/`rodal_estado`/`rodal_estado_meta` tratan root como administrador. Se corrige `order by pr.updated_at` en `rodal_acceso_actual`.
+- **Edge Function `admin-usuario`:** `ROLES` incluye root; `isRoot` según perfil `es_root` activo; bootstrap: un administrador puede crear la primera cuenta Root si no existe ninguna, después solo root; acciones globales `global_listar` (todas las cuentas y membresías), `global_actualizar` (activar/desactivar y nombre; protege self y último root), `global_password` (Auth, cualquier cuenta excepto self; root puede resetear propietario) y `global_eliminar` (borra Auth/perfil/membresías; rechaza self, último root y propietarios con snapshots/predios). Las acciones de espacio permiten a root gestionar cualquier espacio y protegen cuentas root de administradores normales.
+- **UI root global:** `#root-global-card` en **Panel de control de usuarios** cuando la sesión Supabase es root (`cloudRootAccount()`), con lista de cuentas de todos los espacios, botones de contraseña, activar/desactivar y eliminar; refresco manual y al abrir. En modo local root ve su banner de nivel superior y gestiona cuentas locales.
+- **Validación:** `root-superadmin-test.mjs` (nueva), `schema-root-test.mjs` (nueva), `edge-admin-usuario-test.mjs` ampliada, y regresiones locales/Supabase/SQL en verde. `app.js?v=3.42`, `styles.css?v=3.42`; caché `controlforestal-v90`; requiere `schema.sql` v3.42 y desplegar `admin-usuario`.
+
 ### 5.31 Captura en campo del marqueo con vista dividida (v3.41)
 
 - **Estructura (`tabMarqueo`):** en modo Árbol por árbol se devuelve `.rodal-compact.marqueo-capture` con `.capture-mode-bar` arriba y `.capture-split` en cuadrícula: `.capture-keypad-pane` (izquierda, scroll interno `#capture-keypad-scroll`), `.mark-panel.mark-panel-v.capture-progress-v` (centro, barra vertical) y `.capture-map-pane` (derecha, `#marqueo-map-card` al 100 % del alto). Las tarjetas de volumen, sanidad y manejo pasan a `.capture-extra` dentro del panel izquierdo.
@@ -1996,6 +2007,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.56 | 30 dic 2026 | **Cuenta root · nivel superior y gobierno global de cuentas** (v3.42, caché `controlforestal-v90`): cuenta local `root` en cada dispositivo + rol Root en Supabase; governance global de todas las cuentas de todos los espacios (listar, activar/desactivar, contraseña, eliminar con protección de datos); bootstrap de la primera cuenta Root por un administrador; protección de cuentas root frente a admin; `schema-root-test.mjs`, `root-superadmin-test.mjs`, Edge ampliada; requiere `schema.sql` v3.42 y redesplegar `admin-usuario`. |
 | 1.55 | 30 dic 2026 | **Captura en campo del marqueo con vista dividida** (v3.41, caché `controlforestal-v89`): modo arriba, teclado de diámetros/alturas a la izquierda, barra de avance vertical al centro y mapa del rodal a la derecha; captura y barra vertical en vivo; resumen con modo arriba; `marqueo-captura-campo-test.mjs`; sin cambios SQL. |
 | 1.54 | 30 dic 2026 | **Puntero preciso y zoom automático en el mapa GPS** (v3.40, caché `controlforestal-v88`): cursor crosshair en el mapa de GPS de campo y zoom automático a la posición al activar el GPS (respetando el zoom manual posterior); prueba `gps-mapa-puntero-zoom-test.mjs`; sin cambios SQL. |
 | 1.53 | 30 dic 2026 | **Controles de sincronización por predios y auditoría del último editor** (v3.39, caché `controlforestal-v87`): solo admin y usuarios con predios asignados o creados pueden sincronizar; el técnico que da de alta un predio queda autorizado y asignado; `updated_by_*`/`updated_meta` y auditoría por predio; tarjeta del último editor en Ajustes → Nube y aviso antes de reemplazar la nube; ficha con alta y última actualización; `sync-permisos-admin-test.mjs` y SQL ampliado; requiere `schema.sql` v3.39. |

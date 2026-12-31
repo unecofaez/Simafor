@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.41, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.42, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -452,6 +452,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Cuenta root · nivel superior y gobierno global (v3.42).** Cada dispositivo crea la cuenta local `root` (contraseña inicial `marqueo1`, cambiable) con control sobre todas las cuentas locales, incluidas las de administrador; las cuentas root solo las modifica root. En Supabase se agrega el rol **Root**: un administrador puede crear la primera cuenta Root y después solo root crea/modifica root. Al iniciar como root en cualquier dispositivo se muestra **Gobierno global de cuentas** para listar todas las cuentas de todos los espacios y restablecer contraseña, activar/desactivar o eliminar (protegiendo propietarios con datos). Versión 3.42, caché `controlforestal-v90`; requiere `schema.sql` v3.42 y redesplegar `admin-usuario`.
 
 **Captura de marqueo en campo con vista dividida (v3.41).** En **Rodal → Marqueo** el modo de captura queda arriba; la vista se divide en teclado de captura de diámetros/alturas a la izquierda, barra de avance vertical al centro y mapa del rodal a la derecha ocupando el alto disponible. Versión 3.41, caché `controlforestal-v89`; sin cambios SQL.
 
