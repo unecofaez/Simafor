@@ -10661,7 +10661,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.39' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.40' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10763,7 +10763,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.39</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.40</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12650,7 +12650,7 @@ const ZOOM_SETS = {
   maximo: { min: 16, max: 18, nombre: 'Máximo · z16–18' }
 };
 
-const gps = { watchId: null, active: false, pos: null, error: null, insideId: null, centered: false, speedCalc: null, prevTs: 0, prevPos: null };
+const gps = { watchId: null, active: false, autoZoom: false, pos: null, error: null, insideId: null, centered: false, speedCalc: null, prevTs: 0, prevPos: null };
 let mapState = null;
 let gpsRec = (function () {
   try {
@@ -13395,6 +13395,7 @@ function toggleGps() {
     try { navigator.geolocation.clearWatch(gps.watchId); } catch (e) {}
     gps.watchId = null;
     gps.active = false;
+    gps.autoZoom = false;
     gps.pos = null;
     gps.insideId = null;
     gps.centered = false;
@@ -13413,6 +13414,7 @@ function toggleGps() {
   if (!navigator.geolocation) { toast('Este dispositivo no ofrece GPS al navegador'); return; }
   if (!window.isSecureContext) { toast('El GPS requiere HTTPS o localhost'); return; }
   gps.active = true;
+  gps.autoZoom = true;
   gps.error = null;
   gps.centered = false;
   gps.insideId = null;
@@ -13481,6 +13483,7 @@ function onGps(pos) {
 
 function onGpsError(err) {
   gps.active = false;
+  gps.autoZoom = false;
   gps.watchId = null;
   gps.pos = null;
   gps.insideId = null;
@@ -14352,6 +14355,14 @@ function updateGpsMapLive() {
   updateGpsMapGpsMarker();
   updateGpsMapDynamic();
   updateGpsMapChrome();
+  /* Al activar el GPS, amplía automáticamente el mapa sobre la posición
+     actual (una sola vez por activación; después se respeta el zoom manual). */
+  if (gps.autoZoom && gps.active && gps.pos) {
+    gps.autoZoom = false;
+    try {
+      gpsMapState.map.setView([gps.pos.lat, gps.pos.lng], Math.max(gpsMapState.map.getZoom(), 17), { animate: true });
+    } catch (e) {}
+  }
 }
 function renderGpsMapRecords() {
   if (!gpsMapState || !gpsMapState.map) return;
@@ -14435,8 +14446,9 @@ function mountGpsMap() {
   });
   setGpsMapBase(gpsMapBaseId(), true);
   renderGpsMapRecords();
-  updateGpsMapLive();
   fitGpsMap(false);
+  if (gps.active && gps.pos) gps.autoZoom = true;
+  updateGpsMapLive();
   setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 140);
 }
 function gpsDrawStart(mode) {

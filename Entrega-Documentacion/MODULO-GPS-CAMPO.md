@@ -1,7 +1,7 @@
 # Módulo GPS de campo
 
 **Fecha de actualización:** 30 de diciembre de 2026  
-**Estado:** implementado en la versión **3.38** de `forestal-pwa` (caché `controlforestal-v86`)  
+**Estado:** implementado en la versión **3.38**, ampliado en la **3.40** de `forestal-pwa` (caché `controlforestal-v88`)  
 **Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `forestal-pwa/sw.js`, `supabase/schema.sql`
 
 ## 1. Objetivo
@@ -61,6 +61,12 @@ parte superior y el panel de captura desplazable debajo:
 - **Espacio optimizado:** la barra de modo, el panel de avance y los pasos de captura
   (especie/grupo, diámetro, altura) se compactan y desplazan en su propio panel bajo el
   mapa, manteniéndolo visible durante el recorrido dentro del rodal.
+
+### 1.3 Puntero preciso y zoom automático (v3.40)
+
+- **Puntero de precisión:** el mapa de **GPS de campo** usa `cursor: crosshair` en lugar de la mano/pan de Leaflet (también mientras se arrastra), para colocar vértices y puntos con mayor precisión.
+- **Zoom automático al activar el GPS:** al encender el GPS, cuando llega la primera posición el mapa se centra en ella y aplica zoom 17 automáticamente. Si el GPS ya estaba activo al abrir la pestaña, el mapa también encuadra la posición. Después del encuadre automático se respeta el zoom manual del usuario en las lecturas siguientes.
+- **Validación:** `gps-mapa-puntero-zoom-test.mjs`; sin cambios de esquema SQL.
 
 ## 2. Panel de posición GPS
 

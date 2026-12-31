@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.53 · 30 de diciembre de 2026
+**Versión del documento:** 1.54 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.40** pule la herramienta **GPS de campo**: el mapa integrado usa un **puntero de precisión** (`cursor: crosshair`, incluso durante el arrastre) en lugar de la mano/pan de Leaflet; al activar el GPS (o entrar a la pestaña con el GPS activo) el mapa hace **zoom automático** a la posición actual (nivel 17) una sola vez, mantiene el marcador visible y después respeta el zoom manual del usuario. Sin cambios de esquema SQL respecto a v3.39.
 
 La versión **3.39** implanta los **controles de sincronización por predios y la auditoría del último editor**. En el servidor (`rodal_sync`), solo el administrador y los usuarios activos con predios asignados o creados por ellos pueden actualizar o sincronizar; un usuario restringido sin predios recibe `SIN_PERMISO` sin incrementar la revisión. El Responsable Técnico puede dar de alta predios nuevos y queda como creador y asignado automáticamente; el creador conserva acceso aunque el admin cambie la asignación. Cada predio guarda `creado_por`, `creado_por_email`, `creado_en`, `actualizado_por`, `actualizado_por_email` en la tabla y en el snapshot; cada sincronización guarda en `rodal_snapshots` el usuario, correo, rol, dispositivo y resumen de cambios (`updated_meta`). En la app, **Ajustes → Nube** muestra al administrador la tarjeta **Última actualización en la nube** con usuario, correo, rol, fecha, dispositivo y predios modificados; la primera sincronización y el reemplazo de la nube avisan quién publicó; la ficha del predio muestra alta y última actualización. Requiere ejecutar `supabase/schema.sql` v3.39.
 
@@ -1154,6 +1156,13 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.30 Puntero preciso y zoom automático en el mapa GPS (v3.40)
+
+- **Puntero:** reglas CSS en `.gps-map-canvas` (y sus clases `leaflet-grab`/`leaflet-dragging`) con `cursor: crosshair !important` para apuntar con precisión al dibujar o revisar el mapa.
+- **Zoom automático:** `gps.autoZoom` se activa en `toggleGps()` al encender el GPS; `updateGpsMapLive()` consume la bandera cuando hay posición y ejecuta `setView` a la latitud/longitud con `Math.max(zoom, 17)`. En `onGps` la actualización llega vía `updateGpsRecorderUI()`; si el mapa se monta después, `mountGpsMap()` ajusta el encuadre y luego consume la bandera. La bandera se limpia al apagar o fallar el GPS.
+- **Respeto al zoom manual:** tras el primer encuadre automático, los cambios posteriores de posición solo mueven el marcador y el círculo de precisión, sin cambiar el zoom elegido por el usuario.
+- **Validación:** nueva prueba `gps-mapa-puntero-zoom-test.mjs`; regresiones de GPS, mapas, sincronización y UI en verde. `app.js?v=3.40`, `styles.css?v=3.40`; caché `controlforestal-v88`; sin cambios SQL.
+
 ### 5.29 Controles de sincronización por predios y auditoría del último editor (v3.39)
 
 - **Esquema (`supabase/schema.sql`):** `rodal_snapshots` agrega `updated_by_usuario`, `updated_by_nombre`, `updated_by_rol` y `updated_meta`; `rodal_predios` agrega `creado_por`, `creado_por_email`, `creado_en`, `actualizado_por` y `actualizado_por_email`. La función `rodal_predios_permitidos` une los predios asignados con los creados por el usuario. `rodal_estado` y `rodal_estado_meta` devuelven los datos del último editor y `puede_sincronizar`.
@@ -1976,6 +1985,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.54 | 30 dic 2026 | **Puntero preciso y zoom automático en el mapa GPS** (v3.40, caché `controlforestal-v88`): cursor crosshair en el mapa de GPS de campo y zoom automático a la posición al activar el GPS (respetando el zoom manual posterior); prueba `gps-mapa-puntero-zoom-test.mjs`; sin cambios SQL. |
 | 1.53 | 30 dic 2026 | **Controles de sincronización por predios y auditoría del último editor** (v3.39, caché `controlforestal-v87`): solo admin y usuarios con predios asignados o creados pueden sincronizar; el técnico que da de alta un predio queda autorizado y asignado; `updated_by_*`/`updated_meta` y auditoría por predio; tarjeta del último editor en Ajustes → Nube y aviso antes de reemplazar la nube; ficha con alta y última actualización; `sync-permisos-admin-test.mjs` y SQL ampliado; requiere `schema.sql` v3.39. |
 | 1.52 | 30 dic 2026 | **Mapas integrados en GPS de campo y captura de marqueo** (v3.38, caché `controlforestal-v86`): GPS de campo con mapa fijo, capas Satélite/Calles/Terreno y dibujo manual de polígonos/líneas/puntos; grabación y registros dibujados en vivo; captura de marqueo con mapa del rodal fijo, GPS en vivo, aviso dentro/fuera del rodal, marcas georreferenciadas y panel compacto desplazable; vista fija sin solapes; prueba `mapas-gps-marqueo-test.mjs`; sin cambios SQL. |
 | 1.51 | 30 dic 2026 | **GPS de campo en el menú Mapa** (v3.37, caché `controlforestal-v85`): pestaña GPS junto al visor; coordenadas geográficas/DMS y UTM; tracks con distancia/tiempo; polígonos con superficie y perímetro; puntos GPS; formularios forestales; ficha HTML/imprimible; exportación GPX/GeoJSON/CSV; capas en mapa; tabla Supabase `rodal_gps_registros` con RLS, sincronización y filtrado por predio; pruebas `gps-campo-test.mjs` y `schema-gps-test.mjs`. |

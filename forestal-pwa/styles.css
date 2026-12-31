@@ -3438,6 +3438,12 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
   background: #0e1511;
 }
 .gps-map-canvas { width: 100%; height: clamp(205px, 33vh, 305px); background: #0e1511; }
+/* Puntero de precisión en el mapa GPS (reemplaza la mano/pan de Leaflet). */
+.gps-map-canvas,
+.gps-map-canvas.leaflet-grab,
+.gps-map-canvas.leaflet-dragging,
+.gps-map-canvas .leaflet-grab,
+.gps-map-canvas .leaflet-dragging { cursor: crosshair !important; }
 .marqueo-map-canvas { width: 100%; height: clamp(180px, 27vh, 245px); background: #0e1511; }
 .gps-map-overlay,
 .marqueo-map-overlay {
