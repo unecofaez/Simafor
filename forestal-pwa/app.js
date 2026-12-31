@@ -7123,7 +7123,7 @@ function go(next) {
   route = next;
   if (next.name === 'mapa') {
     ui.mapFiltersOpen = false;
-    ui.mapTab = next.tab === 'gps' ? 'gps' : 'mapa';
+    ui.mapTab = next.tab === 'gps' ? 'gps' : next.tab === 'geoportal' ? 'geoportal' : 'mapa';
     if (next.predioId) ui.mapRodal = '';
   }
   if (next.name === 'rodal') { ui.tab = 'marqueo'; ui.diam = null; ui.verTodos = false; }
@@ -7137,8 +7137,10 @@ function render() {
   const top = $('#topbar');
   const view = $('#view');
   const isMapRoute = route.name === 'mapa';
-  const isMap = isMapRoute && ui.mapTab !== 'gps';
-  view.classList.toggle('map-view', isMap);
+  const isGeoportal = isMapRoute && ui.mapTab === 'geoportal';
+  const isMapView = isMapRoute && ui.mapTab !== 'gps';
+  const isMap = isMapView && !isGeoportal;
+  view.classList.toggle('map-view', isMapView);
 
   if (isMapRoute) {
     top.innerHTML = topbarMapa();
@@ -7185,7 +7187,9 @@ function render() {
 
   if (isMap) mountMap();
   else destroyMap();
-  const isGpsTab = isMapRoute && !isMap;
+  if (isGeoportal && window.GEOPORTAL) GEOPORTAL.mount();
+  else if (window.GEOPORTAL) GEOPORTAL.destroy();
+  const isGpsTab = isMapRoute && ui.mapTab === 'gps';
   const isRodalCapture = route.name === 'rodal' && ui.tab === 'marqueo' && !!view.querySelector('.rodal-compact');
   document.body.classList.toggle('app-fixed-view', isGpsTab || isRodalCapture);
   if (isGpsTab) {
@@ -7562,6 +7566,7 @@ function marqueoLiveHTML(ctx) {
         (!target.geometria ? 'El rodal no tiene geometría: no es posible trazar la ruta ni validar la entrada con GPS.' : 'Activa el GPS para calcular la distancia y el rumbo.') + '</p>';
     }
     html += '<div class="row-actions" style="margin-top:10px">' +
+      (target.geometria ? '<button class="btn small" data-action="marqueo-zoom-map" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '">' + ICON.search + ' Zoom al rodal</button>' : '') +
       (target.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Ver ruta en el mapa</button>' : '') +
       (ctx.selected && ctx.nearest && ctx.nearest.r.id !== target.id ? '<button class="btn small" data-action="marqueo-nearest">' + ICON.target + ' Usar rodal más cercano</button>' : '') +
       (!inside && !offlineRoads[p.id] && navigator.onLine ? '<button class="btn small" data-action="roads-download" data-id="' + esc(p.id) + '">' + ICON.down + ' Descargar caminos</button>' : '') +
@@ -7607,7 +7612,8 @@ function marqueoLiveHTML(ctx) {
       '</div>' +
       '<div class="marqueo-rodal-actions">' +
         '<button class="btn small' + (isTarget ? ' primary' : '') + '" data-action="marqueo-select" data-id="' + esc(r.id) + '">' + (isTarget ? 'Destino' : 'Elegir ruta') + '</button>' +
-        (r.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Mapa</button>' : '<span class="tag muted">Sin geometría</span>') +
+        (r.geometria ? '<button class="btn small" data-action="marqueo-zoom-map" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" title="Mostrar solo este rodal en el mapa">' + ICON.search + ' Zoom</button>' : '') +
+        (r.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Ruta</button>' : '<span class="tag muted">Sin geometría</span>') +
       '</div>' +
     '</div>';
   }
@@ -7712,6 +7718,20 @@ function openMarqueoRouteMap(predioId, rodalId) {
   ui.mapPredio = '';
   if (sheetOpen) closeSheet();
   go({ name: 'mapa', predioId: p.id, rutaRodalId: r.id });
+}
+function openMarqueoRodalMap(predioId, rodalId) {
+  const p = getPredio(predioId);
+  const r = p && (p.rodales || []).find((x) => x.id === rodalId);
+  if (!p || !r) return;
+  if (!r.geometria) { toast('El rodal no tiene geometría para mostrar en el mapa'); return; }
+  ui.rodalYear = r.anualidad ? String(r.anualidad) : '';
+  ui.rodalStatus = 'all';
+  ui.rodalQuery = '';
+  ui.mapRodal = '';
+  ui.mapPredio = '';
+  if (sheetOpen) closeSheet();
+  go({ name: 'mapa', predioId: p.id, rodalId: r.id });
+  toast('Zoom al rodal ' + r.numero);
 }
 
 function predioVolumenCardHTML(p) {
@@ -10918,7 +10938,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.44' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.45' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11020,7 +11040,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.44</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.45</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -13060,9 +13080,10 @@ function topbarMapa() {
     ? '<button class="icon-btn ghost" data-action="nav-predio" data-id="' + p.id + '" aria-label="Volver">' + ICON.back + '</button>'
     : '<button class="icon-btn ghost" data-action="nav-predios" aria-label="Volver">' + ICON.back + '</button>';
   const onGpsTab = ui.mapTab === 'gps';
+  const onGeoTab = ui.mapTab === 'geoportal';
   return back +
-    '<div class="titles"><h1>' + (onGpsTab ? 'GPS de campo' : (p ? esc(p.nombre) : 'Mapa')) + '</h1>' +
-    '<p>' + (onGpsTab ? 'Tracks, superficies, coordenadas Geo/UTM y formularios' : (n + ' rodales georreferenciados' + (p && p.municipio ? ' · ' + esc(p.municipio) : ''))) + '</p></div>' +
+    '<div class="titles"><h1>' + (onGpsTab ? 'GPS de campo' : onGeoTab ? 'Geoportal' : (p ? esc(p.nombre) : 'Mapa')) + '</h1>' +
+    '<p>' + (onGpsTab ? 'Tracks, superficies, coordenadas Geo/UTM y formularios' : onGeoTab ? 'Capas de polígonos · consulta en campo' : (n + ' rodales georreferenciados' + (p && p.municipio ? ' · ' + esc(p.municipio) : ''))) + '</p></div>' +
     (p && (p.rodales || []).length
       ? '<button class="icon-btn" data-action="open-anualidades-sheet" data-predio="' + esc(p.id) + '" aria-label="Resumen por anualidad" title="Resumen por anualidad">' + ICON.book + '</button>'
       : '') +
@@ -13070,15 +13091,17 @@ function topbarMapa() {
 }
 
 function mapTabsHTML() {
-  const tab = ui.mapTab === 'gps' ? 'gps' : 'mapa';
-  return '<div class="map-mode-tabs" role="tablist" aria-label="Mapa y GPS de campo">' +
+  const tab = ui.mapTab === 'gps' ? 'gps' : ui.mapTab === 'geoportal' ? 'geoportal' : 'mapa';
+  return '<div class="map-mode-tabs" role="tablist" aria-label="Mapa, GPS de campo y Geoportal">' +
     '<button type="button" role="tab" id="map-tab-mapa" aria-selected="' + (tab === 'mapa' ? 'true' : 'false') + '" class="map-mode-tab' + (tab === 'mapa' ? ' on' : '') + '" data-action="map-tab" data-tab="mapa">' + ICON.map + ' Mapa</button>' +
     '<button type="button" role="tab" id="map-tab-gps" aria-selected="' + (tab === 'gps' ? 'true' : 'false') + '" class="map-mode-tab' + (tab === 'gps' ? ' on' : '') + '" data-action="map-tab" data-tab="gps">' + ICON.target + ' GPS de campo</button>' +
+    '<button type="button" role="tab" id="map-tab-geoportal" aria-selected="' + (tab === 'geoportal' ? 'true' : 'false') + '" class="map-mode-tab' + (tab === 'geoportal' ? ' on' : '') + '" data-action="map-tab" data-tab="geoportal">' + ICON.layers + ' Geoportal</button>' +
   '</div>';
 }
 
 function viewMapa() {
   if (ui.mapTab === 'gps') return mapTabsHTML() + gpsWorkspaceHTML();
+  if (ui.mapTab === 'geoportal') return mapTabsHTML() + (window.GEOPORTAL ? GEOPORTAL.html() : '<div class="empty"><h3>Geoportal no disponible</h3><p>No se pudo cargar el módulo del geoportal.</p></div>');
   const auth = route.authId ? autorizacionById(route.authId) : null;
   const predioLimit = !auth && route.predioId ? getPredio(route.predioId) : null;
   const legend = auth
@@ -13138,6 +13161,7 @@ function viewMapa() {
         '</div>' +
         '<div class="map-filter-actions">' +
           '<button type="button" class="btn small" id="map-filter-clear" data-action="map-filters-clear">Limpiar</button>' +
+          '<button type="button" class="btn small" id="map-filter-zoom" data-action="map-zoom-results" title="Hacer zoom a los rodales filtrados">' + ICON.search + ' Zoom</button>' +
           '<button type="button" class="btn small primary" data-action="map-filters-close">Listo</button>' +
         '</div>' +
       '</div>' +
@@ -16255,6 +16279,9 @@ function commitGeoImport() {
   }
   if (!p.superficieHa) p.superficieHa = round(sum(p.rodales, (r) => r.superficieHa), 2);
   save();
+  if (window.GEOPORTAL) {
+    try { GEOPORTAL.registerImport(p, sel, { push: true }); } catch (e) { console.warn('Geoportal: no se pudo actualizar Predios importados', e); }
+  }
   const adjCount = limits && limits.changed ? limits.featureNotes.size : 0;
   const bounds = boundsOfRodales(sel.map((f) => ({ r: { geometria: f.geometria } })));
   const label = p.nombre;
@@ -16782,6 +16809,7 @@ const ADMIN_ACTIONS = new Set([
 ]);
 
 function onAction(action, el) {
+  if (window.GEOPORTAL && GEOPORTAL.ownsAction(action)) { GEOPORTAL.onAction(action, el); return; }
   const id = el.dataset.id;
   const predioId = el.dataset.predio;
   const marqueoId = el.dataset.marqueo || '';
@@ -16861,6 +16889,7 @@ function onAction(action, el) {
     }
     case 'marqueo-nearest': ui.marqueoRodalId = ''; updateMarqueoLive(); break;
     case 'marqueo-route-map': openMarqueoRouteMap(el.dataset.predio || route.predioId || '', id); break;
+    case 'marqueo-zoom-map': openMarqueoRodalMap(el.dataset.predio || route.predioId || '', id); break;
     case 'roads-download': downloadOfflineRoads(id || ''); break;
     case 'roads-download-all': downloadOfflineRoads(''); break;
     case 'roads-delete': {
@@ -17296,7 +17325,7 @@ function onAction(action, el) {
     }
     case 'marqueo-map-fit': fitMarqueoMap(); break;
     case 'map-tab': {
-      ui.mapTab = el.dataset.tab === 'gps' ? 'gps' : 'mapa';
+      ui.mapTab = el.dataset.tab === 'gps' ? 'gps' : el.dataset.tab === 'geoportal' ? 'geoportal' : 'mapa';
       render();
       break;
     }
@@ -17409,6 +17438,12 @@ function onAction(action, el) {
     case 'gps-ficha-print': gpsPrintFicha(id); break;
     case 'map-filters-toggle': setMapFiltersOpen(!ui.mapFiltersOpen); break;
     case 'map-filters-close': setMapFiltersOpen(false); break;
+    case 'map-zoom-results': {
+      if (ui.mapFiltersOpen) setMapFiltersOpen(false);
+      refreshMapFilters();
+      toast('Zoom a los rodales filtrados');
+      break;
+    }
     case 'map-filters-clear': {
       ui.rodalYear = '';
       ui.rodalStatus = 'all';
@@ -18337,6 +18372,8 @@ function onSubmit(e) {
   const type = form.dataset.form;
   const id = form.dataset.id;
   const predioId = form.dataset.predio;
+
+  if (window.GEOPORTAL && GEOPORTAL.onSubmit(form, data)) return;
 
   if ((type === 'predio' || type === 'autorizacion') && !canManageData()) {
     toast('Solo un administrador o responsable técnico puede modificar ' + (type === 'predio' ? 'predios' : 'autorizaciones'));

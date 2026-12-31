@@ -2711,6 +2711,411 @@ join public.rodal_autorizaciones a
 grant select on public.rodal_autorizacion_anualidades_v to authenticated;
 
 -- ----------------------------------------------------------------------------
+-- 6.1 Geoportal de capas de polígonos (v3.45)
+--     - Capas configuradas solo por administrador/root.
+--     - Polígonos en rodal_geo_poligonos (GeoJSON en geom_geojson; QGIS puede
+--       editar la columna PostGIS geom con supabase/geoportal-postgis.sql).
+--     - Lectura para todos los roles del espacio; descarga GeoJSON desde la app.
+-- ----------------------------------------------------------------------------
+create table if not exists public.rodal_geo_capas (
+  id              uuid        primary key default gen_random_uuid(),
+  user_id         uuid        not null references auth.users (id) on delete cascade,
+  workspace       text        not null default 'principal',
+  nombre          text        not null,
+  descripcion     text        not null default '',
+  proveedor       text        not null default 'postgis',
+  origen          jsonb       not null default '{}'::jsonb,
+  estilo          jsonb       not null default '{}'::jsonb,
+  orden           integer     not null default 100,
+  activa          boolean     not null default true,
+  descargable     boolean     not null default true,
+  sistema         boolean     not null default false,
+  creado_por      uuid,
+  actualizado_por uuid,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  constraint rodal_geo_capas_proveedor_chk check (proveedor in ('postgis', 'ellipsis', 'local')),
+  constraint rodal_geo_capas_ws_id_key unique (user_id, workspace, id)
+);
+
+create index if not exists rodal_geo_capas_owner_idx
+  on public.rodal_geo_capas (user_id, workspace, orden);
+
+comment on table public.rodal_geo_capas is
+  'Geoportal: capas de polígonos configuradas por el administrador (PostGIS, Ellipsis Drive o capa local del sistema).';
+
+create table if not exists public.rodal_geo_poligonos (
+  id              uuid        primary key default gen_random_uuid(),
+  capa_id         uuid        not null references public.rodal_geo_capas (id) on delete cascade,
+  nombre          text        not null default '',
+  propiedades     jsonb       not null default '{}'::jsonb,
+  geom_geojson    jsonb       not null,
+  creado_por      uuid,
+  actualizado_por uuid,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+create index if not exists rodal_geo_poligonos_capa_idx
+  on public.rodal_geo_poligonos (capa_id, created_at);
+
+comment on table public.rodal_geo_poligonos is
+  'Geoportal: polígonos (GeoJSON Polygon/MultiPolygon WGS84) por capa. Con geoportal-postgis.sql se agrega geom PostGIS editable desde QGIS.';
+
+drop trigger if exists rodal_geo_capas_touch on public.rodal_geo_capas;
+create trigger rodal_geo_capas_touch
+  before update on public.rodal_geo_capas
+  for each row execute function public.rodal_touch_updated_at();
+
+drop trigger if exists rodal_geo_poligonos_touch on public.rodal_geo_poligonos;
+create trigger rodal_geo_poligonos_touch
+  before update on public.rodal_geo_poligonos
+  for each row execute function public.rodal_touch_updated_at();
+
+alter table public.rodal_geo_capas enable row level security;
+alter table public.rodal_geo_poligonos enable row level security;
+
+drop policy if exists "rodal_geo_capas_lectura" on public.rodal_geo_capas;
+create policy "rodal_geo_capas_lectura" on public.rodal_geo_capas
+  for select to authenticated
+  using (public.rodal_rol(user_id, workspace) is not null);
+
+drop policy if exists "rodal_geo_poligonos_lectura" on public.rodal_geo_poligonos;
+create policy "rodal_geo_poligonos_lectura" on public.rodal_geo_poligonos
+  for select to authenticated
+  using (exists (
+    select 1 from public.rodal_geo_capas c
+    where c.id = capa_id and public.rodal_rol(c.user_id, c.workspace) is not null
+  ));
+
+grant select on public.rodal_geo_capas to authenticated;
+grant select on public.rodal_geo_poligonos to authenticated;
+
+-- RPC: lista de capas visibles para el espacio activo (admin ve también inactivas).
+drop function if exists public.rodal_geo_capas_listar(text, uuid);
+create function public.rodal_geo_capas_listar(p_workspace text default 'principal', p_owner uuid default null)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_owner uuid := coalesce(p_owner, auth.uid());
+  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_rol   text;
+  v_capas jsonb;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase';
+  end if;
+  v_rol := public.rodal_rol(v_owner, v_ws);
+  if v_rol is null then
+    raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', c.id,
+    'nombre', c.nombre,
+    'descripcion', c.descripcion,
+    'proveedor', c.proveedor,
+    'origen', c.origen,
+    'estilo', c.estilo,
+    'orden', c.orden,
+    'activa', case when v_rol in ('admin', 'root') then c.activa else true end,
+    'descargable', c.descargable,
+    'sistema', c.sistema,
+    'created_at', c.created_at,
+    'updated_at', c.updated_at
+  ) order by c.orden, c.created_at), '[]'::jsonb)
+    into v_capas
+  from public.rodal_geo_capas c
+  where c.user_id = v_owner and c.workspace = v_ws
+    and (v_rol in ('admin', 'root') or c.activa = true);
+  return jsonb_build_object(
+    'ok', true,
+    'rol', v_rol,
+    'puede_configurar', (v_rol in ('admin', 'root')),
+    'capas', v_capas
+  );
+end;
+$$;
+
+-- RPC: crear/actualizar una capa (solo administrador/root).
+drop function if exists public.rodal_geo_capas_guardar(jsonb, text, uuid);
+create function public.rodal_geo_capas_guardar(p_capa jsonb, p_workspace text default 'principal', p_owner uuid default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_owner uuid := coalesce(p_owner, auth.uid());
+  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_rol   text;
+  v_id    uuid;
+  v_nombre text;
+  v_prov  text;
+  v_sys   boolean;
+  v_exist_owner uuid;
+  v_exist_ws text;
+  v_exist_prov text;
+  v_exist_sys boolean;
+  v_ord   integer;
+  v_activa boolean;
+  v_desc  boolean;
+  v_row   record;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase';
+  end if;
+  if p_capa is null or jsonb_typeof(p_capa) <> 'object' then
+    raise exception 'CAPA_INVALIDA|Datos de capa inválidos';
+  end if;
+  v_rol := public.rodal_rol(v_owner, v_ws);
+  if v_rol is null then
+    raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo';
+  end if;
+  if v_rol not in ('admin', 'root') then
+    raise exception 'SIN_PERMISO|Solo un administrador puede configurar capas del geoportal';
+  end if;
+  begin
+    v_id := coalesce(nullif(p_capa->>'id', '')::uuid, gen_random_uuid());
+  exception when others then
+    raise exception 'CAPA_INVALIDA|El identificador de capa no es UUID válido';
+  end;
+  v_nombre := btrim(coalesce(p_capa->>'nombre', ''));
+  if v_nombre = '' then
+    raise exception 'CAPA_NOMBRE|Escribe el nombre de la capa';
+  end if;
+  v_prov := lower(coalesce(nullif(p_capa->>'proveedor', ''), 'postgis'));
+  if v_prov not in ('postgis', 'ellipsis', 'local') then
+    v_prov := 'postgis';
+  end if;
+  select c.user_id, c.workspace, c.proveedor, c.sistema
+    into v_exist_owner, v_exist_ws, v_exist_prov, v_exist_sys
+    from public.rodal_geo_capas c where c.id = v_id;
+  if found and (v_exist_owner <> v_owner or v_exist_ws <> v_ws) then
+    raise exception 'SIN_PERMISO|La capa pertenece a otro espacio de trabajo';
+  end if;
+  if found and coalesce(v_exist_sys, false) then
+    v_prov := 'local';
+    v_sys := true;
+  else
+    v_sys := coalesce((p_capa->>'sistema')::boolean, false);
+  end if;
+  v_ord := greatest(0, least(9999, coalesce((p_capa->>'orden')::integer, 100)));
+  v_activa := coalesce((p_capa->>'activa')::boolean, true);
+  v_desc := coalesce((p_capa->>'descargable')::boolean, true);
+  insert into public.rodal_geo_capas (
+    id, user_id, workspace, nombre, descripcion, proveedor, origen, estilo,
+    orden, activa, descargable, sistema, creado_por, actualizado_por
+  ) values (
+    v_id, v_owner, v_ws, v_nombre, btrim(coalesce(p_capa->>'descripcion', '')), v_prov,
+    coalesce(p_capa->'origen', '{}'::jsonb), coalesce(p_capa->'estilo', '{}'::jsonb),
+    v_ord, v_activa, v_desc, v_sys, v_uid, v_uid
+  )
+  on conflict (id) do update set
+    nombre = excluded.nombre,
+    descripcion = excluded.descripcion,
+    proveedor = excluded.proveedor,
+    origen = excluded.origen,
+    estilo = excluded.estilo,
+    orden = excluded.orden,
+    activa = excluded.activa,
+    descargable = excluded.descargable,
+    sistema = excluded.sistema,
+    actualizado_por = v_uid,
+    updated_at = now()
+  returning * into v_row;
+  return jsonb_build_object(
+    'ok', true,
+    'capa', jsonb_build_object(
+      'id', v_row.id,
+      'nombre', v_row.nombre,
+      'descripcion', v_row.descripcion,
+      'proveedor', v_row.proveedor,
+      'origen', v_row.origen,
+      'estilo', v_row.estilo,
+      'orden', v_row.orden,
+      'activa', v_row.activa,
+      'descargable', v_row.descargable,
+      'sistema', v_row.sistema,
+      'created_at', v_row.created_at,
+      'updated_at', v_row.updated_at
+    )
+  );
+end;
+$$;
+
+-- RPC: eliminar capa (solo administrador/root; la capa del sistema no se elimina).
+drop function if exists public.rodal_geo_capa_eliminar(uuid, text, uuid);
+create function public.rodal_geo_capa_eliminar(p_id uuid, p_workspace text default 'principal', p_owner uuid default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_owner uuid := coalesce(p_owner, auth.uid());
+  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_rol   text;
+  v_sys   boolean;
+  v_n     integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase';
+  end if;
+  v_rol := public.rodal_rol(v_owner, v_ws);
+  if v_rol is null then
+    raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo';
+  end if;
+  if v_rol not in ('admin', 'root') then
+    raise exception 'SIN_PERMISO|Solo un administrador puede configurar capas del geoportal';
+  end if;
+  select c.sistema into v_sys from public.rodal_geo_capas c
+   where c.user_id = v_owner and c.workspace = v_ws and c.id = p_id;
+  if found and coalesce(v_sys, false) then
+    raise exception 'SIN_PERMISO|La capa Predios importados es del sistema y no se puede eliminar';
+  end if;
+  delete from public.rodal_geo_capas c
+   where c.user_id = v_owner and c.workspace = v_ws and c.id = p_id;
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('ok', true, 'deleted', v_n);
+end;
+$$;
+
+-- RPC: polígonos de una capa como GeoJSON FeatureCollection (todos los roles).
+drop function if exists public.rodal_geo_poligonos_listar(uuid, text, uuid);
+create function public.rodal_geo_poligonos_listar(p_capa_id uuid, p_workspace text default 'principal', p_owner uuid default null)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_owner uuid := coalesce(p_owner, auth.uid());
+  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_rol   text;
+  v_capa_owner uuid;
+  v_capa_ws    text;
+  v_features   jsonb;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase';
+  end if;
+  v_rol := public.rodal_rol(v_owner, v_ws);
+  if v_rol is null then
+    raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo';
+  end if;
+  select c.user_id, c.workspace into v_capa_owner, v_capa_ws
+    from public.rodal_geo_capas c
+   where c.id = p_capa_id and c.user_id = v_owner and c.workspace = v_ws;
+  if not found then
+    raise exception 'SIN_ACCESO|La capa del geoportal no existe o no está disponible';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'type', 'Feature',
+    'id', f.id,
+    'geometry', f.geom_geojson,
+    'properties', coalesce(f.propiedades, '{}'::jsonb) || jsonb_build_object('_id', f.id, 'nombre', f.nombre)
+  ) order by f.created_at), '[]'::jsonb)
+    into v_features
+  from public.rodal_geo_poligonos f
+  where f.capa_id = p_capa_id;
+  return jsonb_build_object(
+    'ok', true,
+    'capa_id', p_capa_id,
+    'type', 'FeatureCollection',
+    'features', v_features
+  );
+end;
+$$;
+
+-- RPC: reemplazar los polígonos de una capa (solo administrador/root).
+-- Se usa al publicar la capa local "Predios importados"; QGIS puede editar
+-- directamente rodal_geo_poligonos y la app lo refleja en la siguiente lectura.
+drop function if exists public.rodal_geo_poligonos_reemplazar(uuid, jsonb, text, uuid);
+create function public.rodal_geo_poligonos_reemplazar(p_capa_id uuid, p_features jsonb, p_workspace text default 'principal', p_owner uuid default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_owner uuid := coalesce(p_owner, auth.uid());
+  v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
+  v_rol   text;
+  v_n     integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'Se requiere una sesión autenticada en Supabase';
+  end if;
+  v_rol := public.rodal_rol(v_owner, v_ws);
+  if v_rol is null then
+    raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo';
+  end if;
+  if v_rol not in ('admin', 'root') then
+    raise exception 'SIN_PERMISO|Solo un administrador puede guardar polígonos del geoportal';
+  end if;
+  if not exists (select 1 from public.rodal_geo_capas c where c.id = p_capa_id and c.user_id = v_owner and c.workspace = v_ws) then
+    raise exception 'SIN_ACCESO|La capa del geoportal no existe en este espacio';
+  end if;
+  if p_features is null or jsonb_typeof(p_features) <> 'array' then
+    raise exception 'CAPA_INVALIDA|Los polígonos deben enviarse como arreglo GeoJSON';
+  end if;
+  delete from public.rodal_geo_poligonos f where f.capa_id = p_capa_id;
+  insert into public.rodal_geo_poligonos (capa_id, nombre, propiedades, geom_geojson, creado_por, actualizado_por)
+  select p_capa_id,
+         coalesce(nullif(f.feat->'properties'->>'nombre', ''), nullif(f.feat->'properties'->>'name', ''), 'Polígono ' || f.ord),
+         coalesce(f.feat->'properties', '{}'::jsonb),
+         f.feat->'geometry',
+         v_uid, v_uid
+    from jsonb_array_elements(p_features) with ordinality as f(feat, ord)
+   where f.feat->'geometry' is not null
+     and f.feat->'geometry'->>'type' in ('Polygon', 'MultiPolygon');
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('ok', true, 'count', v_n);
+end;
+$$;
+
+revoke all on function public.rodal_geo_capas_listar(text, uuid) from public, anon;
+revoke all on function public.rodal_geo_capas_guardar(jsonb, text, uuid) from public, anon;
+revoke all on function public.rodal_geo_capa_eliminar(uuid, text, uuid) from public, anon;
+revoke all on function public.rodal_geo_poligonos_listar(uuid, text, uuid) from public, anon;
+revoke all on function public.rodal_geo_poligonos_reemplazar(uuid, jsonb, text, uuid) from public, anon;
+grant execute on function public.rodal_geo_capas_listar(text, uuid) to authenticated;
+grant execute on function public.rodal_geo_capas_guardar(jsonb, text, uuid) to authenticated;
+grant execute on function public.rodal_geo_capa_eliminar(uuid, text, uuid) to authenticated;
+grant execute on function public.rodal_geo_poligonos_listar(uuid, text, uuid) to authenticated;
+grant execute on function public.rodal_geo_poligonos_reemplazar(uuid, jsonb, text, uuid) to authenticated;
+
+-- Realtime: si el proyecto Supabase ya tiene la publicación, agrega las tablas
+-- del geoportal para reflejar cambios de QGIS en segundos. La app también hace
+-- sondeo automático cada pocos segundos como respaldo.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      execute 'alter publication supabase_realtime add table public.rodal_geo_capas';
+    exception when duplicate_object then null;
+    end;
+    begin
+      execute 'alter publication supabase_realtime add table public.rodal_geo_poligonos';
+    exception when duplicate_object then null;
+    end;
+  end if;
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- 7. Privilegios del rol service_role (solo Edge Functions del servidor)
 --    Las tablas nuevas se crean sin privilegios para PUBLIC; este bloque
 --    garantiza que la Edge Function admin-usuario pueda leer/escribir con su

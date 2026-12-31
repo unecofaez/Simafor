@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.35** y actualizado en la **3.44** (caché `controlforestal-v92`)  
+**Estado:** implementado y validado en la versión **3.35** y actualizado en la **3.45** (caché `controlforestal-v93`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -221,6 +221,13 @@ conserva al salir y volver (salvo que se elija la opción vacía). La actualizac
 - **Columna derecha — mapa del rodal:** el mapa ocupa toda la altura disponible, con capas Satélite/Calles/Terreno, GPS en vivo, marcas georreferenciadas, controles de GPS/centrar/zoom/abrir mapa y overlay compacto.
 - **Resumen de libreta:** conserva su editor y también muestra el selector de modo arriba, seguido del mapa y del editor desplazable.
 - **Validación:** `marqueo-captura-campo-test.mjs` (760×900 y 390×844) y regresiones `mapas-gps-marqueo-test.mjs`, `resumen-libreta-test.mjs`, `resumen-matriz-test.mjs`, `especies-anualidad-test.mjs` y `no-programado-test.mjs`. Sin cambios SQL.
+
+### 3.12 Zoom a rodales desde Rodales autorizados y filtros del mapa (v3.45)
+
+- **Rodales autorizados:** cada `marqueo-rodal-item` agrega `data-action="marqueo-zoom-map"` (**Zoom**) y conserva `data-action="marqueo-route-map"` (**Ruta**). **Zoom** abre `Mapa` con `rodalId` (sin ruta de marqueo) para encuadrar el polígono y mostrar su popup; la tarjeta del rodal destino agrega **Zoom al rodal** además de **Ver ruta en el mapa**.
+- **Filtros del mapa:** los cambios de Predio, Anualidad, Rodal, Estado y búsqueda ejecutan `refreshMapFilters()` + `fitMap()` para encuadrar los rodales visibles; el panel de filtros agrega el botón **Zoom** (`data-action="map-zoom-results"`) que cierra el panel y reencuadra los rodales filtrados.
+- **Geoportal:** ver [`MODULO-GEOPORTAL.md`](MODULO-GEOPORTAL.md) para capas de polígonos PostGIS/Ellipsis/Predios importados.
+- **Validación:** `marqueo-zoom-filtros-test.mjs` (nuevo) y regresiones de marqueo, mapas GPS y no programado en verde. Sin cambios SQL adicionales para el zoom.
 
 ### 3.11 Zoom, consulta e información del rodal (v3.44)
 

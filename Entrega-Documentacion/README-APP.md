@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.44, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.45, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -452,6 +452,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Geoportal de capas de polígonos y zoom a rodales (v3.45).** En **Mapa → Geoportal** se consultan capas de polígonos en campo: **PostGIS/Supabase** (QGIS edita directamente `rodal_geo_poligonos`; ver `supabase/geoportal-postgis.sql`), **Ellipsis Drive** (API v3 con `pathId`, `timestampId` y token opcional) y la capa local **Predios importados**, creada o actualizada al importar KML/SHP/GeoJSON y publicada en Supabase si hay sesión de administrador. Solo admin/root configura capas (RPC validadas en servidor); los demás roles consultan y descargan GeoJSON si la capa es descargable. Incluye panel de capas colapsable, capas base, popup de propiedades, caché local offline, refresco automático cada 4 s (Ellipsis 30 s o manual) y publicación Realtime. En **Marqueo → Rodales autorizados** cada rodal agrega **Zoom** (mapa enfocado y popup) y la tarjeta destino **Zoom al rodal**; la ruta de marqueo se conserva. El **filtro del mapa** encuadra los rodales filtrados y el panel agrega **Zoom**. Versión 3.45, `geoportal.js?v=3.45`, caché `controlforestal-v93`; detalle en `MODULO-GEOPORTAL.md`.
 
 **Zoom, consulta del rodal e información en el mapa de marqueo (v3.44).** El popup del rodal en el mapa general agrega **Zoom al rodal** (encuadra y resalta el polígono, reabre su información) y **Consultar**; **Abrir marqueo** sigue bloqueado sin GPS o fuera del rodal. **Consultar** abre la ficha en **modo consulta sin captura** con banner, controles de captura/edición deshabilitados y **Activar captura** habilitado solo con GPS dentro del rodal. En el mapa del rodal durante la captura, el polígono muestra una etiqueta al señalarlo y al tocarlo abre una ficha con avance, superficie, anualidad, tratamiento, existencias y árboles, con acciones **Zoom al rodal**, **Consultar** y **Mapa**. Versión 3.44, caché `controlforestal-v92`; sin cambios SQL.
 
