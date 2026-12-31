@@ -1,8 +1,8 @@
-# Módulo Guía ambiental · Restauración, Agua y Pastoreo forestal (v3.48)
+# Módulo Guía ambiental · Restauración, Agua y Pastoreo forestal (v3.48–v3.49)
 
 **Fecha de incorporación:** 31 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.48** (caché `controlforestal-v96`)  
-**Ámbito:** `forestal-pwa/guia-ambiental.js`, `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `forestal-pwa/index.html`, `forestal-pwa/sw.js`  
+**Estado:** implementado y validado en la versión **3.48** y ampliado con **11 esquemas SVG** en la versión **3.49** (caché `controlforestal-v97`)  
+**Ámbito:** `forestal-pwa/guia-ambiental.js`, `forestal-pwa/guia-ambiental-arte.js`, `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `forestal-pwa/index.html`, `forestal-pwa/sw.js`  
 **Carácter:** guía de apoyo para trabajo de campo. **No sustituye** el texto oficial de las leyes o NOM publicadas en el DOF, el programa de manejo autorizado, la asesoría técnica ni los trámites ante la autoridad.
 
 ---
@@ -18,6 +18,28 @@ La pestaña **Guía** suma tres módulos offline:
 | **Pastoreo forestal** | Marco legal y advertencia de la NOM-020 cancelada, principios del ganado en bosques templados, indicadores de campo (UGM, carga animal, forraje, regeneración, suelo y agua), buenas prácticas, checklist y acciones anotables. |
 
 Las tres pestañas se agregan a las ya existentes (**Guía general**, **Manejo forestal**, **Registro de fauna**, **Sanidad forestal** y **SiBiFor**) y la barra de pestañas tiene desplazamiento horizontal en móvil, sin desborde de la página. La **Guía general** incluye accesos rápidos a los tres módulos ambientales.
+
+### 1.1 Esquemas visuales (v3.49)
+
+Los tres módulos se ilustran con **11 esquemas SVG propios** (`guia-ambiental-arte.js`, offline, sin recursos externos). Cada figura aparece dentro de la sección correspondiente y tiene un botón **Ampliar** que la abre en una hoja con desplazamiento horizontal (`fig-zoom-wrap`, 1050 px) para leer las etiquetas en teléfono.
+
+| Módulo | Esquema (`data-guia-fig`) | Dónde aparece | Qué muestra |
+|---|---|---|---|
+| Restauración | `restRuta` | Ruta de decisión | Proteger, rehabilitar, controlar cárcavas y remediar. |
+| Restauración | `restDiagnostico` | Diagnóstico de campo | Suelo desnudo, pedestales, surcos, cárcava, sedimento y cobertura. |
+| Restauración | `restLadera` | Obras en laderas | Zanja bordo, zanja trinchera, terrazas individuales y barreras vivas con medidas. |
+| Restauración | `restCarcava` | Control de cárcavas | Zanja interceptora, cabeceo en piedra, presas, vertedor, delantal y `E = H / P`. |
+| Restauración | `restPresas` | Cálculos y selección | Ramas, morillos, malla, piedra, llantas y gaviones/mampostería con altura y límite. |
+| Agua | `aguaManantial` | Lectura de manantial | Cuenca, bosque, infiltración, acuífero, zona de protección, captación y monitoreo. |
+| Agua | `aguaSenales` | Señales de alerta | Turbidez, algas, olor a drenaje y película de combustible con acción inmediata. |
+| Agua | `aguaCaptacion` | Buenas prácticas | Caja de captación con tapa, filtro de grava, salida, rebose, desagüe y cerco. |
+| Pastoreo | `pastoreoRegeneracion` | Principios ecológicos | Brinzal ramoneado sin manejo vs. brinzal que escapa con descanso y exclusión. |
+| Pastoreo | `pastoreoCarga` | Indicadores | Carga equilibrada, sobrecarga, cuadrante de 1 m² y fórmula UGM/ha. |
+| Pastoreo | `pastoreoRotacion` | Buenas prácticas | Potreros en pastoreo y descanso, manantial cercado y bebedero fuera del cauce. |
+
+- El botón **Ampliar** (`data-action="fig-zoom"`) abre la figura en una hoja (`openFigSheet`) con el SVG a 1050 px y desplazamiento horizontal; funciona sin conexión y se cierra con **Cerrar**.
+- Las figuras no sustituyen las fichas y tablas de texto: las acompañan y usan la misma información ya validada del manual CONAFOR y de la normativa.
+- Las 10 figuras originales de la Guía general, fauna y sanidad (`guia-arte.js`) se conservan y también reciben el botón **Ampliar**.
 
 ---
 
@@ -213,16 +235,17 @@ Incluye **checklist de 8 puntos** y **8 acciones sugeridas** con el mismo sistem
 - **Todos los roles autenticados** pueden consultar los módulos, marcar checklist y registrar acciones. El cambio de estado o eliminación se permite a quien registró la acción o a un administrador/responsable técnico.
 - **Exportar CSV** descarga `acciones_<modulo>_<fecha>.csv` con todas las acciones del módulo (incluye observaciones y estado).
 - Las acciones son independientes del respaldo JSON general de la app (`export-all-json`) y de la sincronización `rodal_sync`; para conservarlas fuera del dispositivo use el CSV o el respaldo del dispositivo/navegador.
-- La guía y sus datos se precachean en `sw.js` (`guia-ambiental.js?v=3.48`) dentro de la caché `controlforestal-v96`; funcionan sin conexión tras la primera carga.
+- La guía, sus datos y sus esquemas se precachean en `sw.js` (`guia-ambiental.js?v=3.49` y `guia-ambiental-arte.js?v=3.49`) dentro de la caché `controlforestal-v97`; funcionan sin conexión tras la primera carga.
 
 ---
 
 ## 6. Pruebas y verificación
 
 - `guia-ambiental-test.mjs` (nueva, Edge/Playwright 412×915): 8 pestañas en Guía; accesos rápidos; marco legal LGPEJA/LGDFS; 26 obras con medidas, separación de presas y delantal; NOM de agua; lectura de manantial y tabla de 8 señales; pastoreo con UGM, regeneración, NOM-152 vigente y NOM-020 cancelada; checklist persistente; alta de acciones por acción sugerida y formulario libre; cambio de estado; CSV; persistencia tras recargar; rol Auxiliar de campo registra y elimina su acción pero no la de admin; sin desborde horizontal ni errores.
+- `esquemas-guia-biodiversidad-test.mjs` (nueva v3.49): 11 esquemas en Guía ambiental (5 restauración, 3 agua, 3 pastoreo), 7 esquemas en Biodiversidad (1 registros, 2 guía, 2 territorio, 2 NOM-059), SVG con `aria-label`, botón **Ampliar** y hoja con desplazamiento horizontal, sin desborde ni errores.
 - `geoportal-capas-test.mjs` actualizado: capas WMS agregadas **visibles y activas por defecto**, conviven con Predios importados, se pueden ocultar y volver a mostrar; `geoportal-predios-persist-test.mjs` (nueva): predios importados no desaparecen al migrar a la capa sistema remota, refrescar y recargar.
 - Regresiones en verde: `nuevas-funciones-test.mjs`, `manejo-forestal-test.mjs`, `sibifor-test.mjs`, `biodiversidad-test.mjs`, `mapas-gps-marqueo-test.mjs`, `gps-go-brujula-test.mjs`, `ajustes-panel-test.mjs`, `net-test.mjs` y demás suite de la versión.
-- Sin cambios de esquema SQL en v3.48.
+- Sin cambios de esquema SQL en v3.48 ni v3.49.
 
 ---
 

@@ -4243,3 +4243,17 @@ body.app-fixed-view .view > .auth-note { flex: none; }
   .amb-acc-head .btn { width: 100%; }
   .amb-metrics { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Figuras de la Guía y Biodiversidad: ampliar en hoja con desplazamiento */
+.guide-fig { position: relative; }
+.guide-fig-zoom {
+  position: absolute; top: 7px; right: 7px; z-index: 2;
+  border: 1px solid rgba(23, 63, 41, .25); border-radius: 999px;
+  background: rgba(255, 255, 255, .92); color: var(--accent-strong);
+  font: inherit; font-size: .66rem; font-weight: 800; padding: 4px 9px;
+  cursor: pointer; box-shadow: 0 1px 4px rgba(16, 34, 24, .12);
+}
+.guide-fig-zoom:active { transform: translateY(1px); }
+.fig-zoom-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #f5f8f4; -webkit-overflow-scrolling: touch; }
+.fig-zoom-art { width: 1050px; max-width: none; line-height: 0; }
+.fig-zoom-art svg { display: block; width: 100%; height: auto; }

@@ -9142,6 +9142,7 @@ function bioRegistrosHTML() {
       'Registra avistamientos (individuos, parvadas, machos adultos) e indicios (huella, rasgo y signo, restos, piel, heces) de aves, mamíferos y reptiles, con fecha, hora y coordenada opcional. ' +
       'La riqueza de especies resume el muestreo anual (referencia SiMarFor: 1/10, 1/5 o 1/12 de la superficie aprovechable) y apoya auditorías técnicas preventivas y certificación.</div>' +
     '</div>';
+  const registroFig = bioEsquemaHTML('bioRegistro', 'Del avistamiento al registro', 'Avistamiento o indicio, con fecha, hora y rodal: la foto y la coordenada fortalecen la evidencia.');
   const predioOptions = '<option value="">Selecciona un predio…</option>' +
     predios.map((p) =>
       '<option value="' + esc(p.id) + '"' + (ui.bioPredio === p.id ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + (p.municipio || 'Sin municipio') + '</option>'
@@ -9153,7 +9154,7 @@ function bioRegistrosHTML() {
         '<p class="hint-text" style="text-align:left;margin:0 0 10px">Primero elige el <b>predio</b> para mostrar sus registros de fauna e indicios. Después podrás filtrar por rodal, año, grupo, tipo y texto.</p>' +
         '<label class="field" style="margin-bottom:0"><span>Predio</span><select id="bio-predio" aria-label="Seleccionar predio para ver registros">' + predioOptions + '</select></label>' +
         '<p class="micro-help" style="text-align:left;margin:8px 0 0">' + predios.length + ' predio' + (predios.length === 1 ? '' : 's') + ' con rodales disponibles.</p>' +
-      '</section>' + notice;
+      '</section>' + notice + registroFig;
   }
 
   const all = faunaAllRecords().filter(({ p }) => p.id === sel.id);
@@ -9188,7 +9189,7 @@ function bioRegistrosHTML() {
       '<option value="' + esc(y) + '"' + (String(ui.bioAnio) === y ? ' selected' : '') + '>' + esc(y) + '</option>'
     ).join('') + '</select></label>';
 
-  return predioCard + notice +
+  return predioCard + notice + registroFig +
     '<div class="chips bio-chips">' +
       chipGroup('', 'Todos', all.length, !ui.bioGrupo) +
       chipGroup('ave', 'Aves', gCount.ave, ui.bioGrupo === 'ave') +
@@ -9285,6 +9286,31 @@ function bioArteHTML(arte, large) {
   const inner = BIO_ARTE[arte] || BIO_ARTE.guajolote;
   return '<span class="bio-art-box' + (large ? ' lg' : '') + '" aria-hidden="true">' +
     '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" focusable="false">' + inner + '</svg></span>';
+}
+
+function bioEsquemaHTML(key, title, caption) {
+  const art = (window.BIO_ESQUEMAS && window.BIO_ESQUEMAS[key]) || '';
+  if (!art) return '';
+  return '<figure class="guide-fig bio-esquema" data-bio-esquema="' + esc(key) + '">' +
+    '<button type="button" class="guide-fig-zoom" data-action="fig-zoom" data-fig="' + esc(key) + '" data-fig-title="' + esc(title) + '" data-fig-caption="' + esc(caption) + '" aria-label="Ampliar figura">Ampliar</button>' +
+    '<div class="guide-fig-art">' + art + '</div>' +
+    '<figcaption><b>' + esc(title) + '</b> ' + esc(caption) + '</figcaption>' +
+  '</figure>';
+}
+function figArteByKey(key) {
+  const regs = [window.GUIA_ARTE, window.GUIA_AMBIENTAL_ARTE, window.BIO_ESQUEMAS, window.MANEJO_ARTE];
+  for (const r of regs) { if (r && r[key]) return r[key]; }
+  return '';
+}
+function openFigSheet(key, title, caption) {
+  const art = figArteByKey(key);
+  if (!art) { toast('Figura no disponible'); return; }
+  openSheet(
+    sheetHead(title || 'Figura de apoyo', caption || 'Desliza horizontalmente para leer las etiquetas.') +
+    '<div class="fig-zoom-wrap"><div class="fig-zoom-art">' + art + '</div></div>' +
+    '<p class="micro-help" style="text-align:left;margin:8px 2px 0">Desliza horizontalmente para ver la figura completa.</p>' +
+    '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cerrar</button></div>'
+  );
 }
 
 function bioEstatusClass(text) {
@@ -9411,6 +9437,7 @@ function bioGuiaHTML() {
       'Fichas técnicas de ' + BIO_ESPECIES.length + ' especies comunes de la Sierra Madre Occidental (Chihuahua, Durango y Sinaloa), con rasgos diagnósticos, huellas e indicios, hábitat y su estatus en la NOM-059-SEMARNAT-2026. ' +
       'Úsala para orientar la identificación en campo y registra siempre la evidencia observada.</div>' +
     '</div>' +
+    bioEsquemaHTML('bioIdentificador', 'Identificador guiado en 5 pasos', 'Grupo, tamaño, ambiente, actividad y evidencia: la app propone hasta 8 especies probables y abre su ficha.') +
     '<div class="nom-link-row"><button type="button" class="btn small" data-action="nom-open">' + ICON.book + ' Consultar NOM-059-SEMARNAT-2026</button></div>' +
     '<div class="card bio-id-cta">' +
       '<div class="bio-id-cta-body">' +
@@ -9434,6 +9461,7 @@ function bioGuiaHTML() {
       chipA('', 'Todos los ambientes', !ui.bioGuiaAmbiente) +
       Object.keys(BIO_AMBIENTES).map((k) => chipA(k, BIO_AMBIENTES[k].label, ui.bioGuiaAmbiente === k)).join('') +
     '</div>' +
+    bioEsquemaHTML('bioFicha', 'Anatomía de una ficha', 'Ilustración, nombre común y científico, estatus NOM-059/UICN, rasgos, huella y el botón para registrar la observación.') +
     '<div class="section-head bio-list-head"><h2>Fichas de especies</h2><span class="hint" id="bio-guia-count">' + bioGuiaFiltered().length + ' de ' + BIO_ESPECIES.length + '</span></div>' +
     '<div id="bio-guia-list">' + bioGuiaListHTML() + '</div>' +
     '<div class="section-head bio-list-head"><h2>Lectura rápida de indicios</h2><span class="hint">huella · rasgo · heces · restos · piel</span></div>' +
@@ -9851,6 +9879,7 @@ function bioTerritorioHTML() {
       'Consulta coordenadas, pisos altitudinales, regiones y áreas naturales protegidas de referencia, cuencas hidrográficas y especies probables por ambiente y altitud en Chihuahua, Durango y Sinaloa. ' +
       'La delimitación de las áreas protegidas y los rangos de especies son orientativos: confirma con CONANP, CONABIO y las autoridades ambientales.</div>' +
     '</div>' +
+    bioEsquemaHTML('bioTerritorio', 'Coordenadas y zonas UTM', 'Al oeste del meridiano 108°W la zona sugerida es 12N; al este, 13N. La app convierte entre decimal, DMS y UTM.') +
     bioGeoHerramientaHTML() +
     '<div class="card bio-prob-card">' +
       '<span class="bio-id-kicker">Consulta rápida</span>' +
@@ -9866,6 +9895,7 @@ function bioTerritorioHTML() {
     '<div class="section-head bio-list-head"><h2>Estados de referencia</h2><span class="hint">recuadros aproximados</span></div>' +
     estadosHTML +
     '<div class="section-head bio-list-head"><h2>Pisos altitudinales</h2><span class="hint">' + BIO_PISOS.length + ' pisos · 0 a más de 3,200 m</span></div>' +
+    bioEsquemaHTML('bioPisos', 'Perfil altitudinal', 'De la selva baja caducifolia al pastizal de cima: cada piso tiene vegetación, ambientes y especies probables.') +
     '<div class="bio-folds">' + pisosHTML + '</div>' +
     '<div class="section-head bio-list-head"><h2>Regiones y áreas naturales protegidas</h2><span class="hint">' + BIO_REGIONES.length + ' de referencia</span></div>' +
     '<div class="bio-folds">' + regionesHTML + '</div>' +
@@ -10383,6 +10413,25 @@ function guiaAmbActionsHTML(modulo, data) {
     '</div>' +
   '</section>';
 }
+const GUIA_AMB_FIGS = {
+  restauracion: {
+    ruta: ['restRuta', 'Ruta de restauración', 'Proteger, rehabilitar, controlar cárcavas y remediar: elija según el grado de degradación y la causa.'],
+    diagnostico: ['restDiagnostico', 'Diagnóstico de campo', 'Suelo desnudo, pedestales, surcos, cárcavas y sedimentos: recorra de la parte alta a la baja.'],
+    'obras-ladera': ['restLadera', 'Obras en laderas', 'Zanja bordo, zanja trinchera, terrazas individuales y barreras vivas: medidas clave.'],
+    'obras-carcava': ['restCarcava', 'Control de cárcavas', 'Cabeceo, zanja interceptora y presas: el orden es aguas arriba hacia aguas abajo.'],
+    calculos: ['restPresas', 'Selección de presas', 'Tipo de presa, altura y límite: obras temporales y permanentes con ingeniería.']
+  },
+  agua: {
+    'lectura-manantial': ['aguaManantial', 'Cuenca y manantial', 'El agua se recarga en la cuenca; proteja bosque, suelo, zona de captación y monitoreo.'],
+    senales: ['aguaSenales', 'Señales de alerta', 'Turbidez, algas, olor a drenaje o combustible: qué puede significar y qué hacer.'],
+    'buenas-practicas': ['aguaCaptacion', 'Caja de captación', 'Tapa, filtro, salida, rebose y desagüe de limpieza: protección sanitaria del manantial.']
+  },
+  pastoreo: {
+    principios: ['pastoreoRegeneracion', 'Regeneración y ramoneo', 'Sin manejo el brinzal no escapa; con descanso, exclusión y cobertura se recupera.'],
+    indicadores: ['pastoreoCarga', 'Carga y medición', 'UGM/ha, forraje y cobertura: mida en cuadrantes y ajuste la carga.'],
+    'buenas-practicas': ['pastoreoRotacion', 'Pastoreo rotado', 'Potreros en pastoreo y descanso, manantial cercado y bebederos fuera del cauce.']
+  }
+};
 function guiaAmbientalHTML(modulo) {
   const data = guiaAmbModuloData(modulo);
   if (!data) return '<div class="notice-card"><div><strong>Módulo no disponible.</strong> No se cargó <code>guia-ambiental.js</code>; recarga la app o revisa la caché sin conexión.</div></div>';
@@ -10433,6 +10482,10 @@ function guiaAmbientalHTML(modulo) {
       '<h3>' + esc(sec.titulo) + '</h3>' +
       (sec.subtitulo ? '<p class="micro-help amb-sub">' + esc(sec.subtitulo) + '</p>' : '') +
       (sec.parrafos || []).map((p) => '<p>' + esc(p) + '</p>').join('') +
+      (function () {
+        const f = (GUIA_AMB_FIGS[modulo] || {})[sec.id];
+        return f ? guiaFigHTML(f[0], f[1], f[2]) : '';
+      })() +
       inner + tabla +
     '</section>';
   }).join('');
@@ -10516,9 +10569,10 @@ const GUIA_TABS = [
 ];
 
 function guiaFigHTML(key, title, caption) {
-  const art = (window.GUIA_ARTE && window.GUIA_ARTE[key]) || '';
+  const art = (window.GUIA_ARTE && window.GUIA_ARTE[key]) || (window.GUIA_AMBIENTAL_ARTE && window.GUIA_AMBIENTAL_ARTE[key]) || '';
   if (!art) return '';
   return '<figure class="guide-fig" data-guia-fig="' + esc(key) + '">' +
+    '<button type="button" class="guide-fig-zoom" data-action="fig-zoom" data-fig="' + esc(key) + '" data-fig-title="' + esc(title) + '" data-fig-caption="' + esc(caption) + '" aria-label="Ampliar figura">Ampliar</button>' +
     '<div class="guide-fig-art">' + art + '</div>' +
     '<figcaption><b>' + esc(title) + '</b> ' + esc(caption) + '</figcaption>' +
   '</figure>';
@@ -11178,7 +11232,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.48' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.49' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11280,7 +11334,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.48</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.49</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -11682,9 +11736,13 @@ function nomNormaHTML() {
   return nomHeroHTML() +
     '<div class="nom-section-title">En 30 segundos</div>' +
     '<div class="card nom-30s"><p>' + esc(R.queEs) + '</p><p>' + esc(R.paraQue) + '</p><div class="nom-keys">' + keys + '</div></div>' +
-    '<div class="nom-section-title">Las 4 categorías de riesgo</div>' + cats +
+    '<div class="nom-section-title">Las 4 categorías de riesgo</div>' +
+    bioEsquemaHTML('bioNomCategorias', 'Categorías de riesgo de la NOM-059', 'E, P, A y Pr: la categoría orienta la conservación; consulta siempre la ficha y la versión vigente.') +
+    cats +
     '<div class="nom-section-title">¿Cómo se integra la Lista?</div><div class="card">' + como + '</div>' +
-    '<div class="nom-section-title">¿Cómo se evalúa el riesgo?</div>' + mer +
+    '<div class="nom-section-title">¿Cómo se evalúa el riesgo?</div>' +
+    bioEsquemaHTML('bioMer', 'Método de evaluación del riesgo', 'Cuatro criterios A-D, suma de puntaje y categorías P, A o Pr; E se asigna por justificación plena.') +
+    mer +
     '<div class="nom-section-title">Cambios clave de la edición 2026</div>' + cambios +
     '<div class="nom-section-title">En campo y en trámites</div>' + campo +
     '<div class="nom-section-title">Texto completo de la norma</div>' + secs + biblio + considerandos + prefacio +
@@ -17394,6 +17452,7 @@ function onAction(action, el) {
       render();
       break;
     }
+    case 'fig-zoom': openFigSheet(el.dataset.fig || '', el.dataset.figTitle || '', el.dataset.figCaption || ''); break;
     case 'guia-amb-nueva': openGuiaAmbForm(el.dataset.modulo || '', el.dataset.accion || ''); break;
     case 'guia-amb-export': guiaAmbExport(el.dataset.modulo || ''); break;
     case 'guia-amb-estado': {

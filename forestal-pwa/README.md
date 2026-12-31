@@ -28,13 +28,14 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.48, 29 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.49, 30 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
 - **[MODULO-SIBIFOR.md](../MODULO-SIBIFOR.md)** — módulo SiBiFor (desde Guía, vinculado al marqueo): UMAFOR del predio, 16 modelos Vf/Vta de la UMAFOR 1005, parámetros por UMAFOR, fórmulas, validaciones y límites.
 - **[MODULO-NOM-059.md](../MODULO-NOM-059.md)** — NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, fichas, match territorial y cruce con la Guía de campo.
-- **[MODULO-GUIA-AMBIENTAL.md](../MODULO-GUIA-AMBIENTAL.md)** — Guía ambiental offline: Restauración ambiental, Agua y Pastoreo forestal con normativa vigente, lectura de campo, checklists y acciones anotables.
+- **[MODULO-GUIA-AMBIENTAL.md](../MODULO-GUIA-AMBIENTAL.md)** — Guía ambiental offline: Restauración ambiental, Agua y Pastoreo forestal con normativa vigente, lectura de campo, 11 esquemas, checklists y acciones anotables.
+- **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — Biodiversidad con 7 esquemas visuales (registro, identificador, ficha, UTM, pisos, NOM-059 y MER) además de las 26 fichas ilustradas.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
 También se puede abrir `index.html` directamente, pero el service worker (uso offline
@@ -453,6 +454,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Guía y Biodiversidad más ilustrativas (v3.49).** Se agregan `guia-ambiental-arte.js` (11 esquemas SVG: ruta de restauración, diagnóstico de erosión, obras en laderas, cárcavas, presas, cuenca y caja de captación, señales de agua, regeneración, carga animal y pastoreo rotado) y `biodiversidad-esquemas.js` (7 esquemas: registro, identificador guiado, anatomía de ficha, zonas UTM 12N/13N, pisos altitudinales, categorías NOM-059 y método MER). Las figuras se dibujan sin conexión con SVG propios; cada una tiene botón **Ampliar** (`data-action="fig-zoom"`) que la abre a 1050 px en una hoja con desplazamiento horizontal para leer etiquetas en teléfono. Se conservan las 10 figuras originales de la Guía (`guia-arte.js`) y las 26 ilustraciones de especies (`biodiversidad-arte.js`). Versión 3.49, `guia-ambiental-arte.js?v=3.49`, `biodiversidad-esquemas.js?v=3.49`, caché `controlforestal-v97`; detalle en `MODULO-GUIA-AMBIENTAL.md` y `MODULO-BIODIVERSIDAD.md`.
 
 **Geoportal: predios persistentes y WMS visibles (v3.48).** Al importar predios (KML/SHP/GeoJSON o **Importar predios**) la capa **Predios importados** se activa, encuadra los polígonos y conserva sus features al publicarse en Supabase/PostGIS, al refrescar y al recargar. Si en la nube ya existe una capa sistema con otro id, los polígonos se migran a esa capa y se elimina la copia local para no duplicar **Predios importados**; el guardado de sincronización espera a que termine la publicación para evitar carreras que vacíen la capa. Las capas **WMS** del catálogo (23 de INEGI, SEMARNAT y CONAFOR) y las creadas manualmente se agregan **visibles y activas por defecto** (se dibujan debajo de los polígonos vectoriales), se pueden ocultar y volver a mostrar, y siguen sin ser descargables. Versión 3.48, `geoportal.js?v=3.48`, caché `controlforestal-v96`; detalle en `MODULO-GEOPORTAL.md`.
 

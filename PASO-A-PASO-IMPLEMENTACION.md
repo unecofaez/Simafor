@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v96` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.48` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v97` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.49` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,13 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-U. Esquemas visuales de Guía y Biodiversidad (v3.49)
+
+1. **Actualizar la app.** Recarga con `3.49`: `guia-ambiental-arte.js?v=3.49`, `biodiversidad-esquemas.js?v=3.49`, `app.js?v=3.49`, `styles.css?v=3.49`; caché `controlforestal-v97`. Sin cambios SQL.
+2. **Guía ambiental ilustrada.** Abre **Guía → Restauración ambiental**: verás 5 esquemas (ruta, diagnóstico de erosión, obras en laderas, cárcavas y presas). En **Agua**, 3 esquemas (cuenca/manantial, señales de alerta y caja de captación). En **Pastoreo forestal**, 3 esquemas (regeneración, carga animal y rotación). Toca **Ampliar** en cualquier figura para abrirla a 1050 px con desplazamiento horizontal.
+3. **Biodiversidad ilustrada.** En **Biodiversidad** revisa el esquema de **Registros** (avistamiento/indicio/rodal); en **Guía**, el identificador de 5 pasos y la anatomía de ficha; en **Territorio**, zonas UTM 12N/13N y pisos altitudinales; en **NOM-059**, las categorías E/P/A/Pr y el método MER. Las 26 fichas de especies conservan su ilustración.
+4. **Offline y pruebas.** Los nuevos SVG se precachean en `sw.js` y no requieren conexión. Validación: `esquemas-guia-biodiversidad-test.mjs` (nueva) y regresiones de Guía ambiental, biodiversidad, guía de especies, manejo, SiBiFor, Ajustes, red y mapas en verde. `app.js?v=3.49`, `styles.css?v=3.49`, `guia-ambiental-arte.js?v=3.49`, `biodiversidad-esquemas.js?v=3.49`, `geoportal.js?v=3.49`; caché `controlforestal-v97`; sin cambios SQL.
 
 ## 10-T. Geoportal v3.48 y Guía ambiental
 

@@ -1,7 +1,7 @@
 # Módulo Biodiversidad · registro de fauna, fichas de especies y territorio
 
-**Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 28 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`, vigente en la versión **3.35** (caché `controlforestal-v83`)  
+**Fecha de incorporación:** 26 de diciembre de 2026 · actualizado 31 de diciembre de 2026  
+**Estado:** implementado y validado en la versión **3.17** de `forestal-pwa`; con esquemas visuales en la versión **3.49** (caché `controlforestal-v97`)  
 **Fuente funcional:** transcripción del video *SiMarFor, una herramienta tecnológica innovadora para el marqueo forestal* (`forestal-pwa/fuente/transcripcion_simarfor.txt`, marcas `[90:06]`, `[90:43]`, `[110:03]`, `[110:43]` y `[111:23]`)  
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT, CONAFOR ni SiMarFor.**
 
@@ -62,6 +62,24 @@ de referencia de **1/10, 1/5 o 1/12** de la superficie aprovechable y apoyo a
 **auditorías técnicas preventivas** (ATP), **certificación** forestal y revisiones de la
 autoridad. La app documenta esas referencias, pero **no impone** la fracción de muestreo
 ni sustituye los requisitos de la autoridad o del certificador.
+
+### 1.1 Esquemas visuales (v3.49)
+
+La versión **3.49** agrega **7 esquemas SVG propios** (`biodiversidad-esquemas.js`, offline) para hacer más ilustrativas las cuatro sub-pestañas. Se muestran con `bioEsquemaHTML()` y cada uno tiene botón **Ampliar** que abre la hoja con desplazamiento horizontal.
+
+| Sub-pestaña | Esquema (`data-bio-esquema`) | Qué muestra |
+|---|---|---|
+| **Registros** | `bioRegistro` | Avistamiento vs. indicio vs. registro en el rodal (predio, rodal, especie, fecha, GPS, foto, riqueza). |
+| **Guía** | `bioIdentificador` | Flujo de 5 pasos: grupo, tamaño, ambiente, actividad y evidencia → hasta 8 especies probables → ficha. |
+| **Guía** | `bioFicha` | Anatomía de una ficha: ilustración, nombre común/científico, estatus NOM-059/UICN, rasgos y registro. |
+| **Territorio** | `bioTerritorio` | Mapa esquemático con zonas UTM 12N/13N separadas por el meridiano 108°W y conversión decimal/DMS/UTM. |
+| **Territorio** | `bioPisos` | Perfil de los 6 pisos altitudinales de la Sierra Madre Occidental (0 a más de 3,200 m). |
+| **NOM-059** | `bioNomCategorias` | Categorías E, P, A y Pr con conteos de la Lista 2026 (47, 599, 943 y 1,170 taxa). |
+| **NOM-059** | `bioMer` | Método de evaluación del riesgo: criterios A-D, suma de puntaje y categorías P, A y Pr; E por justificación. |
+
+- Las 26 fichas de especies conservan sus ilustraciones originales de `biodiversidad-arte.js`; los nuevos esquemas se suman a esa ilustración, no la reemplazan.
+- **Ampliar** (`data-action="fig-zoom"`) abre la figura a 1050 px en una hoja con desplazamiento horizontal para leer etiquetas en móvil. También aplica a las figuras de la Guía.
+- Los esquemas se precachean en `sw.js` (`biodiversidad-esquemas.js?v=3.49`, caché `controlforestal-v97`).
 
 ---
 
@@ -648,12 +666,13 @@ junto con `mesa-e2e-test.mjs`, `oficio-regresion-test.mjs`, `especies-anualidad-
 | Identificador | `BIO_ID_PASOS`, `bioIdReset()`, `bioIdMatch()`, `bioIdPasoHTML()`, `bioIdResultadosHTML()`, `openBioIdSheet()` |
 | Territorio | `bioDms()`, `bioGeoEstadoList()`, `bioGeoAltValue()`, `bioProbablesList()`, `bioGeoOutHTML()`, `bioGeoHerramientaHTML()`, `bioTerritorioHTML()`, `updateGeoToolUI()`, `geoConvertFromInputs()`, `geoApplyPos()`, `updateGeoProbables()`, `latLngToUtm()` |
 | Datos curados | `biodiversidad-arte.js`, `biodiversidad-especies.js`, `biodiversidad-especies-mamiferos.js`, `biodiversidad-especies-reptiles.js`, `biodiversidad-geo.js` |
+| Esquemas visuales (v3.49) | `biodiversidad-esquemas.js` (`BIO_ESQUEMAS`), `bioEsquemaHTML()`, `openFigSheet()`, acción `fig-zoom`, estilos `.guide-fig-zoom` y `.fig-zoom-wrap` |
 | NOM-059 (v3.17) | `nom059-2026-norma.js`, `nom059-2026-especies.js`; en `app.js`: `BIO_TABS`, `bioNomHTML()`, `nomNormaHTML()`, `nomEspeciesHTML()`, `nomZonasHTML()`, `nomFichaHTML()`, `nomGuiaInfo()`, `nomGuiaBoxHTML()`, `nomRefsFor()`; acciones `nom-*` |
 | Acciones | `onAction` (`nav-biodiversidad`, `fauna-foto`, `fauna-foto-clear`, `bio-add`, `bio-edit`, `bio-del`, `confirm-del-bio`, `bio-grupo`, `bio-tipo`, `bio-clear-filters`, `bio-export-csv`, `fauna-use-gps`, `fauna-clear-gps`, `add-fauna`, `edit-fauna`, `del-fauna`, `bio-tab`, `bio-guia-grupo`, `bio-guia-ambiente`, `bio-guia-limpiar`, `bio-ficha`, `bio-registrar-especie`, `bio-id-open`, `bio-id-pick`, `bio-id-back`, `bio-id-reset`, `geo-convert`, `geo-use-gps`, `geo-clear`) |
 | Guardado | `onSubmit` (`type === 'fauna'`) |
 | CSV | `bioExportCsv()`, `download()` |
 | Estilos | `forestal-pwa/styles.css` · bloques `Biodiversidad` (v3.15), `Biodiversidad v3.16` y `NOM-059-SEMARNAT-2026` |
-| Service worker | `forestal-pwa/sw.js` · `CACHE = 'controlforestal-v83'` y los archivos de datos/arte/geografía en `ASSETS` |
+| Service worker | `forestal-pwa/sw.js` · `CACHE = 'controlforestal-v97'` (v3.49) y los archivos de datos/arte/geografía/esquemas en `ASSETS` |
 | Guía de campo (v3.26) | `GUIA_TABS`, `guiaTabsHTML()`, `guiaGeneralHTML()`, `guiaFaunaHTML()`, `guiaSanidadHTML()`, `viewGuia()`, acción `guia-tab` |
 | Supabase | `supabase/schema.sql` · `rodal_fauna` (incluye `foto` desde v3.25), `rodal_sanidad` y RPC `rodal_sync` |
-| Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17) y `test_nom_ui.mjs` (v3.17) (Playwright/Edge) |
+| Pruebas | `biodiversidad-test.mjs` (v3.15), `biodiversidad-guia-test.mjs` (v3.16–v3.17), `test_nom_ui.mjs` (v3.17) y `esquemas-guia-biodiversidad-test.mjs` (v3.49) (Playwright/Edge) |
