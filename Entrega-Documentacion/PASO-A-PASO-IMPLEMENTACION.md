@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v94` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.46` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v95` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.47` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -987,6 +987,18 @@ internet en campo:
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-S. GPS de campo: Go To y brújula (v3.47)
+
+1. **Abrir GPS de campo.** En **Mapa → GPS de campo**, activa el GPS para obtener la posición actual.
+2. **Escribir el destino.** En la tarjeta **Ir a coordenada (Go To)** ingresa una coordenada en uno de los formatos:
+   - decimal: `29.2380, -108.1830` (o `N 29.238 W 108.183`);
+   - grados/minutos/segundos: `29°14'16.8"N 108°10'58.8"W`;
+   - UTM con zona y región/hemisferio: `13N 487123 3234567` (o `12R 774748 3238776` / `Zona 13N E 487123 N 3234567`).
+   Pulsa **Ir**; el destino se muestra en decimal, DMS y UTM, y se conserva al recargar.
+3. **Seguir la dirección.** La tarjeta muestra rumbo, distancia y guía (**Avanza de frente**, **Gira a la derecha/izquierda**, **Da vuelta atrás** o **Llegaste al destino**). En el mapa GPS aparecen un marcador de destino y una línea punteada desde la posición actual; **Ver mapa** reencuadra ambos puntos y **Quitar** limpia el destino.
+4. **Activar la brújula.** Pulsa **Activar brújula** (en iOS solicita permiso de orientación) y gira el dispositivo; la rosa y la aguja indican el rumbo relativo al destino. Sin brújula, la rosa queda con el norte fijo y la guía usa el rumbo cardinal.
+5. **Validación:** `gps-go-brujula-test.mjs` (nueva) y regresiones de GPS, mapas, geoportal, marqueo, resumen, roles y sincronización en verde. `app.js?v=3.47`, `styles.css?v=3.47`, `geoportal.js?v=3.47`; caché `controlforestal-v95`; sin cambios SQL.
+
 ## 10-R. Importar predios cargados y catálogo WMS (v3.46)
 
 1. **Actualizar Supabase.** Ejecuta `supabase/schema.sql` v3.46 para habilitar el proveedor `wms` en `rodal_geo_capas` y su RPC de guardado.
@@ -1210,7 +1222,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.46` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.47` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.

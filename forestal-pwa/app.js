@@ -10938,7 +10938,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.46' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.47' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11040,7 +11040,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.46</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.47</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12928,6 +12928,23 @@ const ZOOM_SETS = {
 };
 
 const gps = { watchId: null, active: false, autoZoom: false, pos: null, error: null, insideId: null, centered: false, speedCalc: null, prevTs: 0, prevPos: null };
+const GPS_GO_KEY = 'rodal.gps.go.v1';
+let gpsGo = null;
+let gpsCompass = { enabled: false, heading: null, receivedAt: 0, listeners: false, source: '' };
+try {
+  const rawGo = JSON.parse(localStorage.getItem(GPS_GO_KEY) || 'null');
+  if (rawGo && Number.isFinite(Number(rawGo.lat)) && Number.isFinite(Number(rawGo.lng))) {
+    gpsGo = {
+      lat: Number(rawGo.lat), lng: Number(rawGo.lng),
+      format: String(rawGo.format || 'decimal'),
+      label: String(rawGo.label || 'Destino Go To'),
+      inputText: String(rawGo.inputText || ''),
+      zone: String(rawGo.zone || ''),
+      hemisphere: String(rawGo.hemisphere || ''),
+      created: String(rawGo.created || '')
+    };
+  }
+} catch (e) { gpsGo = null; }
 let mapState = null;
 let gpsRec = (function () {
   try {
@@ -13879,6 +13896,280 @@ function gpsDmsPart(v, pos, neg) {
 }
 function gpsDmsText(lat, lng) { return gpsDmsPart(lat, 'N', 'S') + '  ' + gpsDmsPart(lng, 'E', 'W'); }
 function gpsUtm(lat, lng) { return latLngToUtm(lat, lng); }
+
+/* ---------------- GPS de campo: Go To (decimal / DMS / UTM) y brújula ---------------- */
+function saveGpsGo() {
+  try {
+    if (gpsGo) localStorage.setItem(GPS_GO_KEY, JSON.stringify(gpsGo));
+    else localStorage.removeItem(GPS_GO_KEY);
+  } catch (e) {}
+}
+function gpsParseDmsMatches(raw) {
+  const out = [];
+  const symbolRe = /([NSEW])?\s*(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′’]\s*([\d.,]+)\s*["″”]?\s*([NSEW])?/gi;
+  let m;
+  while ((m = symbolRe.exec(raw)) && out.length < 2) {
+    out.push({ pre: m[1] || '', d: num(m[2]), m: num(m[3]), s: num(String(m[4] || '0').replace(',', '.')), post: m[5] || '' });
+  }
+  if (out.length >= 2) return out;
+  const plainRe = /([NSEW])?\s*(\d{1,3})\s+(\d{1,2})\s+([\d.,]+)\s*([NSEW])/gi;
+  const plain = [];
+  while ((m = plainRe.exec(raw)) && plain.length < 2) {
+    plain.push({ pre: m[1] || '', d: num(m[2]), m: num(m[3]), s: num(String(m[4] || '0').replace(',', '.')), post: m[5] || '' });
+  }
+  return plain.length >= 2 ? plain : [];
+}
+function parseGpsGoInput(input) {
+  let raw = String(input || '').trim();
+  if (!raw) return null;
+  raw = raw.replace(/[−–—]/g, '-').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+
+  /* 1) UTM con zona y región/hemisferio o banda: 13N 487123 3234567
+        también acepta "Zona 13N, E 487123, N 3234567" o "13Q 487123 3234567". */
+  const utmM = raw.match(/\b(?:zona\s*|z\s*|utm\s*)?(\d{1,2})\s*([A-Xa-x])\b[\s,;:=\-]*(?:(?:este|e)\s*[:=]?\s*)?(\d[0-9.,]*)\s*m?[\s,;:=\-]*(?:(?:norte|n)\s*[:=]?\s*)?(\d[0-9.,]*)\s*m?/i);
+  if (utmM) {
+    const zone = Math.round(num(utmM[1]));
+    const letter = String(utmM[2] || '').toUpperCase();
+    const easting = num(String(utmM[3] || '').replace(/,/g, ''));
+    const northing = num(String(utmM[4] || '').replace(/,/g, ''));
+    let south = false;
+    if (letter === 'S') south = true;
+    else if (letter === 'N') south = false;
+    else if (/^[C-M]$/.test(letter)) south = true;
+    else south = false;
+    if (zone >= 1 && zone <= 60 && easting >= 100000 && easting <= 900000 && northing >= 0 && northing <= 10000000) {
+      const ll = utmToLatLng(easting, northing, zone, south);
+      if (ll && Number.isFinite(ll.lat) && Number.isFinite(ll.lng) && Math.abs(ll.lat) <= 90 && Math.abs(ll.lng) <= 180) {
+        return { lat: round(ll.lat, 8), lng: round(ll.lng, 8), format: 'utm', zone, hemisphere: south ? 'S' : 'N', label: 'UTM ' + zone + (south ? 'S' : 'N') };
+      }
+    }
+  }
+
+  /* 2) Grados, minutos y segundos (DMS), con símbolos o separados por espacios. */
+  if (/[°º'"″′’]/.test(raw) || /(?:[NSEW]\s*\d|\d\s*[NSEW])/i.test(raw)) {
+    const matches = gpsParseDmsMatches(raw);
+    if (matches.length >= 2) {
+      const parts = matches.slice(0, 2).map((x) => {
+        const dir = String(x.pre || x.post || '').toUpperCase();
+        const val = x.d + x.m / 60 + x.s / 3600;
+        return { val, dir };
+      });
+      let latPart = parts.find((x) => x.dir === 'N' || x.dir === 'S');
+      let lngPart = parts.find((x) => x.dir === 'E' || x.dir === 'W');
+      if (latPart && lngPart && latPart === lngPart) lngPart = null;
+      if (!latPart) latPart = parts[0];
+      if (!lngPart) lngPart = parts[1] === latPart ? parts[0] : parts[1];
+      if (latPart !== lngPart) {
+        const lat = latPart.dir === 'S' ? -Math.abs(latPart.val) : latPart.val;
+        const lng = lngPart.dir === 'W' ? -Math.abs(lngPart.val) : lngPart.val;
+        if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat: round(lat, 8), lng: round(lng, 8), format: 'dms', label: 'DMS' };
+        }
+      }
+    }
+  }
+
+  /* 3) Geográficas decimales: "29.2380, -108.1830", "29.238 N 108.183 W", etc. */
+  const cleaned = raw
+    .replace(/\b(latitud|longitud|lat|lng|lon|long|coordenadas|coordenada|coord|destino|punto|go\s*to)\b/gi, ' ')
+    .replace(/[:=]/g, ' ')
+    .replace(/[,;/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const decNums = cleaned.match(/[+-]?\d{1,3}(?:\.\d+)?/g) || [];
+  if (decNums.length === 2) {
+    const decDirs = (cleaned.match(/[NSEW]/gi) || []).map((x) => x.toUpperCase());
+    let lat = num(decNums[0]);
+    let lng = num(decNums[1]);
+    const dir1 = decDirs[0] || '';
+    const dir2 = decDirs[1] || '';
+    if (dir1 === 'S') lat = -Math.abs(lat); else if (dir1 === 'N') lat = Math.abs(lat);
+    if (dir2 === 'W') lng = -Math.abs(lng); else if (dir2 === 'E') lng = Math.abs(lng);
+    if (Math.abs(lat) > 90 && Math.abs(lng) <= 90) { const tmp = lat; lat = lng; lng = tmp; }
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return { lat: round(lat, 8), lng: round(lng, 8), format: 'decimal', label: 'Geográficas decimales' };
+    }
+  }
+  return null;
+}
+function gpsGoFormatsHTML(lat, lng) {
+  const u = gpsUtm(lat, lng);
+  return '<div class="gps-goto-coords">' +
+    '<div><span>Geográficas decimales</span><b>' + esc(geoCoordsText(lat, lng)) + '</b></div>' +
+    '<div><span>Grados, minutos y segundos</span><b>' + esc(gpsDmsText(lat, lng)) + '</b></div>' +
+    '<div><span>UTM' + (u ? ' · ' + esc(u.label) + ' · ' + esc(u.hemisphere) : '') + '</span><b>' + esc(u ? ('E ' + fmt(u.easting, 0) + ' m · N ' + fmt(u.northing, 0) + ' m') : '—') + '</b></div>' +
+  '</div>';
+}
+function gpsCompassNormalize(deg) {
+  return ((num(deg) % 360) + 360) % 360;
+}
+function gpsHeadingText(deg) { return rumboTexto(deg); }
+function gpsCompassHandler(e) {
+  if (!e) return;
+  let h = null;
+  let src = '';
+  if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
+    h = e.webkitCompassHeading; src = 'iOS';
+  } else if (typeof e.alpha === 'number' && Number.isFinite(e.alpha)) {
+    if (e.absolute === true || e.type === 'deviceorientationabsolute' || typeof e.webkitCompassHeading === 'number') {
+      h = 360 - e.alpha; src = 'absoluta';
+    } else {
+      h = 360 - e.alpha; src = 'relativa';
+    }
+  }
+  if (h == null) return;
+  gpsCompass.heading = gpsCompassNormalize(h);
+  gpsCompass.receivedAt = Date.now();
+  gpsCompass.source = src;
+  if (!gpsCompass._updateTimer) {
+    gpsCompass._updateTimer = setTimeout(() => { gpsCompass._updateTimer = null; updateGpsGoLive(); }, 80);
+  }
+}
+function gpsCompassBind() {
+  if (gpsCompass.listeners) return;
+  try {
+    window.addEventListener('deviceorientationabsolute', gpsCompassHandler, true);
+    window.addEventListener('deviceorientation', gpsCompassHandler, true);
+    gpsCompass.listeners = true;
+  } catch (e) {}
+}
+async function gpsCompassStart() {
+  if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
+    gpsCompass.enabled = false;
+    toast('Este dispositivo o navegador no ofrece brújula (DeviceOrientation)');
+    updateGpsGoLive();
+    return;
+  }
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res !== 'granted') { toast('Permiso de brújula denegado'); return; }
+    }
+  } catch (e) {
+    toast('No se pudo activar la brújula');
+    return;
+  }
+  gpsCompass.enabled = true;
+  gpsCompassBind();
+  updateGpsGoLive();
+  toast('Brújula activada · gira el dispositivo hacia el destino');
+}
+function gpsCompassStop() {
+  gpsCompass.enabled = false;
+  updateGpsGoLive();
+  toast('Brújula desactivada');
+}
+function gpsGoMetrics() {
+  if (!gpsGo) return null;
+  const hasPos = !!(gps.active && gps.pos) || !!gps.pos;
+  let dist = null, bearing = null, gpsHeading = null;
+  if (hasPos && gps.pos) {
+    dist = haversineMeters(gps.pos.lat, gps.pos.lng, gpsGo.lat, gpsGo.lng);
+    bearing = bearingDeg(gps.pos.lat, gps.pos.lng, gpsGo.lat, gpsGo.lng);
+    if (gps.pos.heading != null && Number.isFinite(Number(gps.pos.heading))) gpsHeading = gpsCompassNormalize(gps.pos.heading);
+  }
+  const compassOn = gpsCompass.enabled && gpsCompass.heading != null;
+  const heading = compassOn ? gpsCompassNormalize(gpsCompass.heading) : 0;
+  const rel = bearing != null ? ((bearing - heading + 540) % 360) - 180 : 0;
+  const acc = gps.pos && gps.pos.accuracy != null ? num(gps.pos.accuracy) : null;
+  const arrived = dist != null && dist <= Math.max(5, acc || 0);
+  let guide = '';
+  if (!gpsGo) guide = '';
+  else if (!hasPos) guide = 'Activa el GPS para calcular distancia y rumbo al destino.';
+  else if (arrived) guide = 'Llegaste al destino';
+  else if (compassOn) {
+    if (Math.abs(rel) <= 20) guide = 'Avanza de frente';
+    else if (rel > 20 && rel <= 160) guide = 'Gira a la derecha';
+    else if (rel < -20 && rel >= -160) guide = 'Gira a la izquierda';
+    else guide = 'Da vuelta atrás y camina hacia el destino';
+  } else {
+    guide = 'Avanza hacia el ' + rumboTexto(bearing);
+  }
+  return { hasPos, dist, bearing, gpsHeading, compassOn, heading, rel, acc, arrived, guide };
+}
+function gpsGoCompassHTML(m) {
+  if (!gpsGo) return '';
+  if (!m) return '';
+  const compassOn = m.compassOn;
+  const heading = compassOn ? m.heading : 0;
+  const rel = m.bearing != null ? ((m.bearing - heading + 540) % 360) - 180 : 0;
+  const needleDeg = m.bearing != null ? rel : 0;
+  return '<div class="gps-compose-wrap">' +
+    '<div class="gps-compass" id="gps-compass" role="img" aria-label="Brújula hacia el destino" style="--gps-heading:' + heading.toFixed(1) + 'deg;--gps-bearing:' + (m.bearing != null ? m.bearing.toFixed(1) : '0') + 'deg">' +
+      '<div class="gps-compass-dial" style="transform:rotate(' + (-heading).toFixed(1) + 'deg)">' +
+        '<span class="pc-n">N</span><span class="pc-e">E</span><span class="pc-s">S</span><span class="pc-o">O</span>' +
+      '</div>' +
+      '<div class="gps-compass-needle" style="transform:rotate(' + needleDeg.toFixed(1) + 'deg)"></div>' +
+      '<span class="gps-compass-center"></span>' +
+    '</div>' +
+    '<div class="gps-compass-info">' +
+      '<b class="gps-goto-guide">' + esc(m.guide) + '</b>' +
+      (m.hasPos && m.bearing != null
+        ? '<span>Rumbo al destino: <strong>' + esc(rumboTexto(m.bearing)) + '</strong></span>' +
+          '<span>Distancia: <strong>' + esc(distanciaTexto(m.dist)) + '</strong>' + (m.gpsHeading != null ? ' · rumbo GPS: ' + esc(rumboTexto(m.gpsHeading)) : '') + '</span>'
+        : '<span>Rumbo al destino: activa el GPS para calcularlo</span>') +
+      '<span>' + (gpsCompass.enabled
+        ? (gpsCompass.heading != null ? 'Brújula activa · ' + esc(rumboTexto(gpsCompass.heading)) : 'Brújula activada · buscando orientación…')
+        : 'Norte fijo en pantalla (activa la brújula para orientar el dispositivo)') + '</span>' +
+      '<div class="gps-compass-actions">' +
+        (gpsCompass.enabled
+          ? '<button type="button" class="btn small" data-action="gps-compass-toggle">' + ICON.compass + ' Detener brújula</button>'
+          : '<button type="button" class="btn small primary" data-action="gps-compass-toggle">' + ICON.compass + ' Activar brújula</button>') +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+function gpsGoLiveHTML() {
+  if (!gpsGo) {
+    return '<p class="gps-goto-empty">Escribe un punto destino para ver su dirección, distancia y brújula en campo. Acepta coordenadas decimales, DMS o UTM con zona/hemisferio.</p>';
+  }
+  const m = gpsGoMetrics();
+  const label = gpsGo.label || 'Coordenada destino';
+  return '<div class="gps-goto-target" id="gps-goto-target">' +
+    '<div class="gps-goto-head">' +
+      '<div><span class="panel-kicker">Destino activo · ' + esc(String(gpsGo.format || '').toUpperCase()) + '</span><b>' + esc(label) + '</b></div>' +
+      '<div class="gps-goto-actions">' +
+        '<button type="button" class="btn small" data-action="gps-go-map" title="Centrar el destino en el mapa">' + ICON.map + ' Ver mapa</button>' +
+        '<button type="button" class="btn small" data-action="gps-go-clear" title="Quitar destino Go To">' + ICON.trash + ' Quitar</button>' +
+      '</div>' +
+    '</div>' +
+    gpsGoFormatsHTML(gpsGo.lat, gpsGo.lng) +
+    gpsGoCompassHTML(m) +
+  '</div>';
+}
+function gpsGoFormHTML() {
+  const val = gpsGo && gpsGo.inputText ? gpsGo.inputText : '';
+  return '<form class="gps-goto-form" data-form="gps-goto" autocomplete="off" novalidate>' +
+    '<label class="field gps-goto-field"><span>Coordenada destino</span>' +
+      '<input id="gps-go-input" name="gps_go_input" type="text" inputmode="text" value="' + esc(val) + '" placeholder="29.2380, -108.1830 · 29°14\'16.8&quot;N 108°10\'58.8&quot;W · 13N 487123 3234567" aria-describedby="gps-goto-hint">' +
+    '</label>' +
+    '<button type="submit" class="btn primary">' + ICON.target + ' Ir</button>' +
+  '</form>' +
+  '<p class="micro-help gps-goto-hint" id="gps-goto-hint">Formatos: geográficas decimales (lat, lon), grados/minutos/segundos (DMS) o UTM con zona y hemisferio (ej. 13N 487123 3234567). También acepta “N 29.238 W 108.183”.</p>' +
+  '<p class="gps-goto-error" id="gps-goto-error" role="alert" hidden></p>';
+}
+function gpsGoCardHTML() {
+  return '<section class="card gps-goto-card" id="gps-goto-card">' +
+    '<div class="section-head"><h2>Ir a coordenada (Go To)</h2><span class="hint">decimal · DMS · UTM</span></div>' +
+    gpsGoFormHTML() +
+    '<div id="gps-goto-live">' + gpsGoLiveHTML() + '</div>' +
+  '</section>';
+}
+function updateGpsGoLive() {
+  const box = $('#gps-goto-live');
+  if (box) box.innerHTML = gpsGoLiveHTML();
+  updateGpsMapGoTo();
+}
+function gpsGoFocusMap() {
+  if (!gpsGo || !gpsMapState || !gpsMapState.map) return;
+  const map = gpsMapState.map;
+  const pts = [[gpsGo.lat, gpsGo.lng]];
+  if (gps.pos) pts.push([gps.pos.lat, gps.pos.lng]);
+  try {
+    if (pts.length >= 2) map.fitBounds(L.latLngBounds(pts).pad(0.35), { maxZoom: 17, animate: true });
+    else map.setView(pts[0], Math.max(map.getZoom(), 16), { animate: true });
+  } catch (e) {}
+}
 function gpsPointFromCurrent() {
   if (!gps.pos) return null;
   return normalizeGpsPoint({
@@ -14204,6 +14495,7 @@ function gpsWorkspaceHTML() {
       '<div class="gps-live-head"><div><span class="panel-kicker">GPS de campo · dispositivo</span><h2>Posición y coordenadas</h2></div><span class="gps-live-tag">WGS84 · UTM</span></div>' +
       '<div id="gps-live-body">' + gpsLiveBodyHTML() + '</div>' +
     '</section>' +
+    gpsGoCardHTML() +
     '<section class="card gps-tools-card">' +
       '<div class="section-head"><h2>Grabar en campo</h2><span class="hint">track · superficie · punto · formulario</span></div>' +
       '<div id="gps-recorder">' + gpsRecorderBodyHTML() + '</div>' +
@@ -14215,6 +14507,7 @@ function gpsWorkspaceHTML() {
 function updateGpsWorkspaceLive() {
   const body = $('#gps-live-body');
   if (body) body.innerHTML = gpsLiveBodyHTML();
+  updateGpsGoLive();
 }
 function updateGpsRecorderUI() {
   const box = $('#gps-recorder');
@@ -14666,10 +14959,33 @@ function updateGpsMapChrome() {
     }
   }
 }
+function updateGpsMapGoTo() {
+  if (!gpsMapState || !gpsMapState.map) return;
+  const layer = gpsMapState.goLayer;
+  if (!layer) return;
+  layer.clearLayers();
+  if (!gpsGo) return;
+  const targetLL = [gpsGo.lat, gpsGo.lng];
+  const m = gpsGoMetrics();
+  try {
+    const icon = L.divIcon({ className: 'gps-go-marker', html: '<span class="gps-go-ring"></span><span class="gps-go-pin"></span>', iconSize: [30, 30], iconAnchor: [15, 15] });
+    const marker = L.marker(targetLL, { icon, zIndexOffset: 900 });
+    marker.bindTooltip('Destino Go To' + (m && m.hasPos && m.dist != null ? ' · ' + esc(distanciaTexto(m.dist)) + ' · ' + esc(rumboTexto(m.bearing)) : ''), { direction: 'top', className: 'rodal-tip' });
+    marker.bindPopup('<div class="map-pop"><div class="pop-kicker">Go To</div><h3>' + esc(gpsGo.label || 'Destino') + '</h3>' +
+      '<div class="pop-row"><span>Decimal</span><b>' + esc(geoCoordsText(gpsGo.lat, gpsGo.lng)) + '</b></div>' +
+      '<div class="pop-row"><span>DMS</span><b>' + esc(gpsDmsText(gpsGo.lat, gpsGo.lng)) + '</b></div>' +
+      '<div class="pop-row"><span>UTM</span><b>' + esc(utmCoordsText(gpsGo.lat, gpsGo.lng)) + '</b></div></div>', { maxWidth: 300, minWidth: 210 });
+    marker.addTo(layer);
+    if (gps.pos) {
+      L.polyline([[gps.pos.lat, gps.pos.lng], targetLL], { color: '#f59e0b', weight: 3, opacity: 0.95, dashArray: '8 6' }).addTo(layer);
+    }
+  } catch (e) {}
+}
 function updateGpsMapLive() {
   if (!gpsMapState || !gpsMapState.map) { updateGpsMapChrome(); return; }
   updateGpsMapGpsMarker();
   updateGpsMapDynamic();
+  updateGpsMapGoTo();
   updateGpsMapChrome();
   /* Al activar el GPS, amplía automáticamente el mapa sobre la posición
      actual (una sola vez por activación; después se respeta el zoom manual). */
@@ -14753,6 +15069,7 @@ function mountGpsMap() {
     recordsLayer: L.layerGroup().addTo(map),
     draftLayer: L.layerGroup().addTo(map),
     recLayer: L.layerGroup().addTo(map),
+    goLayer: L.layerGroup().addTo(map),
     gpsLayer: L.layerGroup().addTo(map),
     recordLayers: new Map(), gpsMarker: null, gpsAccuracy: null
   };
@@ -17309,6 +17626,32 @@ function onAction(action, el) {
     case 'validate-rodales': validateRodalesSheet(el.dataset.predio || route.id); break;
     case 'gps-toggle': toggleGps(); break;
     case 'gps-center': centerOnGps(); break;
+    case 'gps-compass-toggle': {
+      if (gpsCompass.enabled) gpsCompassStop();
+      else gpsCompassStart();
+      break;
+    }
+    case 'gps-go-map': {
+      if (!gpsGo) break;
+      const sc = $('#gps-workspace-scroll');
+      if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+      gpsGoFocusMap();
+      updateGpsMapLive();
+      break;
+    }
+    case 'gps-go-clear': {
+      gpsGo = null;
+      gpsCompass.enabled = false;
+      saveGpsGo();
+      const inp = $('#gps-go-input');
+      if (inp) inp.value = '';
+      const err = $('#gps-goto-error');
+      if (err) { err.hidden = true; err.textContent = ''; }
+      updateGpsGoLive();
+      updateGpsMapLive();
+      toast('Destino Go To eliminado');
+      break;
+    }
     case 'gps-map-base': setGpsMapBase(el.dataset.base || 'sat', false); break;
     case 'gps-map-center': fitGpsMap(true); break;
     case 'gps-map-fit': fitGpsMap(false); break;
@@ -18373,6 +18716,31 @@ function onSubmit(e) {
   const id = form.dataset.id;
   const predioId = form.dataset.predio;
 
+  if (type === 'gps-goto') {
+    const input = form.querySelector('[name="gps_go_input"]') || $('#gps-go-input');
+    const rawText = String(input && input.value || '').trim();
+    const parsed = parseGpsGoInput(rawText);
+    const errEl = $('#gps-goto-error');
+    if (!parsed) {
+      const msg = 'No se reconoció la coordenada. Usa decimal (29.2380, -108.1830), DMS (29°14\'16.8"N 108°10\'58.8"W) o UTM (13N 487123 3234567).';
+      if (errEl) { errEl.hidden = false; errEl.textContent = msg; }
+      toast('Coordenada destino no válida');
+      return;
+    }
+    gpsGo = {
+      lat: parsed.lat, lng: parsed.lng, format: parsed.format,
+      label: rawText || parsed.label, inputText: rawText,
+      zone: parsed.zone || '', hemisphere: parsed.hemisphere || '',
+      created: nowISO()
+    };
+    saveGpsGo();
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    updateGpsGoLive();
+    updateGpsMapLive();
+    gpsGoFocusMap();
+    toast('Destino Go To · ' + parsed.label + ' · ' + round(parsed.lat, 6) + ', ' + round(parsed.lng, 6));
+    return;
+  }
   if (window.GEOPORTAL && GEOPORTAL.onSubmit(form, data)) return;
 
   if ((type === 'predio' || type === 'autorizacion') && !canManageData()) {

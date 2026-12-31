@@ -1,7 +1,7 @@
 # Módulo GPS de campo
 
-**Fecha de actualización:** 30 de diciembre de 2026  
-**Estado:** implementado en la versión **3.38**, ampliado en la **3.40** de `forestal-pwa` (caché `controlforestal-v88`)  
+**Fecha de actualización:** 31 de diciembre de 2026  
+**Estado:** implementado en la versión **3.38**, ampliado en la **3.40** y **3.47** de `forestal-pwa` (caché `controlforestal-v95`)  
 **Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/styles.css`, `forestal-pwa/sw.js`, `supabase/schema.sql`
 
 ## 1. Objetivo
@@ -82,6 +82,20 @@ precisión (`enableHighAccuracy`, `maximumAge: 2000`, `timeout: 20000`) y actual
 Acciones: **Copiar** coordenadas (Geo + UTM al portapapeles), **Ver mapa** (centra el
 mapa en la posición) y **Detener**. El GPS se comparte con el visor Mapa y con el ruteo
 del marqueo; si se detiene en una pestaña se refleja en la otra.
+
+## 2.1 Go To y brújula para guiar al destino (v3.47)
+
+La pestaña **GPS de campo** agrega la tarjeta **Ir a coordenada (Go To)** con:
+
+- **Entrada en tres formatos:**
+  - **Geográficas decimales:** `29.2380, -108.1830`, `N 29.238 W 108.183`, con o sin etiquetas `lat`/`lon`.
+  - **Grados, minutos y segundos (DMS):** `29°14'52.8"N 108°10'22.8"W` o `29 14 52.8 N 108 10 22.8 W`.
+  - **UTM con zona y región/hemisferio o banda:** `13N 487123 3234567`, `12R 774748 3238776`, `Zona 13N E 487123 N 3234567`. Convierte a WGS84 con `utmToLatLng` y valida zona 1–60, este/norte y rangos geográficos.
+- **Destino activo:** muestra la coordenada en **decimal**, **DMS** y **UTM** (zona/banda/hemisferio), guarda el destino en `localStorage['rodal.gps.go.v1']` para que persista al recargar y permite **Ver mapa** o **Quitar**.
+- **Dirección en pantalla:** calcula distancia (haversine) y rumbo inicial (`bearingDeg`) desde la posición GPS actual; muestra **Rumbo al destino** (grados y cardinal), **Distancia**, y una guía grande (**Avanza de frente**, **Gira a la derecha**, **Gira a la izquierda**, **Da vuelta atrás** o **Llegaste al destino**) según la orientación del dispositivo.
+- **Brújula:** botón **Activar brújula** que solicita permiso en iOS (`DeviceOrientationEvent.requestPermission`) y escucha `deviceorientationabsolute` / `deviceorientation` (`webkitCompassHeading` o `alpha`); la rosa gira con la orientación del dispositivo y la aguja ámbar apunta al rumbo relativo del destino. Sin brújula activa, la rosa queda con el **norte fijo** y la guía usa el rumbo cardinal. La actualización se limita a ~12 Hz para no saturar la batería.
+- **Mapa GPS:** dibuja un marcador de destino, una línea punteada ámbar desde la posición actual y encuadra ambos puntos al fijar el destino; el marcador tiene popup con decimal/DMS/UTM y distancia/rumbo.
+- **Validación:** nueva prueba `gps-go-brujula-test.mjs` (Edge/Playwright 390×844): tarjeta Go To, parser decimal/DMS/UTM/N-O-S-E, destino en tres formatos, distancia/rumbo/guía, brújula con evento `deviceorientation` absoluto (90° y alineado al destino), error de entrada inválida, quitar destino, marcador/línea en mapa y persistencia tras recargar. Sin cambios SQL.
 
 ## 3. Grabación de tracks y superficies
 
@@ -272,7 +286,8 @@ create table if not exists public.rodal_gps_registros (
   captura de marca con lat/lng y marcas dibujadas; mapa GPS con capas, dibujo manual de
   polígono/línea/punto por clics en el mapa con superficie/distancia en vivo, formulario y
   guardado; grabación GPS dibujada en vivo; sin errores JS ni desbordes.
-- **`gps-campo-test.mjs`** (nueva, Edge/Playwright 390 × 844): pestañas Mapa/GPS, mapa
+- **`gps-go-brujula-test.mjs`** (nueva, Edge/Playwright 390 × 844): Go To en decimal/DMS/UTM, brújula con orientación absoluta, dirección/distancia/guía, marcador y línea en mapa, persistencia.
+- **`gps-campo-test.mjs`** (Edge/Playwright 390 × 844): pestañas Mapa/GPS, mapa
   Leaflet conservado, panel GPS con geolocalización simulada (Geo, DMS, UTM, precisión,
   altitud y velocidad), grabación de polígono por 4 vértices (superficie ≈ 0.097 ha),
   pausa/reanudar, formulario final con resumen, selección de predio/rodal, datos
