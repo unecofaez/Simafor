@@ -1,7 +1,7 @@
 # Módulo de control de usuarios, privilegios y predios
 
 **Fecha de actualización:** 30 de diciembre de 2026
-**Estado:** implementado en la versión **3.36** de `forestal-pwa` (caché `controlforestal-v84`)
+**Estado:** implementado en la versión **3.36** y ampliado en la **3.39** de `forestal-pwa` (caché `controlforestal-v87`)
 **Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/usuarios.js`, `forestal-pwa/index.html`, `forestal-pwa/sw.js`, `forestal-pwa/cloud-config.json`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo
@@ -30,14 +30,23 @@ guarda un **espejo local cifrado** que permite volver a entrar sin conexión.
 | Crear, editar y eliminar predios | ✓ | ✓ | — |
 | Cargar, editar y vincular autorizaciones SEMARNAT | ✓ | ✓ | — |
 | Ajustar categorías de marqueo y coeficiente mórfico | ✓ | ✓ | — |
-| Sincronizar con Supabase | ✓ | ✓ | ✓ |
+| Sincronizar con Supabase | ✓ | Solo predios asignados o creados por el usuario | Solo predios asignados |
 | Importar respaldo o restablecer demo | ✓ | — | — |
 | Reemplazar la nube con los datos del dispositivo | ✓ | — | — |
 | Agregar, cambiar rol, desactivar o quitar usuarios | ✓ | — | — |
 | Registrar usuarios, asignar predios y restablecer contraseñas | ✓ | — | — |
 | Ver solo los predios asignados a su cuenta | ✓ | ✓ | ✓ |
 
-El **administrador siempre ve todos los predios**. Para los demás roles se asignan predios
+El **administrador siempre ve todos los predios**.
+
+### 2.1 Controles de sincronización y auditoría (v3.39)
+
+- **Quién puede sincronizar:** el administrador siempre. Un Responsable Técnico o Auxiliar de campo solo si tiene predios asignados (`rodal_miembro_predios`) o predios creados por él mismo (`rodal_predios.creado_por`). Si no tiene ninguno, `rodal_sync` rechaza con `SIN_PERMISO` antes de modificar datos o incrementar la revisión.
+- **Predios creados por el usuario:** el Responsable Técnico puede dar de alta predios nuevos (individual o por geometría). El servidor los reconoce como nuevos, los sella con `creadoPor`/`creadoPorEmail`, los asigna automáticamente al creador y le permite seguir sincronizándolos. El creador conserva acceso aunque el administrador cambie la lista de predios asignados. El Auxiliar de campo no puede crear predios nuevos: los que intente incluir se ignoran.
+- **Límite por predio:** un miembro restringido solo actualiza sus predios permitidos; los predios ajenos y sus rodales, marcas, fauna, sanidad, autorizaciones y GPS se conservan intactos.
+- **Datos del último editor para el admin:** cada sincronización guarda `updated_by`, `updated_by_email`, `updated_by_usuario`, `updated_by_nombre`, `updated_by_rol`, `device_id`, `updated_at` y `updated_meta` (predios cambiados, nuevos, eliminados y resumen de conteos) en `rodal_snapshots`. `rodal_estado_meta`, `rodal_estado` y `rodal_sync` los devuelven. En **Ajustes → Nube**, la tarjeta **Última actualización en la nube** los muestra al administrador; la primera sincronización y la confirmación de reemplazo de la nube avisan quién publicó para no borrar su trabajo.
+- **Auditoría por predio:** `rodal_predios` y el JSON del snapshot guardan `creadoPor`, `creadoPorEmail`, `creadoEn`, `actualizadoPor`, `actualizadoPorEmail` y `actualizadoEn`; la ficha del predio muestra **Alta del predio** y **Última actualización**. Solo se actualiza la marca de tiempo cuando el contenido del predio cambia.
+- **Esquema:** requiere ejecutar `supabase/schema.sql` v3.39; es aditivo e idempotente. Para los demás roles se asignan predios
 concretos o la opción **Todos los predios**.
 
 Al iniciar sesión en Supabase, la app guarda el rol y los predios en el espejo local; el
@@ -274,6 +283,12 @@ supabase functions deploy admin-usuario
 - **`roles-panel-test.mjs`**, **`ajustes-panel-test.mjs`**, **`login-test.mjs`**,
   **`cloud-sync-test.mjs`** y **`schema-usuarios-test.mjs`** actualizados para el panel
   Supabase y la versión 3.36.
+
+### 7.1 Pruebas v3.39
+
+- **`schema-usuarios-test.mjs`** (PGlite): rechazo de sincronización sin predios sin incrementar revisión; campo asignado sincroniza su predio; técnico crea/da de alta un predio nuevo, queda asignado y conserva acceso aunque el admin reasigne; autorizaciones del predio nuevo; campo no puede colar predios nuevos; metadatos del último editor (`updated_by_*`, `updated_meta`).
+- **`sync-permisos-admin-test.mjs`** (Edge/Playwright 412 × 915): tarjeta del último editor en Ajustes → Nube, actualización tras publicar, aviso en primera sincronización/reemplazo, predio creado por técnico visible en cliente, predio ajeno oculto y auditoría en la ficha del predio.
+- Regresiones en verde: `schema-gps-test.mjs`, `schema-acceso-test.mjs`, `schema-v325-test.mjs`, `schema-test.mjs`, `cloud-sync-test.mjs`, `usuarios-supabase-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`, `ajustes-panel-test.mjs`, `no-programado-test.mjs`, `nuevas-funciones-test.mjs`, `gps-campo-test.mjs`, `mapas-gps-marqueo-test.mjs` y `net-test.mjs`.
 
 ## 8. Límites y migración
 

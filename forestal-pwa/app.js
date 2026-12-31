@@ -1803,6 +1803,12 @@ function normalize(d) {
       umaforNombre: String(p.umaforNombre || ''),
       umaforEntidad: String(p.umaforEntidad || ''),
       volModo: p.volModo === 'sibifor' || p.volModo === 'formula' ? p.volModo : '',
+      creadoPor: String(p.creadoPor || ''),
+      creadoPorEmail: String(p.creadoPorEmail || ''),
+      creadoEn: String(p.creadoEn || ''),
+      actualizadoPor: String(p.actualizadoPor || ''),
+      actualizadoPorEmail: String(p.actualizadoPorEmail || ''),
+      actualizadoEn: String(p.actualizadoEn || ''),
       rodales: []
     };
     predio.rodales = (p.rodales || []).map((r) => {
@@ -4328,15 +4334,48 @@ function loadCloudCfg() {
       rev: Number(c.rev) || 0,
       lastSync: c.lastSync || null,
       lastSyncBy: String(c.lastSyncBy || ''),
+      lastSyncUsuario: String(c.lastSyncUsuario || ''),
+      lastSyncNombre: String(c.lastSyncNombre || ''),
+      lastSyncRol: String(c.lastSyncRol || ''),
+      lastSyncDevice: String(c.lastSyncDevice || ''),
+      lastSyncMeta: c.lastSyncMeta && typeof c.lastSyncMeta === 'object' ? c.lastSyncMeta : {},
       auto: c.auto !== false
     };
   } catch (e) {
-    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', ownerId: '', role: 'admin', usuario: '', nombre: '', rev: 0, lastSync: null, lastSyncBy: '', auto: true };
+    return { url: '', key: '', workspace: 'principal', email: '', token: '', refresh: '', userId: '', ownerId: '', role: 'admin', usuario: '', nombre: '', rev: 0, lastSync: null, lastSyncBy: '', lastSyncUsuario: '', lastSyncNombre: '', lastSyncRol: '', lastSyncDevice: '', lastSyncMeta: {}, auto: true };
   }
 }
 
 function saveCloudCfg() {
   try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg)); } catch (e) {}
+}
+
+function clearCloudLastSyncInfo() {
+  cloudCfg.lastSync = null;
+  cloudCfg.lastSyncBy = '';
+  cloudCfg.lastSyncUsuario = '';
+  cloudCfg.lastSyncNombre = '';
+  cloudCfg.lastSyncRol = '';
+  cloudCfg.lastSyncDevice = '';
+  cloudCfg.lastSyncMeta = {};
+}
+
+/* Guarda los datos del usuario que publicó en la nube (visibles para el admin). */
+function cloudApplyServerMeta(res) {
+  if (!res || typeof res !== 'object') return;
+  if (res.updated_at) cloudCfg.lastSync = res.updated_at;
+  const email = String(res.updated_by_email || '').trim();
+  if (email) cloudCfg.lastSyncBy = email;
+  const usuario = String(res.updated_by_usuario || '').trim();
+  if (usuario) cloudCfg.lastSyncUsuario = usuario;
+  const nombre = String(res.updated_by_nombre || '').trim();
+  if (nombre) cloudCfg.lastSyncNombre = nombre;
+  const rol = String(res.updated_by_rol || '').trim().toLowerCase();
+  if (rol === 'admin' || rol === 'tecnico' || rol === 'campo') cloudCfg.lastSyncRol = rol;
+  const device = String(res.device_id || '').trim();
+  if (device) cloudCfg.lastSyncDevice = device;
+  if (res.updated_meta && typeof res.updated_meta === 'object') cloudCfg.lastSyncMeta = res.updated_meta;
+  saveCloudCfg();
 }
 
 /* Roles del espacio:
@@ -4390,6 +4429,18 @@ function roleBadge(rol) {
 }
 
 /* Predios permitidos para el usuario actual. null = todos. */
+function cloudCreatedPredioIds() {
+  const out = new Set();
+  const u = localCurrentUser();
+  const mine = new Set();
+  if (cloudSignedIn() && cloudCfg.userId) mine.add(String(cloudCfg.userId));
+  if (u && u.cloudUserId) mine.add(String(u.cloudUserId));
+  if (!mine.size) return out;
+  for (const p of (db && Array.isArray(db.predios) ? db.predios : [])) {
+    if (p && p.id && p.creadoPor && mine.has(String(p.creadoPor))) out.add(String(p.id));
+  }
+  return out;
+}
 function allowedPredioSet() {
   if (effectiveRole() === 'admin') return null;
   const sets = [];
@@ -4410,6 +4461,9 @@ function allowedPredioSet() {
     for (const id of out) if (sets[i].has(id)) next.add(id);
     out = next;
   }
+  /* Los predios creados por el propio usuario se conservan aunque la lista
+     de asignaciones aún no se haya refrescado en la nube. */
+  for (const id of cloudCreatedPredioIds()) out.add(id);
   return out;
 }
 function canAccessPredio(id) {
@@ -4430,6 +4484,11 @@ function visibleAutorizaciones() {
    seguir trabajando en él sin perder el acceso por el filtro de predios. */
 function assignNewPredioToCurrentLocalUser(predioId) {
   if (!predioId || isAdminRole()) return;
+  const p = (db.predios || []).find((x) => x.id === predioId);
+  if (p && cloudSignedIn() && cloudCfg.userId) {
+    p.creadoPor = String(cloudCfg.userId);
+    p.creadoPorEmail = cloudCfg.email || '';
+  }
   const u = localCurrentUser();
   if (!u || u.prediosTodos) return;
   const list = Array.isArray(u.predios) ? u.predios.slice() : [];
@@ -4876,7 +4935,7 @@ function clearCloudSessionData() {
   cloudCfg.ownerId = '';
   cloudCfg.role = 'admin';
   cloudCfg.rev = 0;
-  cloudCfg.lastSyncBy = '';
+  clearCloudLastSyncInfo();
   cloudCfg.usuario = '';
   cloudCfg.nombre = '';
   cloudSpaces = [];
@@ -4917,7 +4976,7 @@ async function cloudLoginEmail(email, password) {
   cloudCfg.refresh = body.refresh_token || '';
   cloudCfg.userId = newUser;
   cloudCfg.email = email;
-  cloudCfg.lastSyncBy = '';
+  clearCloudLastSyncInfo();
   cloudFirstDismissed = '';
   saveCloudCfg();
 
@@ -5061,7 +5120,7 @@ async function cloudSignIn(email, password) {
   cloudCfg.refresh = body.refresh_token || '';
   cloudCfg.userId = newUser;
   cloudCfg.email = email;
-  cloudCfg.lastSyncBy = '';
+  clearCloudLastSyncInfo();
   cloudFirstDismissed = '';
   saveCloudCfg();
   try {
@@ -5122,6 +5181,7 @@ async function cloudTest() {
 let cloudSpaces = [];
 let cloudSpacesAt = 0;
 let cloudSpacesBusy = false;
+let cloudMetaAt = 0;
 let cloudTeam = null;
 let cloudTeamAt = 0;
 let cloudTeamBusy = false;
@@ -5177,6 +5237,7 @@ function applyActiveSpace(ownerId, workspace, rol, reset) {
   if (changed || reset) {
     clearCloudBase();
     cloudCfg.rev = 0;
+    clearCloudLastSyncInfo();
     cloudTeam = null;
     cloudTeamAt = 0;
     cloudFirstDismissed = '';
@@ -5599,6 +5660,19 @@ function updateTeamDOM() {
 function maybeRefreshCloudData() {
   if (!cloudSignedIn() || !navigator.onLine || !isAdminRole() || route.name !== 'ajustes') return;
   const now = Date.now();
+  if (now - cloudMetaAt > 15000) {
+    cloudMetaAt = now;
+    cloudEstadoMeta().then((res) => {
+      if (!res || !res.supported || !res.meta || res.meta.exists === false) return;
+      const meta = res.meta;
+      if (meta.rol) {
+        const rr = normalizeRole(meta.rol);
+        if (cloudCfg.role !== rr) cloudCfg.role = rr;
+      }
+      cloudApplyServerMeta(meta);
+      if (route.name === 'ajustes') refreshCloudStatus();
+    }).catch(() => {});
+  }
   if (!cloudSpacesBusy && now - cloudSpacesAt > 12000) {
     cloudSpacesBusy = true;
     cloudSpacesAt = now;
@@ -5671,8 +5745,11 @@ function afterPush(res, stateDb, key, manifest) {
   const rev = num(res && res.revision);
   if (res && res.rol) cloudCfg.role = normalizeRole(res.rol);
   cloudCfg.rev = rev;
-  cloudCfg.lastSync = (res && res.updated_at) || nowISO();
-  cloudCfg.lastSyncBy = (res && res.updated_by_email) || cloudCfg.email || '';
+  cloudApplyServerMeta(res);
+  cloudCfg.lastSync = (res && res.updated_at) || cloudCfg.lastSync || nowISO();
+  if (res && res.updated_by_email) cloudCfg.lastSyncBy = res.updated_by_email;
+  else if (!cloudCfg.lastSyncBy) cloudCfg.lastSyncBy = cloudCfg.email || '';
+  if (!cloudCfg.lastSyncRol && res && res.rol) cloudCfg.lastSyncRol = normalizeRole(res.rol);
   saveCloudCfg();
   saveCloudBase({ key: key, rev: rev, manifest: manifest || buildManifest(stateDb) });
   cloudTeamAt = 0;
@@ -5684,8 +5761,8 @@ function adoptRemoteData(remote, remoteData, remoteM, key) {
   const rev = num(remote.revision);
   if (remote.rol) cloudCfg.role = normalizeRole(remote.rol);
   cloudCfg.rev = rev;
-  cloudCfg.lastSync = remote.updated_at || nowISO();
-  cloudCfg.lastSyncBy = remote.updated_by_email || '';
+  cloudApplyServerMeta(remote);
+  cloudCfg.lastSync = remote.updated_at || cloudCfg.lastSync || nowISO();
   saveCloudCfg();
   saveCloudBase({ key: key, rev: rev, manifest: remoteM });
 }
@@ -5728,8 +5805,9 @@ async function cloudSync(opts) {
         if (metaRev === num(cloudCfg.rev)) {
           const localM = buildManifest(db);
           if (manifestsEqual(base0.manifest, localM)) {
+            cloudApplyServerMeta(meta);
             cloudCfg.lastSync = meta.updated_at || cloudCfg.lastSync || nowISO();
-            cloudCfg.lastSyncBy = meta.updated_by_email || cloudCfg.lastSyncBy || '';
+            if (!cloudCfg.lastSyncBy) cloudCfg.lastSyncBy = meta.updated_by_email || '';
             saveCloudCfg();
             return { status: 'synced', unchanged: true };
           }
@@ -5807,7 +5885,8 @@ async function cloudSync(opts) {
         saveCloudCfg();
         const lm = buildManifest(db);
         if (manifestsEqual(remoteM, lm)) {
-          cloudCfg.lastSync = nowISO(); saveCloudCfg();
+          cloudApplyServerMeta(remote);
+          cloudCfg.lastSync = remote.updated_at || nowISO(); saveCloudCfg();
           return { status: 'synced', merged: true };
         }
         try {
@@ -5825,8 +5904,9 @@ async function cloudSync(opts) {
     if (remoteRev === num(cloudCfg.rev)) {
       const localM = buildManifest(db);
       if (manifestsEqual(base.manifest, localM)) {
+        cloudApplyServerMeta(remote);
         cloudCfg.lastSync = remote.updated_at || cloudCfg.lastSync || nowISO();
-        cloudCfg.lastSyncBy = remote.updated_by_email || cloudCfg.lastSyncBy || '';
+        if (!cloudCfg.lastSyncBy) cloudCfg.lastSyncBy = remote.updated_by_email || '';
         saveCloudCfg();
         return { status: 'synced', unchanged: true };
       }
@@ -5852,8 +5932,8 @@ async function cloudSync(opts) {
     saveCloudBase({ key: key, rev: remoteRev, manifest: remoteM });
     const lm = buildManifest(db);
     if (manifestsEqual(remoteM, lm)) {
-      cloudCfg.lastSync = remote.updated_at || nowISO();
-      cloudCfg.lastSyncBy = remote.updated_by_email || '';
+      cloudApplyServerMeta(remote);
+      cloudCfg.lastSync = remote.updated_at || cloudCfg.lastSync || nowISO();
       saveCloudCfg();
       return { status: 'synced', merged: true };
     }
@@ -5887,15 +5967,19 @@ function openFirstSyncSheet(state) {
   const rd = state.remoteData || {};
   const nCloud = (rd.predios || []).length;
   const nLocal = (db.predios || []).length;
-  const when = r.updated_at ? new Date(r.updated_at).toLocaleString('es-MX') : '—';
+  const when = cloudFormatDateTime(r.updated_at);
   const admin = roleCanEdit(cloudCfg.role);
+  const pubName = r.updated_by_nombre || r.updated_by_usuario || r.updated_by_email || '—';
+  const pubUser = r.updated_by_usuario ? ' (@' + r.updated_by_usuario + ')' : '';
   openSheet(
     sheetHead('Primera sincronización', 'Este dispositivo y la nube tienen datos distintos. Elige cómo unirlos; nada se sobrescribe sin tu decisión.') +
     '<div class="card" style="margin:0 0 14px;box-shadow:none">' +
       '<div class="kv"><span>Predios en la nube</span><strong>' + nCloud + '</strong></div>' +
       '<div class="kv"><span>Predios en este dispositivo</span><strong>' + nLocal + '</strong></div>' +
       '<div class="kv"><span>Última actualización de la nube</span><strong>' + esc(when) + '</strong></div>' +
-      '<div class="kv"><span>Publicó</span><strong>' + esc(r.updated_by_email || '—') + '</strong></div>' +
+      '<div class="kv"><span>Publicó</span><strong>' + esc(pubName) + esc(pubUser) + '</strong></div>' +
+      '<div class="kv"><span>Correo</span><strong>' + esc(r.updated_by_email || '—') + '</strong></div>' +
+      (r.updated_by_rol ? '<div class="kv"><span>Rol</span><strong>' + esc(roleLabel(r.updated_by_rol)) + '</strong></div>' : '') +
       '<div class="kv"><span>Revisión</span><strong>' + fmt(r.revision, 0) + '</strong></div>' +
       '<div class="kv"><span>Tu rol en este espacio</span><strong>' + roleBadge(cloudCfg.role) + '</strong></div>' +
     '</div>' +
@@ -6032,6 +6116,70 @@ async function runCloudSync(opts) {
   return res;
 }
 
+function cloudFormatDateTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+    d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+}
+function cloudEditorInfo() {
+  const email = String(cloudCfg.lastSyncBy || '');
+  const usuario = String(cloudCfg.lastSyncUsuario || (email ? email.split('@')[0] : ''));
+  const nombre = String(cloudCfg.lastSyncNombre || usuario || '');
+  const rol = String(cloudCfg.lastSyncRol || '');
+  return {
+    email, usuario, nombre, rol,
+    when: cloudCfg.lastSync || '',
+    device: cloudCfg.lastSyncDevice || '',
+    meta: cloudCfg.lastSyncMeta && typeof cloudCfg.lastSyncMeta === 'object' ? cloudCfg.lastSyncMeta : {}
+  };
+}
+function cloudLastUserBodyHTML() {
+  const info = cloudEditorInfo();
+  if (!cloudCfg.lastSync && !info.email) {
+    return '<p class="hint-text" style="margin:0">Aún no hay una actualización registrada en la nube para este espacio.</p>';
+  }
+  const ids = Array.isArray(info.meta.predios) ? info.meta.predios.map(String) : [];
+  const names = ids.map((id) => { const p = (db.predios || []).find((x) => x.id === id); return p ? p.nombre : id; }).filter(Boolean);
+  const nuevos = Array.isArray(info.meta.nuevos) ? info.meta.nuevos.length : 0;
+  const eliminados = Array.isArray(info.meta.eliminados) ? info.meta.eliminados.length : 0;
+  let cambio = '—';
+  if (ids.length) cambio = ids.length + ' predio' + (ids.length === 1 ? '' : 's') +
+    (names.length ? ': ' + names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') : '');
+  else if (nuevos || eliminados) {
+    cambio = [nuevos ? nuevos + ' nuevo' + (nuevos === 1 ? '' : 's') : '', eliminados ? eliminados + ' eliminado' + (eliminados === 1 ? '' : 's') : ''].filter(Boolean).join(' · ');
+  }
+  const res = info.meta.resumen && typeof info.meta.resumen === 'object' ? info.meta.resumen : null;
+  let resumen = '';
+  if (res) {
+    const parts = [];
+    for (const [k, label] of [['rodales', 'rodales'], ['marqueos', 'marqueos'], ['marcas', 'árboles'], ['fauna', 'fauna'], ['sanidad', 'sanidad'], ['autorizaciones', 'autorizaciones'], ['gps', 'GPS']]) {
+      const n = num(res[k]);
+      if (n > 0) parts.push(fmt(n, 0) + ' ' + label);
+    }
+    if (parts.length) resumen = '<p class="micro-help" style="margin:6px 0 0">Cambios procesados: ' + esc(parts.join(' · ')) + '.</p>';
+  }
+  const rolHTML = info.rol ? roleBadge(info.rol) : '<span class="hint">—</span>';
+  return '<div class="last-sync-title"><b>Última actualización en la nube</b><span class="hint">' + (cloudCfg.rev ? 'rev ' + fmt(cloudCfg.rev, 0) : '') + '</span></div>' +
+    '<div class="last-sync-grid">' +
+      '<div><small>Usuario</small><strong>' + esc(info.nombre || '—') + (info.usuario && info.usuario !== info.nombre ? ' <span class="hint">(@' + esc(info.usuario) + ')</span>' : '') + '</strong></div>' +
+      '<div><small>Correo</small><strong>' + esc(info.email || '—') + '</strong></div>' +
+      '<div><small>Rol</small><strong>' + rolHTML + '</strong></div>' +
+      '<div><small>Fecha y hora</small><strong>' + esc(cloudFormatDateTime(info.when)) + '</strong></div>' +
+      '<div><small>Dispositivo</small><strong>' + esc(info.device || '—') + '</strong></div>' +
+      '<div><small>Predios del cambio</small><strong>' + esc(cambio) + '</strong></div>' +
+    '</div>' + resumen +
+    '<p class="micro-help" style="text-align:left;margin:7px 0 0">Revisa quién actualizó la nube antes de reemplazar datos o eliminar predios; así evitas borrar trabajo de otros usuarios.</p>';
+}
+function cloudLastUserHTML() {
+  if (!isAdminRole()) return '';
+  return '<div class="last-sync-card" id="cloud-last-user">' + cloudLastUserBodyHTML() + '</div>';
+}
+function updateCloudLastUserDOM() {
+  const el = $('#cloud-last-user');
+  if (el) el.innerHTML = cloudLastUserBodyHTML();
+}
 function refreshCloudStatus() {
   const el = $('#cloud-status');
   if (el) {
@@ -6058,6 +6206,7 @@ function refreshCloudStatus() {
       last.textContent = 'Aún no se ha sincronizado este dispositivo con el espacio.';
     }
   }
+  updateCloudLastUserDOM();
   const badge = $('#cloud-role-badge');
   if (badge) badge.innerHTML = cloudSignedIn() ? roleBadge(cloudCfg.role) : '';
 }
@@ -7415,6 +7564,8 @@ function viewPredio(p) {
       '<div class="kv"><span>Límite del predio</span><strong>' + (p.geometria ? fmt(predioLimitAreaHa(p), 2) + ' ha · ' + esc(limiteFuenteShort(p.limiteFuente || (auth ? 'oficio' : ''))) : 'Sin límite') + '</strong></div>' +
       '<div class="kv"><span>UMAFOR</span><strong>' + (() => { const u = predioUmafor(p); return u ? 'UMAFOR ' + esc(u.c) + ' · ' + esc(u.n) + (u.e ? ' (' + esc(u.e) + ')' : '') : 'Sin detectar'; })() + '</strong></div>' +
       '<div class="kv"><span>Rodales</span><strong>' + rodales.length + ' · ' + years.length + ' anualidad' + (years.length === 1 ? '' : 'es') + '</strong></div>' +
+      (p.creadoPorEmail || p.creadoPor ? '<div class="kv"><span>Alta del predio</span><strong>' + esc(p.creadoPorEmail || p.creadoPor) + (p.creadoEn ? ' · ' + esc(cloudFormatDateTime(p.creadoEn)) : '') + '</strong></div>' : '') +
+      (p.actualizadoPorEmail || p.actualizadoPor ? '<div class="kv"><span>Última actualización</span><strong>' + esc(p.actualizadoPorEmail || p.actualizadoPor) + (p.actualizadoEn ? ' · ' + esc(cloudFormatDateTime(p.actualizadoEn)) : '') + '</strong></div>' : '') +
       '<div class="kv"><span>Volumen autorizado</span><strong>' + fmt(ps.aut, 0) + ' m³</strong></div>' +
       '<div class="kv"><span>Existencias reales</span><strong>' + fmt(ps.exist, 0) + ' m³</strong></div>' +
       (authY ? '<div class="kv"><span>Autorizado SEMARNAT ' + esc(reportYear) + '</span><strong>' + fmt(authY.total, 0) + ' m³</strong></div>' : '') +
@@ -10510,7 +10661,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.38' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.39' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10612,7 +10763,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.38</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.39</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -10681,6 +10832,7 @@ function cloudSettingsCard() {
       : '') +
     '<label class="check-row" style="margin-top:10px"><input type="checkbox" id="cloud-auto" data-cloud="auto"' + (c.auto ? ' checked' : '') + '> Sincronizar automáticamente al guardar</label>' +
     '<p class="micro-help" id="cloud-last" style="text-align:left;margin:10px 0 0">' + esc(last) + '</p>' +
+    cloudLastUserHTML() +
   '</div>';
 }
 
@@ -17481,9 +17633,12 @@ function onAction(action, el) {
     case 'first-upload': {
       if (!pendingFirst) return;
       if (!isAdminRole()) { toast('Solo un administrador puede reemplazar la nube'); break; }
+      const rem = pendingFirst.remote || {};
+      const who = (rem.updated_by_nombre || rem.updated_by_usuario || rem.updated_by_email || 'otro usuario') + (rem.updated_by_email ? ' (' + rem.updated_by_email + ')' : '');
+      const whenTxt = cloudFormatDateTime(rem.updated_at);
       confirmSheet({
         title: 'Reemplazar la nube con mis datos',
-        body: 'Se sobrescribirá la copia de Supabase de este espacio con el contenido de este dispositivo. Los demás usuarios recibirán estos datos en su próxima sincronización.',
+        body: 'La nube fue actualizada por última vez por <strong>' + esc(who) + '</strong> el ' + esc(whenTxt) + '. Si reemplazas, se sobrescribirá la copia de Supabase de este espacio con el contenido de este dispositivo y se perderán los cambios de otros usuarios que aún no estén aquí. Los demás usuarios recibirán estos datos en su próxima sincronización.',
         label: 'Subir y reemplazar',
         action: 'confirm-first-upload'
       });

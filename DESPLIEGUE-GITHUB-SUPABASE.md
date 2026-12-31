@@ -4,7 +4,7 @@ Guía paso a paso para publicar la app en internet con **GitHub Pages**, conecta
 base de datos **Supabase** y preparar **imágenes satelitales offline hasta para 50 000 ha**
 antes de salir a campo.
 
-**Actualizado:** 30 de diciembre de 2026 (v3.38, GPS y captura de marqueo integrados al mapa) · ruta de trabajo `1AppMarqueo`.
+**Actualizado:** 30 de diciembre de 2026 (v3.39, controles de sincronización por predios y auditoría del último editor) · ruta de trabajo `1AppMarqueo`.
 
 > La app es *local-first*: sigue funcionando sin señal aunque GitHub o Supabase no estén
 > disponibles. La nube es una copia de respaldo y el mapa offline vive en el teléfono.
@@ -457,7 +457,7 @@ Para ello usa la Edge Function `supabase/functions/admin-usuario/index.ts`.
 
 1. Ejecuta primero el `supabase/schema.sql` actualizado (v3.36) en SQL Editor: crea
    `rodal_perfiles` y las RPC `rodal_perfil_actual`, `rodal_acceso_actual`,
-   `rodal_usuario_email` y `rodal_hay_perfiles`. Para la v3.37 ejecuta también el esquema actualizado: crea `rodal_gps_registros` y actualiza `rodal_sync`/`rodal_filtrar_estado` con permisos por predio.
+   `rodal_usuario_email` y `rodal_hay_perfiles`. Para la v3.39 ejecuta también el esquema actualizado: agrega la auditoría de predios y de la última sincronización (`creado_por`, `actualizado_por`, `updated_by_usuario`, `updated_by_nombre`, `updated_by_rol`, `updated_meta`), actualiza `rodal_predios_permitidos` para incluir los predios creados por el usuario y ajusta `rodal_sync`/`rodal_estado`/`rodal_estado_meta` para validar que solo el admin o los usuarios con predios asignados o creados puedan sincronizar. Si vienes de una versión anterior, el mismo script crea también `rodal_gps_registros` y actualiza `rodal_sync`/`rodal_filtrar_estado`.
 2. En el Dashboard: **Edge Functions → Deploy a new function → Via Editor**.
 3. Nombre: `admin-usuario` (sin acentos ni mayúsculas).
 4. Deja **Verify JWT** activado.

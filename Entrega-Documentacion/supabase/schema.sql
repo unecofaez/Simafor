@@ -38,6 +38,11 @@ create table if not exists public.rodal_snapshots (
 alter table public.rodal_snapshots add column if not exists revision bigint not null default 0;
 alter table public.rodal_snapshots add column if not exists updated_by uuid;
 alter table public.rodal_snapshots add column if not exists updated_by_email text;
+-- Datos del último usuario que sincronizó (v3.39): visibles para el administrador.
+alter table public.rodal_snapshots add column if not exists updated_by_usuario text;
+alter table public.rodal_snapshots add column if not exists updated_by_nombre text;
+alter table public.rodal_snapshots add column if not exists updated_by_rol text;
+alter table public.rodal_snapshots add column if not exists updated_meta jsonb not null default '{}'::jsonb;
 
 comment on table public.rodal_snapshots is
   'Copia JSON completa del estado de Rodal por espacio de trabajo. user_id es el propietario del espacio (namespace); revision cuenta las escrituras confirmadas.';
@@ -163,6 +168,13 @@ alter table public.rodal_predios add column if not exists autorizacion_id text;
 alter table public.rodal_predios add column if not exists umafor text;
 alter table public.rodal_predios add column if not exists umafor_nombre text;
 alter table public.rodal_predios add column if not exists vol_modo text;
+-- Auditoría de alta y última actualización (v3.39): el creador conserva acceso
+-- a los predios que dio de alta y el administrador ve quién actualizó.
+alter table public.rodal_predios add column if not exists creado_por uuid;
+alter table public.rodal_predios add column if not exists creado_por_email text;
+alter table public.rodal_predios add column if not exists creado_en timestamptz not null default now();
+alter table public.rodal_predios add column if not exists actualizado_por uuid;
+alter table public.rodal_predios add column if not exists actualizado_por_email text;
 
 create table if not exists public.rodal_rodales (
   user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -524,10 +536,20 @@ begin
   if v_rol = 'admin' or coalesce(v_todos, true) then
     return null;
   end if;
+  -- Predios asignados por el administrador + predios creados/dados de alta por
+  -- el propio usuario (v3.39). El creador conserva acceso a su predio aunque
+  -- todavía no tenga una asignación explícita.
   return coalesce((
-    select array_agg(mp.predio_id order by mp.predio_id)
-    from public.rodal_miembro_predios mp
-    where mp.owner_id = p_owner and mp.workspace = v_ws and mp.user_id = v_uid
+    select array_agg(distinct q.predio_id order by q.predio_id)
+    from (
+      select mp.predio_id
+      from public.rodal_miembro_predios mp
+      where mp.owner_id = p_owner and mp.workspace = v_ws and mp.user_id = v_uid
+      union
+      select rp.id as predio_id
+      from public.rodal_predios rp
+      where rp.user_id = p_owner and rp.workspace = v_ws and rp.creado_por = v_uid
+    ) q
   ), '{}'::text[]);
 end;
 $$;
@@ -866,6 +888,19 @@ exception when others then
   return null;
 end;
 $$;
+
+-- Quita los campos de auditoría de un predio para comparar si su contenido
+-- cambió realmente durante la sincronización (v3.39).
+create or replace function public.rodal_predio_sin_auditoria(p jsonb)
+returns jsonb
+language sql
+immutable
+as $$
+  select coalesce(p, '{}'::jsonb)
+    - 'creadoPor' - 'creadoPorEmail' - 'creadoEn'
+    - 'actualizadoPor' - 'actualizadoPorEmail' - 'actualizadoEn';
+$$;
+revoke all on function public.rodal_predio_sin_auditoria(jsonb) from public, anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 5. Espacios, equipo y sincronización colaborativa
@@ -1453,6 +1488,9 @@ declare
   v_owner uuid := coalesce(p_owner, auth.uid());
   v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
   v_rol   text;
+  v_permitidos text[];
+  v_prof_usuario text;
+  v_prof_nombre  text;
   v_row   record;
 begin
   if v_uid is null then
@@ -1462,14 +1500,18 @@ begin
   if v_rol is null then
     return null;
   end if;
+  v_permitidos := public.rodal_predios_permitidos(v_owner, v_ws);
   select s.user_id, s.workspace, s.data, s.revision, s.updated_at, s.device_id,
-         s.updated_by, s.updated_by_email
+         s.updated_by, s.updated_by_email, s.updated_by_usuario, s.updated_by_nombre,
+         s.updated_by_rol, s.updated_meta
     into v_row
   from public.rodal_snapshots s
   where s.user_id = v_owner and s.workspace = v_ws;
   if not found then
     return null;
   end if;
+  select p.usuario, p.nombre into v_prof_usuario, v_prof_nombre
+  from public.rodal_perfiles p where p.user_id = v_row.updated_by;
   return jsonb_build_object(
     'owner_id', v_row.user_id,
     'workspace', v_row.workspace,
@@ -1479,6 +1521,11 @@ begin
     'device_id', coalesce(v_row.device_id, ''),
     'updated_by', v_row.updated_by,
     'updated_by_email', coalesce(v_row.updated_by_email, ''),
+    'updated_by_usuario', coalesce(nullif(v_row.updated_by_usuario, ''), v_prof_usuario, ''),
+    'updated_by_nombre', coalesce(nullif(v_row.updated_by_nombre, ''), v_prof_nombre, ''),
+    'updated_by_rol', coalesce(v_row.updated_by_rol, ''),
+    'updated_meta', coalesce(v_row.updated_meta, '{}'::jsonb),
+    'puede_sincronizar', (v_rol = 'admin' or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
     'rol', v_rol
   );
 end;
@@ -1500,6 +1547,9 @@ declare
   v_owner uuid := coalesce(p_owner, auth.uid());
   v_ws    text := coalesce(nullif(btrim(p_workspace), ''), 'principal');
   v_rol   text;
+  v_permitidos text[];
+  v_prof_usuario text;
+  v_prof_nombre  text;
   v_row   record;
 begin
   if v_uid is null then
@@ -1509,7 +1559,9 @@ begin
   if v_rol is null then
     raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo' using errcode = '42501';
   end if;
-  select s.revision, s.updated_at, s.updated_by_email
+  v_permitidos := public.rodal_predios_permitidos(v_owner, v_ws);
+  select s.revision, s.updated_at, s.device_id, s.updated_by, s.updated_by_email,
+         s.updated_by_usuario, s.updated_by_nombre, s.updated_by_rol, s.updated_meta
     into v_row
   from public.rodal_snapshots s
   where s.user_id = v_owner and s.workspace = v_ws;
@@ -1519,16 +1571,26 @@ begin
       'owner_id', v_owner,
       'workspace', v_ws,
       'revision', 0,
+      'puede_sincronizar', (v_rol = 'admin' or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
       'rol', v_rol
     );
   end if;
+  select p.usuario, p.nombre into v_prof_usuario, v_prof_nombre
+  from public.rodal_perfiles p where p.user_id = v_row.updated_by;
   return jsonb_build_object(
     'exists', true,
     'owner_id', v_owner,
     'workspace', v_ws,
     'revision', v_row.revision,
     'updated_at', v_row.updated_at,
+    'device_id', coalesce(v_row.device_id, ''),
+    'updated_by', v_row.updated_by,
     'updated_by_email', coalesce(v_row.updated_by_email, ''),
+    'updated_by_usuario', coalesce(nullif(v_row.updated_by_usuario, ''), v_prof_usuario, ''),
+    'updated_by_nombre', coalesce(nullif(v_row.updated_by_nombre, ''), v_prof_nombre, ''),
+    'updated_by_rol', coalesce(v_row.updated_by_rol, ''),
+    'updated_meta', coalesce(v_row.updated_meta, '{}'::jsonb),
+    'puede_sincronizar', (v_rol = 'admin' or v_permitidos is null or coalesce(cardinality(v_permitidos), 0) > 0),
     'rol', v_rol
   );
 end;
@@ -1566,6 +1628,11 @@ declare
   v_ws       text;
   v_rol      text;
   v_email    text;
+  v_usuario  text;
+  v_nombre   text;
+  v_prof_usuario text;
+  v_prof_nombre  text;
+  v_prof_email   text;
   v_now      timestamptz := now();
   v_base     bigint := coalesce(p_base_revision, 0);
   v_cur_rev  bigint := 0;
@@ -1590,9 +1657,18 @@ declare
   v_sanidad_ids text[] := '{}';
   v_auth_ids   text[] := '{}';
   v_permitidos text[];
+  v_allowed    text[];
+  v_existing_ids text[] := '{}';
+  v_new_ids    text[] := '{}';
+  v_new_creados text[] := '{}';
   v_predios_filtrados jsonb;
   v_aut_filtradas jsonb;
   v_gps_filtrados jsonb;
+  v_predios_auditados jsonb;
+  v_predios_cambiados jsonb := '[]'::jsonb;
+  v_predios_nuevos jsonb := '[]'::jsonb;
+  v_predios_eliminados jsonb := '[]'::jsonb;
+  v_updated_meta jsonb := '{}'::jsonb;
   v_gps       integer := 0;
   v_gps_ids   text[] := '{}';
 begin
@@ -1610,6 +1686,21 @@ begin
     raise exception 'SIN_ACCESO|No tienes acceso a este espacio de trabajo' using errcode = '42501';
   end if;
 
+  -- Identidad del usuario que publica: se devuelve y guarda para que el
+  -- administrador sepa quién realizó la última actualización o sincronización.
+  select p.usuario, p.nombre, p.email
+    into v_prof_usuario, v_prof_nombre, v_prof_email
+  from public.rodal_perfiles p
+  where p.user_id = v_uid;
+  v_email := lower(coalesce(
+    nullif(v_prof_email, ''),
+    auth.jwt() ->> 'email',
+    (select u.email from auth.users u where u.id = v_uid),
+    ''
+  ));
+  v_usuario := coalesce(nullif(v_prof_usuario, ''), split_part(v_email, '@', 1), '');
+  v_nombre := coalesce(nullif(v_prof_nombre, ''), nullif(v_usuario, ''), '');
+
   -- Serializa las publicaciones del mismo espacio, incluso la primera (cuando
   -- todavía no existe fila que bloquear con "for update").
   perform pg_advisory_xact_lock(hashtext(v_owner::text || '|' || v_ws));
@@ -1622,12 +1713,40 @@ begin
   for update;
   v_cur_rev := coalesce(v_cur_rev, 0);
 
-  if v_base <> v_cur_rev then
-    raise exception 'CONFLICTO_REVISION|%', v_cur_rev using errcode = '40001';
-  end if;
+  -- IDs ya publicados y predios nuevos que el usuario da de alta en este envío.
+  select coalesce(array_agg(distinct coalesce(nullif(p ->> 'id', ''), md5(p::text))), '{}')
+    into v_existing_ids
+  from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) p;
+
+  select coalesce(array_agg(distinct q.pid), '{}')
+    into v_new_ids
+  from (
+    select coalesce(nullif(p ->> 'id', ''), md5(p::text)) as pid
+    from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) p
+  ) q
+  where not (q.pid = any(v_existing_ids));
 
   -- Construye el estado final permitido según el rol y predios asignados.
   v_permitidos := public.rodal_predios_permitidos(v_owner, v_ws);
+  -- Solo admin y Responsable Técnico pueden dar de alta predios nuevos; el
+  -- creador queda autorizado para sincronizarlos (y se le asigna el predio).
+  v_new_creados := case when v_rol = 'tecnico' then v_new_ids else '{}'::text[] end;
+  if v_permitidos is null then
+    v_allowed := null;
+  else
+    select coalesce(array_agg(distinct x order by x), '{}'::text[])
+      into v_allowed
+    from unnest(v_permitidos || v_new_creados) x;
+  end if;
+
+  if v_rol <> 'admin' and v_permitidos is not null
+     and coalesce(cardinality(v_allowed), 0) = 0 then
+    raise exception 'SIN_PERMISO|No tienes predios asignados ni predios creados por ti para sincronizar' using errcode = '42501';
+  end if;
+
+  if v_base <> v_cur_rev then
+    raise exception 'CONFLICTO_REVISION|%', v_cur_rev using errcode = '40001';
+  end if;
 
   if v_rol in ('admin', 'tecnico') and v_permitidos is null then
     -- Propietario/admin o miembro con todos los predios: estado completo.
@@ -1646,33 +1765,33 @@ begin
     from (
       select p as item, 0 as ord
       from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) p
-      where not (coalesce(p ->> 'id', '') = any(v_permitidos))
+      where not (coalesce(nullif(p ->> 'id', ''), md5(p::text)) = any(v_allowed))
       union all
       select p as item, 1 as ord
       from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) p
-      where coalesce(p ->> 'id', '') = any(v_permitidos)
+      where coalesce(nullif(p ->> 'id', ''), md5(p::text)) = any(v_allowed)
     ) q;
     select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_aut_filtradas
     from (
       select a as item, 0 as ord
       from jsonb_array_elements(coalesce(v_existing -> 'autorizaciones', '[]'::jsonb)) a
-      where not (coalesce(a ->> 'predioId', '') = any(v_permitidos))
+      where not (coalesce(a ->> 'predioId', '') = any(v_allowed))
       union all
       select a as item, 1 as ord
       from jsonb_array_elements(coalesce(payload -> 'autorizaciones', '[]'::jsonb)) a
-      where coalesce(a ->> 'predioId', '') = any(v_permitidos)
+      where coalesce(a ->> 'predioId', '') = any(v_allowed)
     ) q;
     select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_gps_filtrados
     from (
       select g as item, 0 as ord
       from jsonb_array_elements(coalesce(v_existing -> 'gps', '[]'::jsonb)) g
       where coalesce(g ->> 'predioId', '') <> ''
-        and not (coalesce(g ->> 'predioId', '') = any(v_permitidos))
+        and not (coalesce(g ->> 'predioId', '') = any(v_allowed))
       union all
       select g as item, 1 as ord
       from jsonb_array_elements(coalesce(payload -> 'gps', '[]'::jsonb)) g
       where coalesce(g ->> 'predioId', '') = ''
-         or coalesce(g ->> 'predioId', '') = any(v_permitidos)
+         or coalesce(g ->> 'predioId', '') = any(v_allowed)
     ) q;
     v_final := jsonb_build_object(
       'version', coalesce(payload -> 'version', v_existing -> 'version', '5'::jsonb),
@@ -1727,16 +1846,58 @@ begin
     );
   end if;
 
-  select lower(coalesce(
-    auth.jwt() ->> 'email',
-    (select u.email from auth.users u where u.id = v_uid),
-    ''
-  )) into v_email;
+  -- Sella creador y última actualización de cada predio. El creador conserva
+  -- acceso a los predios que dio de alta y el admin ve quién actualizó.
+  select
+    coalesce(jsonb_agg(
+      t.p || jsonb_strip_nulls(jsonb_build_object(
+        'creadoPor', case when oldp.old is null then v_uid::text
+                          else nullif(oldp.old ->> 'creadoPor', '') end,
+        'creadoPorEmail', case when oldp.old is null then v_email
+                               else nullif(oldp.old ->> 'creadoPorEmail', '') end,
+        'creadoEn', case when oldp.old is null
+                         then to_char(v_now at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+                         else nullif(oldp.old ->> 'creadoEn', '') end,
+        'actualizadoPor', case when oldp.old is null or oldp.changed then v_uid::text
+                               else nullif(oldp.old ->> 'actualizadoPor', '') end,
+        'actualizadoPorEmail', case when oldp.old is null or oldp.changed then v_email
+                                    else nullif(oldp.old ->> 'actualizadoPorEmail', '') end,
+        'actualizadoEn', case when oldp.old is null or oldp.changed
+                              then to_char(v_now at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+                              else nullif(oldp.old ->> 'actualizadoEn', '') end
+      )) order by t.ord
+    ), '[]'::jsonb),
+    coalesce(jsonb_agg(coalesce(nullif(t.p ->> 'id', ''), md5(t.p::text)) order by t.ord)
+      filter (where oldp.old is null or oldp.changed), '[]'::jsonb),
+    coalesce(jsonb_agg(coalesce(nullif(t.p ->> 'id', ''), md5(t.p::text)) order by t.ord)
+      filter (where oldp.old is null), '[]'::jsonb)
+    into v_predios_auditados, v_predios_cambiados, v_predios_nuevos
+  from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) with ordinality as t(p, ord)
+  left join lateral (
+    select e as old,
+           public.rodal_predio_sin_auditoria(e) is distinct from
+             public.rodal_predio_sin_auditoria(t.p) as changed
+    from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) e
+    where coalesce(nullif(e ->> 'id', ''), md5(e::text)) =
+          coalesce(nullif(t.p ->> 'id', ''), md5(t.p::text))
+    limit 1
+  ) oldp on true;
+
+  v_final := jsonb_set(v_final, '{predios}', v_predios_auditados, true);
+
+  select coalesce(jsonb_agg(pid order by pid), '[]'::jsonb)
+    into v_predios_eliminados
+  from unnest(v_existing_ids) pid
+  where not exists (
+    select 1 from jsonb_array_elements(v_predios_auditados) f
+    where coalesce(nullif(f ->> 'id', ''), md5(f::text)) = pid
+  );
 
   -- 5.4.1 Predios ------------------------------------------------------------
   insert into public.rodal_predios
     (user_id, workspace, id, nombre, municipio, estado, anualidad, superficie_ha, autorizacion_id,
-     umafor, umafor_nombre, vol_modo, updated_at)
+     umafor, umafor_nombre, vol_modo, creado_por, creado_por_email, creado_en,
+     actualizado_por, actualizado_por_email, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(p ->> 'id', ''), md5(p::text)),
@@ -1749,6 +1910,13 @@ begin
     nullif(p ->> 'umafor', ''),
     nullif(p ->> 'umaforNombre', ''),
     nullif(p ->> 'volModo', ''),
+    case when coalesce(p ->> 'creadoPor', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         then (p ->> 'creadoPor')::uuid else null end,
+    nullif(p ->> 'creadoPorEmail', ''),
+    coalesce(public.rodal_ts(p ->> 'creadoEn'), v_now),
+    case when coalesce(p ->> 'actualizadoPor', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         then (p ->> 'actualizadoPor')::uuid else null end,
+    nullif(p ->> 'actualizadoPorEmail', ''),
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'predios', '[]'::jsonb)) p
   on conflict (user_id, workspace, id) do update set
@@ -1761,6 +1929,11 @@ begin
     umafor          = excluded.umafor,
     umafor_nombre   = excluded.umafor_nombre,
     vol_modo        = excluded.vol_modo,
+    creado_por      = coalesce(excluded.creado_por, rodal_predios.creado_por),
+    creado_por_email = coalesce(excluded.creado_por_email, rodal_predios.creado_por_email),
+    creado_en       = coalesce(excluded.creado_en, rodal_predios.creado_en),
+    actualizado_por = coalesce(excluded.actualizado_por, rodal_predios.actualizado_por),
+    actualizado_por_email = coalesce(excluded.actualizado_por_email, rodal_predios.actualizado_por_email),
     updated_at      = excluded.updated_at;
   get diagnostics v_predios = row_count;
 
@@ -2179,19 +2352,50 @@ begin
     updated_at  = excluded.updated_at;
   get diagnostics v_gps = row_count;
 
+  -- El Responsable Técnico que da de alta un predio nuevo queda asignado a él
+  -- para que pueda seguir sincronizándolo sin esperar al administrador.
+  if v_rol <> 'admin' and coalesce(cardinality(v_new_creados), 0) > 0 then
+    insert into public.rodal_miembro_predios (owner_id, workspace, user_id, predio_id)
+    select v_owner, v_ws, v_uid, pid
+    from unnest(v_new_creados) pid
+    on conflict do nothing;
+  end if;
+
+  v_updated_meta := jsonb_build_object(
+    'predios', coalesce(v_predios_cambiados, '[]'::jsonb),
+    'nuevos', coalesce(v_predios_nuevos, '[]'::jsonb),
+    'eliminados', coalesce(v_predios_eliminados, '[]'::jsonb),
+    'resumen', jsonb_build_object(
+      'predios', v_predios,
+      'rodales', v_rodales,
+      'marqueos', v_marqueos,
+      'marcas', v_marcas,
+      'fauna', v_fauna,
+      'sanidad', v_sanidad,
+      'autorizaciones', v_autores,
+      'gps', v_gps
+    )
+  );
+
   -- 5.4.8 Copia exacta + revisión --------------------------------------------
   v_rev := v_cur_rev + 1;
   insert into public.rodal_snapshots
-    (user_id, workspace, data, device_id, revision, updated_by, updated_by_email, updated_at)
+    (user_id, workspace, data, device_id, revision, updated_by, updated_by_email,
+     updated_by_usuario, updated_by_nombre, updated_by_rol, updated_meta, updated_at)
   values
-    (v_owner, v_ws, v_final, p_device, v_rev, v_uid, v_email, v_now)
+    (v_owner, v_ws, v_final, p_device, v_rev, v_uid, v_email,
+     v_usuario, v_nombre, v_rol, v_updated_meta, v_now)
   on conflict (user_id, workspace) do update set
-    data             = excluded.data,
-    device_id        = excluded.device_id,
-    revision         = excluded.revision,
-    updated_by       = excluded.updated_by,
-    updated_by_email = excluded.updated_by_email,
-    updated_at       = excluded.updated_at;
+    data               = excluded.data,
+    device_id          = excluded.device_id,
+    revision           = excluded.revision,
+    updated_by         = excluded.updated_by,
+    updated_by_email   = excluded.updated_by_email,
+    updated_by_usuario = excluded.updated_by_usuario,
+    updated_by_nombre  = excluded.updated_by_nombre,
+    updated_by_rol     = excluded.updated_by_rol,
+    updated_meta       = excluded.updated_meta,
+    updated_at         = excluded.updated_at;
 
   -- 5.4.9 Eliminar lo que ya no existe en el estado combinado ----------------
   -- Se calculan una vez los IDs vigentes y se borra con arreglos (evita
@@ -2291,7 +2495,13 @@ begin
     'rol', v_rol,
     'revision', v_rev,
     'updated_at', v_now,
+    'device_id', coalesce(p_device, ''),
+    'updated_by', v_uid,
     'updated_by_email', v_email,
+    'updated_by_usuario', v_usuario,
+    'updated_by_nombre', v_nombre,
+    'updated_by_rol', v_rol,
+    'updated_meta', v_updated_meta,
     'predios', v_predios,
     'rodales', v_rodales,
     'marqueos', v_marqueos,

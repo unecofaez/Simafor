@@ -3562,3 +3562,41 @@ body.app-fixed-view .view > .auth-note { flex: none; }
   padding: 0 2px calc(var(--tabbar) + 22px + env(safe-area-inset-bottom)) 0;
 }
 .marqueo-map-canvas { height: clamp(160px, 23vh, 215px); }
+
+
+/* Última actualización en la nube visible para el administrador (v3.39) */
+.last-sync-card {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.last-sync-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: .8rem;
+  color: var(--ink);
+}
+.last-sync-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.last-sync-grid > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.last-sync-grid small {
+  font-size: .6rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.last-sync-grid strong {
+  font-size: .74rem;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

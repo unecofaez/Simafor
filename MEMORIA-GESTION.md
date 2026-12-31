@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.52 · 30 de diciembre de 2026
+**Versión del documento:** 1.53 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.39** implanta los **controles de sincronización por predios y la auditoría del último editor**. En el servidor (`rodal_sync`), solo el administrador y los usuarios activos con predios asignados o creados por ellos pueden actualizar o sincronizar; un usuario restringido sin predios recibe `SIN_PERMISO` sin incrementar la revisión. El Responsable Técnico puede dar de alta predios nuevos y queda como creador y asignado automáticamente; el creador conserva acceso aunque el admin cambie la asignación. Cada predio guarda `creado_por`, `creado_por_email`, `creado_en`, `actualizado_por`, `actualizado_por_email` en la tabla y en el snapshot; cada sincronización guarda en `rodal_snapshots` el usuario, correo, rol, dispositivo y resumen de cambios (`updated_meta`). En la app, **Ajustes → Nube** muestra al administrador la tarjeta **Última actualización en la nube** con usuario, correo, rol, fecha, dispositivo y predios modificados; la primera sincronización y el reemplazo de la nube avisan quién publicó; la ficha del predio muestra alta y última actualización. Requiere ejecutar `supabase/schema.sql` v3.39.
 
 La versión **3.38** mejora la integración de mapas: la pestaña **GPS de campo** incorpora un **mapa fijo** (Leaflet) con capas base Satélite, Calles y **Terreno (curvas de nivel)**, controles de GPS/centrado/ajuste y **dibujo manual de polígonos, líneas y puntos** con clics en el mapa, con superficie/distancia en vivo, **Deshacer/Finalizar/Cancelar** y formulario de guardado; la grabación con GPS activo y los registros guardados se dibujan en el mapa. La **captura manual de marqueo** del rodal integra un **mapa del rodal fijo** (capas base, polígono resaltado, límite del predio/rodales hermanos, GPS en vivo con aviso dentro/fuera del rodal y marcas georreferenciadas) y un **panel de captura compacto desplazable** debajo, logrando vista simultánea mapa/captura sin solapes. Sin cambios de esquema SQL.
 
@@ -1152,6 +1154,15 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.29 Controles de sincronización por predios y auditoría del último editor (v3.39)
+
+- **Esquema (`supabase/schema.sql`):** `rodal_snapshots` agrega `updated_by_usuario`, `updated_by_nombre`, `updated_by_rol` y `updated_meta`; `rodal_predios` agrega `creado_por`, `creado_por_email`, `creado_en`, `actualizado_por` y `actualizado_por_email`. La función `rodal_predios_permitidos` une los predios asignados con los creados por el usuario. `rodal_estado` y `rodal_estado_meta` devuelven los datos del último editor y `puede_sincronizar`.
+- **Control de escritura (`rodal_sync`):** rol `admin` conserva control total; un miembro restringido sin predios asignados ni creados ni nuevos recibe `SIN_PERMISO|No tienes predios asignados ni predios creados por ti para sincronizar` antes de tocar la revisión. El técnico puede dar de alta predios nuevos; se le insertan en `rodal_miembro_predios` y se sellan como creador. Los predios ajenos no asignados se conservan intactos y el campo no puede colar predios nuevos.
+- **Auditoría:** cada sincronización sella el contenido del predio solo si cambió (comparando sin campos de auditoría), guarda `updated_meta` con predios cambiados/nuevos/eliminados y resumen de conteos, y devuelve `updated_by_*` en la respuesta. La app conserva esos campos al normalizar y los muestra en la ficha del predio.
+- **Interfaz admin:** `cloudSettingsCard` agrega `#cloud-last-user` con la tarjeta del último editor; `cloudApplyServerMeta` actualiza `cloudCfg` con las respuestas de `rodal_estado_meta`, `rodal_estado` y `rodal_sync`; `maybeRefreshCloudData` refresca los metadatos al abrir Ajustes. La hoja de primera sincronización y la confirmación de reemplazo muestran quién publicó y advierten que se perderían sus cambios.
+- **Cliente:** `allowedPredioSet` conserva los predios creados por el usuario aunque la lista de asignaciones en la nube aún no se refresque; `assignNewPredioToCurrentLocalUser` marca `creadoPor`/`creadoPorEmail`.
+- **Validación:** nueva prueba `sync-permisos-admin-test.mjs`; `schema-usuarios-test.mjs` ampliada con rechazo sin predios, alta de predio por técnico, creador conserva acceso, campo solo en su predio y metadatos del último editor; regresiones de interfaz y SQL en verde. `app.js?v=3.39`, `styles.css?v=3.39`; caché `controlforestal-v87`; ejecutar `supabase/schema.sql` v3.39.
+
 ### 5.28 Mapas integrados en GPS de campo y captura de marqueo (v3.38)
 
 - **Vista fija sin solape (`body.app-fixed-view`, `.gps-workspace-scroll`, `.rodal-compact-scroll`):**
@@ -1965,6 +1976,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.53 | 30 dic 2026 | **Controles de sincronización por predios y auditoría del último editor** (v3.39, caché `controlforestal-v87`): solo admin y usuarios con predios asignados o creados pueden sincronizar; el técnico que da de alta un predio queda autorizado y asignado; `updated_by_*`/`updated_meta` y auditoría por predio; tarjeta del último editor en Ajustes → Nube y aviso antes de reemplazar la nube; ficha con alta y última actualización; `sync-permisos-admin-test.mjs` y SQL ampliado; requiere `schema.sql` v3.39. |
 | 1.52 | 30 dic 2026 | **Mapas integrados en GPS de campo y captura de marqueo** (v3.38, caché `controlforestal-v86`): GPS de campo con mapa fijo, capas Satélite/Calles/Terreno y dibujo manual de polígonos/líneas/puntos; grabación y registros dibujados en vivo; captura de marqueo con mapa del rodal fijo, GPS en vivo, aviso dentro/fuera del rodal, marcas georreferenciadas y panel compacto desplazable; vista fija sin solapes; prueba `mapas-gps-marqueo-test.mjs`; sin cambios SQL. |
 | 1.51 | 30 dic 2026 | **GPS de campo en el menú Mapa** (v3.37, caché `controlforestal-v85`): pestaña GPS junto al visor; coordenadas geográficas/DMS y UTM; tracks con distancia/tiempo; polígonos con superficie y perímetro; puntos GPS; formularios forestales; ficha HTML/imprimible; exportación GPX/GeoJSON/CSV; capas en mapa; tabla Supabase `rodal_gps_registros` con RLS, sincronización y filtrado por predio; pruebas `gps-campo-test.mjs` y `schema-gps-test.mjs`. |
 | 1.50 | 30 dic 2026 | **Control de usuarios en Supabase para acceso desde cualquier equipo** (v3.36, caché `controlforestal-v84`): login con usuario/correo contra Supabase Auth (`rodal_usuario_email` + `rodal_acceso_actual`), tabla `rodal_perfiles`, bloqueo de cuentas desactivadas/retiradas, espejo local PBKDF2 para ingreso sin conexión, panel `#cloud-users-card` con alta/edición/contraseña/desactivación/eliminación vía `admin-usuario`, migración de cuentas locales pendientes, cambio de contraseña propio en Supabase y sincronización para todos los roles con sesión; pestaña Nube sigue solo admin; pruebas nuevas `usuarios-supabase-test.mjs`, `edge-admin-usuario-test.mjs` y `schema-acceso-test.mjs`. |

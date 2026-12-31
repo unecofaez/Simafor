@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.38, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.39, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -452,6 +452,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Controles de sincronización y último editor (v3.39).** Solo el administrador y los usuarios con predios asignados o creados por ellos pueden actualizar o sincronizar. El Responsable Técnico que da de alta un predio queda asignado y conserva acceso; los predios ajenos no asignados se mantienen intactos. **Ajustes → Nube** muestra al admin la tarjeta **Última actualización en la nube** (usuario, correo, rol, fecha, dispositivo y predios modificados) y avisa antes de reemplazar la nube; la ficha del predio muestra alta y última actualización. Versión 3.39, caché `controlforestal-v87`; requiere ejecutar `supabase/schema.sql` v3.39.
 
 **Mapas integrados en GPS y captura de marqueo (v3.38).** La pestaña **GPS de campo** muestra un mapa fijo con capas Satélite/Calles/Terreno y herramientas para dibujar manualmente polígonos, líneas y puntos tocando el mapa (con superficie/distancia en vivo), además de la grabación con GPS dibujada en vivo. En **Rodal → Marqueo** se mantiene un mapa del rodal fijo con el polígono resaltado, capas base, GPS en vivo (dentro/fuera del rodal) y marcas georreferenciadas junto al panel de captura compacto desplazable. Versión 3.38, caché `controlforestal-v86`; sin cambios SQL.
 

@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v86` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.38` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v87` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.39` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -987,6 +987,15 @@ internet en campo:
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-L. Controles de sincronización y último editor (v3.39)
+
+1. **Ejecuta el esquema actualizado.** En Supabase → SQL Editor ejecuta completo `supabase/schema.sql` v3.39. Agrega auditoría a `rodal_predios`/`rodal_snapshots` y actualiza `rodal_sync`, `rodal_estado` y `rodal_estado_meta`.
+2. **Sincronización solo con predios.** El admin siempre sincroniza. Un Responsable Técnico o Auxiliar solo sincroniza si tiene predios asignados o si él mismo creó/dio de alta el predio; si no tiene ninguno, el servidor rechaza con `SIN_PERMISO` sin crear una revisión nueva y la app muestra el motivo.
+3. **Predios creados por el usuario.** Un Responsable Técnico que crea un predio en la app puede sincronizarlo; queda registrado como creador (`creadoPor`), se le asigna el predio y conserva acceso a él. El Auxiliar de campo solo sincroniza sus predios asignados.
+4. **Datos del último editor para el admin.** En **Ajustes → Nube**, la tarjeta **Última actualización en la nube** muestra nombre, usuario, correo, rol, fecha y hora, dispositivo y predios modificados por quien realizó la última actualización o sincronización. Antes de **Subir mis datos y reemplazar la nube** se muestra un aviso con ese usuario para evitar borrar su trabajo.
+5. **Ficha del predio.** La cabecera muestra **Alta del predio** y **Última actualización** con correo y fecha; útil para que el admin identifique quién trabajó cada predio.
+6. **Validación:** `sync-permisos-admin-test.mjs` (nueva), `schema-usuarios-test.mjs` (rechazo sin predios, alta de predio por técnico, creador conserva acceso y metadatos del editor) y regresiones de sincronización, usuarios, roles, ajustes, GPS y mapas. `app.js?v=3.39`, `styles.css?v=3.39`; caché `controlforestal-v87`.
+
 ## 10-K. Mapas integrados en GPS y captura de marqueo (v3.38)
 
 1. **GPS de campo con mapa.** En **Mapa → GPS de campo**, el mapa queda fijo arriba con
@@ -1143,7 +1152,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.38` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.39` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.
@@ -1168,6 +1177,11 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Volumen marcado dentro del cupo.
 - [ ] Informe del marqueo generado.
 - [ ] Respaldo del día guardado.
+
+### Sincronización y usuarios
+- [ ] **Ajustes → Nube** muestra al admin la tarjeta **Última actualización en la nube** con usuario, correo, rol, fecha, dispositivo y predios del cambio.
+- [ ] Un Auxiliar o Responsable sin predios asignados ni creados recibe aviso de permiso y no modifica la nube; un Responsable que crea un predio puede sincronizarlo y conserva acceso a él.
+- [ ] La ficha del predio muestra **Alta del predio** y **Última actualización**.
 
 ### GPS de campo
 - [ ] **Mapa → GPS de campo** muestra mapa fijo con capas Satélite/Calles/Terreno y permite dibujar manualmente polígono, línea o punto tocando el mapa.
