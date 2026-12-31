@@ -8341,6 +8341,15 @@ function tabMarqueo(p, r, s) {
       '</div>' +
     '</section>';
 
+  const pctV = Math.max(0, Math.min(s.pct * 100, 100));
+  const panelV =
+    '<aside class="mark-panel mark-panel-v capture-progress-v' + (s.sobrepasado ? ' over' : '') + '" aria-label="Avance vertical del marqueo" title="Marcado ' + fmt(s.vol, 2) + ' m³ · Autorizado ' + fmt(s.aut, 0) + ' m³ · ' + fmt(s.n) + ' árboles · Intensidad aplicada ' + fmt(s.intAplicada, 1) + '%">' +
+      '<div class="vprog-top"><span class="label">Avance</span><strong class="vprog-pct">' + pctTxt + '</strong></div>' +
+      '<div class="vprog-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctV.toFixed(1) + '"><i style="height:' + pctV.toFixed(2) + '%"></i></div>' +
+      '<div class="vprog-vertical" aria-hidden="true">' + fmt(s.vol, 2) + ' / ' + fmt(s.aut, 0) + ' m³</div>' +
+      '<div class="vprog-facts"><b>' + fmt(s.n) + '</b><span>árboles</span></div>' +
+    '</aside>';
+
   if (modo === 'resumen') {
     const upd = activeMq && activeMq.resumen && activeMq.resumen.actualizado ? new Date(activeMq.resumen.actualizado) : null;
     const updTxt = upd && isFinite(upd.getTime())
@@ -8364,7 +8373,7 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return '<div class="rodal-compact">' + mapCard + '<div class="rodal-compact-scroll">' + modeHTML + panel + resumenBody + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div></div>';
+    return '<div class="rodal-compact resumen-mode"><div class="capture-mode-bar">' + modeHTML + '</div>' + mapCard + '<div class="rodal-compact-scroll">' + panel + resumenBody + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div></div>';
   }
 
   const spHint = useSp
@@ -8398,7 +8407,19 @@ function tabMarqueo(p, r, s) {
       ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
       : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
-  return '<div class="rodal-compact">' + mapCard + '<div class="rodal-compact-scroll">' + modeHTML + panel + treeBody + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div></div>';
+  return '<div class="rodal-compact marqueo-capture">' +
+    '<div class="capture-mode-bar">' + modeHTML + '</div>' +
+    '<div class="capture-split" id="capture-split">' +
+      '<div class="capture-keypad-pane">' +
+        '<div class="capture-keypad-scroll" id="capture-keypad-scroll">' +
+          treeBody +
+          '<div class="capture-extra">' + marqueoVolCardHTML(p, r, grupo, spSel) + sanidadEntry + manejoRodalCardHTML(p, r) + '</div>' +
+        '</div>' +
+      '</div>' +
+      panelV +
+      '<div class="capture-map-pane">' + mapCard + '</div>' +
+    '</div>' +
+  '</div>';
 }
 
 /* ---------------- resumen ---------------- */
@@ -10661,7 +10682,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.40' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.41' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -10763,7 +10784,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.40</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.41</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -14525,7 +14546,7 @@ function marqueoMapOverlayHTML(p, r) {
   const inside = r && r.geometria ? pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria) : false;
   const acc = '±' + fmt(gps.pos.accuracy || 0, 0) + ' m';
   const u = gpsUtm(gps.pos.lat, gps.pos.lng) || {};
-  const coords = u.easting != null ? ' · E ' + fmt(u.easting, 0) + ' N ' + fmt(u.northing, 0) : '';
+  const coords = u.easting != null ? '<span class="m-mq-coords"> · E ' + fmt(u.easting, 0) + ' N ' + fmt(u.northing, 0) + '</span>' : '';
   if (inside) return '<span class="gps-dot"></span> Dentro del rodal ' + esc(r.numero) + ' · ' + acc + coords;
   const dist = r && r.geometria ? distanceToGeometry(gps.pos.lat, gps.pos.lng, r.geometria) : null;
   return '<span class="gps-dot off"></span> GPS fuera del rodal' + (dist != null ? ' · a ' + esc(distanciaTexto(dist)) : '') + ' · ' + acc;

@@ -3606,3 +3606,165 @@ body.app-fixed-view .view > .auth-note { flex: none; }
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+
+
+/* ================= Captura de marqueo en campo (v3.41) =================
+   Modo de captura arriba, teclado de diámetros/alturas a la izquierda,
+   barra de avance vertical al centro y mapa del rodal a la derecha. */
+.rodal-compact.marqueo-capture {
+  gap: 8px;
+  min-height: 0;
+  padding-bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom));
+}
+.capture-mode-bar { flex: none; padding: 0 2px; }
+.rodal-compact > .capture-mode-bar { flex: none; }
+.capture-mode-bar .section-head { margin: 0 0 5px; }
+.capture-mode-bar .section-head h2 { font-size: .68rem; letter-spacing: .06em; }
+.capture-mode-bar .section-head .hint { font-size: .6rem; }
+.capture-mode-bar .mode-seg { margin: 0; padding: 3px; border-radius: 12px; }
+.capture-mode-bar .mode-seg button { padding: 6px 6px; font-size: .76rem; border-radius: 9px; }
+.capture-mode-bar .mode-help { margin: 4px 2px 0; font-size: .62rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.capture-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) clamp(38px, 6.5vw, 54px) minmax(140px, .95fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.capture-keypad-pane,
+.capture-map-pane { min-width: 0; min-height: 0; display: flex; }
+.capture-keypad-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 3px 4px 0;
+  scrollbar-width: thin;
+}
+
+.marqueo-capture .capture-keypad-pane .section-head { margin: 0 0 4px; }
+.marqueo-capture .capture-keypad-pane .section-head h2 { font-size: .66rem; letter-spacing: .05em; }
+.marqueo-capture .capture-keypad-pane .section-head .hint { font-size: .58rem; text-align: right; }
+.marqueo-capture .capture-keypad-pane .chips { gap: 5px; padding: 1px 1px 5px; margin-bottom: 2px; }
+.marqueo-capture .capture-keypad-pane .chip { padding: 5px 7px; font-size: .66rem; }
+.marqueo-capture .capture-keypad-pane .chip b { font-size: .58rem; }
+.marqueo-capture .capture-keypad-pane .micro-help { font-size: .6rem; margin: 4px 1px 6px; line-height: 1.25; }
+.marqueo-capture .capture-keypad-pane .mark-step { padding: 7px 8px; margin-bottom: 6px; border-radius: 12px; box-shadow: 0 1px 4px rgba(16, 34, 24, .08); }
+.marqueo-capture .capture-keypad-pane .step-head { margin-bottom: 5px; gap: 5px; min-height: 18px; }
+.marqueo-capture .capture-keypad-pane .step-num { width: 17px; height: 17px; font-size: .58rem; }
+.marqueo-capture .capture-keypad-pane .step-title { font-size: .68rem; }
+.marqueo-capture .capture-keypad-pane .step-hint,
+.marqueo-capture .capture-keypad-pane .link-btn { font-size: .56rem; }
+.marqueo-capture .capture-keypad-pane .cat-grid { gap: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.marqueo-capture .capture-keypad-pane .cat-grid.alt { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.marqueo-capture .capture-keypad-pane .cat {
+  min-height: 42px;
+  padding: 4px 1px 3px;
+  font-size: .92rem;
+  font-weight: 800;
+  border-radius: 9px;
+  line-height: 1.02;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.marqueo-capture .capture-keypad-pane .cat small { font-size: .48rem; }
+.marqueo-capture .capture-keypad-pane .cat em { font-size: .44rem; line-height: 1.05; }
+.marqueo-capture .capture-keypad-pane .mark-actions { gap: 5px; margin-top: 4px; }
+.marqueo-capture .capture-keypad-pane .mark-actions .btn { min-height: 32px; padding: 5px 7px; font-size: .64rem; flex: 1 1 auto; justify-content: center; }
+.marqueo-capture .capture-keypad-pane .mark-actions .btn svg { width: 13px; height: 13px; }
+
+.capture-extra { margin-top: 8px; }
+.marqueo-capture .capture-extra .vol-calc-card,
+.marqueo-capture .capture-extra .sanidad-entry { padding: 9px 10px; margin-top: 8px; border-radius: 13px; }
+.marqueo-capture .capture-extra .vol-calc-card .section-head { margin-bottom: 4px; }
+.marqueo-capture .capture-extra .kv { font-size: .64rem; padding: 3px 0; }
+.marqueo-capture .capture-extra .sanidad-entry-row { gap: 5px; }
+.marqueo-capture .capture-extra .sanidad-entry-body b { font-size: .68rem; }
+
+.capture-progress-v { min-width: 0; min-height: 0; display: flex; }
+.mark-panel.mark-panel-v {
+  margin: 0;
+  padding: 8px 3px 7px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(12, 32, 20, .18);
+}
+.mark-panel-v::after { display: none; }
+.mark-panel-v .label { font-size: .48rem; letter-spacing: .05em; text-align: center; line-height: 1.05; }
+.vprog-top { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.vprog-pct { color: #fff; font-size: .72rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vprog-track {
+  flex: 1;
+  min-height: 56px;
+  width: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .17);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+.vprog-track i { display: block; width: 100%; background: #93d9ab; border-radius: 999px; transition: height .25s ease; }
+.mark-panel-v.over .vprog-track i { background: #ffb3a6; }
+.vprog-vertical {
+  flex: none;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: .54rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+  color: #d5eadc;
+  white-space: nowrap;
+  line-height: 1;
+}
+.vprog-facts { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.05; font-size: .46rem; color: #a9c6b4; text-align: center; }
+.vprog-facts b { color: #fff; font-size: .62rem; font-weight: 800; }
+
+.capture-map-pane { flex: 1; }
+.capture-map-pane .marqueo-map-card {
+  margin: 0;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  padding: 7px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 20px rgba(12, 32, 20, .14);
+}
+.capture-map-pane .marqueo-map-head { flex-wrap: wrap; gap: 4px; margin-bottom: 5px; align-items: center; }
+.capture-map-pane .gps-map-layers { flex: 1 1 auto; min-width: 0; gap: 3px; }
+.capture-map-pane .gps-map-base-btn { flex: none; padding: 4px 5px; font-size: .56rem; border-radius: 8px; }
+.capture-map-pane .gps-map-head-actions { gap: 3px; margin-left: auto; }
+.capture-map-pane .gps-map-icon-btn { width: 25px; height: 25px; border-radius: 8px; }
+.capture-map-pane .gps-map-icon-btn svg { width: 13px; height: 13px; }
+.capture-map-pane .marqueo-map-wrap { flex: 1; min-height: 0; border-radius: 11px; }
+.capture-map-pane .marqueo-map-canvas { height: 100%; min-height: 160px; }
+.capture-map-pane .marqueo-map-overlay { left: 5px; bottom: 18px; max-width: calc(100% - 10px); padding: 4px 6px; font-size: .55rem; line-height: 1.25; border-radius: 8px; }
+.capture-map-pane .marqueo-map-canvas .leaflet-control-zoom { margin-top: 5px; margin-right: 5px; }
+.capture-map-pane .marqueo-map-canvas .leaflet-control-zoom a { width: 24px; height: 24px; line-height: 23px; font-size: 13px; }
+.capture-map-pane .marqueo-map-canvas .leaflet-control-attribution { font-size: 7px; }
+
+@media (max-width: 430px) {
+  .rodal-compact.marqueo-capture { gap: 6px; }
+  .capture-mode-bar .mode-help { display: none; }
+  .capture-split { gap: 6px; grid-template-columns: minmax(0, 1.08fr) 36px minmax(138px, .92fr); }
+  .mark-panel.mark-panel-v { padding: 6px 2px; gap: 4px; border-radius: 13px; }
+  .vprog-pct { font-size: .62rem; }
+  .vprog-vertical { font-size: .5rem; }
+  .capture-map-pane .m-mq-coords { display: none; }
+  .capture-map-pane .marqueo-map-card { padding: 5px; border-radius: 14px; }
+  .capture-map-pane .gps-map-base-btn { padding: 3px 4px; font-size: .52rem; }
+  .capture-map-pane .gps-map-icon-btn { width: 23px; height: 23px; }
+}

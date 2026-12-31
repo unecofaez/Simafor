@@ -3,7 +3,7 @@
 **Documento:** Memoria técnica y de gestión del flujo de carga de predios, importación de rodales y validación contra la poligonal autorizada  
 **Sistema:** `Control Forestal MX · Sistema de Trazabilidad para el marqueo de arbolado` (PWA local-first, offline)  
 **Ámbito:** Durango, México · aprovechamientos forestales maderables  
-**Versión del documento:** 1.54 · 30 de diciembre de 2026
+**Versión del documento:** 1.55 · 30 de diciembre de 2026
 **Carácter:** herramienta independiente de apoyo. **No es software oficial de la SEMARNAT ni de SiMarFor.**
 
 ---
@@ -95,6 +95,8 @@ altitud, 6 pisos altitudinales, 9 regiones o áreas naturales protegidas de refe
 como datos locales (`biodiversidad-*.js`), sin cambiar el almacenamiento, la
 sincronización ni Supabase. El detalle está en
 [`MODULO-BIODIVERSIDAD.md`](MODULO-BIODIVERSIDAD.md).
+
+La versión **3.41** rediseña la **captura en campo del marqueo** para optimizar el espacio en móvil y tableta: el **modo de captura** queda arriba; abajo se divide en tres columnas: **teclado de diámetros y alturas** a la izquierda con desplazamiento propio, **barra de avance vertical** al centro (porcentaje, volumen marcado/autorizado y árboles) y **mapa del rodal** a la derecha ocupando todo el alto disponible. Las tarjetas de cálculo de volumen, sanidad y manejo se conservan al final del panel izquierdo. Resumen de libreta mantiene su editor con el modo arriba. Sin cambios de esquema SQL.
 
 La versión **3.40** pule la herramienta **GPS de campo**: el mapa integrado usa un **puntero de precisión** (`cursor: crosshair`, incluso durante el arrastre) en lugar de la mano/pan de Leaflet; al activar el GPS (o entrar a la pestaña con el GPS activo) el mapa hace **zoom automático** a la posición actual (nivel 17) una sola vez, mantiene el marcador visible y después respeta el zoom manual del usuario. Sin cambios de esquema SQL respecto a v3.39.
 
@@ -1156,6 +1158,15 @@ después su tabla de anualidades, control de la clave, listado de rodales y acci
   `sibifor-test.mjs` se actualizaron al nuevo nombre y a las 5 pestañas; suite completa de
   27 pruebas en verde. Esquema SQL en PGlite valida las dos columnas nuevas.
 
+### 5.31 Captura en campo del marqueo con vista dividida (v3.41)
+
+- **Estructura (`tabMarqueo`):** en modo Árbol por árbol se devuelve `.rodal-compact.marqueo-capture` con `.capture-mode-bar` arriba y `.capture-split` en cuadrícula: `.capture-keypad-pane` (izquierda, scroll interno `#capture-keypad-scroll`), `.mark-panel.mark-panel-v.capture-progress-v` (centro, barra vertical) y `.capture-map-pane` (derecha, `#marqueo-map-card` al 100 % del alto). Las tarjetas de volumen, sanidad y manejo pasan a `.capture-extra` dentro del panel izquierdo.
+- **Barra vertical:** `panelV` muestra porcentaje, pista vertical con `aria-valuenow` y relleno proporcional, volumen marcado/autorizado en texto vertical y número de árboles; al capturar un árbol se recalcula y sube automáticamente.
+- **Mapa:** el mapa del rodal ocupa la columna derecha, con capas, GPS, marcas y overlay compacto (coordenadas UTM ocultas en pantallas muy estrechas); `invalidateSize` y `fitMarqueoMap` mantienen el encuadre.
+- **Resumen de libreta:** el selector de modo también se coloca arriba (`resumen-mode`), seguido del mapa y del editor desplazable.
+- **CSS:** cuadrícula `minmax(0,1.05fr) clamp(38px,6.5vw,54px) minmax(140px,.95fr)` en escritorio y ajuste a `1.08fr / 36px / .92fr` en móvil; teclas de 4 columnas para diámetros y 3 para alturas, tipografía y márgenes compactos; sin desborde horizontal.
+- **Validación:** nueva prueba `marqueo-captura-campo-test.mjs` (760×900 y 390×844); regresiones de marqueo, resumen, especies, mapas, GPS y sincronización en verde. `app.js?v=3.41`, `styles.css?v=3.41`; caché `controlforestal-v89`; sin cambios SQL.
+
 ### 5.30 Puntero preciso y zoom automático en el mapa GPS (v3.40)
 
 - **Puntero:** reglas CSS en `.gps-map-canvas` (y sus clases `leaflet-grab`/`leaflet-dragging`) con `cursor: crosshair !important` para apuntar con precisión al dibujar o revisar el mapa.
@@ -1985,6 +1996,7 @@ Para el oficio de ejemplo:
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 1.55 | 30 dic 2026 | **Captura en campo del marqueo con vista dividida** (v3.41, caché `controlforestal-v89`): modo arriba, teclado de diámetros/alturas a la izquierda, barra de avance vertical al centro y mapa del rodal a la derecha; captura y barra vertical en vivo; resumen con modo arriba; `marqueo-captura-campo-test.mjs`; sin cambios SQL. |
 | 1.54 | 30 dic 2026 | **Puntero preciso y zoom automático en el mapa GPS** (v3.40, caché `controlforestal-v88`): cursor crosshair en el mapa de GPS de campo y zoom automático a la posición al activar el GPS (respetando el zoom manual posterior); prueba `gps-mapa-puntero-zoom-test.mjs`; sin cambios SQL. |
 | 1.53 | 30 dic 2026 | **Controles de sincronización por predios y auditoría del último editor** (v3.39, caché `controlforestal-v87`): solo admin y usuarios con predios asignados o creados pueden sincronizar; el técnico que da de alta un predio queda autorizado y asignado; `updated_by_*`/`updated_meta` y auditoría por predio; tarjeta del último editor en Ajustes → Nube y aviso antes de reemplazar la nube; ficha con alta y última actualización; `sync-permisos-admin-test.mjs` y SQL ampliado; requiere `schema.sql` v3.39. |
 | 1.52 | 30 dic 2026 | **Mapas integrados en GPS de campo y captura de marqueo** (v3.38, caché `controlforestal-v86`): GPS de campo con mapa fijo, capas Satélite/Calles/Terreno y dibujo manual de polígonos/líneas/puntos; grabación y registros dibujados en vivo; captura de marqueo con mapa del rodal fijo, GPS en vivo, aviso dentro/fuera del rodal, marcas georreferenciadas y panel compacto desplazable; vista fija sin solapes; prueba `mapas-gps-marqueo-test.mjs`; sin cambios SQL. |
