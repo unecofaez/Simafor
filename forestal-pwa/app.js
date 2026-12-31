@@ -6745,14 +6745,15 @@ function autoCaptureMatrixHTML(p, r, mq) {
     const g = grupoById(gid);
     return '<span class="auto-g-chip" style="--c:' + g.color + '"><i></i>' + esc(g.nombre) + ' <b>' + fmt(st.n) + ' · ' + fmt(st.vol, 2) + ' m³</b></span>';
   }).join('');
+  const readOnly = !!(route && route.name === 'rodal' && route.consulta);
   return '<section class="card auto-matrix-card" id="auto-matrix-card">' +
     '<div class="section-head"><h2>Matriz automática de captura</h2><span class="hint">' +
       (totalN ? fmt(totalN) + ' árboles · ' + fmt(totalVol, 3) + ' m³' : 'se llena al marcar') + '</span></div>' +
     (groupChips ? '<div class="auto-matrix-groups">' + groupChips + '</div>' : '') +
     tableHTML +
     '<div class="auto-matrix-foot">' +
-      '<p class="micro-help">Resumen automático de lo marcado; se actualiza con cada árbol y se puede llevar al resumen editable de libreta.</p>' +
-      '<button type="button" class="btn primary" data-action="auto-resumen-edit" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" data-marqueo="' + esc(mq ? mq.id : '') + '">' + ICON.edit + ' Guardar / editar desde la matriz</button>' +
+      '<p class="micro-help">' + (readOnly ? 'Resumen automático de lo marcado en este marqueo (modo consulta).' : 'Resumen automático de lo marcado; se actualiza con cada árbol y se puede llevar al resumen editable de libreta.') + '</p>' +
+      '<button type="button" class="btn primary" data-action="auto-resumen-edit" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" data-marqueo="' + esc(mq ? mq.id : '') + '"' + (readOnly ? ' disabled aria-disabled="true"' : '') + '>' + ICON.edit + ' ' + (readOnly ? 'Captura bloqueada en consulta' : 'Guardar / editar desde la matriz') + '</button>' +
     '</div>' +
   '</section>';
 }
@@ -8376,15 +8377,16 @@ function marqueoBar(p, r) {
     })).join('');
 
   const label = ui.verTodos ? 'Viendo todo el rodal' : (active ? 'Marqueo activo' : 'Sin marqueo parcial');
+  const consulta = !!(route && route.name === 'rodal' && route.consulta);
   return '<section class="mq-bar' + (ui.verTodos ? ' all' : '') + '">' +
     '<div class="mq-bar-head">' +
       '<span class="mq-label">' + esc(label) + '</span>' +
       '<div class="mq-actions">' +
-        '<button class="link-btn" data-action="add-marqueo" data-predio="' + p.id + '" data-id="' + r.id + '">+ Nuevo marqueo</button>' +
+        '<button class="link-btn" data-action="add-marqueo" data-predio="' + p.id + '" data-id="' + r.id + '"' + (consulta ? ' disabled aria-disabled="true" title="Modo consulta: activa la captura para crear marqueos"' : '') + '>+ Nuevo marqueo</button>' +
         '<button class="link-btn" data-action="tab" data-tab="marqueos">Gestionar</button>' +
       '</div>' +
     '</div>' +
-    '<select id="mq-select" class="mq-select" aria-label="Elegir marqueo parcial">' + opts + '</select>' +
+    '<select id="mq-select" class="mq-select" aria-label="Elegir marqueo parcial"' + (consulta ? ' disabled aria-disabled="true" title="Modo consulta: activa la captura para cambiar el marqueo activo"' : '') + '>' + opts + '</select>' +
     (active && !ui.verTodos
       ? '<div class="mq-meta"><span class="tag ' + (active.estado === 'cerrado' ? 'tag-closed' : 'tag-open') + '">' + (active.estado === 'cerrado' ? 'Cerrado' : 'En captura') + '</span>' +
         (marqueoModo(active) === 'resumen' ? '<span class="tag muted">Resumen de libreta</span>' : '') +
@@ -8440,6 +8442,7 @@ function marqueoVolCardHTML(p, r, grupo, spSel) {
 }
 function tabMarqueo(p, r, s) {
   const cfg = db.config;
+  const consulta = !!(route && route.name === 'rodal' && route.consulta);
   const activeMq = marqueoById(r, r.activoMarqueo);
   const modo = activeMq ? marqueoModo(activeMq) : 'arbol';
   const spDefs = authSpeciesOptions(p, r.anualidad);
@@ -8478,43 +8481,45 @@ function tabMarqueo(p, r, s) {
   }
 
   const modeHTML =
-    '<div class="section-head" style="margin-top:14px"><h2>Modo de captura</h2><span class="hint">' +
-      (activeMq ? esc(activeMq.nombre) : 'Se crea un marqueo al capturar') + '</span></div>' +
-    '<div class="segmented two mode-seg" role="tablist" aria-label="Modo de captura">' +
-      '<button type="button" role="tab" aria-selected="' + (modo === 'arbol') + '" data-action="set-modo" data-modo="arbol" data-id="' + r.id + '" data-predio="' + p.id + '">Árbol por árbol</button>' +
-      '<button type="button" role="tab" aria-selected="' + (modo === 'resumen') + '" data-action="set-modo" data-modo="resumen" data-id="' + r.id + '" data-predio="' + p.id + '">Resumen de libreta</button>' +
-    '</div>' +
-    '<p class="micro-help mode-help">' + (modo === 'resumen'
-      ? 'Captura los conteos de tu libreta de campo en la matriz Ø × altura por ' + (useSp ? 'especie del oficio' : 'grupo') + '; el volumen se calcula automáticamente con el coeficiente de cada grupo base.'
-      : 'Captura árbol por árbol con diámetro, altura y GPS. Es el registro individual del marqueo.') + '</p>';
+    '<div class="section-head" style="margin-top:14px"><h2>' + (consulta ? 'Consulta del rodal' : 'Modo de captura') + '</h2><span class="hint">' +
+      (activeMq ? esc(activeMq.nombre) : (consulta ? 'Sin marqueo' : 'Se crea un marqueo al capturar')) + '</span></div>' +
+    (consulta
+      ? '<p class="micro-help mode-help" style="margin:0 2px 4px">Vista de consulta: puedes revisar el mapa, el avance, la matriz y la información del rodal sin capturar.</p>'
+      : '<div class="segmented two mode-seg" role="tablist" aria-label="Modo de captura">' +
+          '<button type="button" role="tab" aria-selected="' + (modo === 'arbol') + '" data-action="set-modo" data-modo="arbol" data-id="' + r.id + '" data-predio="' + p.id + '">Árbol por árbol</button>' +
+          '<button type="button" role="tab" aria-selected="' + (modo === 'resumen') + '" data-action="set-modo" data-modo="resumen" data-id="' + r.id + '" data-predio="' + p.id + '">Resumen de libreta</button>' +
+        '</div>' +
+        '<p class="micro-help mode-help">' + (modo === 'resumen'
+          ? 'Captura los conteos de tu libreta de campo en la matriz Ø × altura por ' + (useSp ? 'especie del oficio' : 'grupo') + '; el volumen se calcula automáticamente con el coeficiente de cada grupo base.'
+          : 'Captura árbol por árbol con diámetro, altura y GPS. Es el registro individual del marqueo.') + '</p>');
 
   const chips = useSp
     ? spDefs.map((sp) => {
         const gm = cfg.grupos.find((g) => g.id === sp.grupo) || grupo;
         const ms = spMarked.byKey[sp.id] || { n: 0, vol: 0 };
         const on = spSel && spSel.id === sp.id;
-        const disabled = !(sp.auth > 0);
-        return '<button class="chip' + (on ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + gm.color + '" data-action="especie" data-id="' + esc(sp.id) + '" title="' + esc(sp.nombre + ' · oficio anualidad ' + r.anualidad + ': ' + fmt(sp.auth, 0) + ' m³') + '">' +
+        const disabled = !(sp.auth > 0) || consulta;
+        return '<button class="chip' + (on ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + gm.color + '" data-action="especie" data-id="' + esc(sp.id) + '" title="' + esc(sp.nombre + ' · oficio anualidad ' + r.anualidad + ': ' + fmt(sp.auth, 0) + ' m³') + '"' + (consulta ? ' disabled aria-disabled="true"' : '') + '>' +
           '<i></i>' + esc(sp.nombre) +
           (sp.auth > 0 ? '<b>' + fmt(ms.vol, 1) + '/' + fmt(sp.auth, 0) + '</b>' : '<b>sin cupo</b>') +
           '</button>';
       }).join('')
     : cfg.grupos.map((g) => {
         const st = s.byGrupo[g.id] || { n: 0, vol: 0, aut: 0 };
-        const disabled = st.aut === 0;
-        return '<button class="chip' + (g.id === grupo.id ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + g.color + '" data-action="grupo" data-id="' + g.id + '">' +
+        const disabled = st.aut === 0 || consulta;
+        return '<button class="chip' + (g.id === grupo.id ? ' on' : '') + (disabled ? ' muted' : '') + '" style="--c:' + g.color + '" data-action="grupo" data-id="' + g.id + '"' + (consulta ? ' disabled aria-disabled="true"' : '') + '>' +
           '<i></i>' + esc(g.nombre) +
           (st.aut > 0 ? '<b>' + fmt(st.vol, 1) + '/' + fmt(st.aut, 0) + '</b>' : '<b>sin cupo</b>') +
           '</button>';
       }).join('');
 
   const diamBtns = cfg.diametros.map((d) =>
-    '<button class="cat' + (ui.diam === d ? ' on' : '') + '" data-action="diam" data-v="' + d + '">' + d + '<small>cm</small></button>'
+    '<button class="cat' + (ui.diam === d ? ' on' : '') + '" data-action="diam" data-v="' + d + '"' + (consulta ? ' disabled aria-disabled="true"' : '') + '>' + d + '<small>cm</small></button>'
   ).join('');
 
   const altBtns = cfg.alturas.map((h) => {
     const v = ui.diam ? calcTreeVol(p, grupo.id, spSel ? spSel.nombre : '', ui.diam, h).vol : 0;
-    return '<button class="cat' + (ui.diam ? '' : ' off') + '" data-action="altura" data-id="' + r.id + '" data-predio="' + p.id + '" data-v="' + h + '"' + (ui.diam ? '' : ' disabled') + '>' +
+    return '<button class="cat' + (ui.diam ? '' : ' off') + '" data-action="altura" data-id="' + r.id + '" data-predio="' + p.id + '" data-v="' + h + '"' + (ui.diam && !consulta ? '' : ' disabled') + '>' +
       h + '<small>m</small>' + (ui.diam ? '<em>' + fmt(v, 3) + ' m³</em>' : '') + '</button>';
   }).join('');
 
@@ -8550,7 +8555,7 @@ function tabMarqueo(p, r, s) {
       ? upd.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
       : '';
     const hasArbolMarks = activeMq && marksFor(r, activeMq.id).length > 0;
-    const resumenBody =
+    let resumenBody =
       (ui.verTodos
         ? '<div class="auth-note" style="margin-bottom:10px">Estás viendo todo el rodal. El resumen que edites se guardará en el marqueo activo' + (activeMq ? ' “' + esc(activeMq.nombre) + '”' : '') + '.</div>'
         : '') +
@@ -8567,7 +8572,14 @@ function tabMarqueo(p, r, s) {
       '</form>' +
       '<p class="micro-help">' + (updTxt ? 'Última edición: ' + esc(updTxt) + '. ' : '') +
         'Cada celda de la matriz suma el número de árboles de la ' + (useSp ? 'especie' : 'grupo') + ', diámetro y altura indicados; el volumen usa el coeficiente mórfico del grupo base. Luego podrás corregirlo desde el informe.</p>';
-    return '<div class="rodal-compact marqueo-capture resumen-mode">' +
+    if (consulta) {
+      resumenBody = resumenBody
+        .replace(/<input class="res-cell/g, '<input disabled class="res-cell')
+        .replace(/<input name="res_nota"/g, '<input disabled name="res_nota"')
+        .replace(/<button type="submit" class="btn primary">/g, '<button type="submit" class="btn primary" disabled aria-disabled="true">');
+    }
+    return '<div class="rodal-compact marqueo-capture resumen-mode' + (consulta ? ' marqueo-consulta' : '') + '">' +
+      consultaBannerHTML(p, r) +
       '<div class="capture-mode-bar">' + modeHTML + '</div>' +
       '<div class="capture-split resumen-split" id="capture-split">' +
         '<div class="capture-resumen-pane"><div class="capture-resumen-scroll" id="capture-resumen-scroll">' + resumenBody + '</div></div>' +
@@ -8600,7 +8612,7 @@ function tabMarqueo(p, r, s) {
     '</div>' +
 
     '<div class="mark-actions">' +
-      '<button class="btn" data-action="undo" data-id="' + r.id + '" data-predio="' + p.id + '"' + (s.n ? '' : ' disabled') + '>' + ICON.undo + ' Revertir último</button>' +
+      '<button class="btn" data-action="undo" data-id="' + r.id + '" data-predio="' + p.id + '"' + (!consulta && s.n ? '' : ' disabled') + '>' + ICON.undo + ' Revertir último</button>' +
       '<button class="btn" data-action="tab" data-tab="resumen">' + ICON.layers + ' Ver informe</button>' +
     '</div>' +
 
@@ -8608,7 +8620,8 @@ function tabMarqueo(p, r, s) {
       ? 'Diámetro ' + (ui.diam) + ' cm' + (useSp && spSel ? ' · ' + esc(spSel.nombre) : '') + ' · elige la altura para registrar el árbol.'
       : 'Elige ' + (useSp ? 'la especie' : 'el grupo') + ', luego la categoría diamétrica y la altura. El volumen se calcula solo.') + '</p>';
 
-  return '<div class="rodal-compact marqueo-capture">' +
+  return '<div class="rodal-compact marqueo-capture' + (consulta ? ' marqueo-consulta' : '') + '">' +
+    consultaBannerHTML(p, r) +
     '<div class="capture-mode-bar">' + modeHTML + '</div>' +
     '<div class="capture-split" id="capture-split">' +
       '<div class="capture-keypad-pane">' +
@@ -10905,7 +10918,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.43' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.44' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11007,7 +11020,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.43</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.44</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -13268,10 +13281,14 @@ function gpsInsideRodal(r) {
   return pointInGeometry(gps.pos.lng, gps.pos.lat, r.geometria);
 }
 
-/* Botón Abrir marqueo del popup: solo se habilita con el GPS dentro del rodal. */
+/* Botones del popup: zoom y consulta siempre disponibles; Abrir marqueo solo con GPS dentro del rodal. */
 function popupGpsGateInner(p, r) {
   const inside = gpsInsideRodal(r);
-  return '<button class="btn primary small block" style="margin-top:10px" data-action="open-rodal" data-require-gps="1" data-id="' + r.id + '" data-predio="' + p.id + '"' +
+  return '<div class="pop-action-row">' +
+      '<button type="button" class="btn small" data-action="zoom-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.search + ' Zoom al rodal</button>' +
+      '<button type="button" class="btn small" data-action="open-rodal-consulta" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.info + ' Consultar</button>' +
+    '</div>' +
+    '<button class="btn primary small block" style="margin-top:8px" data-action="open-rodal" data-require-gps="1" data-id="' + r.id + '" data-predio="' + p.id + '"' +
     (inside ? '' : ' disabled aria-disabled="true"') + '>Abrir marqueo</button>' +
     (inside
       ? '<p class="pop-gps-help ok">GPS dentro del rodal: marqueo habilitado.</p>'
@@ -13284,6 +13301,25 @@ function popupGpsGateHTML(p, r) {
 }
 
 /* Actualiza en vivo los botones de los popups abiertos cuando cambia el GPS. */
+function consultaCaptureGateInner(p, r) {
+  const inside = gpsInsideRodal(r);
+  return '<button type="button" class="btn small primary" data-action="consulta-captura" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '"' +
+    (inside ? '' : ' disabled aria-disabled="true"') + '>' + ICON.check + ' Activar captura</button>' +
+    '<p class="pop-gps-help' + (inside ? ' ok' : '') + '">' + (inside
+      ? 'GPS dentro del rodal: puedes activar la captura.'
+      : 'Activa el GPS y ubícate dentro del rodal para activar la captura.') + '</p>';
+}
+function consultaBannerHTML(p, r) {
+  const inside = gpsInsideRodal(r);
+  if (!(route.name === 'rodal' && route.consulta)) return '';
+  return '<div class="consulta-banner" id="consulta-banner">' +
+      '<span class="consulta-ico" aria-hidden="true">' + ICON.info + '</span>' +
+      '<div><b>Modo consulta · sin captura</b>' +
+        '<p>Estás viendo la información del rodal. La captura permanece bloqueada hasta activar el GPS y estar dentro del rodal.</p>' +
+        '<div class="consulta-gate pop-gps-gate" id="consulta-captura-gate" data-consulta-rodal="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" data-gps-state="' + (inside ? 'on' : 'off') + '">' + consultaCaptureGateInner(p, r) + '</div>' +
+      '</div>' +
+    '</div>';
+}
 function refreshRodalGpsGates() {
   document.querySelectorAll('.pop-gps-gate[data-rodal-gps]').forEach((gate) => {
     const p = getPredio(gate.dataset.predio);
@@ -13293,6 +13329,15 @@ function refreshRodalGpsGates() {
     if (gate.dataset.gpsState === state) return;
     gate.dataset.gpsState = state;
     gate.innerHTML = popupGpsGateInner(p, r);
+  });
+  document.querySelectorAll('.consulta-gate[data-consulta-rodal]').forEach((gate) => {
+    const p = getPredio(gate.dataset.predio);
+    const r = p && (p.rodales || []).find((x) => x.id === gate.dataset.consultaRodal);
+    if (!p || !r) return;
+    const state = gpsInsideRodal(r) ? 'on' : 'off';
+    if (gate.dataset.gpsState === state) return;
+    gate.dataset.gpsState = state;
+    gate.innerHTML = consultaCaptureGateInner(p, r);
   });
 }
 
@@ -13311,7 +13356,10 @@ function popupHTML(p, r) {
       '<div class="pop-row"><span>Volumen autorizado</span><b>' + fmt(s.aut, 2) + ' m³</b></div>' +
       (s.exist ? '<div class="pop-row"><span>Existencias reales</span><b>' + fmt(s.exist, 0) + ' m³</b></div>' : '') +
       '<p class="pop-noprog-help">Solo visualización: no permite capturar marqueo.</p>' +
-      '<button class="btn small block" style="margin-top:10px" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">Ver rodal</button>' +
+      '<div class="pop-action-row">' +
+        '<button type="button" class="btn small" data-action="zoom-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.search + ' Zoom al rodal</button>' +
+        '<button type="button" class="btn small" data-action="open-rodal" data-id="' + r.id + '" data-predio="' + p.id + '">' + ICON.info + ' Ver rodal</button>' +
+      '</div>' +
       '</div>';
   }
   const grupos = db.config.grupos.map((g) => {
@@ -14774,6 +14822,41 @@ function marqueoMapOverlayHTML(p, r) {
   const dist = r && r.geometria ? distanceToGeometry(gps.pos.lat, gps.pos.lng, r.geometria) : null;
   return '<span class="gps-dot off"></span> GPS fuera del rodal' + (dist != null ? ' · a ' + esc(distanciaTexto(dist)) : '') + ' · ' + acc;
 }
+function marqueoRodalTipHTML(p, r) {
+  const s = stats(r);
+  return 'Rodal ' + esc(r.numero) + ' · ' + fmt(r.superficieHa, 1) + ' ha · ' + fmt(s.aut, 0) + ' m³';
+}
+function marqueoRodalInfoHTML(p, r) {
+  const s = stats(r);
+  const tratInfo = manejoTratamientoInfo(r && r.tratamientoSilvicola);
+  const trat = tratInfo ? tratInfo.nombre : 'Sin especificar';
+  return '<section class="marqueo-rodal-info" id="marqueo-rodal-info" data-rodal-info="' + esc(r.id) + '">' +
+    '<div class="pop-metrics">' +
+      '<div><b>' + fmt(s.vol, 1) + '</b><span>m³ marcados</span></div>' +
+      '<div><b>' + fmt(s.aut, 0) + '</b><span>m³ autorizados</span></div>' +
+      '<div><b>' + fmt(s.pct * 100, 1) + '%</b><span>avance</span></div>' +
+    '</div>' +
+    '<div class="pop-row"><span>Superficie</span><b>' + fmt(r.superficieHa, 2) + ' ha</b></div>' +
+    '<div class="pop-row"><span>Anualidad</span><b>' + (num(r.anualidad) > 0 ? esc(r.anualidad) : 'Sin asignar') + '</b></div>' +
+    '<div class="pop-row"><span>Tratamiento silvícola</span><b>' + esc(trat) + '</b></div>' +
+    '<div class="pop-row"><span>Existencias reales</span><b>' + fmt(s.exist, 0) + ' m³</b></div>' +
+    '<div class="pop-row"><span>Árboles</span><b>' + fmt(s.n) + '</b></div>' +
+    '<div class="pop-action-row">' +
+      '<button type="button" class="btn small" data-action="marqueo-map-zoom">' + ICON.search + ' Zoom al rodal</button>' +
+      '<button type="button" class="btn small" data-action="open-rodal-consulta" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' + ICON.info + ' Consultar</button>' +
+      '<button type="button" class="btn small" data-action="map-rodal" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Mapa</button>' +
+    '</div>' +
+  '</section>';
+}
+function openMarqueoRodalInfo(p, r) {
+  if (!p || !r) return;
+  const sub = p.nombre + ' · ' + (num(r.anualidad) > 0 ? 'anualidad ' + r.anualidad : 'sin anualidad') + ' · ' + fmt(r.superficieHa, 2) + ' ha';
+  openSheet(
+    sheetHead('Rodal ' + r.numero + (r.nombre ? ' · ' + r.nombre : ''), sub) +
+    marqueoRodalInfoHTML(p, r) +
+    '<div class="sheet-actions"><button type="button" class="btn" data-action="close-sheet">Cerrar</button></div>'
+  );
+}
 function marqueoMapCardHTML(p, r) {
   return '<section class="card marqueo-map-card" id="marqueo-map-card">' +
     '<div class="marqueo-map-head">' +
@@ -14781,7 +14864,7 @@ function marqueoMapCardHTML(p, r) {
       '<div class="gps-map-head-actions">' +
         '<button type="button" class="gps-map-icon-btn' + (gps.active ? ' on' : '') + '" data-action="gps-toggle" aria-label="' + (gps.active ? 'Detener GPS' : 'Activar GPS') + '" title="' + (gps.active ? 'Detener GPS' : 'Activar GPS') + '">' + ICON.target + '</button>' +
         '<button type="button" class="gps-map-icon-btn" data-action="marqueo-map-center" aria-label="Centrar GPS" title="Centrar GPS">' + ICON.compass + '</button>' +
-        '<button type="button" class="gps-map-icon-btn" data-action="marqueo-map-fit" aria-label="Ajustar al rodal" title="Ajustar al rodal">' + ICON.draw + '</button>' +
+        '<button type="button" class="gps-map-icon-btn" data-action="marqueo-map-zoom" aria-label="Zoom al rodal" title="Zoom al rodal">' + ICON.search + '</button>' +
         '<button type="button" class="gps-map-icon-btn" data-action="map-rodal" data-id="' + esc(r.id) + '" data-predio="' + esc(p.id) + '" aria-label="Abrir mapa completo" title="Abrir mapa completo">' + ICON.map + '</button>' +
       '</div>' +
     '</div>' +
@@ -14860,7 +14943,7 @@ function updateMarqueoMapLive() {
     btn.title = gps.active ? 'Detener GPS' : 'Activar GPS';
   }
 }
-function fitMarqueoMap() {
+function fitMarqueoMap(tight) {
   if (!marqueoMapState || !marqueoMapState.map) return;
   const { map, p, r } = marqueoMapState;
   let bounds = null;
@@ -14871,7 +14954,7 @@ function fitMarqueoMap() {
     try { bounds = L.geoJSON(p.geometria).getBounds(); } catch (e) {}
   }
   if (bounds && bounds.isValid()) {
-    try { map.fitBounds(bounds.pad(0.28), { maxZoom: 18 }); } catch (e) {}
+    try { map.fitBounds(bounds.pad(tight ? 0.08 : 0.28), { maxZoom: tight ? 18.5 : 18, animate: false }); } catch (e) {}
   } else if (gps.pos) {
     try { map.setView([gps.pos.lat, gps.pos.lng], 16); } catch (e) {}
   } else {
@@ -14913,7 +14996,15 @@ function mountMarqueoMap() {
   }
   if (r.geometria) {
     try {
-      marqueoMapState.rodalLayer = L.geoJSON(r.geometria, { style: { color: '#f59e0b', weight: 3, fillColor: '#f59e0b', fillOpacity: 0.15 }, interactive: false }).addTo(map);
+      const rodalLayer = L.geoJSON(r.geometria, {
+        style: { color: '#f59e0b', weight: 3, fillColor: '#f59e0b', fillOpacity: 0.15 },
+        interactive: true,
+        bubblingMouseEvents: false
+      });
+      rodalLayer.bindTooltip(marqueoRodalTipHTML(p, r), { sticky: false, direction: 'top', className: 'rodal-tip marqueo-rodal-tip' });
+      rodalLayer.on('click', () => openMarqueoRodalInfo(p, r));
+      rodalLayer.addTo(map);
+      marqueoMapState.rodalLayer = rodalLayer;
     } catch (e) {}
   }
   renderMarqueoMapPoints();
@@ -16703,6 +16794,10 @@ function onAction(action, el) {
     toast('Solo un administrador puede hacer esta operación');
     return;
   }
+  if (route.name === 'rodal' && route.consulta && ['set-modo', 'especie', 'grupo', 'diam', 'reset-diam', 'altura', 'undo', 'confirm-revert', 'auto-resumen-edit', 'edit-resumen', 'add-marqueo', 'edit-marqueo', 'activate-marqueo', 'toggle-marqueo', 'del-marqueo', 'confirm-del-marqueo'].includes(action)) {
+    toast('Modo consulta: activa el GPS dentro del rodal para capturar');
+    return;
+  }
 
   switch (action) {
     case 'nav-predios': go({ name: 'predios' }); break;
@@ -16990,6 +17085,55 @@ function onAction(action, el) {
       go({ name: 'rodal', predioId: el.dataset.predio, id });
       break;
     }
+    case 'open-rodal-consulta': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (!p || !r) return;
+      if (sheetOpen) closeSheet();
+      go({ name: 'rodal', predioId: p.id, id: r.id, consulta: true });
+      toast('Consulta del rodal · captura bloqueada hasta estar dentro con GPS');
+      break;
+    }
+    case 'consulta-captura': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (!p || !r) return;
+      if (!gpsInsideRodal(r)) { toast('Activa el GPS y ubícate dentro del rodal para activar la captura'); break; }
+      route.consulta = false;
+      render();
+      toast('Captura habilitada · GPS dentro del rodal');
+      break;
+    }
+    case 'zoom-rodal': {
+      const p = getPredio(predioId);
+      const r = p && (p.rodales || []).find((x) => x.id === id);
+      if (!p || !r) return;
+      if (!r.geometria) { toast('El rodal no tiene geometría para hacer zoom'); break; }
+      if (sheetOpen) closeSheet();
+      if (route.name !== 'mapa' || !mapState || !mapState.map) {
+        go({ name: 'mapa', predioId: p.id, rodalId: r.id });
+        break;
+      }
+      const bounds = L.latLngBounds([]);
+      for (const ring of geomLatLngs(r.geometria)) for (const ll of ring) bounds.extend(ll);
+      if (bounds.isValid()) {
+        try { mapState.map.closePopup(); } catch (e) {}
+        try { mapState.map.fitBounds(bounds.pad(0.06), { padding: [36, 36], maxZoom: 18, animate: true }); } catch (e) {}
+        highlightRodal(r.id);
+        const item = mapState.rodalLayers.get(r.id);
+        if (item) setTimeout(() => { try { item.layer.openPopup(); } catch (e) {} }, 280);
+        toast('Zoom al rodal ' + r.numero);
+      }
+      break;
+    }
+    case 'marqueo-map-zoom': {
+      if (sheetOpen) closeSheet();
+      if (!marqueoMapState || !marqueoMapState.map) { toast('El mapa del rodal no está disponible'); break; }
+      try { marqueoMapState.map.closePopup(); } catch (e) {}
+      fitMarqueoMap(true);
+      toast('Zoom al rodal');
+      break;
+    }
     case 'locate-rodal': {
       const p = predioId ? getPredio(predioId) : null;
       const r = p ? (p.rodales || []).find((x) => x.id === id) : null;
@@ -17099,6 +17243,7 @@ function onAction(action, el) {
     case 'map-predio': go({ name: 'mapa', predioId: id }); break;
     case 'map-rodal': {
       const rr = getRodal(predioId, id);
+      if (sheetOpen) closeSheet();
       go({ name: 'mapa', predioId, rodalId: id, draw: !!(rr && !rr.geometria) });
       break;
     }
@@ -18804,6 +18949,7 @@ function onSubmit(e) {
   }
 
   if (type === 'resumen') {
+    if (route.name === 'rodal' && route.consulta) { toast('Modo consulta: activa el GPS dentro del rodal para capturar'); return; }
     const p = getPredio(predioId);
     const r = p && (p.rodales || []).find((x) => x.id === id);
     if (!p || !r) return;
@@ -19454,6 +19600,7 @@ document.addEventListener('change', (e) => {
 
   if (t.id === 'mq-select') {
     if (route.name !== 'rodal') return;
+    if (route.consulta) { toast('Modo consulta: activa la captura para cambiar el marqueo activo'); render(); return; }
     const r = getRodal(route.predioId, route.id);
     if (!r) return;
     const val = t.value;

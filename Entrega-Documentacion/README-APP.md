@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.43, 27 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.44, 27 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -452,6 +452,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Zoom, consulta del rodal e información en el mapa de marqueo (v3.44).** El popup del rodal en el mapa general agrega **Zoom al rodal** (encuadra y resalta el polígono, reabre su información) y **Consultar**; **Abrir marqueo** sigue bloqueado sin GPS o fuera del rodal. **Consultar** abre la ficha en **modo consulta sin captura** con banner, controles de captura/edición deshabilitados y **Activar captura** habilitado solo con GPS dentro del rodal. En el mapa del rodal durante la captura, el polígono muestra una etiqueta al señalarlo y al tocarlo abre una ficha con avance, superficie, anualidad, tratamiento, existencias y árboles, con acciones **Zoom al rodal**, **Consultar** y **Mapa**. Versión 3.44, caché `controlforestal-v92`; sin cambios SQL.
 
 **Captura de marqueo: resumen dividido y matriz automática (v3.43).** En **Resumen de libreta** la matriz editable queda a la izquierda y el mapa del rodal a la derecha en mitades. En **Árbol por árbol** se agrega debajo una **matriz automática de captura** (Ø × altura) con el resumen en vivo de lo marcado, totales por grupo y el botón **Guardar / editar desde la matriz**. En ambos modos la vista se desplaza hacia abajo para mostrar a todo el ancho el cálculo de volumen, sanidad y manejo. Versión 3.43, caché `controlforestal-v91`; sin cambios SQL.
 

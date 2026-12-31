@@ -1,7 +1,7 @@
 # Módulo Marqueo, ruta GPS y sanidad forestal
 
 **Fecha de incorporación:** 29 de diciembre de 2026  
-**Estado:** implementado y validado en la versión **3.35** y actualizado en la **3.43** (caché `controlforestal-v91`)  
+**Estado:** implementado y validado en la versión **3.35** y actualizado en la **3.44** (caché `controlforestal-v92`)  
 **Ámbito:** `forestal-pwa` · menú principal **Marqueo**, resumen del predio, fotografía de evidencia de fauna y ficha de sanidad forestal alineada a las metodologías de plagas y enfermedades forestales de la CONAFOR.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de la CONAFOR.**
 
@@ -218,9 +218,16 @@ conserva al salir y volver (salvo que se elija la opción vacía). La actualizac
 - **Modo de captura arriba:** el selector **Árbol por árbol / Resumen de libreta** se muestra en la parte superior de la vista de captura.
 - **Columna izquierda — teclado de captura:** especie/grupo autorizado, categorías diamétricas (4 columnas), categorías de altura (3 columnas), revertir/informe y, al final del desplazamiento, cálculo de volumen, sanidad y manejo. El panel tiene desplazamiento propio para no mover el mapa.
 - **Columna central — barra de avance vertical:** porcentaje, pista vertical con relleno proporcional (`role="progressbar"`), volumen marcado/autorizado y número de árboles; se actualiza automáticamente al capturar cada árbol.
-- **Columna derecha — mapa del rodal:** el mapa ocupa toda la altura disponible, con capas Satélite/Calles/Terreno, GPS en vivo, marcas georreferenciadas, controles de GPS/centrar/ajustar/abrir mapa y overlay compacto.
+- **Columna derecha — mapa del rodal:** el mapa ocupa toda la altura disponible, con capas Satélite/Calles/Terreno, GPS en vivo, marcas georreferenciadas, controles de GPS/centrar/zoom/abrir mapa y overlay compacto.
 - **Resumen de libreta:** conserva su editor y también muestra el selector de modo arriba, seguido del mapa y del editor desplazable.
 - **Validación:** `marqueo-captura-campo-test.mjs` (760×900 y 390×844) y regresiones `mapas-gps-marqueo-test.mjs`, `resumen-libreta-test.mjs`, `resumen-matriz-test.mjs`, `especies-anualidad-test.mjs` y `no-programado-test.mjs`. Sin cambios SQL.
+
+### 3.11 Zoom, consulta e información del rodal (v3.44)
+
+- **Popup del mapa general:** agrega **Zoom al rodal** y **Consultar** (en rodales no programados, **Zoom al rodal** y **Ver rodal**), manteniendo **Abrir marqueo** bloqueado sin GPS o fuera del rodal.
+- **Modo consulta:** `route.consulta` abre la ficha del rodal con banner **Modo consulta · sin captura**; los controles de captura y edición se deshabilitan y **Activar captura** solo se habilita con GPS activo y dentro del rodal.
+- **Mapa de captura:** el polígono del rodal responde al señalar (etiqueta con superficie y volumen autorizado) y al tocar (hoja con avance, superficie, anualidad, tratamiento, existencias, árboles y acciones **Zoom al rodal**, **Consultar**, **Mapa**). El botón de zoom del encabezado enfoca el polígono.
+- **Validación:** `zoom-rodal-consulta-test.mjs`; regresiones de mapas, GPS, rodal no programado y captura en verde. Sin cambios SQL.
 
 ### 3.10 Resumen de libreta dividido y matriz automática (v3.43)
 

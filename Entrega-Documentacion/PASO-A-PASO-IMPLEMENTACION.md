@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v91` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.43` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v92` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.44` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -987,6 +987,14 @@ internet en campo:
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
 
+## 10-P. Zoom, consulta del rodal e información en el mapa de marqueo (v3.44)
+
+1. **Popup del rodal en el mapa general.** Al tocar un rodal se muestran **Zoom al rodal** y **Consultar** (en un rodal no programado, **Zoom al rodal** y **Ver rodal**). **Zoom al rodal** encuadra el polígono, lo resalta y vuelve a abrir su información. **Abrir marqueo** sigue deshabilitado sin GPS o fuera del rodal.
+2. **Consulta sin captura.** **Consultar** abre la ficha del rodal en **Modo consulta · sin captura** con el mapa y la información disponibles; quedan bloqueados el modo de captura, especie/grupo, Ø, alturas, revertir, nuevo/activar/cerrar/eliminar marqueo, selector de marqueo activo y edición de resumen o matriz. **Activar captura** solo se habilita con GPS activo y dentro del rodal.
+3. **Mapa de captura de marqueo.** Al señalar el polígono aparece una etiqueta con rodal, superficie y volumen autorizado; al tocarlo se abre una ficha con avance, superficie, anualidad, tratamiento, existencias y árboles, con botones **Zoom al rodal**, **Consultar** y **Mapa**. El botón de zoom del encabezado del mapa enfoca el polígono.
+4. **Regla de marqueo.** El zoom y la consulta nunca activan la captura: abrir o iniciar marqueo requiere GPS activo y ubicación dentro del rodal.
+5. **Validación:** `zoom-rodal-consulta-test.mjs` (nueva) y regresiones de popup/GPS, no programado, mapas, captura de marqueo y resumen. `app.js?v=3.44`, `styles.css?v=3.44`; caché `controlforestal-v92`; sin cambios SQL.
+
 ## 10-O. Captura de marqueo: resumen dividido y matriz automática (v3.43)
 
 1. **Resumen de libreta dividido.** En **Rodal → Marqueo → Resumen de libreta**, la **matriz de captura editable** queda a la izquierda y el **mapa del rodal** a la derecha, cada uno en media pantalla; el avance, cálculo de volumen, sanidad y manejo quedan debajo a todo el ancho.
@@ -1183,7 +1191,7 @@ Se guarda como PDF A4 con **Imprimir / Guardar PDF**. Funciona sin conexión por
 - [ ] Listado de rodales filtrado por anualidad/estado/búsqueda; **Ver en mapa** encuadra y resalta el rodal correcto.
 - [ ] Reporte de anualidad generado y revisado (incluye control de la clave).
 - [ ] Tabla resumen por anualidad revisada contra el oficio; al tocar una anualidad se ve el resumen de cada rodal y el reporte comparativo por anualidad.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.43` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.44` y el modo de almacenamiento; si hay muchos rodales, `Respaldo ampliado (IndexedDB)`.
 - [ ] El resumen del predio muestra, después de la autorización, **Polígono autorizado** y **Origen y trazabilidad**.
 - [ ] **Marqueo** muestra predio, anualidad y rodales autorizados; con GPS calcula distancia y rumbo al más cercano, abre la ruta en el mapa y **Iniciar marqueo** solo se habilita dentro del rodal.
 - [ ] En **Guía → Manejo forestal** se consultó el resumen de SiPlaFor, métodos y tratamientos; el rodal de prueba tiene método y tratamiento guardados y visibles en su ficha, listado e informe.
