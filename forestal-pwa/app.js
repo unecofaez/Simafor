@@ -2051,8 +2051,13 @@ function repairAuthText(s) {
     ['Pblico', 'Público'], ['pblico', 'público'], ['Jos', 'José'], ['Mara', 'María']
   ];
   let out = String(s || '').replace(/\uFFFD/g, '');
+  const whole = new Set(['aos', 'Aos', 'reas', 'rea', 'Jos', 'Mara']);
   for (const [bad, good] of map) {
-    out = out.split(bad).join(good);
+    if (whole.has(bad)) {
+      out = out.replace(new RegExp('(?<![A-Za-zÁÉÍÓÚáéíóúÑñ])' + bad + '(?![A-Za-zÁÉÍÓÚáéíóúÑñ])', 'g'), good);
+    } else {
+      out = out.split(bad).join(good);
+    }
   }
   return out.replace(/\s+/g, ' ').trim();
 }
@@ -2109,7 +2114,9 @@ function parseAuthPredioTable(raw) {
    entre género y epíteto (“Pinus, arizonica”) o el error de captura “Pimus”. */
 function cleanAuthSpecies(raw) {
   const fix = (x) => String(x || '').replace(/\bPimus\b/g, 'Pinus');
-  const tokens = String(raw || '').split(/\s*,\s*|\s+y\s+/i).map((x) => repairAuthText(x)).filter(Boolean);
+  /* Algunos oficios omiten la coma entre dos especies (“Arbutus xalapensis Pinus muerto”). */
+  const source = String(raw || '').replace(/\s+y\s+/gi, ', ').replace(/([a-záéíóúñ.])\s+(?=(?:Pinus|Quercus|Juniperus|Arbutus|Picea|Abies|Pseudotsuga|Otras\s+hojosas|Otras\s+con[ií]feras)\b)/gi, '$1, ');
+  const tokens = source.split(/\s*,\s*|\s+y\s+/i).map((x) => repairAuthText(x)).filter(Boolean);
   const out = [];
   for (let i = 0; i < tokens.length; i++) {
     let cur = fix(tokens[i]);
@@ -2123,27 +2130,101 @@ function cleanAuthSpecies(raw) {
   return out;
 }
 
-/* Extrae la información del texto del resolutivo. Tolera texto copiado de
-   Adobe, de un PDF escaneado con OCR o del propio visor de la SEMARNAT. */
+/* Normaliza el texto de un PDF de SEMARNAT: quita encabezados y pies de página
+   repetidos para que las tablas y listas que cruzan de una página a otra no se
+   rompan. El texto original se conserva en out.texto. */
+function cleanAuthNoise(raw) {
+  let s = String(raw || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
+  s = s.replace(/Boulevard Durango 198, Colonia Jalisco, CP 34170, Durango, Dgo\.\s*Tels:\s*\(618\)\s*827\s*02\s*00;\s*www\.gob\.mx\/semarnat\s*\/\s*\d+\s*\n?\s*\d+[ \t]*/gi, '\n');
+  s = s.replace(/^[ \t]*OFICINA DE REPRESENTACI[OÓ]N EN EL ESTADO DE [A-ZÁÉÍÓÚÑ ]+[ \t]*$/gmi, ' ');
+  s = s.replace(/^[ \t]*Bit[aá]cora:[^\n]*$/gmi, ' ');
+  s = s.replace(/^[ \t]*Oficio N[°ºo]?:[^\n]*$/gmi, ' ');
+  s = s.replace(/^[ \t]*Asunto:[^\n]*$/gmi, ' ');
+  s = s.replace(/^[ \t]*aprobado o modificar el programa de manejo forestal[ \t]*$/gmi, ' ');
+  s = s.replace(/Durango,\s*Durango,\s*a\s+\d{1,2}\s+de\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\s+de\s+\d{4}\s*/gi, ' ');
+  return s;
+}
+function flattenAuthText(raw) {
+  return String(raw || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim();
+}
+
+/* Nueva tabla de portada del permiso de modificación:
+   TITULAR | NOMBRE DEL PREDIO | SUPERFICIE TOTAL (ha) | MUNICIPIO | ESTADO */
+function authNum(v) {
+  let s = String(v == null ? '' : v).trim().replace(/\s+/g, '');
+  if (!s) return 0;
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+  else if (/^-?\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.');
+  else s = s.replace(/,/g, '');
+  return num(s);
+}
+function parseAuthModTable(t, predio) {
+  const head = t.match(/TITULAR\s+NOMBRE DEL PREDIO\s+SUPERFICIE\s+TOTAL\s*\(\s*ha\s*\)\s+MUNICIPIO\s+ESTADO\s+([\s\S]+?)(?=\s+TIPO DE APROVECHAMIENTO:|\s+TIPO DE MODIFICACI[OÓ]N:|\s+VIGENCIA:)/i);
+  if (!head) return null;
+  const val = head[1].replace(/\s+/g, ' ').trim();
+  let m = null;
+  try {
+    m = val.match(new RegExp('^([\\s\\S]+?)\\s+([\\d.,]+)\\s+([A-Za-zÁÉÍÓÚáéíóúñ .\'()-]+?)\\s+(' + AUTH_ESTADOS + ')\\s*$', 'i'));
+  } catch (e) { m = null; }
+  if (!m) return null;
+  let nombre = String(predio || '').trim();
+  if (!nombre) {
+    const pm = t.match(/Nombre del predio:\s*(.+?)(?=\s+(?:V.rtice|Anualidad|1\.\s+PROGRAMA|2\.\s+)|$)/i);
+    if (pm) nombre = repairAuthText(pm[1]);
+  }
+  let left = repairAuthText(m[1]);
+  let titular = left;
+  if (nombre) {
+    const lowLeft = left.toLowerCase(), lowName = nombre.toLowerCase();
+    const idx = lowLeft.lastIndexOf(lowName);
+    if (idx >= 0) {
+      titular = left.slice(0, idx).trim();
+      nombre = left.slice(idx).trim() || nombre;
+    }
+  }
+  return {
+    predio: nombre || left,
+    titular,
+    municipio: repairAuthText(m[3]),
+    estado: repairAuthText(m[4]),
+    superficieTotalHa: authNum(m[2])
+  };
+}
+
+/* Extrae la información del texto del resolutivo o permiso de modificación.
+   Tolera texto de Adobe, PDF escaneado con OCR, texto del visor SEMARNAT y
+   permisos de modificación al programa de manejo (formato 2024). */
 function parseResolutivo(raw) {
   const texto = String(raw || '');
-  const t = texto.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim();
+  const rawFlat = flattenAuthText(texto);
+  const cleanRaw = cleanAuthNoise(texto);
+  const t = flattenAuthText(cleanRaw);
   const out = {
     texto, origen: 'texto', especies: [], normas: [], vertices: [], anualidades: [],
-    areasProteccion: {}, alertas: []
+    areasProteccion: {}, alertas: [], reforestacionPrograma: []
   };
-  const grab = (re, i = 1) => {
-    const m = t.match(re);
+  const grab = (re, i = 1, source) => {
+    const m = String(source == null ? t : source).match(re);
     return m ? repairAuthText(m[i]) : '';
   };
+  const cleanPhrase = (v) => repairAuthText(v).replace(/[.;,\s]+$/g, '').trim();
   const numInt = (v) => parseInt(String(v || '').replace(/[^\d]/g, ''), 10) || 0;
 
-  out.oficio = grab(/OFICIO\s+N[.ºo°]?\s*([^\s]+)/i);
-  out.bitacora = grab(/BIT.CORA:\s*([^\s]+)/i);
-  out.fechaOficio = authFechaTexto(t);
-  const table = parseAuthPredioTable(texto);
-  out.predio = (table && table.predio) ||
-    grab(/Nombre del predio:\s*(.+?)(?=\s+(?:Ubicaci.n|Datum|V.rtice|Nombre del predio)\b|\s+[123]\.\s+[A-ZÁÉÍÓÚ]|$)/i) ||
+  /* Metadatos del encabezado: se leen del texto original antes de quitar el encabezado repetido */
+  out.oficio = grab(/OFICIO\s+N[.ºo°]?\s*:?\s*([^\s°]+)/i, 1, rawFlat);
+  out.bitacora = grab(/BIT.CORA:\s*([^\s]+)/i, 1, rawFlat);
+  const fechaLine = rawFlat.match(/Durango,\s*Durango,\s*a\s+(\d{1,2}\s+de\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\s+de\s+\d{4})/i);
+  out.fechaOficio = fechaLine ? authFechaTexto(fechaLine[1]) : authFechaTexto(rawFlat);
+
+  /* Predio/tabla: primero el formato anterior y luego el formato de modificación */
+  const tableOld = parseAuthPredioTable(texto);
+  let predioHint = '';
+  const pmHint = t.match(/Nombre del predio:\s*(.+?)(?=\s+(?:V.rtice|Anualidad|1\.\s+PROGRAMA|2\.\s+)|$)/i);
+  if (pmHint) predioHint = repairAuthText(pmHint[1]);
+  const tableNew = !tableOld ? parseAuthModTable(t, predioHint) : null;
+  const table = tableOld || tableNew;
+  out.predio = (table && table.predio) || predioHint ||
+    grab(/Nombre del predio:\s*(.+?)(?=\s+(?:Ubicaci.n|Datum|V.rtice|Nombre del predio|Anualidad)\b|\s+[123]\.\s+[A-ZÁÉÍÓÚ]|$)/i) ||
     grab(/([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .,'()\-]{3,}?)\s+Con fundamento/i);
   if (out.predio) out.predio = out.predio.split(/\s+POR CONDUCTO\b/i)[0].trim();
   if (!out.predio) out.alertas.push('No se encontró el nombre del predio');
@@ -2151,6 +2232,7 @@ function parseResolutivo(raw) {
     out.municipio = table.municipio || '';
     out.estado = table.estado || '';
     out.titular = table.titular || '';
+    if (table.superficieTotalHa) out.superficieTotalHa = table.superficieTotalHa;
   }
 
   const esc = String(out.predio || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2167,14 +2249,43 @@ function parseResolutivo(raw) {
   }
   out.datum = grab(/Datum:\s*([A-Za-z0-9]+)/i);
 
-  /* Vértices en UTM con o sin decimales (los oficios recientes los traen con
-     tres decimales). Se corta la tabla en el punto 2 y se aceptan sólo
-     renglones numerados en orden para no confundir pies de página. */
-  const vStart = t.search(/Latitud Norte\s*\/?\s*Y\s*\(m\)/i);
-  if (vStart >= 0) {
-    const rest = t.slice(vStart);
-    const vEndM = rest.match(/2\.\s+TURNO/i);
-    const seg = rest.slice(0, vEndM ? vEndM.index : 2500);
+  /* Campos del permiso de modificación (formato 2024; quedan vacíos en el formato anterior) */
+  out.tipoAprovechamiento = cleanPhrase(grab(/TIPO DE APROVECHAMIENTO:\s*(.+?)(?=\s+TIPO DE MODIFICACI[OÓ]N:|\s+VIGENCIA:)/i));
+  out.tipoModificacion = cleanPhrase(grab(/TIPO DE MODIFICACI[OÓ]N:\s*(.+?)(?=\s+VIGENCIA:)/i));
+  const solM = t.match(/solicitud recibida con fecha\s*(\d{1,2}\s+de\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\s+de\s+\d{4})/i);
+  out.fechaSolicitud = solM ? authFechaTexto(solM[1]) : '';
+  const dicM = t.match(/dictamen positivo de fecha\s*(\d{1,2}\s+de\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\s+de\s+\d{4})/i);
+  out.fechaDictamen = dicM ? authFechaTexto(dicM[1]) : '';
+  const origM = t.match(/autorizado con oficio N[°ºo]?\s*:?\s*([^\s]+)\s+de fecha\s*(\d{1,2}\s+de\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\s+de\s+\d{4})/i);
+  out.autorizacionOriginal = origM ? repairAuthText(origM[1]).replace(/[.,;:]+$/g, '') : '';
+  out.fechaAutorizacionOriginal = origM ? authFechaTexto(origM[2]) : '';
+  out.causasModificacion = cleanPhrase(grab(/CAUSAS DE MODIFICACI[OÓ]N:\s*(.+?)(?=\s+8\.)/i));
+  out.motivoModificacion = cleanPhrase(grab(/8\.\s+El motivo de la modificaci[oó]n consiste en\s*(.+?)(?=\s+9\.)/i));
+  if (out.tipoModificacion || out.tipoAprovechamiento) out.tipoDocumento = out.tipoModificacion ? 'modificacion' : 'aprovechamiento';
+  const metodoM = t.match(/M[EÉ]TODO O SISTEMA DE MANEJO:\s*([\s\S]+?)(?=\s+DATUM:)/i);
+  if (metodoM) {
+    let ms = cleanPhrase(metodoM[1]);
+    ms = ms.replace(/^La autorizaci[oó]n se sujeta a los lineamientos t[eé]cnicos(?:\s+del|\s+de)?\s*/i, '').trim();
+    out.metodoSistemaManejo = ms;
+  }
+  const vigM = t.match(/VIGENCIA:\s*([\s\S]+?)(?=\s+M[EÉ]TODO O SISTEMA DE MANEJO:|\s+DATUM:)/i);
+  if (vigM) {
+    const vt = vigM[1];
+    const mt = vt.match(/turno\s+de\s+(\d+)\s+a[nñ]os/i);
+    if (mt) out.turno = numInt(mt[1]);
+    const mc = vt.match(/ciclo\s+de\s+corta\s+de\s+(\d+)\s+a[nñ]os/i);
+    if (mc) out.cicloCorta = numInt(mc[1]);
+    const mv = vt.match(/vigencia\s+de\s+la\s+autorizaci[oó]n\s+al\s+(\d{1,2}\s+de\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\s+de\s+\d{4})/i);
+    if (mv) out.vigencia = authFechaTexto(mv[1]);
+    else { const fv = authFechaTexto(vt); if (fv) out.vigencia = fv; }
+  }
+
+  /* Vértices UTM (formato anterior y formato de modificación; pueden ocupar varias páginas) */
+  const vHead = t.search(/Latitud\s+Norte\s*\/?\s*Y\s*\(\s*m\s*\)/i);
+  if (vHead >= 0) {
+    const rest = t.slice(vHead);
+    const endM = rest.match(/\b1\.\s+PROGRAMA DE APROVECHAMIENTO|\b2\.\s+TURNO|\b3\.\s+SUPERFICIES/i);
+    const seg = endM ? rest.slice(0, endM.index) : rest.slice(0, 25000);
     const re = /(\d{1,3})\.?\s+(\d{4,9}(?:\.\d+)?)\s+(\d{5,9}(?:\.\d+)?)/g;
     let m;
     while ((m = re.exec(seg))) {
@@ -2183,6 +2294,7 @@ function parseResolutivo(raw) {
     }
   }
 
+  /* Formato anterior: apartados 2. TURNO y 3. SUPERFICIES */
   const i2 = t.search(/2\.\s+TURNO/i);
   const i3 = t.search(/3\.\s+SUPERFICIES/i);
   if (i2 >= 0 && i3 > i2) {
@@ -2198,63 +2310,109 @@ function parseResolutivo(raw) {
       out.vigencia = parseAuthDate(m[4]);
     }
   }
-
   const i4 = t.search(/4\. El responsable/i);
   if (i3 >= 0 && i4 > i3) {
     const sec3 = t.slice(i3, i4);
     const a = sec3.match(new RegExp(esc + '\\s+([\\d.,]+)\\s+([\\d.,]+)\\s+([\\d.,]+)'));
     if (a) {
-      out.superficieTotalHa = num(a[1]);
-      out.superficieForestalHa = num(a[2]);
-      out.superficieAprovecharHa = num(a[3]);
+      out.superficieTotalHa = authNum(a[1]);
+      out.superficieForestalHa = authNum(a[2]);
+      out.superficieAprovecharHa = authNum(a[3]);
     }
     const b = sec3.match(/Superficie a intervenir[\s\S]*?Volumen \(metros c.bicos\)\s+[^\d]+?([\d.,]+)\s*\([\s\S]*?\)\s*([\d.,]+)\s*\(/i);
-    if (b) { out.superficieIntervenirHa = num(b[1]); out.volumenTotalM3 = num(b[2]); }
-    const re = /(\d{1,2})\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s+([^\d]+?)\s+([\d.,]+)\s+([\d.,]+)\s+(Metros\s+c.bicos(?:\s+v\.t\.a\.)?)/gi;
-    let m;
-    while ((m = re.exec(sec3))) {
-      const inicio = parseAuthDate(m[2]);
-      const fin = parseAuthDate(m[3]);
-      out.anualidades.push({
-        anualidad: numInt(m[1]),
-        clave: authKeyFromPeriod({ inicio, fin }),
-        inicio,
-        fin,
-        especie: repairAuthText(m[4]),
-        superficieHa: num(m[5]),
-        volumenM3: num(m[6]),
-        unidad: repairAuthText(m[7])
-      });
-    }
+    if (b) { out.superficieIntervenirHa = authNum(b[1]); out.volumenTotalM3 = authNum(b[2]); }
   }
 
+  /* Tabla resumen del programa modificado: superficie a intervenir y volumen total */
+  const modSummary = t.match(/NOMBRE DEL PREDIO\s+SUPERFICIE A INTERVENIR\s*\(\s*ha\s*\)\s+VOLUMEN\s*\(\s*m[³3]\s*\)\s+[^\d]+?([\d.,]+)\s+([\d.,]+)/i);
+  if (modSummary) {
+    out.superficieIntervenirHa = authNum(modSummary[1]);
+    out.volumenTotalM3 = authNum(modSummary[2]);
+  }
+
+  /* Anualidades: formato anterior (con guion) y formato de modificación (sin guion) */
+  const progStart = t.search(/\b1\.\s+PROGRAMA DE APROVECHAMIENTO MADERABLE/i);
+  const rowSource = progStart >= 0
+    ? t.slice(progStart)
+    : (i2 >= 0 ? t.slice(i3 >= 0 ? i3 : i2, i4 > i3 ? i4 : undefined) : t);
+  const reRows = /(\d{1,2})\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*(?:-|\s)\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s+([^\d]+?)\s+([\d.,]+)\s+([\d.,]+)\s+(Metros\s+c\S*bicos(?:\s+v\.?t\.?a\.?)?)/gi;
+  let mRow;
+  while ((mRow = reRows.exec(rowSource))) {
+    const inicio = parseAuthDate(mRow[2]);
+    const fin = parseAuthDate(mRow[3]);
+    if (!inicio || !fin) continue;
+    out.anualidades.push({
+      anualidad: numInt(mRow[1]),
+      clave: '',
+      inicio,
+      fin,
+      especie: repairAuthText(mRow[4]),
+      superficieHa: authNum(mRow[5]),
+      volumenM3: authNum(mRow[6]),
+      unidad: repairAuthText(mRow[7])
+    });
+  }
+
+  /* Responsable técnico y registro forestal (formatos anterior y de modificación) */
   out.responsable = grab(/responsable de la ejecuci.n[\s\S]{0,140}?ser.:\s*(.+?),\s*inscrito en el Registro Forestal Nacional/i);
   out.registroForestal = grab(/inscrito en el Registro Forestal Nacional en\s*(.+?),\s*y ser/i);
+  if (!out.responsable) {
+    const rm = t.match(/responsable\s+T[eé]cnico:\s*(.+?),\s*con\s+la\s+inscripci[oó]n\s+en\s+el\s+R\.F\.N\.\s*(.+?),\s*bajo\s+la\s+supervisi[oó]n/i);
+    if (rm) { out.responsable = repairAuthText(rm[1]); out.registroForestal = repairAuthText(rm[2]); }
+  }
   const mart = t.match(/Monograma\/color\s+([A-Z0-9][A-Z0-9-]{1,20})\s+([A-Z0-9][A-Z0-9-]{1,20})\s+6\./i);
-  out.martillo = mart ? repairAuthText(mart[1]) : '';
-  out.monograma = mart ? repairAuthText(mart[2]) : '';
-  out.codigoIdentificacion = grab(/C.digo de identificaci.n[\s\S]{0,150}?\s([A-Z0-9][A-Z0-9\/.-]{5,})\s*7\./i);
+  out.martillo = mart ? repairAuthText(mart[1]).toUpperCase() : '';
+  out.monograma = mart ? repairAuthText(mart[2]).toUpperCase() : '';
+  let cod = grab(/C.digo de identificaci.n[\s\S]{0,150}?\s([A-Z0-9][A-Z0-9\/.-]{5,})\s*7\./i);
+  if (!cod) {
+    const cm = t.match(/\b([A-Z]{1,3}-\d{2}-\d{3}-[A-Z]{2,6}-\d{3}\/\d{2,4})\b/i);
+    cod = cm ? cm[1].toUpperCase() : '';
+  }
+  out.codigoIdentificacion = cod;
 
-  const esp = grab(/Las especies\s+(?:por\s+)?aprovechar\s+ser.n\s+las siguientes:\s*(.+?)\.\s*\d+\./i);
-  if (esp) out.especies = cleanAuthSpecies(esp);
+  /* Especies del oficio */
+  const espM = t.match(/Las especies\s+(?:por\s+)?aprovechar\s+ser[aá]n?\s+las\s+siguientes:?\s*([\s\S]+?)(?:\.\s*13\.\s|\.\s*\d+\.\s|$)/i);
+  if (espM) out.especies = cleanAuthSpecies(espM[1]);
 
   out.normas = Array.from(new Set((t.match(/NOM-\d{3}-SEMARNAT(?:\/[A-Z]+)?-\d{4}/gi) || []).map((x) => x.toUpperCase())));
 
-  const prot = grab(/segregar las siguiente superficie:\s*(.+?)\.\s*13\./i);
-  if (prot) {
-    const re = /([\d]{1,5}-[\d]{2}-[\d]{2})\s*Has?\.?\s*de\s+([^,]+?)(?=(?:\s*,\s*|\s+y\s+[\d]|\.|$))/gi;
-    let m;
-    while ((m = re.exec(prot))) {
-      const key = stripAccents(m[2]).toLowerCase();
+  /* Áreas de protección: formato anterior codificado y nuevo formato en hectáreas */
+  const protOld = grab(/segregar las siguiente superficie:\s*(.+?)\.\s*13\./i);
+  if (protOld) {
+    const reP = /([\d]{1,5}-[\d]{2}-[\d]{2})\s*Has?\.?\s*de\s+([^,]+?)(?=(?:\s*,\s*|\s+y\s+[\d]|\.|$))/gi;
+    let mp;
+    while ((mp = reP.exec(protOld))) {
+      const key = stripAccents(mp[2]).toLowerCase();
       let k = 'otras';
       if (/fauna/.test(key)) k = 'fauna';
       else if (/riber/.test(key)) k = 'riberena';
       else if (/camino/.test(key)) k = 'caminos';
       else if (/conservaci/.test(key)) k = 'conservacionSuelo';
-      const p = m[1].split('-').map((x) => String(x).padStart(2, '0'));
+      const p = mp[1].split('-').map((x) => String(x).padStart(2, '0'));
       out.areasProteccion[k] = num(p[0]) + num(p[1]) / 100 + num(p[2]) / 10000;
     }
   }
+  const protNew = t.match(/13\.\s+Durante\s+el\s+aprovechamiento[\s\S]{0,160}?segregar\s+la\s+siguiente\s+superficie\s+([\d.,]+)\s+hect[aá]reas\s+de\s+([\s\S]+?)(?=\.\s*14\.)/i);
+  if (protNew) {
+    out.superficieProteccionHa = authNum(protNew[1]);
+    out.proteccionDescripcion = cleanPhrase(protNew[2]);
+  }
+  const acM = t.match(/11\.\s+Deber[aá]\s+realizar\s+los\s+tratamientos\s+complementarios\s+con\s+([\d.,]+)\s+hect[aá]reas\s+de\s+acordonamientos/i);
+  if (acM) out.superficieAcordonamientosHa = authNum(acM[1]);
+  const rfM = t.match(/14\.\s+Deber[aá]\s+realizar\s+reforestaci[oó]n[\s\S]*?densidad\s+de\s+([\d.,]+)\s+plantas\s+por\s+hect[aá]rea[\s\S]*?superficie\s+de\s+([\d.,]+)\s+hect[aá]reas([\s\S]*?)(?=\.\s*A\s+T\s+E\s+N\s+T\s+A|\.\s*TITULAR\b|$)/i);
+  if (rfM) {
+    out.densidadReforestacionPlantasHa = authNum(rfM[1]);
+    out.superficieReforestacionHa = authNum(rfM[2]);
+    const det = cleanPhrase(rfM[3]).replace(/^divididas en\s*/i, '').replace(/,,+/g, ',').replace(/,\./g, '.');
+    out.reforestacionDetalle = det;
+    const prog = [];
+    const reProg = /([\d.,]+)\s+hect[aá]reas\s+en\s+el\s+a[nñ]o\s+(\d{4})/gi;
+    let pr;
+    while ((pr = reProg.exec(rfM[3]))) prog.push({ anio: numInt(pr[2]), superficieHa: authNum(pr[1]) });
+    out.reforestacionPrograma = prog;
+  }
+  const condM = t.match(/(7\.\s+CAUSAS DE MODIFICACI[OÓ]N:[\s\S]+?)(?=\s+A\s+T\s+E\s+N\s+T\s+A\s+M\s+E\s+N\s+T\s+E\b)/i);
+  if (condM) out.condicionantes = condM[1].replace(/\s+/g, ' ').trim();
 
   if (!out.anualidades.length) out.alertas.push('No se encontraron anualidades en el texto');
   return out;
@@ -2336,6 +2494,24 @@ function normalizeAutorizacion(a) {
     especies: (Array.isArray(a.especies) ? a.especies : []).map((x) => String(x)).filter(Boolean),
     normas: (Array.isArray(a.normas) ? a.normas : []).map((x) => String(x)).filter(Boolean),
     areasProteccion: a.areasProteccion && typeof a.areasProteccion === 'object' ? a.areasProteccion : {},
+    tipoAprovechamiento: String(a.tipoAprovechamiento || ''),
+    tipoModificacion: String(a.tipoModificacion || ''),
+    tipoDocumento: String(a.tipoDocumento || (a.tipoModificacion ? 'modificacion' : (a.tipoAprovechamiento ? 'aprovechamiento' : ''))),
+    autorizacionOriginal: String(a.autorizacionOriginal || ''),
+    fechaSolicitud: String(a.fechaSolicitud || ''),
+    fechaDictamen: String(a.fechaDictamen || ''),
+    fechaAutorizacionOriginal: String(a.fechaAutorizacionOriginal || ''),
+    causasModificacion: String(a.causasModificacion || ''),
+    motivoModificacion: String(a.motivoModificacion || ''),
+    metodoSistemaManejo: String(a.metodoSistemaManejo || ''),
+    superficieProteccionHa: num(a.superficieProteccionHa),
+    proteccionDescripcion: String(a.proteccionDescripcion || ''),
+    superficieAcordonamientosHa: num(a.superficieAcordonamientosHa),
+    superficieReforestacionHa: num(a.superficieReforestacionHa),
+    densidadReforestacionPlantasHa: num(a.densidadReforestacionPlantasHa),
+    reforestacionDetalle: String(a.reforestacionDetalle || ''),
+    reforestacionPrograma: (Array.isArray(a.reforestacionPrograma) ? a.reforestacionPrograma : []).map((x) => ({ anio: Math.round(num(x && x.anio)), superficieHa: num(x && x.superficieHa) })).filter((x) => x.anio || x.superficieHa),
+    condicionantes: String(a.condicionantes || ''),
     observaciones: String(a.observaciones || ''),
     origen: String(a.origen || 'manual'),
     texto: String(a.texto || ''),
@@ -3956,6 +4132,67 @@ function authYearRow(y) {
   '</div>';
 }
 
+function authModFieldsHTML(a, field) {
+  return '' +
+    '<div class="form-sub">Permiso de modificación (si aplica)</div>' +
+    '<p class="hint-text" style="margin-top:-4px">Estos campos se llenan con los permisos de modificación al programa de manejo; si el oficio no los trae quedan vacíos.</p>' +
+    '<div class="field-row">' +
+      field('tipoAprovechamiento', 'Tipo de aprovechamiento', a.tipoAprovechamiento || '', 'placeholder="Maderable de arbolado vivo y muerto"') +
+      field('tipoModificacion', 'Tipo de modificación', a.tipoModificacion || '', 'placeholder="Al programa de manejo forestal"') +
+    '</div>' +
+    '<div class="field-row">' +
+      field('autorizacionOriginal', 'Oficio de autorización original', a.autorizacionOriginal || '') +
+      field('fechaAutorizacionOriginal', 'Fecha de la autorización original', a.fechaAutorizacionOriginal || '', 'type="date"') +
+    '</div>' +
+    '<div class="field-row">' +
+      field('fechaSolicitud', 'Fecha de solicitud', a.fechaSolicitud || '', 'type="date"') +
+      field('fechaDictamen', 'Fecha de dictamen', a.fechaDictamen || '', 'type="date"') +
+    '</div>' +
+    '<div class="field-row">' +
+      field('causasModificacion', 'Causas de la modificación', a.causasModificacion || '') +
+      field('metodoSistemaManejo', 'Método o sistema de manejo', a.metodoSistemaManejo || '', 'placeholder="Texto del permiso de modificación"') +
+    '</div>' +
+    '<label class="field"><span>Motivo de la modificación</span><textarea name="motivoModificacion" rows="2">' + esc(a.motivoModificacion || '') + '</textarea></label>';
+}
+function authModSurfaceFieldsHTML(a, field) {
+  const rf = (a.reforestacionPrograma || []).map((x) => (x.anio ? x.anio + ': ' + fmt(x.superficieHa, 2) + ' ha' : '')).filter(Boolean).join(' · ');
+  return '' +
+    '<div class="form-sub">Protección, tratamientos y reforestación</div>' +
+    '<div class="field-row">' +
+      field('superficieProteccionHa', 'Superficie de protección / segregada (ha)', a.superficieProteccionHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+      field('proteccionDescripcion', 'Descripción de la protección', a.proteccionDescripcion || '', 'placeholder="Franjas para cauces, caminos y cuerpos de agua"') +
+    '</div>' +
+    '<div class="field-row">' +
+      field('superficieAcordonamientosHa', 'Acordonamientos (ha)', a.superficieAcordonamientosHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+      field('superficieReforestacionHa', 'Superficie a reforestar (ha)', a.superficieReforestacionHa || '', 'type="number" step="0.01" inputmode="decimal"') +
+    '</div>' +
+    '<div class="field-row">' +
+      field('densidadReforestacionPlantasHa', 'Densidad de reforestación (plantas/ha)', a.densidadReforestacionPlantasHa || '', 'type="number" step="1" inputmode="numeric"') +
+      '<label class="field"><span>Programa de reforestación por año</span><input value="' + esc(rf) + '" readonly placeholder="Se llena al importar el permiso"></label>' +
+    '</div>' +
+    '<label class="field"><span>Detalle de reforestación (texto del oficio)</span><textarea name="reforestacionDetalle" rows="2">' + esc(a.reforestacionDetalle || '') + '</textarea></label>' +
+    '<label class="field"><span>Condicionantes y modificaciones (texto del oficio)</span><textarea name="condicionantes" rows="3">' + esc(a.condicionantes || '') + '</textarea></label>';
+}
+function authModFieldsPayload(data) {
+  return {
+    tipoAprovechamiento: String(data.get('tipoAprovechamiento') || '').trim(),
+    tipoModificacion: String(data.get('tipoModificacion') || '').trim(),
+    autorizacionOriginal: String(data.get('autorizacionOriginal') || '').trim(),
+    fechaAutorizacionOriginal: String(data.get('fechaAutorizacionOriginal') || '').trim(),
+    fechaSolicitud: String(data.get('fechaSolicitud') || '').trim(),
+    fechaDictamen: String(data.get('fechaDictamen') || '').trim(),
+    causasModificacion: String(data.get('causasModificacion') || '').trim(),
+    motivoModificacion: String(data.get('motivoModificacion') || '').trim(),
+    metodoSistemaManejo: String(data.get('metodoSistemaManejo') || '').trim(),
+    superficieProteccionHa: authNum(data.get('superficieProteccionHa')),
+    proteccionDescripcion: String(data.get('proteccionDescripcion') || '').trim(),
+    superficieAcordonamientosHa: authNum(data.get('superficieAcordonamientosHa')),
+    superficieReforestacionHa: authNum(data.get('superficieReforestacionHa')),
+    densidadReforestacionPlantasHa: authNum(data.get('densidadReforestacionPlantasHa')),
+    reforestacionDetalle: String(data.get('reforestacionDetalle') || '').trim(),
+    condicionantes: String(data.get('condicionantes') || '').trim()
+  };
+}
 function authForm(a) {
   const edit = !!(a && a.id && autorizacionById(a.id));
   a = a || normalizeAutorizacion({});
@@ -4009,6 +4246,7 @@ function authForm(a) {
         field('vigencia', 'Vigencia al', a.vigencia, 'type="date"') +
       '</div>' +
       '<label class="field"><span>Titular</span><input name="titular" value="' + esc(a.titular) + '" placeholder="Titular o representante"></label>' +
+      authModFieldsHTML(a, field) +
 
       '<div class="form-sub">Superficies y volumen</div>' +
       '<div class="field-row">' +
@@ -4020,6 +4258,7 @@ function authForm(a) {
         field('superficieIntervenirHa', 'A intervenir (ha)', a.superficieIntervenirHa, 'type="number" step="0.01" inputmode="decimal"') +
       '</div>' +
       field('volumenTotalM3', 'Volumen total autorizado (m³)', a.volumenTotalM3, 'type="number" step="0.01" inputmode="decimal"') +
+      authModSurfaceFieldsHTML(a, field) +
 
       '<div class="form-sub">Manejo forestal</div>' +
       '<div class="field-row">' +
@@ -4203,7 +4442,12 @@ function authSQL(a) {
   out += '     predio, municipio, estado, titular, datum, turno, ciclo_corta, sistema_silvicola, metodo, vigencia,\n';
   out += '     superficie_total_ha, superficie_forestal_ha, superficie_aprovechar_ha, superficie_intervenir_ha,\n';
   out += '     volumen_total_m3, responsable, registro_forestal, martillo, monograma, codigo_identificacion,\n';
-  out += '     especies, normas, areas_proteccion, observaciones, origen, texto, creado, updated_at)\n';
+  out += '     especies, normas, areas_proteccion, tipo_aprovechamiento, tipo_modificacion, tipo_documento,\n';
+  out += '     autorizacion_original, fecha_solicitud, fecha_dictamen, fecha_autorizacion_original,\n';
+  out += '     causas_modificacion, motivo_modificacion, metodo_sistema_manejo, superficie_proteccion_ha,\n';
+  out += '     proteccion_descripcion, superficie_acordonamientos_ha, superficie_reforestacion_ha,\n';
+  out += '     densidad_reforestacion_plantas_ha, reforestacion_detalle, reforestacion_programa, condicionantes,\n';
+  out += '     observaciones, origen, texto, creado, updated_at)\n';
   out += '  values (v_user, \'principal\', v_auth, v_predio, ' + sqlText(a.resolutivoId) + ', ' + sqlText(a.url) + ', ' + sqlText(a.folio) + ', ' + sqlText(a.oficio) + ', ' + sqlText(a.bitacora) + ',\n';
   out += '    ' + (a.fecha ? sqlText(a.fecha) + '::date' : 'null') + ', ' + (a.fechaCarga ? sqlText(a.fechaCarga) + '::date' : 'null') + ',\n';
   out += '    ' + sqlText(a.predio) + ', ' + sqlText(a.municipio) + ', ' + sqlText(a.estado) + ', ' + sqlText(a.titular) + ', ' + sqlText(a.datum) + ',\n';
@@ -4212,7 +4456,12 @@ function authSQL(a) {
   out += '    ' + sqlNum(a.superficieTotalHa) + ', ' + sqlNum(a.superficieForestalHa) + ', ' + sqlNum(a.superficieAprovecharHa) + ', ' + sqlNum(a.superficieIntervenirHa) + ',\n';
   out += '    ' + sqlNum(a.volumenTotalM3) + ', ' + sqlText(a.responsable) + ', ' + sqlText(a.registroForestal) + ', ' + sqlText(a.martillo) + ',\n';
   out += '    ' + sqlText(a.monograma) + ', ' + sqlText(a.codigoIdentificacion) + ', ' + sqlJson(a.especies || []) + ', ' + sqlJson(a.normas || []) + ',\n';
-  out += '    ' + sqlJson(a.areasProteccion || {}) + ', ' + sqlText(a.observaciones) + ', ' + sqlText(a.origen || 'manual') + ', ' + sqlText(a.texto) + ',\n';
+  out += '    ' + sqlJson(a.areasProteccion || {}) + ', ' + sqlText(a.tipoAprovechamiento || '') + ', ' + sqlText(a.tipoModificacion || '') + ', ' + sqlText(a.tipoDocumento || '') + ',\n';
+  out += '    ' + sqlText(a.autorizacionOriginal || '') + ', ' + (a.fechaSolicitud ? sqlText(a.fechaSolicitud) + '::date' : 'null') + ', ' + (a.fechaDictamen ? sqlText(a.fechaDictamen) + '::date' : 'null') + ', ' + (a.fechaAutorizacionOriginal ? sqlText(a.fechaAutorizacionOriginal) + '::date' : 'null') + ',\n';
+  out += '    ' + sqlText(a.causasModificacion || '') + ', ' + sqlText(a.motivoModificacion || '') + ', ' + sqlText(a.metodoSistemaManejo || '') + ', ' + sqlNum(a.superficieProteccionHa) + ',\n';
+  out += '    ' + sqlText(a.proteccionDescripcion || '') + ', ' + sqlNum(a.superficieAcordonamientosHa) + ', ' + sqlNum(a.superficieReforestacionHa) + ',\n';
+  out += '    ' + sqlNum(a.densidadReforestacionPlantasHa) + ', ' + sqlText(a.reforestacionDetalle || '') + ', ' + sqlJson(a.reforestacionPrograma || []) + ', ' + sqlText(a.condicionantes || '') + ',\n';
+  out += '    ' + sqlText(a.observaciones) + ', ' + sqlText(a.origen || 'manual') + ', ' + sqlText(a.texto) + ',\n';
   out += '    ' + (a.creado ? sqlText(a.creado) + '::timestamptz' : 'now()') + ', now())\n';
   out += '  on conflict (user_id, workspace, id) do update set\n';
   out += '    predio_id = excluded.predio_id, resolutivo_id = excluded.resolutivo_id, url = excluded.url,\n';
@@ -4225,7 +4474,17 @@ function authSQL(a) {
   out += '    volumen_total_m3 = excluded.volumen_total_m3, responsable = excluded.responsable,\n';
   out += '    registro_forestal = excluded.registro_forestal, martillo = excluded.martillo, monograma = excluded.monograma,\n';
   out += '    codigo_identificacion = excluded.codigo_identificacion, especies = excluded.especies, normas = excluded.normas,\n';
-  out += '    areas_proteccion = excluded.areas_proteccion, observaciones = excluded.observaciones,\n';
+  out += '    areas_proteccion = excluded.areas_proteccion, tipo_aprovechamiento = excluded.tipo_aprovechamiento,\n';
+  out += '    tipo_modificacion = excluded.tipo_modificacion, tipo_documento = excluded.tipo_documento,\n';
+  out += '    autorizacion_original = excluded.autorizacion_original, fecha_solicitud = excluded.fecha_solicitud,\n';
+  out += '    fecha_dictamen = excluded.fecha_dictamen, fecha_autorizacion_original = excluded.fecha_autorizacion_original,\n';
+  out += '    causas_modificacion = excluded.causas_modificacion, motivo_modificacion = excluded.motivo_modificacion,\n';
+  out += '    metodo_sistema_manejo = excluded.metodo_sistema_manejo, superficie_proteccion_ha = excluded.superficie_proteccion_ha,\n';
+  out += '    proteccion_descripcion = excluded.proteccion_descripcion, superficie_acordonamientos_ha = excluded.superficie_acordonamientos_ha,\n';
+  out += '    superficie_reforestacion_ha = excluded.superficie_reforestacion_ha,\n';
+  out += '    densidad_reforestacion_plantas_ha = excluded.densidad_reforestacion_plantas_ha,\n';
+  out += '    reforestacion_detalle = excluded.reforestacion_detalle, reforestacion_programa = excluded.reforestacion_programa,\n';
+  out += '    condicionantes = excluded.condicionantes, observaciones = excluded.observaciones,\n';
   out += '    origen = excluded.origen, texto = excluded.texto, updated_at = now();\n\n';
   out += '  delete from public.rodal_autorizacion_anualidades\n';
   out += "   where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth;\n";
@@ -8222,6 +8481,38 @@ function viewAutorizacion(a) {
   const especies = (a.especies || []).map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ');
   const especiesAnualidad = authEspecieNames(a).map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ');
   const normas = (a.normas || []).map((x) => '<span class="tag norm">' + esc(x) + '</span>').join(' ');
+  const modRows = [
+    ['Tipo de documento', a.tipoDocumento === 'modificacion' ? 'Modificación al programa de manejo forestal' : (a.tipoDocumento === 'aprovechamiento' ? 'Aprovechamiento forestal' : '')],
+    ['Tipo de aprovechamiento', a.tipoAprovechamiento],
+    ['Tipo de modificación', a.tipoModificacion],
+    ['Autorización original', [a.autorizacionOriginal, a.fechaAutorizacionOriginal].filter(Boolean).join(' · ')],
+    ['Fecha de solicitud', a.fechaSolicitud],
+    ['Fecha de dictamen', a.fechaDictamen],
+    ['Causas de la modificación', a.causasModificacion],
+    ['Método o sistema de manejo', a.metodoSistemaManejo]
+  ].filter(([, v]) => String(v || '').trim() !== '').map(([k, v]) => kvRow(k, v)).join('');
+  const modSection = (modRows || a.motivoModificacion)
+    ? '<div class="section-head" style="margin-top:18px"><h2>Datos del permiso de modificación</h2></div>' +
+      '<section class="card">' + (modRows ? '<div class="auth-kv-grid">' + modRows + '</div>' : '') +
+      (a.motivoModificacion ? '<p class="hint-text" style="margin:10px 0 0"><b>Motivo de la modificación:</b> ' + esc(a.motivoModificacion) + '</p>' : '') +
+      '</section>'
+    : '';
+  const extraRows = [
+    ['Superficie de protección / segregada', a.superficieProteccionHa ? fmt(a.superficieProteccionHa, 2) + ' ha' : ''],
+    ['Descripción de la protección', a.proteccionDescripcion],
+    ['Acordonamientos', a.superficieAcordonamientosHa ? fmt(a.superficieAcordonamientosHa, 2) + ' ha' : ''],
+    ['Superficie a reforestar', a.superficieReforestacionHa ? fmt(a.superficieReforestacionHa, 2) + ' ha' : ''],
+    ['Densidad de reforestación', a.densidadReforestacionPlantasHa ? fmt(a.densidadReforestacionPlantasHa, 0) + ' plantas/ha' : '']
+  ].filter(([, v]) => String(v || '').trim() !== '').map(([k, v]) => kvRow(k, v)).join('');
+  const rfProg = (a.reforestacionPrograma || []).map((x) => '<span class="tag">' + esc(String(x.anio || '—') + ': ' + fmt(x.superficieHa, 2) + ' ha') + '</span>').join(' ');
+  const extraSection = (extraRows || rfProg || a.reforestacionDetalle)
+    ? '<div class="section-head" style="margin-top:18px"><h2>Protección, tratamientos y reforestación</h2></div>' +
+      '<section class="card">' +
+        (extraRows ? '<div class="auth-kv-grid">' + extraRows + '</div>' : '') +
+        (rfProg ? '<div class="auth-tags" style="margin-top:10px"><span class="auth-tags-label">Reforestación por año</span>' + rfProg + '</div>' : '') +
+        (a.reforestacionDetalle ? '<p class="hint-text" style="margin:10px 0 0"><b>Detalle de reforestación:</b> ' + esc(a.reforestacionDetalle) + '</p>' : '') +
+      '</section>'
+    : '';
 
   return '' +
     '<section class="card auth-hero">' +
@@ -8250,19 +8541,21 @@ function viewAutorizacion(a) {
       '</div>' +
       (a.url ? '<p class="micro-help" style="text-align:left;margin:8px 2px 0">QR: <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.url) + '</a></p>' : '') +
     '</section>' +
+    modSection +
 
     '<div class="section-head" style="margin-top:18px"><h2>Superficies y volumen</h2><span class="hint">' + fmt(total, 0) + ' m³ en ' + years.length + ' anualidades</span></div>' +
     '<section class="card">' +
       '<div class="auth-kv-grid">' +
-        kvRow('Superficie total', fmt(a.superficieTotalHa, 2) + ' ha') +
-        kvRow('Superficie forestal', fmt(a.superficieForestalHa, 2) + ' ha') +
-        kvRow('Superficie a aprovechar', fmt(a.superficieAprovecharHa, 2) + ' ha') +
-        kvRow('Superficie a intervenir', fmt(a.superficieIntervenirHa, 2) + ' ha') +
-        kvRow('Volumen total autorizado', fmt(a.volumenTotalM3, 0) + ' m³') +
+        kvRow('Superficie total', a.superficieTotalHa ? fmt(a.superficieTotalHa, 2) + ' ha' : '—') +
+        kvRow('Superficie forestal', a.superficieForestalHa ? fmt(a.superficieForestalHa, 2) + ' ha' : '—') +
+        kvRow('Superficie a aprovechar', a.superficieAprovecharHa ? fmt(a.superficieAprovecharHa, 2) + ' ha' : '—') +
+        kvRow('Superficie a intervenir', a.superficieIntervenirHa ? fmt(a.superficieIntervenirHa, 2) + ' ha' : '—') +
+        kvRow('Volumen total autorizado', a.volumenTotalM3 ? fmt(a.volumenTotalM3, 0) + ' m³' : '—') +
         kvRow('Titular', a.titular) +
       '</div>' +
     '</section>' +
 
+    extraSection +
     '<div class="section-head" style="margin-top:18px"><h2>Volúmenes por anualidad</h2><span class="hint">Clave por año de inicio y especie</span></div>' +
     '<section class="card flush auth-table-wrap">' +
       '<table class="auth-table"><thead><tr><th>Clave</th><th>Anualidad</th><th>Periodo</th><th class="num">Superficie (ha)</th><th class="num">Volumen (m³)</th><th>Control</th></tr></thead><tbody>' +
@@ -8283,7 +8576,7 @@ function viewAutorizacion(a) {
         kvRow('Turno', fmt(a.turno) + ' años') +
         kvRow('Ciclo de corta', fmt(a.cicloCorta) + ' años') +
         kvRow('Sistema silvícola', a.sistemaSilvicola) +
-        kvRow('Método de manejo', a.metodo) +
+        kvRow('Método de manejo / sistema', a.metodoSistemaManejo || a.metodo) +
         kvRow('Responsable técnico', a.responsable) +
         kvRow('Registro forestal', a.registroForestal) +
         kvRow('Marqueo', [a.martillo, a.monograma].filter(Boolean).join(' · ')) +
@@ -8341,6 +8634,9 @@ function viewAutorizacion(a) {
         '</div>'
       : '') +
 
+    (a.condicionantes
+      ? '<details class="card auth-fulltext" style="margin-top:14px"><summary>Condicionantes y modificaciones del permiso</summary><pre>' + esc(a.condicionantes) + '</pre></details>'
+      : '') +
     (a.texto
       ? '<details class="card auth-fulltext" style="margin-top:14px"><summary>Texto completo del oficio</summary><pre>' + esc(a.texto) + '</pre></details>'
       : '');
@@ -11232,7 +11528,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.49' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.50' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11334,7 +11630,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.49</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.50</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12435,6 +12731,7 @@ function predioForm(p, opts) {
         field('vigencia', 'Vigencia al', a.vigencia, 'type="date"') +
       '</div>' +
       '<label class="field"><span>Titular</span><input name="titular" value="' + esc(a.titular) + '" placeholder="Titular o representante"></label>' +
+      authModFieldsHTML(a, field) +
 
       '<div class="form-sub">Superficies y volumen</div>' +
       '<div class="field-row">' +
@@ -12446,6 +12743,7 @@ function predioForm(p, opts) {
         field('superficieIntervenirHa', 'A intervenir (ha)', a.superficieIntervenirHa || '', 'type="number" step="0.01" inputmode="decimal"') +
       '</div>' +
       field('volumenTotalM3', 'Volumen total autorizado (m³)', a.volumenTotalM3 || '', 'type="number" step="0.01" inputmode="decimal"') +
+      authModSurfaceFieldsHTML(a, field) +
 
       '<div class="form-sub">Manejo forestal</div>' +
       '<div class="field-row">' +
@@ -12623,7 +12921,7 @@ function rodalForm(p, r) {
   const yearOpts = (sinAnualidad ? '<option value="" selected>Sin asignar</option>' : '') +
     years.map((y) => '<option value="' + y + '"' + (String(y) === String(current) ? ' selected' : '') + '>' + y + '</option>').join('');
   const authManejo = authForPredio(p);
-  const refManejo = [authManejo && authManejo.sistemaSilvicola, authManejo && authManejo.metodo].filter(Boolean).join(' · ');
+  const refManejo = [authManejo && authManejo.sistemaSilvicola, authManejo && (authManejo.metodoSistemaManejo || authManejo.metodo)].filter(Boolean).join(' · ');
   const manejoGuess = guessManejoFromText([r.metodoManejo, r.tratamientoSilvicola, r.tratamiento, refManejo].filter(Boolean).join(' '));
   const metodoSel = normalizeManejoMetodo(r.metodoManejo) || manejoGuess.metodo || '';
   const tratSel = normalizeManejoTratamiento(r.tratamientoSilvicola) || manejoGuess.tratamiento || '';
@@ -19494,7 +19792,10 @@ function onSubmit(e) {
     if (!nombre) { toast('Escribe el nombre del predio'); return; }
     const list = (v) => String(v || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     const years = readAuthYearRows(form);
+    const modFields = authModFieldsPayload(data);
     const oficio = {
+      ...modFields,
+      reforestacionPrograma: (ctx.originalAuth && Array.isArray(ctx.originalAuth.reforestacionPrograma) ? ctx.originalAuth.reforestacionPrograma : []),
       oficio: String(data.get('oficio') || '').trim(),
       bitacora: String(data.get('bitacora') || '').trim(),
       fecha: String(data.get('fecha') || '').trim(),
@@ -19798,6 +20099,8 @@ function onSubmit(e) {
 
     const list = (v) => String(v || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     const payload = {
+      ...authModFieldsPayload(data),
+      reforestacionPrograma: (original && Array.isArray(original.reforestacionPrograma) ? original.reforestacionPrograma : []),
       resolutivoId: ctx.resolutivoId || '',
       url: ctx.url || '',
       folio: original && original.folio ? original.folio : '',

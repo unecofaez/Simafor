@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v97` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.49` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v98` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.50` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,14 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-W. Importar permiso de modificación al programa de manejo (v3.50)
+
+1. **Actualizar Supabase.** Ejecuta `supabase/schema.sql` v3.50: agrega a `rodal_autorizaciones` las columnas de modificación (tipo, autorización original, fechas, causas/motivo, método o sistema, protección, acordonamientos, reforestación y condicionantes) y actualiza `rodal_sync` y la vista. La app funciona en local aunque no se ejecute.
+2. **Cargar el permiso.** En **Predios → Agregar predio → Desde oficio SEMARNAT → PDF** selecciona el permiso de modificación (o pega su texto / usa el QR si trae enlace al PDF). La app limpia encabezados/pies repetidos del PDF, lee la portada nueva, la tabla de anualidades sin guiones y los vértices UTM de varias páginas.
+3. **Revisar la ficha.** Verifica predio **COMUNIDAD BARAJAS**, municipio Tepehuanes, estado Durango, oficio OR-130/GA/1693/2024, bitácora, fecha 2024-11-13, vigencia 2037-12-31, turno 75, ciclo 15, método o sistema, autorización original OR-130/GA/FS1/0004/2024, fechas de solicitud/dictamen, tipo de aprovechamiento/modificación, superficie total 34,044.7939 ha, a intervenir 12,107.48 ha, volumen 353,879.98 m³, 191 vértices, 65 filas de anualidades (anualidad 2…15; clave = año de inicio), 9 especies, protección 1,588.78 ha, acordonamientos 2,970 ha, reforestación 295.08 ha / 1,200 plantas/ha y condicionantes. Los campos que el permiso no contiene (superficie forestal, a aprovechar, normas) quedan vacíos.
+4. **Guardar.** Al guardar se crea el predio con su límite del oficio y su autorización vinculada; la vista **Autorización** muestra **Datos del permiso de modificación**, **Protección, tratamientos y reforestación** y **Condicionantes**.
+5. **Validación:** `permiso-modificacion-test.mjs` (nueva) y `oficio-regresion-test.mjs` (formato anterior) en verde; `schema-test.mjs` en PGlite valida el esquema v3.50; regresiones de Guía, esquemas, biodiversidad, GPS, mapas, SiBiFor, Ajustes, red y sincronización. `app.js?v=3.50`, `styles.css?v=3.50`, `geoportal.js?v=3.50`, `guia-ambiental-arte.js?v=3.50`, `biodiversidad-esquemas.js?v=3.50`; caché `controlforestal-v98`.
 
 ## 10-U. Esquemas visuales de Guía y Biodiversidad (v3.49)
 

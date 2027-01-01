@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.49, 30 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.50, 31 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -36,6 +36,7 @@ Documentos de apoyo:
 - **[MODULO-NOM-059.md](../MODULO-NOM-059.md)** — NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, fichas, match territorial y cruce con la Guía de campo.
 - **[MODULO-GUIA-AMBIENTAL.md](../MODULO-GUIA-AMBIENTAL.md)** — Guía ambiental offline: Restauración ambiental, Agua y Pastoreo forestal con normativa vigente, lectura de campo, 11 esquemas, checklists y acciones anotables.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — Biodiversidad con 7 esquemas visuales (registro, identificador, ficha, UTM, pisos, NOM-059 y MER) además de las 26 fichas ilustradas.
+- **[MODULO-PERMISO-MODIFICACION.md](../MODULO-PERMISO-MODIFICACION.md)** — Importación de permisos de modificación al programa de manejo (formato SEMARNAT 2024), campos nuevos, SQL y pruebas.
 - **[Entrega-Documentacion/](../Entrega-Documentacion/)** — paquete fechado con todos los documentos.
 
 También se puede abrir `index.html` directamente, pero el service worker (uso offline
@@ -454,6 +455,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Importación de permisos de modificación al programa de manejo (v3.50).** El flujo **QR → PDF** (y PDF/texto) reconoce el formato 2024 de modificación: portada con titular/predio/superficie total/municipio/estado, oficio, autorización original, fechas de solicitud y dictamen, tipo de aprovechamiento y modificación, vigencia, turno/ciclo, método o sistema de manejo, resumen de superficie a intervenir/volumen, anualidades 2–15 sin guiones (clave = año de inicio), vértices UTM de varias páginas, especies que cruzan de página y condicionantes 7–14 con protección, acordonamientos y reforestación por año. Se agregan campos nuevos a `autorizacion`, ficha de predio, vista y `supabase/schema.sql` (columnas + `rodal_sync`); los datos ausentes del formato quedan vacíos. Versión 3.50, `app.js?v=3.50`, `styles.css?v=3.50`, caché `controlforestal-v98`; detalle en `MODULO-PERMISO-MODIFICACION.md`. **Requiere volver a ejecutar `supabase/schema.sql`.**
 
 **Guía y Biodiversidad más ilustrativas (v3.49).** Se agregan `guia-ambiental-arte.js` (11 esquemas SVG: ruta de restauración, diagnóstico de erosión, obras en laderas, cárcavas, presas, cuenca y caja de captación, señales de agua, regeneración, carga animal y pastoreo rotado) y `biodiversidad-esquemas.js` (7 esquemas: registro, identificador guiado, anatomía de ficha, zonas UTM 12N/13N, pisos altitudinales, categorías NOM-059 y método MER). Las figuras se dibujan sin conexión con SVG propios; cada una tiene botón **Ampliar** (`data-action="fig-zoom"`) que la abre a 1050 px en una hoja con desplazamiento horizontal para leer etiquetas en teléfono. Se conservan las 10 figuras originales de la Guía (`guia-arte.js`) y las 26 ilustraciones de especies (`biodiversidad-arte.js`). Versión 3.49, `guia-ambiental-arte.js?v=3.49`, `biodiversidad-esquemas.js?v=3.49`, caché `controlforestal-v97`; detalle en `MODULO-GUIA-AMBIENTAL.md` y `MODULO-BIODIVERSIDAD.md`.
 

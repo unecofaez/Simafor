@@ -370,6 +370,24 @@ create table if not exists public.rodal_autorizaciones (
   especies                   jsonb       not null default '[]'::jsonb,
   normas                     jsonb       not null default '[]'::jsonb,
   areas_proteccion           jsonb       not null default '{}'::jsonb,
+  tipo_aprovechamiento       text,
+  tipo_modificacion          text,
+  tipo_documento             text,
+  autorizacion_original      text,
+  fecha_solicitud            date,
+  fecha_dictamen             date,
+  fecha_autorizacion_original date,
+  causas_modificacion        text,
+  motivo_modificacion        text,
+  metodo_sistema_manejo      text,
+  superficie_proteccion_ha   numeric,
+  proteccion_descripcion     text,
+  superficie_acordonamientos_ha numeric,
+  superficie_reforestacion_ha numeric,
+  densidad_reforestacion_plantas_ha numeric,
+  reforestacion_detalle      text,
+  reforestacion_programa     jsonb       not null default '[]'::jsonb,
+  condicionantes             text,
   observaciones              text,
   origen                     text        not null default 'manual',
   texto                      text,
@@ -377,6 +395,26 @@ create table if not exists public.rodal_autorizaciones (
   updated_at                 timestamptz not null default now(),
   primary key (user_id, workspace, id)
 );
+
+-- Migración idempotente para permisos de modificación al programa de manejo (v3.50)
+alter table public.rodal_autorizaciones add column if not exists tipo_aprovechamiento text;
+alter table public.rodal_autorizaciones add column if not exists tipo_modificacion text;
+alter table public.rodal_autorizaciones add column if not exists tipo_documento text;
+alter table public.rodal_autorizaciones add column if not exists autorizacion_original text;
+alter table public.rodal_autorizaciones add column if not exists fecha_solicitud date;
+alter table public.rodal_autorizaciones add column if not exists fecha_dictamen date;
+alter table public.rodal_autorizaciones add column if not exists fecha_autorizacion_original date;
+alter table public.rodal_autorizaciones add column if not exists causas_modificacion text;
+alter table public.rodal_autorizaciones add column if not exists motivo_modificacion text;
+alter table public.rodal_autorizaciones add column if not exists metodo_sistema_manejo text;
+alter table public.rodal_autorizaciones add column if not exists superficie_proteccion_ha numeric;
+alter table public.rodal_autorizaciones add column if not exists proteccion_descripcion text;
+alter table public.rodal_autorizaciones add column if not exists superficie_acordonamientos_ha numeric;
+alter table public.rodal_autorizaciones add column if not exists superficie_reforestacion_ha numeric;
+alter table public.rodal_autorizaciones add column if not exists densidad_reforestacion_plantas_ha numeric;
+alter table public.rodal_autorizaciones add column if not exists reforestacion_detalle text;
+alter table public.rodal_autorizaciones add column if not exists reforestacion_programa jsonb not null default '[]'::jsonb;
+alter table public.rodal_autorizaciones add column if not exists condicionantes text;
 
 create table if not exists public.rodal_autorizacion_anualidades (
   user_id          uuid    not null default auth.uid() references auth.users (id) on delete cascade,
@@ -2230,7 +2268,13 @@ begin
      sistema_silvicola, metodo, vigencia, superficie_total_ha, superficie_forestal_ha,
      superficie_aprovechar_ha, superficie_intervenir_ha, volumen_total_m3, responsable,
      registro_forestal, martillo, monograma, codigo_identificacion, especies, normas,
-     areas_proteccion, observaciones, origen, texto, creado, updated_at)
+     areas_proteccion, tipo_aprovechamiento, tipo_modificacion, tipo_documento,
+     autorizacion_original, fecha_solicitud, fecha_dictamen, fecha_autorizacion_original,
+     causas_modificacion, motivo_modificacion, metodo_sistema_manejo,
+     superficie_proteccion_ha, proteccion_descripcion, superficie_acordonamientos_ha,
+     superficie_reforestacion_ha, densidad_reforestacion_plantas_ha,
+     reforestacion_detalle, reforestacion_programa, condicionantes,
+     observaciones, origen, texto, creado, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(a ->> 'id', ''), md5(a::text)),
@@ -2265,6 +2309,24 @@ begin
     case when jsonb_typeof(a -> 'especies') = 'array' then a -> 'especies' else '[]'::jsonb end,
     case when jsonb_typeof(a -> 'normas') = 'array' then a -> 'normas' else '[]'::jsonb end,
     case when jsonb_typeof(a -> 'areasProteccion') = 'object' then a -> 'areasProteccion' else '{}'::jsonb end,
+    nullif(a ->> 'tipoAprovechamiento', ''),
+    nullif(a ->> 'tipoModificacion', ''),
+    nullif(a ->> 'tipoDocumento', ''),
+    nullif(a ->> 'autorizacionOriginal', ''),
+    public.rodal_fecha(a ->> 'fechaSolicitud'),
+    public.rodal_fecha(a ->> 'fechaDictamen'),
+    public.rodal_fecha(a ->> 'fechaAutorizacionOriginal'),
+    nullif(a ->> 'causasModificacion', ''),
+    nullif(a ->> 'motivoModificacion', ''),
+    nullif(a ->> 'metodoSistemaManejo', ''),
+    nullif(a ->> 'superficieProteccionHa', '')::numeric,
+    nullif(a ->> 'proteccionDescripcion', ''),
+    nullif(a ->> 'superficieAcordonamientosHa', '')::numeric,
+    nullif(a ->> 'superficieReforestacionHa', '')::numeric,
+    nullif(a ->> 'densidadReforestacionPlantasHa', '')::numeric,
+    nullif(a ->> 'reforestacionDetalle', ''),
+    case when jsonb_typeof(a -> 'reforestacionPrograma') = 'array' then a -> 'reforestacionPrograma' else '[]'::jsonb end,
+    nullif(a ->> 'condicionantes', ''),
     nullif(a ->> 'observaciones', ''),
     coalesce(nullif(a ->> 'origen', ''), 'manual'),
     a ->> 'texto',
@@ -2285,6 +2347,24 @@ begin
     registro_forestal = excluded.registro_forestal, martillo = excluded.martillo,
     monograma = excluded.monograma, codigo_identificacion = excluded.codigo_identificacion,
     especies = excluded.especies, normas = excluded.normas, areas_proteccion = excluded.areas_proteccion,
+    tipo_aprovechamiento = excluded.tipo_aprovechamiento,
+    tipo_modificacion = excluded.tipo_modificacion,
+    tipo_documento = excluded.tipo_documento,
+    autorizacion_original = excluded.autorizacion_original,
+    fecha_solicitud = excluded.fecha_solicitud,
+    fecha_dictamen = excluded.fecha_dictamen,
+    fecha_autorizacion_original = excluded.fecha_autorizacion_original,
+    causas_modificacion = excluded.causas_modificacion,
+    motivo_modificacion = excluded.motivo_modificacion,
+    metodo_sistema_manejo = excluded.metodo_sistema_manejo,
+    superficie_proteccion_ha = excluded.superficie_proteccion_ha,
+    proteccion_descripcion = excluded.proteccion_descripcion,
+    superficie_acordonamientos_ha = excluded.superficie_acordonamientos_ha,
+    superficie_reforestacion_ha = excluded.superficie_reforestacion_ha,
+    densidad_reforestacion_plantas_ha = excluded.densidad_reforestacion_plantas_ha,
+    reforestacion_detalle = excluded.reforestacion_detalle,
+    reforestacion_programa = excluded.reforestacion_programa,
+    condicionantes = excluded.condicionantes,
     observaciones = excluded.observaciones, origen = excluded.origen, texto = excluded.texto,
     updated_at = excluded.updated_at;
   get diagnostics v_autores = row_count;
@@ -2669,6 +2749,10 @@ select
   a.estado,
   a.resolutivo_id,
   a.oficio,
+  a.tipo_documento,
+  a.tipo_aprovechamiento,
+  a.tipo_modificacion,
+  a.autorizacion_original,
   a.vigencia,
   a.volumen_total_m3,
   a.superficie_aprovechar_ha,
@@ -2683,7 +2767,9 @@ from public.rodal_autorizaciones a
 left join public.rodal_autorizacion_anualidades y
   on y.user_id = a.user_id and y.workspace = a.workspace and y.autorizacion_id = a.id
 group by a.user_id, a.workspace, a.id, a.predio, a.municipio, a.estado, a.resolutivo_id,
-         a.oficio, a.vigencia, a.volumen_total_m3, a.superficie_aprovechar_ha, a.predio_id, a.updated_at;
+         a.oficio, a.tipo_documento, a.tipo_aprovechamiento, a.tipo_modificacion,
+         a.autorizacion_original, a.vigencia, a.volumen_total_m3, a.superficie_aprovechar_ha,
+         a.predio_id, a.updated_at;
 
 grant select on public.rodal_autorizaciones_v to authenticated;
 
