@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v101` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.53` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v102` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.54` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,15 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-AA. Cargar criterios de conservación y protección y aviso en marqueo (v3.54)
+
+1. **Validar primero los rodales.** En la ficha del predio pulsa **Validar rodales** (requiere la poligonal del oficio vinculada). Al calcularse la validación, la hoja muestra la sección **Criterios de conservación y protección**.
+2. **Cargar los dos KML por separado.** En **Cargar KML/KMZ de AVC** sube el archivo de **Atributos de Alto Valor de Conservación**; en **Cargar KML/KMZ de franjas de protección** sube el de **franjas**. Se aceptan `.kml` y `.kmz` con polígonos, líneas o puntos (`Placemark`); la app indica cuántos elementos leyó. Cada uno se puede reemplazar o **Quitar** sin afectar al otro.
+3. **Revisar en la ficha del predio.** La tarjeta **Criterios de conservación y protección** muestra el estado de validación de rodales, el archivo cargado, el número de elementos y la fecha. Los criterios se guardan en `p.criterios` y viajan en el respaldo local y en el snapshot de la nube (sin cambios SQL).
+4. **Abrir el marqueo.** Al entrar al rodal (**Predio → Rodal → Marqueo**) o en la vista **Marqueo**, si un criterio está **dentro del rodal o a ≤ 50 m** (buffer) aparece el recuadro **Aplicar criterios de Conservación y Protección** con los criterios detectados, su tipo y la distancia. Si el rodal está lejos de todos los criterios no aparece aviso. El aviso es informativo y no bloquea la captura.
+5. **Permisos.** Solo administrador, responsable técnico, root o el creador del predio cargan o quitan criterios; los demás roles ven el estado y el aviso.
+6. **Validación:** `criterios-conservacion-v354-test.mjs` (nueva), `landuse-predio-v353-test.mjs`, `geoportal-capas-test.mjs`, `control-usuarios-local-test.mjs`, `control-usuarios-cloud-test.mjs`, `roles-panel-test.mjs`, `predio-multipoligono-test.mjs`, `marqueo-captura-campo-test.mjs`, `cloud-sync-test.mjs`, `no-programado-test.mjs`, `permiso-modificacion-test.mjs`, `ajustes-panel-test.mjs`, `net-test.mjs` y `sibifor-test.mjs` en verde. `app.js?v=3.54`, `styles.css?v=3.54`; caché `controlforestal-v102`.
 
 ## 10-Z. Incorporar una capa de uso del suelo y vegetación de Ellipsis Drive (v3.53)
 

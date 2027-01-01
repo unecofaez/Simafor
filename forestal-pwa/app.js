@@ -549,6 +549,13 @@ function validateRodalesSheet(predioId) {
         (problems.length > 30 ? '<p class="hint-text">y ' + (problems.length - 30) + ' rodales más con observaciones.</p>' : '')
       : '<div class="callout ok">Todos los rodales (' + items.length + ') quedan dentro de la poligonal autorizada.</div>') +
     '<p class="hint-text">La validación se calcula con los vértices y el centroide de cada rodal contra la poligonal del oficio. Los resultados se guardan en la ficha del rodal.</p>' +
+    (canEditPredio(p)
+      ? '<div class="criteria-upload-box" id="validate-criteria-box">' +
+          '<div class="section-head" style="margin:10px 0 4px"><h2>Criterios de conservación y protección</h2><span class="hint">Después de validar los rodales</span></div>' +
+          '<p class="micro-help" style="text-align:left;margin:0 0 6px">Carga los dos archivos KML/KMZ por separado: <b>Atributos de Alto Valor de Conservación</b> y <b>Franjas de protección</b>. La app avisará al abrir el marqueo si un rodal está dentro de un criterio o a ≤50 m.</p>' +
+          '<div class="criteria-grid">' + criteriaUploadItemHTML(p, 'avc') + criteriaUploadItemHTML(p, 'franjas') + '</div>' +
+        '</div>'
+      : '') +
     '<div class="sheet-actions"><button class="btn" data-action="close-sheet">Cerrar</button></div>'
   );
 }
@@ -1803,6 +1810,7 @@ function normalize(d) {
       umaforNombre: String(p.umaforNombre || ''),
       umaforEntidad: String(p.umaforEntidad || ''),
       volModo: p.volModo === 'sibifor' || p.volModo === 'formula' ? p.volModo : '',
+      criterios: p.criterios && typeof p.criterios === 'object' ? p.criterios : null,
       creadoPor: String(p.creadoPor || ''),
       creadoPorLocal: String(p.creadoPorLocal || ''),
       creadoPorEmail: String(p.creadoPorEmail || ''),
@@ -5112,7 +5120,8 @@ function buildManifest(d) {
         id: p.id, nombre: p.nombre, municipio: p.municipio, estado: p.estado,
         anualidad: p.anualidad, superficieHa: p.superficieHa, autorizacionId: p.autorizacionId,
         umafor: p.umafor || '', umaforNombre: p.umaforNombre || '', volModo: p.volModo || '',
-        geometria: p.geometria || null, limiteFuente: p.limiteFuente || ''
+        geometria: p.geometria || null, limiteFuente: p.limiteFuente || '',
+        criterios: p.criterios || null
       })
     };
     for (const r of p.rodales || []) {
@@ -8157,6 +8166,7 @@ function marqueoLiveHTML(ctx) {
       html += '<p class="micro-help" style="text-align:left;margin:6px 0 0">' +
         (!target.geometria ? 'El rodal no tiene geometría: no es posible trazar la ruta ni validar la entrada con GPS.' : 'Activa el GPS para calcular la distancia y el rumbo.') + '</p>';
     }
+    html += rodalCriteriaAlertHTML(p, target, true);
     html += '<div class="row-actions" style="margin-top:10px">' +
       (target.geometria ? '<button class="btn small" data-action="marqueo-zoom-map" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '">' + ICON.search + ' Zoom al rodal</button>' : '') +
       (target.geometria ? '<button class="btn small" data-action="marqueo-route-map" data-id="' + esc(target.id) + '" data-predio="' + esc(p.id) + '">' + ICON.map + ' Ver ruta en el mapa</button>' : '') +
@@ -8324,6 +8334,349 @@ function openMarqueoRodalMap(predioId, rodalId) {
   if (sheetOpen) closeSheet();
   go({ name: 'mapa', predioId: p.id, rodalId: r.id });
   toast('Zoom al rodal ' + r.numero);
+}
+
+/* ------------- Criterios de conservación y protección por rodal (v3.54) -------------
+   Dos KML/KMZ independientes por predio: Atributos de Alto Valor de Conservación
+   (AVC) y Franjas de protección. Al abrir el marqueo de un rodal se avisa si
+   algún criterio está dentro del rodal o a ≤50 m (buffer). */
+const criteriaAlertCache = new Map();
+function criteriaCleanGeometry(g) {
+  if (!g || typeof g !== 'object') return null;
+  if (g.type === 'Polygon' || g.type === 'MultiPolygon') return validGeometry(g);
+  if (g.type === 'LineString') {
+    const pts = (g.coordinates || []).map((p) => [num(p && p[0]), num(p && p[1])]).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    return pts.length >= 2 ? { type: 'LineString', coordinates: pts } : null;
+  }
+  if (g.type === 'MultiLineString') {
+    const lines = (g.coordinates || []).map((line) => (line || []).map((p) => [num(p && p[0]), num(p && p[1])]).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))).filter((line) => line.length >= 2);
+    return lines.length ? { type: 'MultiLineString', coordinates: lines } : null;
+  }
+  if (g.type === 'Point') {
+    const p = g.coordinates || [];
+    const x = num(p[0]), y = num(p[1]);
+    return Number.isFinite(x) && Number.isFinite(y) ? { type: 'Point', coordinates: [x, y] } : null;
+  }
+  if (g.type === 'MultiPoint') {
+    const pts = (g.coordinates || []).map((p) => [num(p && p[0]), num(p && p[1])]).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    return pts.length ? { type: 'MultiPoint', coordinates: pts } : null;
+  }
+  if (g.type === 'GeometryCollection') {
+    const geoms = (g.geometries || []).map(criteriaCleanGeometry).filter(Boolean);
+    return geoms.length ? { type: 'GeometryCollection', geometries: geoms } : null;
+  }
+  return null;
+}
+function criteriaKmlProps(pm) {
+  const props = {};
+  const nameEl = pm.getElementsByTagName('name')[0];
+  if (nameEl) props.nombre = String(nameEl.textContent || '').trim();
+  const descEl = pm.getElementsByTagName('description')[0];
+  if (descEl) props.descripcion = stripHtml(descEl.textContent).slice(0, 800);
+  for (const d of Array.from(pm.getElementsByTagName('Data'))) {
+    const k = d.getAttribute('name');
+    const v = d.getElementsByTagName('value')[0];
+    if (k && v) props[k] = String(v.textContent || '').trim();
+  }
+  for (const s of Array.from(pm.getElementsByTagName('SimpleData'))) {
+    const k = s.getAttribute('name');
+    if (k) props[k] = String(s.textContent || '').trim();
+  }
+  return props;
+}
+function criteriaKmlCoords(container) {
+  const c = container.getElementsByTagName('coordinates')[0];
+  if (!c) return [];
+  return String(c.textContent || '').trim().split(/\s+/).map((tok) => {
+    const a = tok.split(',').map(Number);
+    return a.length >= 2 && Number.isFinite(a[0]) && Number.isFinite(a[1]) ? [a[0], a[1]] : null;
+  }).filter(Boolean);
+}
+function parseCriteriaKml(text) {
+  const doc = new DOMParser().parseFromString(String(text || ''), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('KML con errores de formato');
+  const out = [];
+  const add = (pm, geom, idx) => {
+    const g = criteriaCleanGeometry(geom);
+    if (!g) return;
+    const props = criteriaKmlProps(pm);
+    if (!props.nombre) props.nombre = 'Criterio ' + (idx + 1);
+    out.push({ type: 'Feature', properties: props, geometry: g });
+  };
+  const readPm = (pm, base) => {
+    let idx = base;
+    for (const poly of Array.from(pm.getElementsByTagName('Polygon'))) { add(pm, kmlPolygonGeometry(poly), idx++); }
+    for (const line of Array.from(pm.getElementsByTagName('LineString'))) { const pts = criteriaKmlCoords(line); if (pts.length >= 2) add(pm, { type: 'LineString', coordinates: pts }, idx++); }
+    for (const pt of Array.from(pm.getElementsByTagName('Point'))) { const pts = criteriaKmlCoords(pt); if (pts.length) add(pm, { type: 'Point', coordinates: pts[0] }, idx++); }
+    return idx;
+  };
+  const pms = Array.from(doc.getElementsByTagName('Placemark'));
+  let idx = 0;
+  if (pms.length) { for (const pm of pms) idx = readPm(pm, idx); }
+  else {
+    const root = doc.documentElement || doc;
+    for (const poly of Array.from(root.getElementsByTagName('Polygon'))) add(root, kmlPolygonGeometry(poly), idx++);
+    for (const line of Array.from(root.getElementsByTagName('LineString'))) { const pts = criteriaKmlCoords(line); if (pts.length >= 2) add(root, { type: 'LineString', coordinates: pts }, idx++); }
+    for (const pt of Array.from(root.getElementsByTagName('Point'))) { const pts = criteriaKmlCoords(pt); if (pts.length) add(root, { type: 'Point', coordinates: pts[0] }, idx++); }
+  }
+  return out;
+}
+async function readCriteriaKmlFile(file) {
+  const name = String(file && file.name || '').toLowerCase();
+  let text = '';
+  if (name.endsWith('.kmz')) {
+    if (!window.JSZip) throw new Error('No se cargó el lector KMZ');
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const kmlName = Object.keys(zip.files).find((n) => /\.kml$/i.test(n));
+    if (!kmlName) throw new Error('El KMZ no contiene un archivo KML');
+    text = await zip.file(kmlName).async('string');
+  } else {
+    text = await file.text();
+  }
+  const features = parseCriteriaKml(text);
+  if (!features.length) throw new Error('El KML no contiene polígonos, líneas o puntos válidos');
+  return features;
+}
+function criteriaFeatureName(f, i, tipo) {
+  const p = (f && f.properties) || {};
+  const n = p.nombre || p.name || p.NOMBRE || p.NOM || p.Name || p.titulo || p.TITULO || p.clase || p.CLASE || '';
+  return String(n || '').trim() || ((tipo === 'avc' ? 'AVC ' : 'Franja ') + (i + 1));
+}
+function criteriaGeometryBounds(g) {
+  let s = 90, w = 180, n = -90, e = -180;
+  const add = (p) => {
+    const x = num(p && p[0]), y = num(p && p[1]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    s = Math.min(s, y); n = Math.max(n, y); w = Math.min(w, x); e = Math.max(e, x);
+  };
+  const walk = (x) => {
+    if (!x) return;
+    if (x.type === 'GeometryCollection') { (x.geometries || []).forEach(walk); return; }
+    const c = x.coordinates;
+    if (!Array.isArray(c)) return;
+    if (x.type === 'Point') add(c);
+    else if (x.type === 'MultiPoint' || x.type === 'LineString') c.forEach(add);
+    else if (x.type === 'MultiLineString' || x.type === 'Polygon') c.forEach((ring) => (ring || []).forEach(add));
+    else if (x.type === 'MultiPolygon') c.forEach((poly) => (poly || []).forEach((ring) => (ring || []).forEach(add)));
+  };
+  walk(g);
+  return s <= n && w <= e ? { south: s, north: n, west: w, east: e } : null;
+}
+function criteriaGeometryParts(g) {
+  const out = { polys: [], segs: [], testPts: [] };
+  const pt = (p) => {
+    const x = num(p && p[0]), y = num(p && p[1]);
+    return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+  };
+  const addRing = (ring) => {
+    const pts = (ring || []).map(pt).filter(Boolean);
+    if (!pts.length) return;
+    out.testPts.push(pts[0]);
+    for (let i = 0; i < pts.length - 1; i++) out.segs.push([pts[i], pts[i + 1]]);
+    const a = pts[pts.length - 1], b = pts[0];
+    if (a[0] !== b[0] || a[1] !== b[1]) out.segs.push([a, b]);
+  };
+  const addLine = (coords) => {
+    const pts = (coords || []).map(pt).filter(Boolean);
+    pts.forEach((p) => out.testPts.push(p));
+    for (let i = 0; i < pts.length - 1; i++) out.segs.push([pts[i], pts[i + 1]]);
+  };
+  const walk = (x) => {
+    if (!x) return;
+    if (x.type === 'Polygon') { out.polys.push(x); (x.coordinates || []).forEach(addRing); }
+    else if (x.type === 'MultiPolygon') { (x.coordinates || []).forEach((poly) => walk({ type: 'Polygon', coordinates: poly })); }
+    else if (x.type === 'LineString') addLine(x.coordinates);
+    else if (x.type === 'MultiLineString') (x.coordinates || []).forEach(addLine);
+    else if (x.type === 'Point') { const q = pt(x.coordinates); if (q) out.testPts.push(q); }
+    else if (x.type === 'MultiPoint') (x.coordinates || []).forEach((p) => { const q = pt(p); if (q) out.testPts.push(q); });
+    else if (x.type === 'GeometryCollection') (x.geometries || []).forEach(walk);
+  };
+  walk(g);
+  return out;
+}
+function criteriaSegIntersect(a, b, c, d) {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
+  const eps = 1e-9;
+  if (((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))) return true;
+  const on = (p, q, r) => Math.abs(o(p, q, r)) <= eps && r[0] >= Math.min(p[0], q[0]) - eps && r[0] <= Math.max(p[0], q[0]) + eps && r[1] >= Math.min(p[1], q[1]) - eps && r[1] <= Math.max(p[1], q[1]) + eps;
+  return on(a, b, c) || on(a, b, d) || on(c, d, a) || on(c, d, b);
+}
+function criteriaPointSegDist2(p, a, b) {
+  const vx = b[0] - a[0], vy = b[1] - a[1];
+  const l2 = vx * vx + vy * vy;
+  if (l2 <= 1e-12) { const dx = p[0] - a[0], dy = p[1] - a[1]; return dx * dx + dy * dy; }
+  let t = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  const x = a[0] + t * vx, y = a[1] + t * vy;
+  const dx = p[0] - x, dy = p[1] - y;
+  return dx * dx + dy * dy;
+}
+function criteriaDistanceToRodal(criterionGeom, rodalGeom, rb) {
+  const cp = criteriaGeometryParts(criterionGeom);
+  const rp = criteriaGeometryParts(rodalGeom);
+  if (!rp.segs.length && !rp.polys.length) return Infinity;
+  for (const pt of cp.testPts) if (rp.polys.length && pointInGeometry(pt[0], pt[1], rodalGeom)) return 0;
+  if (cp.polys.length && rp.polys.length) {
+    for (const rpoly of rp.polys) {
+      const ring = (rpoly.coordinates || [])[0];
+      if (!ring || !ring.length) continue;
+      const x = num(ring[0][0]), y = num(ring[0][1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      for (const cpoly of cp.polys) if (pointInGeometry(x, y, cpoly)) return 0;
+    }
+  }
+  if (!rp.segs.length) return Infinity;
+  const lat0 = (rb.south + rb.north) / 2;
+  const lng0 = (rb.west + rb.east) / 2;
+  const kx = 111320 * Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
+  const ky = 110540;
+  const proj = (p) => [(p[0] - lng0) * kx, (p[1] - lat0) * ky];
+  const rSegs = rp.segs.map((s) => [proj(s[0]), proj(s[1])]);
+  let best = Infinity;
+  for (const pt of cp.testPts.map(proj)) {
+    for (const s of rSegs) { const d = criteriaPointSegDist2(pt, s[0], s[1]); if (d < best) best = d; }
+  }
+  const cSegs = cp.segs.map((s) => [proj(s[0]), proj(s[1])]);
+  for (const cs of cSegs) {
+    for (const rs of rSegs) {
+      if (criteriaSegIntersect(cs[0], cs[1], rs[0], rs[1])) return 0;
+      const d1 = criteriaPointSegDist2(cs[0], rs[0], rs[1]);
+      const d2 = criteriaPointSegDist2(cs[1], rs[0], rs[1]);
+      const d3 = criteriaPointSegDist2(rs[0], cs[0], cs[1]);
+      const d4 = criteriaPointSegDist2(rs[1], cs[0], cs[1]);
+      const d = Math.min(d1, d2, d3, d4);
+      if (d < best) best = d;
+    }
+  }
+  return best === Infinity ? Infinity : Math.sqrt(best);
+}
+function criteriaVersion(p) {
+  const c = (p && p.criterios) || {};
+  const part = (t) => {
+    const l = c[t];
+    return l && Array.isArray(l.features) ? [l.actualizado || '', l.archivo || '', l.features.length].join(':') : '';
+  };
+  return [num(c.bufferM) || 50, part('avc'), part('franjas')].join('|');
+}
+function rodalCriteriaFindings(p, r) {
+  if (!p || !r || !r.geometria) return [];
+  const c = p.criterios;
+  if (!c || typeof c !== 'object') return [];
+  const avc = c.avc && Array.isArray(c.avc.features) ? c.avc.features : [];
+  const franjas = c.franjas && Array.isArray(c.franjas.features) ? c.franjas.features : [];
+  if (!avc.length && !franjas.length) return [];
+  const rodalGeom = validGeometry(r.geometria);
+  if (!rodalGeom) return [];
+  const rb = geometryBounds(rodalGeom);
+  if (!rb) return [];
+  const bufferM = Math.max(0, num(c.bufferM) || 50);
+  const key = String(p.id) + '|' + String(r.id) + '|' + criteriaVersion(p) + '|' + landuseHash(JSON.stringify(rodalGeom));
+  if (criteriaAlertCache.has(key)) return criteriaAlertCache.get(key);
+  const latPad = Math.max(0.0008, (bufferM + 25) / 110540);
+  const lngPad = latPad / Math.max(0.2, Math.cos(((rb.south + rb.north) / 2) * Math.PI / 180));
+  const exp = { south: rb.south - latPad, north: rb.north + latPad, west: rb.west - lngPad, east: rb.east + lngPad };
+  const findings = [];
+  const addLayer = (tipo, features) => {
+    features.forEach((f, i) => {
+      const g = criteriaCleanGeometry(f && f.geometry);
+      if (!g) return;
+      const fb = criteriaGeometryBounds(g);
+      if (!fb || fb.south > exp.north || fb.north < exp.south || fb.west > exp.east || fb.east < exp.west) return;
+      const dist = criteriaDistanceToRodal(g, rodalGeom, rb);
+      if (!Number.isFinite(dist) || dist > bufferM + 0.01) return;
+      findings.push({ tipo, nombre: criteriaFeatureName(f, i, tipo), dist: round(dist, 1), dentro: dist <= 0.5, bufferM });
+    });
+  };
+  addLayer('avc', avc);
+  addLayer('franjas', franjas);
+  findings.sort((a, b) => a.dist - b.dist || a.tipo.localeCompare(b.tipo));
+  if (criteriaAlertCache.size > 300) criteriaAlertCache.clear();
+  criteriaAlertCache.set(key, findings);
+  return findings;
+}
+function rodalCriteriaAlertHTML(p, r, compact) {
+  if (!p || !r) return '';
+  const findings = rodalCriteriaFindings(p, r);
+  if (!findings.length) return '';
+  const avc = findings.filter((f) => f.tipo === 'avc');
+  const fr = findings.filter((f) => f.tipo === 'franjas');
+  const bufferM = (p.criterios && num(p.criterios.bufferM)) || 50;
+  const items = findings.slice(0, 5).map((f) => '<li><b>' + (f.tipo === 'avc' ? 'AVC' : 'Franja de protección') + ':</b> ' + esc(f.nombre) + ' <span>' + (f.dentro ? 'dentro del rodal' : 'a ' + fmt(f.dist, 1) + ' m') + '</span></li>').join('');
+  const more = findings.length > 5 ? '<li>… y ' + (findings.length - 5) + ' criterio' + (findings.length - 5 === 1 ? '' : 's') + ' más</li>' : '';
+  return '<section class="criteria-alert' + (compact ? ' compact' : '') + '" id="rodal-criterios-alerta" role="alert" data-avc="' + avc.length + '" data-franjas="' + fr.length + '">' +
+    '<span class="criteria-alert-ico" aria-hidden="true">' + ICON.info + '</span>' +
+    '<div><b>Aplicar criterios de Conservación y Protección</b>' +
+      '<p>Se detectaron ' + (avc.length ? avc.length + ' Atributo' + (avc.length === 1 ? '' : 's') + ' de Alto Valor de Conservación' : '') +
+        (avc.length && fr.length ? ' y ' : '') +
+        (fr.length ? fr.length + ' Franja' + (fr.length === 1 ? '' : 's') + ' de protección' : '') +
+        ' en el rodal ' + esc(r.numero) + ' o a ≤' + fmt(bufferM, 0) + ' m (buffer). Recuerda aplicar los criterios de Conservación y Protección antes de marcar.</p>' +
+      '<ul>' + items + more + '</ul>' +
+    '</div></section>';
+}
+function criteriaUploadItemHTML(p, tipo) {
+  const layer = p && p.criterios && p.criterios[tipo];
+  const n = layer && Array.isArray(layer.features) ? layer.features.length : 0;
+  const canEdit = canEditPredio(p);
+  const title = tipo === 'avc' ? 'Atributos de Alto Valor de Conservación (AVC)' : 'Franjas de protección';
+  const hint = tipo === 'avc' ? 'Cargar KML/KMZ de AVC' : 'Cargar KML/KMZ de franjas de protección';
+  return '<div class="criteria-item" data-criteria-item="' + tipo + '">' +
+    '<div class="criteria-item-head"><b>' + title + '</b>' + (n ? '<span class="tag ok">' + n + ' elemento' + (n === 1 ? '' : 's') + '</span>' : '<span class="tag muted">Sin cargar</span>') + '</div>' +
+    (n && layer.archivo ? '<p class="micro-help" style="margin:2px 0 0">' + esc(layer.archivo) + (layer.actualizado ? ' · ' + esc(String(layer.actualizado).slice(0, 10)) : '') + '</p>' : '') +
+    (canEdit
+      ? '<label class="file-drop compact criteria-drop"><input type="file" accept=".kml,.kmz" data-criteria-file="' + tipo + '" data-predio="' + esc(p.id) + '"><span class="file-ico">' + ICON.upload + '</span><b>' + hint + '</b><small>KML / KMZ</small></label>' +
+        (n ? '<button type="button" class="btn small danger" data-action="criteria-clear" data-predio="' + esc(p.id) + '" data-tipo="' + tipo + '">Quitar</button>' : '')
+      : '') +
+  '</div>';
+}
+function predioCriteriaCardHTML(p) {
+  if (!p) return '';
+  const c = p.criterios || {};
+  const hasAny = !!((c.avc && Array.isArray(c.avc.features) && c.avc.features.length) || (c.franjas && Array.isArray(c.franjas.features) && c.franjas.features.length));
+  if (!canEditPredio(p) && !hasAny) return '';
+  const rodales = p.rodales || [];
+  const valid = rodales.filter((r) => r.validacion && r.validacion.estado).length;
+  return '<div class="section-head" style="margin-top:18px"><h2>Criterios de conservación y protección</h2><span class="hint">AVC y franjas · buffer ' + fmt(num(c.bufferM) || 50, 0) + ' m</span></div>' +
+    '<section class="card criteria-card" id="predio-criterios">' +
+      '<p class="micro-help" style="text-align:left;margin:0 0 6px">Carga aquí los dos KML (Atributos de Alto Valor de Conservación y Franjas de protección) después de validar el shape de rodales. Si un criterio está dentro del rodal o a ≤' + fmt(num(c.bufferM) || 50, 0) + ' m, al abrir el marqueo se mostrará un aviso para aplicar los criterios de Conservación y Protección.</p>' +
+      '<p class="hint-text" style="text-align:left;margin:0 0 8px"><b>Validación de rodales:</b> ' + (rodales.length ? valid + ' de ' + rodales.length + ' rodal' + (rodales.length === 1 ? '' : 'es') + ' validado' + (valid === 1 ? '' : 's') : 'sin rodales importados') + '</p>' +
+      '<div class="criteria-grid">' + criteriaUploadItemHTML(p, 'avc') + criteriaUploadItemHTML(p, 'franjas') + '</div>' +
+    '</section>';
+}
+async function loadPredioCriteriaFile(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const tipo = input.dataset.criteriaFile === 'franjas' ? 'franjas' : 'avc';
+  const pid = input.dataset.predio || (route.name === 'predio' ? route.id : '');
+  const p = getPredio(pid);
+  if (!p) { toast('Predio no encontrado'); return; }
+  if (!canEditPredio(p)) { toast('Solo un administrador, responsable técnico o el creador puede cargar criterios en este predio'); return; }
+  try {
+    const features = await readCriteriaKmlFile(file);
+    p.criterios = p.criterios && typeof p.criterios === 'object' ? p.criterios : {};
+    p.criterios[tipo] = { archivo: String(file.name || ''), actualizado: nowISO(), features };
+    p.criterios.bufferM = 50;
+    criteriaAlertCache.clear();
+    save();
+    toast('KML de ' + (tipo === 'avc' ? 'Atributos de Alto Valor de Conservación' : 'franjas de protección') + ' cargado: ' + features.length + ' elemento' + (features.length === 1 ? '' : 's'));
+    if (sheetOpen) validateRodalesSheet(p.id); else if (route.name === 'predio' && route.id === p.id) render();
+  } catch (e) {
+    toast('No se pudo leer el KML: ' + (e && e.message ? e.message : 'formato no compatible'));
+  } finally {
+    try { input.value = ''; } catch (e) {}
+  }
+}
+function clearPredioCriteria(predioId, tipo) {
+  const p = getPredio(predioId);
+  if (!p || !p.criterios || !tipo) return;
+  if (!canEditPredio(p)) { toast('Solo un administrador, responsable técnico o el creador puede modificar los criterios'); return; }
+  delete p.criterios[tipo];
+  const has = (p.criterios.avc && p.criterios.avc.features && p.criterios.avc.features.length) || (p.criterios.franjas && p.criterios.franjas.features && p.criterios.franjas.features.length);
+  if (!has) p.criterios = null;
+  criteriaAlertCache.clear();
+  save();
+  toast(tipo === 'avc' ? 'Criterios AVC eliminados' : 'Franjas de protección eliminadas');
+  if (sheetOpen) validateRodalesSheet(p.id); else render();
 }
 
 /* ---------------- Uso del suelo y vegetación por predio (v3.53) ----------------
@@ -8671,6 +9024,7 @@ function viewPredio(p) {
     predioAccessCardHTML(p) +
     predioAuthCard(p, auth, reportYear, authY) +
     predioLanduseCardHTML(p) +
+    predioCriteriaCardHTML(p) +
     predioAuthPolygonTraceHTML(p, auth) +
     predioAnualidadesHTML(p) +
     predioControlCard(p, auth, reportYear, control) +
@@ -9296,6 +9650,7 @@ function viewRodal(p, r) {
 
   return '<div class="segmented five" role="tablist">' + tabs + '</div>' +
     (ui.tab === 'marqueo' ? '' : manejoRodalCardHTML(p, r)) + marqueoBar(p, r) +
+    rodalCriteriaAlertHTML(p, r) +
     (noprog ? noprogBanner(r) : '') +
     (r.observaciones ? '<div class="auth-note" style="margin-bottom:10px"><b>Observación:</b> ' + esc(r.observaciones).replace(/\n/g, '<br>') + '</div>' : '') +
     body;
@@ -12173,7 +12528,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.53' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.54' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -18972,6 +19327,7 @@ function onAction(action, el) {
     case 'confirm-import-geo-force': commitGeoImport(); break;
     case 'back-geo-preview': renderGeoPreview(); break;
     case 'validate-rodales': validateRodalesSheet(el.dataset.predio || route.id); break;
+    case 'criteria-clear': clearPredioCriteria(el.dataset.predio || route.id, el.dataset.tipo || ''); break;
     case 'gps-toggle': toggleGps(); break;
     case 'gps-center': centerOnGps(); break;
     case 'gps-compass-toggle': {
@@ -21567,6 +21923,11 @@ document.addEventListener('change', (e) => {
   if (t.id === 'qr-pdf-fallback') {
     const f = t.files && t.files[0];
     if (f) qrFromPdf(f);
+    return;
+  }
+
+  if (t.dataset && t.dataset.criteriaFile) {
+    if (t.files && t.files.length) loadPredioCriteriaFile(t);
     return;
   }
 

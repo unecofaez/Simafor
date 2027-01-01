@@ -4284,3 +4284,25 @@ body.app-fixed-view .view > .auth-note { flex: none; }
 .geo-analysis-box { margin: 6px 0 10px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
 .geo-analysis-box .geo-check { margin-bottom: 6px; }
 .geo-analysis-box .field { margin-bottom: 4px; }
+
+/* Criterios de conservación y protección en marqueo (v3.54) */
+.criteria-card { display: flex; flex-direction: column; gap: 2px; }
+.criteria-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.criteria-item { border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: var(--surface-2); }
+.criteria-item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.criteria-item-head b { font-size: .78rem; color: var(--ink); line-height: 1.25; }
+.criteria-drop { margin: 7px 0 4px; padding: 8px 9px; }
+.criteria-drop b { font-size: .75rem; }
+.criteria-drop small { font-size: .66rem; }
+.criteria-alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 10px 0; border-radius: 14px; border: 1px solid #e0b34a; background: #fff8e6; color: #5a3b00; }
+.criteria-alert.compact { margin: 8px 0; padding: 8px 10px; }
+.criteria-alert-ico { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #d97706; color: #fff; display: flex; align-items: center; justify-content: center; }
+.criteria-alert-ico svg { width: 15px; height: 15px; }
+.criteria-alert > div { min-width: 0; }
+.criteria-alert b { display: block; font-size: .83rem; margin-bottom: 2px; }
+.criteria-alert p { margin: 0; font-size: .74rem; line-height: 1.35; }
+.criteria-alert ul { margin: 5px 0 0; padding-left: 16px; font-size: .72rem; line-height: 1.4; }
+.criteria-alert li span { color: #7a5a17; }
+.criteria-upload-box { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.criteria-upload-box .criteria-grid { margin-top: 6px; }
+@media (min-width: 640px) { .criteria-grid { grid-template-columns: 1fr 1fr; } }
