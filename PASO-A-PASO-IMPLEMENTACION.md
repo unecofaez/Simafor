@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v100` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.52` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v101` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.53` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,15 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-Z. Incorporar una capa de uso del suelo y vegetación de Ellipsis Drive (v3.53)
+
+1. **Preparar la capa.** En Ellipsis Drive la capa debe ser **vectorial de polígonos** (shapefile/GeoJSON con atributos como `USV`, `DESCRIP`, `uso_suelo`, `vegetacion`, etc.). Copia el **Layer ID (pathId)**, el **Timestamp ID** (opcional) y un **token** de solo lectura si es privada. Si es raster, expórtala/convertirla a polígonos o publícala como WMS (el catálogo WMS de INEGI/SEMARNAT ya incluye uso del suelo y vegetación).
+2. **Configurar la capa en la app (admin/root).** **Mapa → Geoportal → +**. Nombre; Proveedor **Ellipsis Drive · vectorial (polígonos)**; pega `pathId`, timestamp/token/URL GeoJSON; deja activada **Usar esta capa para el resumen de uso del suelo y vegetación por predio**; opcionalmente escribe el **Atributo de uso/vegetación** (`USV`, `DESCRIP`, o `USV; DESCRIP`). Guarda. La configuración viaja en `rodal_geo_capas.origen.analisis` (no requiere cambiar el esquema SQL).
+3. **Abrir el predio.** El predio debe tener polígono (límite del oficio, archivo o manual, incluso MultiPolygon). En la ficha aparece **Uso del suelo y vegetación**: la app descarga la capa si no está en caché, la **recorta con el polígono del predio**, y muestra superficie del predio, cubierto (ha y %), sin cobertura y la tabla por categoría con ha y %. Revisa el atributo detectado/usado en la cabecera de la tarjeta.
+4. **Descargar y ver en mapa.** **Descargar recorte GeoJSON** guarda los polígonos recortados con `capa`, `uso_vegetacion` y `superficie_ha`; **Resumen CSV** guarda la tabla de superficies y porcentajes. **Ver límite en mapa** dibuja el recorte coloreado por categoría sobre el mapa del predio.
+5. **Offline.** La primera descarga requiere conexión; después la capa queda en `rodal.geoportal.v1` y el resumen funciona sin conexión. Se refresca cada ~30 s con conexión.
+6. **Validación:** `landuse-predio-v353-test.mjs` (nueva), `geoportal-capas-test.mjs`, `geoportal-predios-persist-test.mjs` y regresiones de usuarios, importación, polígonos múltiples, Ajustes, red y SiBiFor. `app.js?v=3.53`, `styles.css?v=3.53`, `geoportal.js?v=3.53`; caché `controlforestal-v101`; `vendor/polygon-clipping.min.js` (MIT).
 
 ## 10-Y. Control de usuarios y predios rediseñado (v3.52)
 

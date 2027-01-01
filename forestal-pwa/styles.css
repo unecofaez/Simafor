@@ -4267,3 +4267,20 @@ body.app-fixed-view .view > .auth-note { flex: none; }
 .fig-zoom-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #f5f8f4; -webkit-overflow-scrolling: touch; }
 .fig-zoom-art { width: 1050px; max-width: none; line-height: 0; }
 .fig-zoom-art svg { display: block; width: 100%; height: auto; }
+
+/* Uso del suelo y vegetación por predio (v3.53) */
+.landuse-card { display: flex; flex-direction: column; gap: 4px; }
+.landuse-layer { padding: 8px 0 2px; border-top: 1px solid var(--line); }
+.landuse-layer:first-of-type { border-top: 0; padding-top: 0; }
+.landuse-layer-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.landuse-layer-head b { font-size: .84rem; color: var(--ink); }
+.landuse-layer-head span { font-size: .68rem; color: var(--muted); text-align: right; }
+.landuse-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0 8px; font-size: .72rem; color: var(--muted); }
+.landuse-stats b { color: var(--ink); font-weight: 700; }
+.landuse-table { min-width: 0; }
+.landuse-table td { padding: 6px 8px; font-size: .74rem; }
+.landuse-table th { padding: 6px 8px; }
+.landuse-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.geo-analysis-box { margin: 6px 0 10px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+.geo-analysis-box .geo-check { margin-bottom: 6px; }
+.geo-analysis-box .field { margin-bottom: 4px; }

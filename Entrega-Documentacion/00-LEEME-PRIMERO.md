@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.52 · formato de datos v5 · caché `controlforestal-v100`)  
+**Aplicación:** `forestal-pwa/` (versión 3.53 · formato de datos v5 · caché `controlforestal-v101`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 33 diapositivas para capacitación (v3.52) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 34 diapositivas para capacitación (v3.53) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -42,7 +42,7 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
-> **Novedades de la versión 3.52:** se rediseña el **control de usuarios y predios**. Admin y root ven todos los predios, cargan nuevos y los asignan desde el panel o desde la ficha del predio (**Asignar usuarios**). Los usuarios nuevos inician **sin acceso a los predios de la nube** (sin casilla “Todos los predios”): solo ven los que crean —asignados a su cuenta y subidos automáticamente a la nube— y los que el administrador les asigne. El Auxiliar puede crear y editar predios propios; en predios asignados ajenos solo modifica rodales/marcas. Actualizar `supabase/schema.sql` v3.52 y redesplegar la Edge Function `admin-usuario`. Detalle en `MODULO-USUARIOS.md`.\n>\n> **Novedades de la versión 3.51:** la importación de oficios reconoce **varios polígonos separados dentro de un mismo predio** (encabezados `Polígono 1`, `Polígono A`, reinicio de numeración o vértice de cierre repetido). Cada polígono conserva su nombre, vértices y superficie, se agrupa en un `MultiPolygon` ligado al mismo predio, se lista en la ficha y la vista, se dibuja con color propio en el mapa y se exporta como `Placemark` independiente en el KML. `supabase/schema.sql` agrega `poligonos` a `rodal_autorizaciones` y `poligono` a `rodal_autorizacion_vertices` (actualizar `rodal_sync`, vista y `authSQL`). Detalle en `MODULO-PERMISO-MODIFICACION.md`.\n>\n> **Novedades de la versión 3.50:** la importación **QR → PDF** reconoce el **permiso de modificación al programa de manejo** (formato SEMARNAT 2024): portada, oficio y autorización original, fechas de solicitud/dictamen, tipo de aprovechamiento y modificación, método o sistema de manejo, 65 anualidades sin guiones, 191 vértices UTM de varias páginas, especies, protección, acordonamientos, reforestación por año y condicionantes; agrega campos nuevos a ficha, vista y SQL (`schema.sql` actualizado). Los datos que el formato no contiene quedan vacíos y el formato anterior se conserva. Detalle en `MODULO-PERMISO-MODIFICACION.md`.
+> **Novedades de la versión 3.53:** se agrega el **análisis de uso del suelo y vegetación por predio** desde una capa vectorial de **Ellipsis Drive** (o PostGIS): en **Mapa → Geoportal** activa **Usar esta capa para el resumen de uso del suelo y vegetación por predio**; la app descarga los polígonos, los **recorta con el polígono del predio** (`polygon-clipping`, MIT), muestra en la ficha el resumen por categoría (ha y %), cobertura, descarga del **recorte GeoJSON** y **resumen CSV**, y dibuja el recorte en el mapa del predio. Caché offline; capas raster usar vectorial o WMS. Detalle en `MODULO-USO-SUELO.md`.\n>\n> **Novedades de la versión 3.52:** se rediseña el **control de usuarios y predios**. Admin y root ven todos los predios, cargan nuevos y los asignan desde el panel o desde la ficha del predio (**Asignar usuarios**). Los usuarios nuevos inician **sin acceso a los predios de la nube** (sin casilla “Todos los predios”): solo ven los que crean —asignados a su cuenta y subidos automáticamente a la nube— y los que el administrador les asigne. El Auxiliar puede crear y editar predios propios; en predios asignados ajenos solo modifica rodales/marcas. Actualizar `supabase/schema.sql` v3.52 y redesplegar la Edge Function `admin-usuario`. Detalle en `MODULO-USUARIOS.md`.\n>\n> **Novedades de la versión 3.51:** la importación de oficios reconoce **varios polígonos separados dentro de un mismo predio** (encabezados `Polígono 1`, `Polígono A`, reinicio de numeración o vértice de cierre repetido). Cada polígono conserva su nombre, vértices y superficie, se agrupa en un `MultiPolygon` ligado al mismo predio, se lista en la ficha y la vista, se dibuja con color propio en el mapa y se exporta como `Placemark` independiente en el KML. `supabase/schema.sql` agrega `poligonos` a `rodal_autorizaciones` y `poligono` a `rodal_autorizacion_vertices` (actualizar `rodal_sync`, vista y `authSQL`). Detalle en `MODULO-PERMISO-MODIFICACION.md`.\n>\n> **Novedades de la versión 3.50:** la importación **QR → PDF** reconoce el **permiso de modificación al programa de manejo** (formato SEMARNAT 2024): portada, oficio y autorización original, fechas de solicitud/dictamen, tipo de aprovechamiento y modificación, método o sistema de manejo, 65 anualidades sin guiones, 191 vértices UTM de varias páginas, especies, protección, acordonamientos, reforestación por año y condicionantes; agrega campos nuevos a ficha, vista y SQL (`schema.sql` actualizado). Los datos que el formato no contiene quedan vacíos y el formato anterior se conserva. Detalle en `MODULO-PERMISO-MODIFICACION.md`.
 >
 > **Novedades de la versión 3.49:** **18 esquemas SVG propios** hacen más ilustrativas la **Guía** y **Biodiversidad**: 11 en Guía ambiental (restauración, agua y pastoreo) y 7 en Biodiversidad (registro, identificador guiado, ficha, UTM, pisos altitudinales, categorías NOM-059 y MER). Cada figura tiene **Ampliar** en hoja con desplazamiento horizontal; todo es offline. Se conservan las 10 figuras originales de la Guía y las 26 ilustraciones de especies. Detalle en `MODULO-GUIA-AMBIENTAL.md` y `MODULO-BIODIVERSIDAD.md`.
 >
@@ -392,7 +392,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.52).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.53).
 
 ---
 

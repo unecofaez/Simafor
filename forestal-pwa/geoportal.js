@@ -595,6 +595,14 @@
     }
   }
 
+  async function refreshLayerById(layerId, force) {
+    const layer = currentLayers().find((l) => String(l.id) === String(layerId));
+    if (!layer) return null;
+    await refreshLayerFeatures(layer, force !== false, canCloud());
+    if (st.map) renderAll();
+    return featureState(layerId);
+  }
+
   async function syncData(force) {
     if (st.loading || st.pushing) { if (force) st.queued = true; return; }
     st.loading = true;
@@ -1023,6 +1031,9 @@
     const isSystem = l.sistema && l.proveedor === 'local';
     const o = l.origen || {};
     const stl = normalizeStyle(l.estilo);
+    const anCfg = (o && o.analisis && typeof o.analisis === 'object') ? o.analisis : {};
+    const anChecked = typeof anCfg.activo === 'boolean' ? anCfg.activo === true : (l.proveedor === 'ellipsis' || !isEdit);
+    const anField = String(anCfg.campo || '');
     const providerField = isSystem
       ? '<input type="hidden" name="geo_proveedor" value="local"><div class="geo-provider-note"><b>Capa del sistema · Local</b><span>Se llena con la importación de KML, SHP o GeoJSON como <b>Predios importados</b>.</span></div>'
       : '<label class="field"><span>Proveedor de la capa</span><select name="geo_proveedor" id="geoportal-capa-proveedor">' +
@@ -1055,6 +1066,11 @@
         '<label class="field"><span>Nombre de la capa</span><input name="geo_nombre" required maxlength="90" value="' + esc(l.nombre) + '" placeholder="Ej. Predios importados"></label>' +
         '<label class="field"><span>Descripción</span><textarea name="geo_desc" rows="2" maxlength="240">' + esc(l.descripcion) + '</textarea></label>' +
         providerField +
+        '<div class="geo-analysis-box" id="geo-analysis-box"' + ((l.proveedor === 'ellipsis' || l.proveedor === 'postgis') ? '' : ' hidden') + '>' +
+          '<label class="geo-check"><input name="geo_analisis" type="checkbox"' + (anChecked ? ' checked' : '') + '><span>Usar esta capa para el <b>resumen de uso del suelo y vegetación por predio</b></span></label>' +
+          '<label class="field"><span>Atributo de uso/vegetación (opcional)</span><input name="geo_analisis_campo" value="' + esc(anField) + '" placeholder="ej. USV, DESCRIP o USV; DESCRIP"></label>' +
+          '<p class="micro-help" style="text-align:left;margin:4px 0 0">Al activarlo, la app recorta esta capa con el polígono de cada predio y muestra la superficie por categoría en la ficha del predio. Si dejas el atributo vacío se detecta automáticamente (funciona con capas vectoriales de Ellipsis Drive o PostGIS).</p>' +
+        '</div>' +
         '<div class="geo-form-grid">' +
           '<label class="field"><span>Color</span><input name="geo_color" type="color" value="' + esc(stl.color) + '"></label>' +
           '<label class="field"><span>Relleno</span><input name="geo_fill" type="number" min="0.05" max="0.75" step="0.01" value="' + esc(stl.fillOpacity) + '"></label>' +
@@ -1079,6 +1095,8 @@
     const sel = form.querySelector('#geoportal-capa-proveedor');
     const prov = sel ? sel.value : 'local';
     form.querySelectorAll('[data-geo-fields]').forEach((el) => { el.hidden = el.dataset.geoFields !== prov; });
+    const anBox = form.querySelector('#geo-analysis-box');
+    if (anBox) anBox.hidden = !(prov === 'ellipsis' || prov === 'postgis');
     const dl = form.querySelector('input[name="geo_descargable"]');
     if (dl) {
       if (prov === 'wms') { dl.checked = false; dl.disabled = true; }
@@ -1127,6 +1145,14 @@
       if (token) origen.token = token;
       if (url) origen.url = url;
       origen.apiBase = ELLIPSIS_API;
+    }
+    if (prov === 'ellipsis' || prov === 'postgis') {
+      origen.analisis = {
+        activo: fd.get('geo_analisis') === 'on',
+        campo: String(fd.get('geo_analisis_campo') || '').trim()
+      };
+    } else {
+      delete origen.analisis;
     }
     const color = String(fd.get('geo_color') || '#2f7d4f');
     const fill = num(fd.get('geo_fill'));
@@ -1336,6 +1362,7 @@
     saveLayerForm,
     deleteLayer,
     fetchEllipsisFeatures,
+    refreshLayer: refreshLayerById,
     normalizeCollection,
     extractEllipsisTimestamp,
     ui: () => ui,

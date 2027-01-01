@@ -8326,6 +8326,294 @@ function openMarqueoRodalMap(predioId, rodalId) {
   toast('Zoom al rodal ' + r.numero);
 }
 
+/* ---------------- Uso del suelo y vegetación por predio (v3.53) ----------------
+   Analiza las capas vectoriales del geoportal (Ellipsis Drive o PostGIS) que
+   tengan activado el resumen por predio: recorta sus polígonos con el límite
+   del predio usando polygon-clipping y resume la superficie por categoría. */
+const LANDUSE_PALETTE = ['#15803d', '#ca8a04', '#0e7490', '#b45309', '#6d28d9', '#be123c', '#4d7c0f', '#7c3aed', '#0369a1', '#a16207', '#1d4ed8', '#a21caf', '#065f46', '#9a3412', '#475569', '#b91c1c'];
+let landuseCache = { key: '', result: null };
+let landuseLoad = { key: '', at: 0 };
+function landuseHash(v) {
+  const text = String(v || '');
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+function landuseAnalysisLayers() {
+  if (typeof GEOPORTAL === 'undefined' || typeof GEOPORTAL.currentLayers !== 'function') return [];
+  return GEOPORTAL.currentLayers().filter((l) => {
+    if (!l || l.proveedor === 'wms' || l.proveedor === 'local' || l.activa === false) return false;
+    const cfg = l.origen && l.origen.analisis;
+    if (cfg && typeof cfg === 'object') return cfg.activo === true;
+    return l.proveedor === 'ellipsis';
+  });
+}
+function landuseGeomToMulti(geom) {
+  const g = validGeometry(geom);
+  if (!g) return null;
+  return g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+}
+function landusePropValue(props, key) {
+  if (!props) return '';
+  if (props[key] != null) return props[key];
+  const low = String(key).toLowerCase();
+  const k = Object.keys(props).find((x) => x.toLowerCase() === low);
+  return k ? props[k] : '';
+}
+function landuseFieldsFor(layer, features) {
+  const cfg = layer && layer.origen && layer.origen.analisis;
+  const configured = String((cfg && cfg.campo) || '').trim();
+  if (configured) return configured.split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+  const keys = [];
+  const seen = new Set();
+  for (const f of (features || []).slice(0, 250)) {
+    Object.keys((f && f.properties) || {}).forEach((k) => { if (!seen.has(k)) { seen.add(k); keys.push(k); } });
+  }
+  if (!keys.length) return [];
+  const skip = new Set(['_id', 'id', 'fid', 'objectid', 'shape_leng', 'shape_area', 'shape_length', 'area', 'perimetro', 'perimeter', 'length', 'longitud', 'superficie', 'sup_ha', 'hectareas', 'ha', 'lat', 'lon', 'lng']);
+  const priority = ['USV', 'uso_suelo', 'uso_vegetacion', 'tipo_vegetacion', 'vegetacion', 'cobertura', 'uso_actual', 'uso', 'descripcion', 'descrip', 'desc', 'leyenda', 'clase', 'categoria', 'subcategoria', 'nombre', 'name', 'nom'];
+  for (const p of priority) { const k = keys.find((x) => x.toLowerCase() === p.toLowerCase()); if (k) return [k]; }
+  for (const p of priority) { const k = keys.find((x) => x.toLowerCase().includes(p.toLowerCase())); if (k) return [k]; }
+  const k = keys.find((x) => !skip.has(x.toLowerCase()) && !/^_/.test(x));
+  return k ? [k] : [];
+}
+function landuseCategory(fields, props) {
+  if (!fields || !fields.length) return String(landusePropValue(props, 'nombre') || 'Sin atributo').trim() || 'Sin atributo';
+  const vals = fields.map((f) => {
+    const v = landusePropValue(props, f);
+    return v == null ? '' : String(v).trim();
+  }).filter(Boolean);
+  return vals.length ? vals.join(' · ') : 'Sin clasificar';
+}
+function landuseEnsureLoaded(p) {
+  if (!p || !navigator.onLine || typeof GEOPORTAL === 'undefined' || typeof GEOPORTAL.refreshLayer !== 'function') return;
+  const layers = landuseAnalysisLayers();
+  if (!layers.length) return;
+  const missing = layers.filter((l) => {
+    const fs = GEOPORTAL.featureState(l.id) || {};
+    return !(Array.isArray(fs.features) && fs.features.length) && fs.status !== 'error';
+  });
+  if (!missing.length) return;
+  const key = String(p.id) + '|' + missing.map((l) => String(l.id)).join(',');
+  if (landuseLoad.key === key && Date.now() - landuseLoad.at < 12000) return;
+  landuseLoad = { key, at: Date.now() };
+  Promise.all(missing.map((l) => GEOPORTAL.refreshLayer(l.id, true).catch(() => null))).then(() => {
+    landuseCache = { key: '', result: null };
+    if (route.name === 'predio' && route.id === p.id && !sheetOpen) { try { render(); } catch (e) {} }
+    if (route.name === 'mapa' && route.predioId === p.id) { try { renderPredioLanduseLayer(); } catch (e) {} }
+  }).catch(() => {});
+}
+function landuseCompute(p) {
+  if (!p) return { key: '', totalHa: 0, layers: [], error: '' };
+  const layers = landuseAnalysisLayers();
+  const predioGeom = validGeometry(p.geometria) || (authForPredio(p) ? authGeometry(authForPredio(p)) : null);
+  const totalHa = predioGeom ? areaHa(predioGeom) : 0;
+  if (!layers.length) return { key: 'no-layers', totalHa, layers: [], error: '' };
+  if (!predioGeom) return { key: 'no-geom-' + p.id, totalHa: 0, layers: [], error: 'El predio no tiene un polígono de límite; agrega o importa su límite para recortar la capa de uso del suelo.' };
+  const states = layers.map((l) => GEOPORTAL.featureState(l.id) || {});
+  const key = String(p.id) + '|' + landuseHash(JSON.stringify(predioGeom)) + '|' + layers.map((l, i) => {
+    const fs = states[i];
+    return [String(l.id), l.nombre || '', JSON.stringify((l.origen && l.origen.analisis) || null), fs.sig || fs.updatedAt || '', (fs.features || []).length].join('~');
+  }).join('|');
+  if (landuseCache.key === key && landuseCache.result) return landuseCache.result;
+  const hasClipper = typeof window !== 'undefined' && window.polygonClipping && typeof window.polygonClipping.intersection === 'function';
+  if (!hasClipper) {
+    const errRes = { key, totalHa, layers: [], error: 'No se cargó el módulo de recorte geométrico (polygon-clipping). Recarga la app con conexión para actualizar la caché.' };
+    landuseCache = { key, result: errRes };
+    return errRes;
+  }
+  const predioMulti = landuseGeomToMulti(predioGeom);
+  const pb = geometryBounds(predioGeom);
+  const outLayers = [];
+  for (let li = 0; li < layers.length; li++) {
+    const layer = layers[li];
+    const fs = states[li] || {};
+    const features = Array.isArray(fs.features) ? fs.features : [];
+    const fields = landuseFieldsFor(layer, features);
+    const catMap = new Map();
+    const clipped = [];
+    let coveredHa = 0;
+    let unionCoords = null;
+    for (const f of features) {
+      const fg = validGeometry(f && f.geometry);
+      if (!fg) continue;
+      const fb = geometryBounds(fg);
+      if (!fb || fb.south > pb.north || fb.north < pb.south || fb.west > pb.east || fb.east < pb.west) continue;
+      const fm = landuseGeomToMulti(fg);
+      if (!fm) continue;
+      let res;
+      try { res = window.polygonClipping.intersection(fm, predioMulti); } catch (e) { continue; }
+      if (!res || !res.length) continue;
+      let clipGeom;
+      try { clipGeom = validGeometry({ type: 'MultiPolygon', coordinates: res }); } catch (e) { clipGeom = null; }
+      if (!clipGeom) continue;
+      const ha = areaHa(clipGeom);
+      if (!(ha > 0.00005)) continue;
+      const label = landuseCategory(fields, (f && f.properties) || {});
+      const cur = catMap.get(label) || { label, ha: 0, n: 0 };
+      cur.ha += ha; cur.n += 1; catMap.set(label, cur);
+      coveredHa += ha;
+      clipped.push({ geometry: clipGeom, label, ha, properties: (f && f.properties) || {} });
+      try {
+        unionCoords = unionCoords ? window.polygonClipping.union(unionCoords, res) : res;
+      } catch (e) { unionCoords = null; }
+    }
+    let coveredUnion = 0;
+    if (unionCoords && unionCoords.length) {
+      try {
+        const ug = validGeometry({ type: 'MultiPolygon', coordinates: unionCoords });
+        if (ug) coveredUnion = areaHa(ug);
+      } catch (e) { coveredUnion = 0; }
+    }
+    if (coveredUnion > 0) coveredHa = coveredUnion;
+    const categories = Array.from(catMap.values()).sort((a, b) => b.ha - a.ha);
+    categories.forEach((c, i) => { c.color = LANDUSE_PALETTE[i % LANDUSE_PALETTE.length]; });
+    const colorByLabel = new Map(categories.map((c) => [c.label, c.color]));
+    clipped.forEach((c) => { c.color = colorByLabel.get(c.label) || '#64748b'; });
+    outLayers.push({
+      layer, layerId: String(layer.id), nombre: layer.nombre || 'Capa',
+      fieldKeys: fields, fieldLabel: fields.length ? fields.join(' + ') : 'Sin atributo',
+      categories, clipped, coveredHa, totalHa,
+      featureCount: features.length,
+      status: String(fs.status || ''), error: String(fs.error || ''),
+      updatedAt: fs.updatedAt || 0
+    });
+  }
+  const result = { key, totalHa, layers: outLayers, error: '' };
+  landuseCache = { key, result };
+  return result;
+}
+function predioLanduseCardHTML(p) {
+  if (!p) return '';
+  const layers = landuseAnalysisLayers();
+  const hasGeom = !!(validGeometry(p.geometria) || (authForPredio(p) && authGeometry(authForPredio(p))));
+  const head = '<div class="section-head" style="margin-top:18px"><h2>Uso del suelo y vegetación</h2><span class="hint">recorte con el polígono del predio</span></div>';
+  if (!layers.length) {
+    if (!isAdminRole()) return '';
+    return head + '<section class="card landuse-card" id="predio-uso-suelo">' +
+      '<p class="hint-text" style="margin:0">No hay una capa vectorial marcada para el resumen de uso del suelo y vegetación.</p>' +
+      '<p class="micro-help" style="text-align:left;margin:8px 0 0">En <b>Mapa → Geoportal</b> agrega o edita tu capa de <b>Ellipsis Drive</b> (o PostGIS), activa <b>Usar esta capa para el resumen de uso del suelo y vegetación por predio</b> y guarda. La app recortará la capa con el polígono de cada predio.</p>' +
+    '</section>';
+  }
+  if (!hasGeom) {
+    return head + '<section class="card landuse-card" id="predio-uso-suelo"><p class="hint-text" style="margin:0">Agrega el límite del predio para recortar la capa de uso del suelo y vegetación.</p></section>';
+  }
+  landuseEnsureLoaded(p);
+  const res = landuseCompute(p);
+  let body = '';
+  if (res.error) {
+    body = '<p class="auth-note warn">' + esc(res.error) + '</p>';
+  } else {
+    for (const lr of res.layers) {
+      const loading = !lr.featureCount && lr.status !== 'error' && lr.status !== 'offline';
+      const noData = !lr.featureCount && (lr.status === 'error' || lr.status === 'offline');
+      const statusMsg = noData
+        ? (lr.error || (lr.status === 'offline' ? 'Sin conexión y sin caché de la capa de uso del suelo.' : 'No se pudo leer la capa de uso del suelo.'))
+        : (loading ? 'Cargando la capa de uso del suelo…' : '');
+      const covPct = res.totalHa > 0 ? (lr.coveredHa / res.totalHa) * 100 : 0;
+      const missingHa = Math.max(0, res.totalHa - lr.coveredHa);
+      body += '<div class="landuse-layer" data-landuse-layer="' + esc(lr.layerId) + '">' +
+        '<div class="landuse-layer-head"><b>' + esc(lr.nombre) + '</b><span>' + esc(lr.featureCount ? lr.fieldLabel : 'capa vectorial') + '</span></div>';
+      if (statusMsg) {
+        body += '<p class="hint-text" style="margin:4px 0 0">' + esc(statusMsg) + '</p>';
+      } else if (!lr.categories.length) {
+        body += '<p class="hint-text" style="margin:4px 0 0">La capa no intersecta el polígono del predio (0 ha).</p>';
+      } else {
+        const rows = lr.categories.map((c) => '<tr>' +
+          '<td><span class="landuse-dot" style="background:' + esc(c.color) + '"></span>' + esc(c.label) + '</td>' +
+          '<td class="num">' + fmt(c.ha, 2) + '</td>' +
+          '<td class="num">' + fmt(res.totalHa > 0 ? c.ha / res.totalHa * 100 : 0, 1) + '%</td>' +
+        '</tr>').join('');
+        body += '<div class="landuse-stats">' +
+            '<span><b>' + fmt(res.totalHa, 2) + ' ha</b> predio</span>' +
+            '<span><b>' + fmt(lr.coveredHa, 2) + ' ha</b> cubierto (' + fmt(covPct, 1) + '%)</span>' +
+            '<span><b>' + fmt(missingHa, 2) + ' ha</b> sin cobertura</span>' +
+          '</div>' +
+          '<div class="auth-table-wrap"><table class="auth-table landuse-table"><thead><tr><th>Uso / vegetación</th><th class="num">Superficie (ha)</th><th class="num">% del predio</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<p class="micro-help" style="text-align:left;margin:6px 0 0">' + lr.clipped.length + ' polígono' + (lr.clipped.length === 1 ? '' : 's') + ' recortado' + (lr.clipped.length === 1 ? '' : 's') + ' · atributo: <b>' + esc(lr.fieldLabel) + '</b></p>' +
+          '<div class="row-actions" style="margin-top:8px">' +
+            '<button type="button" class="btn small" data-action="landuse-geojson" data-predio="' + esc(p.id) + '" data-layer="' + esc(lr.layerId) + '">' + ICON.down + ' Descargar recorte GeoJSON</button>' +
+            '<button type="button" class="btn small" data-action="landuse-csv" data-predio="' + esc(p.id) + '" data-layer="' + esc(lr.layerId) + '">' + ICON.down + ' Resumen CSV</button>' +
+          '</div>';
+      }
+      body += '</div>';
+    }
+  }
+  return head + '<section class="card landuse-card" id="predio-uso-suelo">' + body + '</section>';
+}
+function landusePickResult(predioId, layerId) {
+  const p = getPredio(predioId);
+  if (!p) return null;
+  const res = landuseCompute(p);
+  const all = (res && res.layers) || [];
+  if (layerId) {
+    const one = all.find((x) => String(x.layerId) === String(layerId));
+    return { p, res, layers: one ? [one] : [] };
+  }
+  return { p, res, layers: all };
+}
+function exportPredioLanduseGeoJSON(predioId, layerId) {
+  const picked = landusePickResult(predioId, layerId);
+  if (!picked) { toast('Predio no encontrado'); return; }
+  const features = [];
+  for (const lr of picked.layers) {
+    for (const c of lr.clipped) {
+      features.push({ type: 'Feature', properties: { capa: lr.nombre, uso_vegetacion: c.label, superficie_ha: round(c.ha, 4) }, geometry: c.geometry });
+    }
+  }
+  if (!features.length) { toast('No hay recorte de uso del suelo para descargar; revisa la capa o actualízala'); return; }
+  const fc = { type: 'FeatureCollection', name: 'Recorte de uso del suelo y vegetación · ' + (picked.p.nombre || ''), features };
+  const suffix = layerId && picked.layers.length === 1 && picked.res.layers.length > 1 ? '_' + slug(picked.layers[0].nombre) : '';
+  download('recorte_uso_suelo_' + slug(picked.p.nombre || 'predio') + suffix + '.geojson', JSON.stringify(fc, null, 2), 'application/geo+json');
+  toast('Recorte GeoJSON descargado (' + features.length + ' polígono' + (features.length === 1 ? '' : 's') + ')');
+}
+function exportPredioLanduseCSV(predioId, layerId) {
+  const picked = landusePickResult(predioId, layerId);
+  if (!picked) { toast('Predio no encontrado'); return; }
+  const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = ['capa,uso_vegetacion,superficie_ha,porcentaje_predio'];
+  for (const lr of picked.layers) {
+    for (const c of lr.categories) {
+      lines.push([csvCell(lr.nombre), csvCell(c.label), round(c.ha, 4), round(picked.res.totalHa > 0 ? c.ha / picked.res.totalHa * 100 : 0, 2)].join(','));
+    }
+  }
+  if (lines.length === 1) { toast('No hay resumen de uso del suelo para descargar'); return; }
+  download('resumen_uso_suelo_' + slug(picked.p.nombre || 'predio') + '.csv', '\ufeff' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+  toast('Resumen CSV descargado');
+}
+function renderPredioLanduseLayer() {
+  if (!mapState || !mapState.map) return;
+  if (mapState.landuseLayer) {
+    try { mapState.map.removeLayer(mapState.landuseLayer); } catch (e) {}
+    mapState.landuseLayer = null;
+  }
+  if (route.authId) return;
+  const pid = route.predioId || (route.name === 'predio' ? route.id : '');
+  if (!pid) return;
+  const p = getPredio(pid);
+  if (!p || !landuseAnalysisLayers().length) return;
+  landuseEnsureLoaded(p);
+  const res = landuseCompute(p);
+  if (!res || res.error || !res.layers.length) return;
+  const group = L.featureGroup();
+  let count = 0;
+  for (const lr of res.layers) {
+    for (const c of lr.clipped) {
+      const lyr = L.geoJSON(c.geometry, {
+        style: () => ({ color: c.color, weight: 1.4, opacity: 0.9, fillColor: c.color, fillOpacity: 0.35 }),
+        bubblingMouseEvents: false
+      });
+      lyr.bindTooltip(lr.nombre + ' · ' + c.label + ' · ' + fmt(c.ha, 2) + ' ha', { sticky: true, direction: 'top' });
+      group.addLayer(lyr);
+      count++;
+    }
+  }
+  if (count) {
+    group.addTo(mapState.map);
+    mapState.landuseLayer = group;
+  }
+}
+
 function predioVolumenCardHTML(p) {
   const u = predioUmafor(p);
   const modo = predioVolModo(p);
@@ -8382,6 +8670,7 @@ function viewPredio(p) {
     predioVolumenCardHTML(p) +
     predioAccessCardHTML(p) +
     predioAuthCard(p, auth, reportYear, authY) +
+    predioLanduseCardHTML(p) +
     predioAuthPolygonTraceHTML(p, auth) +
     predioAnualidadesHTML(p) +
     predioControlCard(p, auth, reportYear, control) +
@@ -11884,7 +12173,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.52' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.53' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11986,7 +12275,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.52</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.53</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -14227,6 +14516,7 @@ function mountMap() {
     rodalLayers: new Map(),
     authLayer: null,
     predioLimitLayer: null,
+    landuseLayer: null,
     baseLayer: null,
     baseId: null,
     gpsMarker: null,
@@ -14246,6 +14536,7 @@ function mountMap() {
   fitMap();
   renderAuthLayer();
   renderPredioLimitLayer();
+  renderPredioLanduseLayer();
   renderTreeMarkers();
   restoreGps();
   renderMapRoute();
@@ -18978,6 +19269,8 @@ function onAction(action, el) {
       toast('SQL de la autorización descargado');
       break;
     }
+    case 'landuse-geojson': exportPredioLanduseGeoJSON(el.dataset.predio || route.id || route.predioId || '', el.dataset.layer || ''); break;
+    case 'landuse-csv': exportPredioLanduseCSV(el.dataset.predio || route.id || route.predioId || '', el.dataset.layer || ''); break;
     case 'auth-map': {
       const a = autorizacionById(id);
       if (!a) return;
