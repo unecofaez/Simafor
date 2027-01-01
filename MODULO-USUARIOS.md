@@ -1,7 +1,7 @@
 # Módulo de control de usuarios, privilegios y predios
 
-**Fecha de actualización:** 30 de diciembre de 2026
-**Estado:** implementado en la versión **3.36**, ampliado en la **3.39** y con nivel **root** en la **3.42** de `forestal-pwa` (caché `controlforestal-v90`)
+**Fecha de actualización:** 1 de enero de 2027
+**Estado:** implementado en la versión **3.36**, ampliado en la **3.39**, con nivel **root** en la **3.42** y **rediseñado en la 3.52** de `forestal-pwa` (caché `controlforestal-v100`)
 **Archivos principales:** `forestal-pwa/app.js`, `forestal-pwa/usuarios.js`, `forestal-pwa/index.html`, `forestal-pwa/sw.js`, `forestal-pwa/cloud-config.json`, `supabase/schema.sql`, `supabase/functions/admin-usuario/index.ts`
 
 ## 1. Objetivo
@@ -24,32 +24,47 @@ guarda un **espejo local cifrado** que permite volver a entrar sin conexión.
 
 | Privilegio | Root | Administrador | Responsable Técnico | Auxiliar de campo |
 | --- | :---: | :---: | :---: | :---: |
-| Ver predios, rodales, mapa y reportes | ✓ | ✓ | ✓ | ✓ |
-| Marcar árboles, marqueos y fauna | ✓ | ✓ | ✓ | ✓ |
-| Crear y editar rodales e importar geometrías | ✓ | ✓ | ✓ | ✓ |
-| Crear, editar y eliminar predios | ✓ | ✓ | ✓ | — |
-| Cargar, editar y vincular autorizaciones SEMARNAT | ✓ | ✓ | ✓ | — |
-| Ajustar categorías de marqueo y coeficiente mórfico | ✓ | ✓ | ✓ | — |
-| Sincronizar con Supabase | ✓ | ✓ | Solo predios asignados o creados por el usuario | Solo predios asignados |
-| Importar respaldo o restablecer demo | ✓ | ✓ | — | — |
-| Reemplazar la nube con los datos del dispositivo | ✓ | ✓ | — | — |
-| Agregar, cambiar rol, desactivar o quitar usuarios | ✓ | ✓ | — | — |
-| Gestionar cuentas root | ✓ | — | — | — |
-| Gobierno global: todas las cuentas de todos los espacios | ✓ | — | — | — |
-| Registrar usuarios, asignar predios y restablecer contraseñas | ✓ | ✓ | — | — |
-| Ver solo los predios asignados a su cuenta | ✓ | ✓ | ✓ | ✓ |
+| Ver predios, rodales, mapa y reportes | V | V | V | V |
+| Ver **todos** los predios del espacio | V | V | - | - |
+| Ver predios **asignados** y los **creados por el usuario** | V | V | V | V |
+| Crear predios propios (se asignan y suben a la nube) | V | V | V | V |
+| Marcar árboles, marqueos y fauna | V | V | V | V |
+| Crear y editar rodales e importar geometrías | V | V | V | V |
+| Editar/eliminar predios de otros | V | V | V | - |
+| Editar el propio predio creado por el usuario | V | V | V | V |
+| Cargar, editar y vincular autorizaciones SEMARNAT | V | V | V | Solo en predios propios |
+| Ajustar categorías de marqueo y coeficiente mórfico | V | V | V | - |
+| Sincronizar con Supabase | V | V | Predios asignados + propios | Predios asignados + propios |
+| Importar respaldo o restablecer demo | V | V | - | - |
+| Reemplazar la nube con los datos del dispositivo | V | V | - | - |
+| Agregar, cambiar rol, desactivar o quitar usuarios | V | V | - | - |
+| Asignar predios a usuarios (panel o ficha del predio) | V | V | - | - |
+| Gestionar cuentas root | V | - | - | - |
+| Gobierno global: todas las cuentas de todos los espacios | V | - | - | - |
+| Registrar usuarios, asignar predios y restablecer contraseñas | V | V | - | - |
 
-El **administrador siempre ve todos los predios**. **Root** es el nivel superior: tiene todos los privilegios del administrador y además controla todas las cuentas, incluidas las de administrador, en cualquier dispositivo.
+**Administrador y root siempre ven todos los predios**, pueden cargar predios nuevos y asignarlos a cualquier usuario desde el panel de usuarios o desde la ficha de cada predio. **Root** es el nivel superior: además controla todas las cuentas, incluidas las de administrador, en cualquier dispositivo.
+
+### 2.0 Rediseño del acceso a predios (v3.52)
+
+La regla cambió para eliminar el acceso global por defecto:
+
+- **Nuevo usuario sin predios asignados:** toda cuenta nueva (Responsable Técnico o Auxiliar, local o Supabase) inicia con `prediosTodos = false` y `predios = []`. **No ve los predios existentes de la nube** hasta que el administrador se los asigne.
+- **Solo lo que crea:** el usuario puede crear predios propios desde **Predios → Agregar predio** (manual o importando oficio SEMARNAT/PDF/QR/texto) o importando rodales con geometría. El predio se marca con `creadoPorLocal` (modo local) o `creadoPor` (nube), se agrega a su lista local y **se sube automáticamente a la nube**; el servidor lo inserta en el snapshot, sella la auditoría (`creadoPor`, `creadoPorEmail`) y lo autoasigna en `rodal_miembro_predios`. El creador conserva el acceso a sus predios creados.
+- **Asignación explícita del administrador:** en **Panel de control de usuarios** (crear/editar usuario o botón **Predios** del equipo) y en la **ficha del predio → Acceso de usuarios → Asignar usuarios** el administrador marca qué usuarios ven cada predio. Ya no existe la casilla **Todos los predios** para no administradores; `rodal_miembro_predios` es la fuente de verdad. Los predios creados por un usuario aparecen como **Creador** (acceso permanente) y no se pueden desmarcar desde la asignación.
+- **Permisos de edición:** admin y Responsable Técnico editan predios de su ámbito; el Auxiliar solo puede editar el predio que él creó (metadatos, autorización y rodales) y trabajar en los predios asignados (rodales, marqueo, fauna, mapas). No puede eliminar predios ni modificar metadatos/autorización de predios ajenos.
+- **App y servidor:** `allowedPredioSet()` nunca devuelve `null` (todos) para no administradores; si no hay lista cargada devuelve solo los predios creados por el usuario. `rodal_predios_permitidos()` ignora la bandera heredada `predios_todos` para no administradores y devuelve asignados + creados. `rodal_miembro_agregar`/`rodal_miembro_actualizar` y la Edge Function `admin-usuario` fuerzan `prediosTodos = true` solo para admin/root.
+- **Sincronización de campo:** `rodal_sync` acepta predios nuevos de `tecnico` y `campo`; en el caso de `campo` conserva los predios existentes, actualiza rodales solo de los asignados, incorpora completos los creados por él y conserva autorizaciones/gps ajenos.
+- **Interfaz:** la ficha del predio muestra **Acceso de usuarios** con la lista de usuarios con acceso y el botón **Asignar usuarios**; las filas de usuario muestran “Sin predios asignados · solo los que cree” y los creadores con etiqueta **Creador**.
 
 ### 2.1 Controles de sincronización y auditoría (v3.39)
 
 - **Quién puede sincronizar:** el administrador siempre. Un Responsable Técnico o Auxiliar de campo solo si tiene predios asignados (`rodal_miembro_predios`) o predios creados por él mismo (`rodal_predios.creado_por`). Si no tiene ninguno, `rodal_sync` rechaza con `SIN_PERMISO` antes de modificar datos o incrementar la revisión.
-- **Predios creados por el usuario:** el Responsable Técnico puede dar de alta predios nuevos (individual o por geometría). El servidor los reconoce como nuevos, los sella con `creadoPor`/`creadoPorEmail`, los asigna automáticamente al creador y le permite seguir sincronizándolos. El creador conserva acceso aunque el administrador cambie la lista de predios asignados. El Auxiliar de campo no puede crear predios nuevos: los que intente incluir se ignoran.
+- **Predios creados por el usuario (actualizado v3.52):** tanto el Responsable Técnico como el Auxiliar pueden dar de alta predios nuevos (individual, por oficio o por geometría). El servidor los reconoce como nuevos, los sella con `creadoPor`/`creadoPorEmail`, los autoasigna en `rodal_miembro_predios` y permite seguir sincronizándolos. El creador conserva acceso aunque el administrador cambie la lista de predios asignados. En predios asignados que no creó, el Auxiliar solo actualiza rodales/marcas; no modifica metadatos, autorizaciones ni config.
 - **Límite por predio:** un miembro restringido solo actualiza sus predios permitidos; los predios ajenos y sus rodales, marcas, fauna, sanidad, autorizaciones y GPS se conservan intactos.
 - **Datos del último editor para el admin:** cada sincronización guarda `updated_by`, `updated_by_email`, `updated_by_usuario`, `updated_by_nombre`, `updated_by_rol`, `device_id`, `updated_at` y `updated_meta` (predios cambiados, nuevos, eliminados y resumen de conteos) en `rodal_snapshots`. `rodal_estado_meta`, `rodal_estado` y `rodal_sync` los devuelven. En **Ajustes → Nube**, la tarjeta **Última actualización en la nube** los muestra al administrador; la primera sincronización y la confirmación de reemplazo de la nube avisan quién publicó para no borrar su trabajo.
 - **Auditoría por predio:** `rodal_predios` y el JSON del snapshot guardan `creadoPor`, `creadoPorEmail`, `creadoEn`, `actualizadoPor`, `actualizadoPorEmail` y `actualizadoEn`; la ficha del predio muestra **Alta del predio** y **Última actualización**. Solo se actualiza la marca de tiempo cuando el contenido del predio cambia.
-- **Esquema:** requiere ejecutar `supabase/schema.sql` v3.39; es aditivo e idempotente. Para los demás roles se asignan predios
-concretos o la opción **Todos los predios**.
+- **Esquema:** requiere ejecutar `supabase/schema.sql` v3.52 (incluye lo de v3.39) y redesplegar la Edge Function `admin-usuario`; es aditivo e idempotente. Para los demás roles se asignan predios concretos; **no existe la opción “Todos los predios”** y la bandera `predios_todos` se ignora para no administradores.
 
 Al iniciar sesión en Supabase, la app guarda el rol y los predios en el espejo local; el
 **rol efectivo** sigue siendo el más restrictivo entre el espejo local y la sesión de
@@ -188,15 +203,21 @@ cuentas es Supabase.
 
 ## 5. Predios asignados en la app
 
-- `allowedPredioSet()` usa el rol y los predios del espejo local (sincronizados desde
-  `rodal_acceso_actual`) y los del miembro en Supabase cuando hay sesión, intersectando
-  restricciones. `null` significa todos.
+- `allowedPredioSet()` devuelve `null` (todos) únicamente para admin/root. Para los demás
+  usa los predios del espejo local (sincronizados desde `rodal_acceso_actual`) y los del
+  miembro en Supabase cuando hay sesión, intersectando restricciones, y suma los predios
+  creados por el usuario (`cloudCreatedPredioIds`). Si no hay ninguna lista cargada el
+  conjunto es vacío (nunca “todos”).
 - `visiblePredios()` alimenta listados, inicio, mapa, marqueo, biodiversidad, sanidad,
   opciones de autorizaciones, descarga de mapas y exportaciones. `getPredio()` devuelve
   `undefined` para predios no permitidos y las rutas directas se redirigen a Predios.
 - Las autorizaciones visibles se filtran por `predioId` asignado.
-- Si un Responsable Técnico crea un predio nuevo, se le asigna automáticamente en su
-  espejo local para no perder el acceso mientras el administrador actualiza Supabase.
+- Si un usuario no administrador crea un predio nuevo, se le asigna automáticamente en su
+  espejo local (`FOREST_USERS.assignCreatedPredio`) y, al sincronizar, el servidor lo
+  autoasigna en `rodal_miembro_predios`.
+- El administrador gestiona las asignaciones desde **Usuarios → Editar / Predios** o desde
+  **ficha del predio → Asignar usuarios**; `prediosCreados` se muestra como **Creador** y
+  se conserva con acceso permanente.
 
 ## 6. Supabase: tablas, RPC, RLS y Edge Function
 
@@ -294,6 +315,14 @@ supabase functions deploy admin-usuario
 - **`roles-panel-test.mjs`**, **`ajustes-panel-test.mjs`**, **`login-test.mjs`**,
   **`cloud-sync-test.mjs`** y **`schema-usuarios-test.mjs`** actualizados para el panel
   Supabase y la versión 3.36.
+
+### 7.2 Pruebas v3.52 (control de usuarios rediseñado)
+
+- **`control-usuarios-local-test.mjs`** (Edge/Playwright 412×915): usuario nuevo sin casilla “Todos” y predios desmarcados; auxiliar creado sin predios; asignación de un predio desde la ficha del admin; el auxiliar solo ve el asignado, crea su propio predio, queda como `creadoPorLocal` y asignado; ve asignado + propio; puede editar su predio pero no eliminarlo; el admin ve todos y asigna el predio nuevo a otro usuario sin alterar sus demás asignaciones; el creador aparece bloqueado en la hoja de asignación.
+- **`control-usuarios-cloud-test.mjs`** (Supabase simulado): panel de nube sin “Todos los predios”; crear usuario envía `todos=false` y solo los predios marcados; agregar miembro al equipo envía `p_todos=false` y sin predios por defecto; editar predios del miembro envía solo los seleccionados; asignar predio desde la ficha actualiza `p_predios` del miembro; creador marcado como tal; usuario campo en nube solo ve sus asignados + creados y puede crear predios.
+- **`schema-control-v352-test.mjs`** (PGlite): admin ve todos; nuevos miembros con `p_todos=true` quedan sin acceso; campo sin predios no sincroniza existentes; campo crea predio p3 + autorización y se autoasigna; admin lo ve; campo edita su p3, no puede tocar p1/a1; admin asigna/quita p2 y campo solo actualiza rodales de p2; técnico crea p4; `prediosCreados`, `rodal_miembro_predios`, `rodal_acceso_actual` y `rodal_sync` verificados.
+- **Actualizados:** `schema-test.mjs` (fixture de campo con predio asignado), `schema-usuarios-test.mjs` (alta sin predios ya no es “todos”; campo crea su propio predio), `roles-panel-test.mjs` (auxiliar puede crear predios), `edge-admin-usuario-test.mjs` (admin sigue con todos; usuarios no admin sin `todos`), `usuarios-admin-test.mjs`, `root-superadmin-test.mjs`, `cloud-sync-test.mjs`, `sync-permisos-admin-test.mjs` y regresiones generales.
+- **Despliegue:** ejecutar `supabase/schema.sql` v3.52 y redesplegar `supabase functions deploy admin-usuario`.
 
 ### 7.1 Pruebas v3.39
 

@@ -1,7 +1,7 @@
 # Módulo Geoportal de capas de polígonos (v3.45)
 
 **Fecha de incorporación:** 30 de diciembre de 2026  
-**Estado:** implementado y validado hasta la versión **3.51** (caché `controlforestal-v99`; v3.48 ajustes de WMS visibles y persistencia de Predios importados)  
+**Estado:** implementado y validado hasta la versión **3.52** (caché `controlforestal-v100`; v3.48 ajustes de WMS visibles y persistencia de Predios importados)  
 **Ámbito:** `forestal-pwa/geoportal.js`, pestaña **Mapa → Geoportal**, tablas `rodal_geo_capas` y `rodal_geo_poligonos` de Supabase/PostGIS, importación KML/SHP/GeoJSON y preparación de Ellipsis Drive.  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni de SiMarFor.**
 
@@ -221,7 +221,7 @@ También se revisaron CONABIO (`geoportal.conabio.gob.mx`, `modis2.conabio.gob.m
 - `schema-geoportal-test.mjs` (PGlite): idempotencia del esquema, permisos admin/campo, capas activas/inactivas, reemplazo/lectura de polígonos, capa del sistema no eliminable, cascada, proveedor WMS y aislamiento entre espacios.
 - `geoportal-predios-persist-test.mjs` (nueva v3.48): importación local, migración a una capa sistema remota existente con otro id sin duplicar, polígono publicado, permanencia de un solo **Predios importados** tras refrescar y recargar.
 - Regresiones de mapas, GPS, marqueo, importación, roles, resumen y sincronización en verde.
-- `app.js?v=3.51`, `styles.css?v=3.51`, `geoportal.js?v=3.51`; caché `controlforestal-v99`; `schema.sql` admite proveedor `wms` (v3.51 agrega `poligonos` a `rodal_autorizaciones` y `poligono` a `rodal_autorizacion_vertices`).
+- `app.js?v=3.52`, `styles.css?v=3.52`, `geoportal.js?v=3.52`; caché `controlforestal-v100`; `schema.sql` admite proveedor `wms` (v3.51 agrega `poligonos`/`poligono`; v3.52 rediseña asignación de predios y permisos de usuarios).
 
 ---
 

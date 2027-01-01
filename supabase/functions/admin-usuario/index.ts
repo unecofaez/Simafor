@@ -247,7 +247,8 @@ export async function handleRequest(req) {
     const rol = String(payload.rol || 'campo').toLowerCase();
     const nombre = String(payload.nombre || '').trim();
     const usuario = normUser(payload.usuario || email.split('@')[0]);
-    const todos = payload.todos === true || rol === 'admin' || rol === 'root';
+    /* v3.52: solo admin/root tienen acceso global; los demás inician sin predios asignados. */
+    const todos = rol === 'admin' || rol === 'root';
     const predios = Array.isArray(payload.predios) ? payload.predios.map(String).filter(Boolean) : [];
     if (!emailRe.test(email)) return err(400, 'CORREO_INVALIDO', 'Escribe un correo válido.');
     if (!userRe.test(usuario)) return err(400, 'USUARIO_INVALIDO', 'El usuario debe tener de 3 a 32 caracteres: letras, números, punto, guion o guion bajo.');
@@ -344,7 +345,9 @@ export async function handleRequest(req) {
       method: 'PUT',
       body: { user_metadata: { usuario, nombre } }
     }).catch(() => {});
-    const todos = (rol === 'admin' || rol === 'root') ? true : (payload.todos != null ? payload.todos === true : (current.predios_todos !== false));
+    /* v3.52: solo admin/root tienen acceso global; los demás usan asignaciones explícitas. */
+    const todos = rol === 'admin' || rol === 'root';
+    const prevAdmin = current.rol === 'admin' || current.rol === 'root';
     const updM = await sb(url, service, '/rest/v1/rodal_miembros?owner_id=eq.' + q(ownerId) + '&workspace=eq.' + q(workspace) + '&user_id=eq.' + q(userId), {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
@@ -352,7 +355,7 @@ export async function handleRequest(req) {
     });
     if (!updM.ok) return err(502, 'MEMBRESIA_ERROR', sbErr(updM, 'No se pudo actualizar la membresía.'));
     let assigned = null;
-    if (payload.predios != null || payload.todos != null || rol === 'admin' || rol === 'root') {
+    if (payload.predios != null || prevAdmin || todos) {
       try { assigned = await replacePredios(url, service, ownerId, workspace, userId, todos, payload.predios || []); }
       catch (e) { return err(502, 'PREDIO_ERROR', String(e.message || e)); }
     }

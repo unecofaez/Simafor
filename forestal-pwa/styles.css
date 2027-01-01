@@ -3055,6 +3055,8 @@ label.field.compact select { min-height: 42px; padding: 8px 10px; font-size: .86
 .predio-check b { font-weight: 700; }
 .predio-check small { color: var(--muted); font-size: .68rem; }
 .predio-check-all { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.predio-check.created { border-style: dashed; background: var(--surface-2); }
+.predio-check.created input { opacity: .7; }
 .audit-details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 .audit-details summary { cursor: pointer; font-size: .76rem; font-weight: 700; color: var(--muted); }
 .audit-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }

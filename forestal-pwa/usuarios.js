@@ -169,10 +169,11 @@
 
   function sanitize(u) {
     if (!u) return null;
+    const role = ROLES.includes(u.rol) ? u.rol : 'campo';
     return {
       id: u.id, usuario: u.usuario, nombre: u.nombre || '', email: u.email || '',
-      rol: ROLES.includes(u.rol) ? u.rol : 'campo', activo: u.activo !== false,
-      prediosTodos: u.prediosTodos === true, predios: Array.isArray(u.predios) ? u.predios.slice() : [],
+      rol: role, activo: u.activo !== false,
+      prediosTodos: isAdminEquivalent(role), predios: Array.isArray(u.predios) ? u.predios.slice() : [],
       creado: u.creado || '', actualizado: u.actualizado || '', ultimoAcceso: u.ultimoAcceso || '',
       bloqueadoHasta: u.bloqueadoHasta || '', intentosFallidos: Number(u.intentosFallidos) || 0,
       base: u.base === true, claveInicial: u.claveInicial === true,
@@ -241,6 +242,13 @@
       changed = true;
       audit('Cuenta inicial', 'Se creó la cuenta base admin en este dispositivo', 'sistema');
     }
+    /* v3.52: los usuarios no administradores inician sin predios y nunca
+       conservan el antiguo acceso global; solo ven los asignados y los que crean. */
+    for (const u of r.users) {
+      if (isAdminEquivalent(u.rol)) continue;
+      if (u.prediosTodos === true) { u.prediosTodos = false; changed = true; }
+      if (!Array.isArray(u.predios)) { u.predios = []; changed = true; }
+    }
     if (changed) saveRaw();
   }
   function list() { return loadRaw().users.map(sanitize); }
@@ -295,7 +303,7 @@
       usuario, nombre: String(data.nombre || '').trim() || usuario,
       email: emailNew,
       rol, activo: true,
-      prediosTodos: isAdminEquivalent(rol) ? true : !!(data.prediosTodos),
+      prediosTodos: isAdminEquivalent(rol),
       predios: isAdminEquivalent(rol) ? [] : Array.from(new Set((data.predios || []).map(String).filter(Boolean))),
       clave: hash, creado: ts, actualizado: ts, ultimoAcceso: '',
       bloqueadoHasta: '', intentosFallidos: 0
@@ -346,10 +354,8 @@
     u.activo = nextActivo;
     if (isAdminEquivalent(u.rol)) { u.prediosTodos = true; u.predios = []; }
     else {
-      if (patch.prediosTodos != null) u.prediosTodos = !!patch.prediosTodos;
-      else if (patch.rol != null && !isAdminEquivalent(u.rol)) { /* conservar */ }
+      u.prediosTodos = false;
       if (patch.predios != null) u.predios = Array.from(new Set(patch.predios.map(String).filter(Boolean)));
-      if (patch.prediosTodos === true) u.predios = [];
     }
     u.actualizado = nowISO();
     saveRaw();
@@ -488,8 +494,8 @@
     u.email = emailNew;
     u.rol = rol;
     u.activo = data && data.activo === false ? false : true;
-    u.prediosTodos = isAdminEquivalent(rol) ? true : !!(data && data.prediosTodos);
-    u.predios = isAdminEquivalent(rol) || u.prediosTodos ? [] : Array.from(new Set((data && data.predios || []).map(String).filter(Boolean)));
+    u.prediosTodos = isAdminEquivalent(rol);
+    u.predios = isAdminEquivalent(rol) ? [] : Array.from(new Set((data && data.predios || []).map(String).filter(Boolean)));
     if (data && data.clave != null) {
       u.clave = await hashPassword(data.clave);
       u.claveInicial = false;
@@ -532,12 +538,14 @@
     }
     if (patch.rol != null && ROLES.includes(patch.rol) && u.rol !== patch.rol) { u.rol = patch.rol; changed = true; }
     if (patch.activo != null && !!u.activo !== !!patch.activo) { u.activo = !!patch.activo; changed = true; }
-    if (patch.prediosTodos != null && !!u.prediosTodos !== !!patch.prediosTodos) { u.prediosTodos = !!patch.prediosTodos; changed = true; }
     if (patch.predios != null) {
       const next = Array.from(new Set(patch.predios.map(String).filter(Boolean)));
       if (JSON.stringify(next) !== JSON.stringify(u.predios || [])) { u.predios = next; changed = true; }
     }
-    if (isAdminEquivalent(u.rol) && (!u.prediosTodos || (u.predios || []).length)) { u.prediosTodos = true; u.predios = []; changed = true; }
+    if (isAdminEquivalent(u.rol)) {
+      if (!u.prediosTodos) { u.prediosTodos = true; changed = true; }
+      if ((u.predios || []).length) { u.predios = []; changed = true; }
+    } else if (u.prediosTodos) { u.prediosTodos = false; changed = true; }
     u.cloudOwnerId = String(patch.cloudOwnerId || u.cloudOwnerId || (opts && opts.ownerId) || '');
     u.cloudWorkspace = String(patch.cloudWorkspace || u.cloudWorkspace || (opts && opts.workspace) || '');
     if (patch.clave != null && String(patch.clave)) {
@@ -571,10 +579,11 @@
      perder acceso; no permite reasignar predios existentes. */
   async function assignCreatedPredio(predioId) {
     const s = sessionUserRaw();
-    if (!s || !predioId || s.rol !== 'tecnico' || s.prediosTodos === true) return false;
+    if (!s || !predioId || isAdminEquivalent(s.rol)) return false;
     const u = findRaw(s.id);
     if (!u) return false;
     u.predios = Array.from(new Set([...(Array.isArray(u.predios) ? u.predios : []), String(predioId)]));
+    u.prediosTodos = false;
     u.actualizado = nowISO();
     saveRaw();
     audit('Predio asignado al creador', u.usuario + ' · ' + predioId, 'sistema');

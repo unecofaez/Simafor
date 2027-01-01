@@ -57,16 +57,20 @@ create table if not exists public.rodal_miembros (
   email      text        not null default '',
   rol        text        not null default 'campo' check (rol in ('root', 'admin', 'tecnico', 'campo')),
   activo     boolean     not null default true,
-  predios_todos boolean  not null default true,
+  predios_todos boolean  not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (owner_id, workspace, user_id)
 );
-alter table public.rodal_miembros add column if not exists predios_todos boolean not null default true;
+alter table public.rodal_miembros add column if not exists predios_todos boolean not null default false;
+alter table public.rodal_miembros alter column predios_todos set default false;
 
--- 1c. Predios asignados por miembro (v3.31).
---     predios_todos = true (valor heredado) significa todos los predios;
---     false significa únicamente los ids listados aquí (puede ser ninguno).
+-- 1c. Predios asignados por miembro (v3.31, rediseñado v3.52).
+--     v3.52: solo admin/root ven todos los predios. Para los demás, la lista
+--     de rodal_miembro_predios contiene los predios que el administrador le
+--     asignó; los predios creados por el propio usuario también son visibles
+--     (creado_por) y se le asignan automáticamente al crearlos. La bandera
+--     heredada predios_todos queda siempre en false para no administradores.
 create table if not exists public.rodal_miembro_predios (
   owner_id   uuid        not null,
   workspace  text        not null default 'principal',
@@ -586,7 +590,9 @@ begin
   if v_rol is null then
     return '{}'::text[];
   end if;
-  if v_rol in ('root', 'admin') or coalesce(v_todos, true) then
+  -- v3.52: fuera de admin/root no existe "todos los predios"; la bandera
+  -- heredada predios_todos se ignora y solo cuentan asignaciones + creados.
+  if v_rol in ('root', 'admin') then
     return null;
   end if;
   -- Predios asignados por el administrador + predios creados/dados de alta por
@@ -1071,7 +1077,12 @@ begin
         from public.rodal_miembro_predios mp
         where mp.owner_id = m.owner_id and mp.workspace = m.workspace and mp.user_id = m.user_id
       ), '[]'::jsonb),
-      'prediosTodos', coalesce(m.predios_todos, true)
+      'prediosCreados', coalesce((
+        select jsonb_agg(rp.id order by rp.id)
+        from public.rodal_predios rp
+        where rp.user_id = m.owner_id and rp.workspace = m.workspace and rp.creado_por = m.user_id
+      ), '[]'::jsonb),
+      'prediosTodos', (m.rol in ('root', 'admin'))
     ) as x
     from public.rodal_miembros m
     left join auth.users u on u.id = m.user_id
@@ -1155,10 +1166,10 @@ begin
     email = excluded.email,
     actualizado = now();
 
-  -- Compatibilidad: sin lista explícita ni bandera, el miembro conserva acceso
-  -- a todos los predios (comportamiento anterior). La app siempre envía la
-  -- asignación explícita.
-  v_todos := case when v_rol in ('root', 'admin') then true else coalesce(p_todos, p_predios is null) end;
+  -- v3.52: solo admin/root ven todos los predios. Todo miembro nuevo inicia
+  -- sin acceso a los predios de la nube: solo ve los que cree y los que el
+  -- administrador le asigne explícitamente en p_predios.
+  v_todos := v_rol in ('root', 'admin');
 
   insert into public.rodal_miembros (owner_id, workspace, user_id, email, rol, activo, predios_todos, updated_at)
   values (v_owner, v_ws, v_target, coalesce(v_temail, v_email), v_rol, true, v_todos, now())
@@ -1245,15 +1256,9 @@ begin
   end if;
 
   v_next_rol := coalesce(v_rol, v_old_rol);
-  if p_predios is not null or p_todos is not null then
-    v_todos := case when v_next_rol in ('admin', 'root') then true else coalesce(p_todos, false) end;
-  elsif v_rol is not null and v_next_rol not in ('admin', 'root') and v_old_rol in ('admin', 'root') then
-    -- Al retirar el rol admin se aplica mínimo privilegio: sin predios hasta
-    -- que el administrador los asigne explícitamente.
-    v_todos := false;
-  else
-    v_todos := coalesce(v_old_todos, true);
-  end if;
+  -- v3.52: solo admin/root tienen acceso global; para los demás siempre se
+  -- gestionan asignaciones explícitas (p_predios). Se ignora p_todos=true.
+  v_todos := v_next_rol in ('admin', 'root');
 
   update public.rodal_miembros
      set rol = v_next_rol,
@@ -1262,7 +1267,7 @@ begin
          updated_at = now()
    where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
 
-  if p_predios is not null or p_todos is not null or (v_rol is not null and v_next_rol not in ('admin', 'root') and v_old_rol in ('admin', 'root')) then
+  if p_predios is not null or (v_rol is not null and v_next_rol not in ('admin', 'root') and v_old_rol in ('admin', 'root')) then
     delete from public.rodal_miembro_predios
      where owner_id = v_owner and workspace = v_ws and user_id = p_user_id;
     if not v_todos and p_predios is not null then
@@ -1322,6 +1327,16 @@ begin
   return jsonb_build_object('ok', true, 'user_id', p_user_id);
 end;
 $$;
+
+-- v3.52: los predios creados por un miembro se reflejan en su asignación
+-- explícita para que el panel del administrador los muestre y pueda gestionarlos.
+insert into public.rodal_miembro_predios (owner_id, workspace, user_id, predio_id)
+select rp.user_id, rp.workspace, rp.creado_por, rp.id
+from public.rodal_predios rp
+join public.rodal_miembros m
+  on m.owner_id = rp.user_id and m.workspace = rp.workspace and m.user_id = rp.creado_por
+where rp.creado_por is not null
+on conflict do nothing;
 
 -- 5.2.1 Perfil y acceso a la aplicación desde Supabase (v3.36) ----------------
 -- Devuelve el perfil del usuario autenticado; si no existe lo crea a partir de
@@ -1446,7 +1461,7 @@ begin
       );
     end if;
     v_rol := v_member.rol;
-    v_todos := coalesce(v_member.predios_todos, true);
+    v_todos := v_member.rol in ('root', 'admin');
     select coalesce(jsonb_agg(mp.predio_id order by mp.predio_id), '[]'::jsonb)
       into v_predios
     from public.rodal_miembro_predios mp
@@ -1738,6 +1753,7 @@ declare
   v_aut_filtradas jsonb;
   v_gps_filtrados jsonb;
   v_predios_auditados jsonb;
+  v_own_ids text[] := '{}';
   v_predios_cambiados jsonb := '[]'::jsonb;
   v_predios_nuevos jsonb := '[]'::jsonb;
   v_predios_eliminados jsonb := '[]'::jsonb;
@@ -1803,7 +1819,9 @@ begin
   v_permitidos := public.rodal_predios_permitidos(v_owner, v_ws);
   -- Solo admin y Responsable Técnico pueden dar de alta predios nuevos; el
   -- creador queda autorizado para sincronizarlos (y se le asigna el predio).
-  v_new_creados := case when v_rol = 'tecnico' then v_new_ids else '{}'::text[] end;
+  -- v3.52: tanto Responsable Técnico como Auxiliar pueden crear predios
+  -- propios; el predio nuevo se autoasigna al creador y se sube a la nube.
+  v_new_creados := case when v_rol in ('tecnico', 'campo') then v_new_ids else '{}'::text[] end;
   if v_permitidos is null then
     v_allowed := null;
   else
@@ -1875,45 +1893,82 @@ begin
       'workspace', v_ws
     );
   else
+    -- v3.52: Auxiliar de campo. Conserva los predios existentes y solo
+    -- actualiza rodales de predios asignados; los predios nuevos que crea se
+    -- incorporan completos y se le asignan automáticamente. En los predios
+    -- creados por él puede editar también metadatos y autorización.
     if v_existing is null then
       raise exception 'SIN_ESPACIO|El espacio aún no tiene datos publicados por un administrador' using errcode = 'P0002';
     end if;
-    select coalesce(jsonb_agg(
-             jsonb_set(
-               rp,
-               '{rodales}',
-               coalesce((
-                 select lp -> 'rodales'
-                 from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) lp
-                 where lp ->> 'id' = rp ->> 'id'
-                   and (v_permitidos is null or coalesce(rp ->> 'id', '') = any(v_permitidos))
-                 limit 1
-               ), rp -> 'rodales', '[]'::jsonb),
-               true
-             )
-           ), '[]'::jsonb)
-      into v_predios_final
-    from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) rp;
+    select coalesce(array_agg(distinct rp.id), '{}'::text[])
+      into v_own_ids
+    from public.rodal_predios rp
+    where rp.user_id = v_owner and rp.workspace = v_ws
+      and rp.creado_por = v_uid
+      and rp.id = any(coalesce(v_permitidos, '{}'::text[]));
+    v_own_ids := coalesce(v_own_ids, '{}'::text[]) || coalesce(v_new_creados, '{}'::text[]);
+
+    select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_predios_final
+    from (
+      select
+        case when coalesce(nullif(rp ->> 'id', ''), md5(rp::text)) = any(v_own_ids) then
+          coalesce((
+            select lp
+            from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) lp
+            where coalesce(nullif(lp ->> 'id', ''), md5(lp::text)) = coalesce(nullif(rp ->> 'id', ''), md5(rp::text))
+            limit 1
+          ), rp)
+        else
+          jsonb_set(
+            rp,
+            '{rodales}',
+            coalesce((
+              select lp -> 'rodales'
+              from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) lp
+              where coalesce(nullif(lp ->> 'id', ''), md5(lp::text)) = coalesce(nullif(rp ->> 'id', ''), md5(rp::text))
+                and coalesce(rp ->> 'id', '') = any(coalesce(v_allowed, '{}'::text[]))
+              limit 1
+            ), rp -> 'rodales', '[]'::jsonb),
+            true
+          )
+        end as item,
+        ord
+      from jsonb_array_elements(coalesce(v_existing -> 'predios', '[]'::jsonb)) with ordinality as t(rp, ord)
+      union all
+      select p as item, 1000000 + ord
+      from jsonb_array_elements(coalesce(payload -> 'predios', '[]'::jsonb)) with ordinality as t(p, ord)
+      where coalesce(nullif(p ->> 'id', ''), md5(p::text)) = any(coalesce(v_new_creados, '{}'::text[]))
+    ) q;
+
+    select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_aut_filtradas
+    from (
+      select a as item, 0 as ord
+      from jsonb_array_elements(coalesce(v_existing -> 'autorizaciones', '[]'::jsonb)) a
+      where not (coalesce(a ->> 'predioId', '') = any(v_own_ids))
+      union all
+      select a as item, 1 as ord
+      from jsonb_array_elements(coalesce(payload -> 'autorizaciones', '[]'::jsonb)) a
+      where coalesce(a ->> 'predioId', '') = any(v_own_ids)
+    ) q;
 
     select coalesce(jsonb_agg(q.item order by q.ord), '[]'::jsonb) into v_gps_filtrados
     from (
       select g as item, 0 as ord
       from jsonb_array_elements(coalesce(v_existing -> 'gps', '[]'::jsonb)) g
-      where v_permitidos is not null
-        and coalesce(g ->> 'predioId', '') <> ''
-        and not (coalesce(g ->> 'predioId', '') = any(v_permitidos))
+      where coalesce(g ->> 'predioId', '') <> ''
+        and not (coalesce(g ->> 'predioId', '') = any(coalesce(v_allowed, '{}'::text[])))
       union all
       select g as item, 1 as ord
       from jsonb_array_elements(coalesce(payload -> 'gps', '[]'::jsonb)) g
-      where v_permitidos is null
-         or coalesce(g ->> 'predioId', '') = ''
-         or coalesce(g ->> 'predioId', '') = any(v_permitidos)
+      where coalesce(g ->> 'predioId', '') = ''
+         or coalesce(g ->> 'predioId', '') = any(coalesce(v_allowed, '{}'::text[]))
     ) q;
+
     v_final := jsonb_build_object(
       'version', coalesce(v_existing -> 'version', '5'::jsonb),
       'config', coalesce(v_existing -> 'config', '{}'::jsonb),
       'predios', v_predios_final,
-      'autorizaciones', coalesce(v_existing -> 'autorizaciones', '[]'::jsonb),
+      'autorizaciones', v_aut_filtradas,
       'gps', v_gps_filtrados,
       'workspace', v_ws
     );
@@ -2470,8 +2525,9 @@ begin
     updated_at  = excluded.updated_at;
   get diagnostics v_gps = row_count;
 
-  -- El Responsable Técnico que da de alta un predio nuevo queda asignado a él
-  -- para que pueda seguir sincronizándolo sin esperar al administrador.
+  -- v3.52: quien da de alta un predio nuevo (Responsable Técnico o Auxiliar)
+  -- queda asignado a él para que pueda seguir sincronizándolo sin esperar al
+  -- administrador; el administrador puede reasignar los demás predios.
   if v_rol not in ('admin', 'root') and coalesce(cardinality(v_new_creados), 0) > 0 then
     insert into public.rodal_miembro_predios (owner_id, workspace, user_id, predio_id)
     select v_owner, v_ws, v_uid, pid

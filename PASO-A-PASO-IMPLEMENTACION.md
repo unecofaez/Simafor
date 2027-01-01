@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v99` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.51` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v100` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.52` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,14 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-Y. Control de usuarios y predios rediseñado (v3.52)
+
+1. **Actualizar Supabase.** Ejecuta `supabase/schema.sql` v3.52 y redespliega la Edge Function (`supabase functions deploy admin-usuario`). El esquema ignora `predios_todos` fuera de admin/root, permite que `campo` cree predios en `rodal_sync`, los autoasigna en `rodal_miembro_predios` y expone `prediosCreados`; `admin-usuario` fuerza `prediosTodos=false` para no administradores. La app local sigue funcionando sin nube.
+2. **Admin:** inicia sesión como administrador/root. Ve todos los predios, puede crear/cargar predios y asignarlos desde **Usuarios → Editar / Predios** o desde **Predio → Acceso de usuarios → Asignar usuarios**. En la hoja de asignación marca los usuarios concretos; el creador aparece bloqueado como **Creador**.
+3. **Usuario nuevo:** al crearlo (local o Supabase) no hay casilla **Todos los predios** y los predios aparecen desmarcados; inicia con `predios=[]`. Al entrar no ve los predios de la nube. Puede crear sus propios predios desde **Predios → Agregar predio** (manual o importando oficio) o importando rodales con geometría; el predio se marca como creado por él, se agrega a su lista y se sube automáticamente a la nube al sincronizar.
+4. **Campo:** en sus predios creados puede editar datos, autorización y rodales; en predios asignados por el admin solo actualiza rodales, marcas, fauna y GPS. No puede eliminar predios ajenos. Admin y Responsable Técnico conservan la edición de los predios de su ámbito.
+5. **Validación:** `control-usuarios-local-test.mjs`, `control-usuarios-cloud-test.mjs` y `schema-control-v352-test.mjs` (nuevas); `schema-test.mjs`, `schema-usuarios-test.mjs`, `roles-panel-test.mjs`, `edge-admin-usuario-test.mjs`, `root-superadmin-test.mjs`, `usuarios-admin-test.mjs`, `cloud-sync-test.mjs` y `sync-permisos-admin-test.mjs` en verde. `app.js?v=3.52`, `styles.css?v=3.52`, `geoportal.js?v=3.52`, `guia-ambiental-arte.js?v=3.52`, `biodiversidad-esquemas.js?v=3.52`; caché `controlforestal-v100`.
 
 ## 10-X. Importar un predio con varios polígonos separados (v3.51)
 
