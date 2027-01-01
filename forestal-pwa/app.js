@@ -2191,6 +2191,116 @@ function parseAuthModTable(t, predio) {
   };
 }
 
+/* Detecta un encabezado de poligono dentro del bloque de vertices. Devuelve
+   el nombre normalizado ("Poligono 1") o cadena vacia si la linea no es un
+   encabezado (prosa, notas, etc.). */
+function authPolygonHeadingName(lineRaw) {
+  const line = String(lineRaw || '').replace(/^[\s\u2022\u00b7\-–—]+/, '').replace(/\s+/g, ' ').trim();
+  if (!line || line.length > 110) return '';
+  if (!/^\s*(?:V[eé]rtices\s+(?:del\s+)?)?Pol[ií]gono\b/i.test(line)) return '';
+  const m = line.match(/^(?:V[eé]rtices\s+(?:del\s+)?)?Pol[ií]gono\b\s*(.*)$/i);
+  if (!m) return '';
+  let rest = String(m[1] || '').trim();
+  if (!rest) return '';
+  if (/^(?:del?|que|con|para|se|es|son|esta|este|ubicado|ubicada|corresponde|tiene|comprende|autorizado|aprobado)\b/i.test(rest)) return '';
+  rest = rest.replace(/^(?:N[°ºo.]*|N[úu]m(?:ero)?\.?)\s*/i, '').trim();
+  const m2 = rest.match(/^([A-Za-z0-9ÁÉÍÓÚÑáéíóúñ][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ._-]{0,15})(.*)$/);
+  if (!m2) return '';
+  const label = m2[1];
+  if (label.length > 4 && /^[a-záéíóúñ]+$/.test(label)) return '';
+  let extra = String(m2[2] || '').replace(/^[\s:.\-–—()]+/, '').replace(/[\s)\]]+$/, '').trim();
+  if (extra.length > 45) extra = '';
+  return 'Polígono ' + label + (extra ? ' ' + extra : '');
+}
+
+/* Extrae los vertices UTM agrupados por poligono. Reconoce:
+   - encabezados "Poligono 1", "Poligono A", "Vertices del Poligono 2", etc.;
+   - reinicio de la numeracion a 1 (tablas por poligono);
+   - vertice de cierre repetido (igual al primero) seguido de mas vertices.
+   Si el oficio no trae ninguna separacion, devuelve un solo grupo. */
+function extractAuthPolygonGroups(cleanRaw) {
+  const text = String(cleanRaw || '').replace(/\r/g, '');
+  const hm = text.match(/Latitud\s+Norte\s*\/?\s*Y\s*\(\s*m\s*\)/i);
+  if (!hm) return [];
+  const lineStart = text.lastIndexOf('\n', hm.index) + 1;
+  let rest = text.slice(hm.index + hm[0].length);
+  const em = rest.match(/\b(?:1\.\s+PROGRAMA DE APROVECHAMIENTO|2\.\s+TURNO|3\.\s+SUPERFICIES)\b/i);
+  rest = em ? rest.slice(0, em.index) : rest.slice(0, 50000);
+  const rowRe = /(\d{1,3})\.?\s+(\d{4,9}(?:\.\d+)?)\s+(\d{5,9}(?:\.\d+)?)/g;
+  const groups = [];
+  let cur = null;
+  let closed = false;
+  let lastN = 0;
+  /* Si el titulo del primer poligono esta antes del encabezado de la tabla
+     ("Poligono 1" seguido de "Vertice ... Latitud Norte / Y (m)"), se rescata. */
+  let seedName = authPolygonHeadingName(text.slice(lineStart, hm.index));
+  if (!seedName) {
+    const before = text.slice(Math.max(0, lineStart - 350), lineStart).split(/\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    for (let k = before.length - 1; k >= 0; k--) {
+      const h = authPolygonHeadingName(before[k]);
+      if (h) { seedName = h; break; }
+      if (/^(?:Datum|Ubicaci|V[eé]rtice|1\.\s+PROGRAMA|2\.\s+TURNO|3\.\s+SUPERFICIES)/i.test(before[k])) break;
+    }
+  }
+  if (seedName) cur = { nombre: seedName, vertices: [] };
+  const finalize = () => {
+    if (cur && cur.vertices.length >= 3) groups.push(cur);
+    cur = null;
+    closed = false;
+  };
+  const startGroup = (name) => {
+    finalize();
+    cur = { nombre: String(name || '').trim(), vertices: [] };
+    closed = false;
+  };
+  const addRow = (n, x, y) => {
+    if (!cur) cur = { nombre: '', vertices: [] };
+    if (closed) startGroup('');
+    let verts = cur.vertices;
+    if (verts.length) {
+      const first = verts[0];
+      const sameFirst = Math.abs(x - first.x) < 0.001 && Math.abs(y - first.y) < 0.001;
+      if (sameFirst && verts.length >= 3) { closed = true; return; }
+      const nextLocal = verts[verts.length - 1].n + 1;
+      const nextGlobal = lastN + 1;
+      if (n === 1 && verts.length >= 3) {
+        startGroup('');
+        verts = cur.vertices;
+      } else if (n !== nextLocal && n !== nextGlobal) {
+        return;
+      }
+    } else if (n !== 1 && lastN > 0 && n !== lastN + 1) {
+      return;
+    }
+    cur.vertices.push({ n, x, y });
+    lastN = n;
+  };
+  for (const rawLine of rest.split(/\n/)) {
+    const line = rawLine.replace(/\s+/g, ' ').trim();
+    if (!line) continue;
+    const headName = authPolygonHeadingName(line);
+    if (headName) {
+      if (cur && cur.vertices.length >= 3) startGroup(headName);
+      else {
+        if (!cur) cur = { nombre: '', vertices: [] };
+        if (!cur.nombre) cur.nombre = headName;
+      }
+      continue;
+    }
+    rowRe.lastIndex = 0;
+    let m;
+    while ((m = rowRe.exec(line))) {
+      const n = Math.max(1, Math.round(num(m[1])));
+      const x = num(m[2]);
+      const y = num(m[3]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      addRow(n, x, y);
+    }
+  }
+  finalize();
+  return groups;
+}
+
 /* Extrae la información del texto del resolutivo o permiso de modificación.
    Tolera texto de Adobe, PDF escaneado con OCR, texto del visor SEMARNAT y
    permisos de modificación al programa de manejo (formato 2024). */
@@ -2280,18 +2390,22 @@ function parseResolutivo(raw) {
     else { const fv = authFechaTexto(vt); if (fv) out.vigencia = fv; }
   }
 
-  /* Vértices UTM (formato anterior y formato de modificación; pueden ocupar varias páginas) */
-  const vHead = t.search(/Latitud\s+Norte\s*\/?\s*Y\s*\(\s*m\s*\)/i);
-  if (vHead >= 0) {
-    const rest = t.slice(vHead);
-    const endM = rest.match(/\b1\.\s+PROGRAMA DE APROVECHAMIENTO|\b2\.\s+TURNO|\b3\.\s+SUPERFICIES/i);
-    const seg = endM ? rest.slice(0, endM.index) : rest.slice(0, 25000);
-    const re = /(\d{1,3})\.?\s+(\d{4,9}(?:\.\d+)?)\s+(\d{5,9}(?:\.\d+)?)/g;
-    let m;
-    while ((m = re.exec(seg))) {
-      const n = numInt(m[1]);
-      if (n === out.vertices.length + 1) out.vertices.push({ n, x: num(m[2]), y: num(m[3]) });
-    }
+  /* Vértices UTM (formato anterior y formato de modificación; pueden ocupar varias páginas
+     y contener varios polígonos separados dentro del mismo predio). */
+  const vGroups = extractAuthPolygonGroups(cleanRaw);
+  if (vGroups.length) {
+    out.poligonos = vGroups.map((g, i) => ({
+      nombre: g.nombre || ('Polígono ' + (i + 1)),
+      vertices: g.vertices.map((v) => ({ n: v.n, x: v.x, y: v.y }))
+    }));
+    let seq = 0;
+    out.vertices = [];
+    out.poligonos.forEach((g, gi) => {
+      g.vertices.forEach((v) => {
+        seq++;
+        out.vertices.push({ n: seq, nLocal: v.n, x: v.x, y: v.y, poligono: gi + 1 });
+      });
+    });
   }
 
   /* Formato anterior: apartados 2. TURNO y 3. SUPERFICIES */
@@ -2446,14 +2560,68 @@ function normalizeAutorizacion(a) {
       unidad: String((x && x.unidad) || 'Metros cúbicos v.t.a.')
     };
   }).filter((x) => x.anualidad || x.clave || x.especie || x.volumenM3);
-  const vertices = (Array.isArray(a.vertices) ? a.vertices : []).map((v, i) => ({
-    n: Math.round(num(v && v.n)) || i + 1,
-    x: num(v && v.x),
-    y: num(v && v.y)
-  })).filter((v) => v.x || v.y);
   const totalAnual = sum(anualidades, (x) => x.volumenM3);
   const zonaUtm = Math.max(1, Math.min(60, Math.round(num(a.zonaUtm)) || 13));
-  const geometria = polygonFromAuthVertices(vertices, zonaUtm) || validGeometry(a.geometria);
+  const rawMeta = Array.isArray(a.poligonos) ? a.poligonos : [];
+  const rawVerts = (Array.isArray(a.vertices) ? a.vertices : []).map((v, i) => ({
+    n: Math.round(num(v && v.n)) || i + 1,
+    nLocal: Math.max(0, Math.round(num(v && v.nLocal))),
+    x: num(v && v.x),
+    y: num(v && v.y),
+    poligono: Math.max(1, Math.round(num(v && v.poligono)) || 1)
+  })).filter((v) => v.x || v.y);
+  let rawGroups = [];
+  const nestedPolys = rawMeta.filter((p) => p && Array.isArray(p.vertices) && p.vertices.length);
+  if (nestedPolys.length) {
+    rawGroups = nestedPolys.map((p, i) => ({
+      nombre: String(p.nombre || p.name || ('' + (p.id || '')) || '').replace(/^pol-\d+$/i, '') || ('Polígono ' + (i + 1)),
+      vertices: p.vertices.map((v, vi) => ({
+        n: Math.max(1, Math.round(num(v && v.n)) || vi + 1),
+        x: num(v && v.x),
+        y: num(v && v.y)
+      })).filter((v) => v.x || v.y)
+    })).filter((g) => g.vertices.length >= 3);
+  } else if (rawVerts.length) {
+    const byPoly = new Map();
+    rawVerts.forEach((v) => {
+      const key = v.poligono || 1;
+      if (!byPoly.has(key)) byPoly.set(key, []);
+      byPoly.get(key).push(v);
+    });
+    const keys = Array.from(byPoly.keys()).sort((x, y) => x - y);
+    rawGroups = keys.map((key, i) => {
+      const meta = rawMeta[key - 1] || rawMeta[i] || {};
+      const vv = byPoly.get(key).slice().sort((x, y) => {
+        const nx = x.nLocal || x.n;
+        const ny = y.nLocal || y.n;
+        return nx - ny || (x.n - y.n);
+      });
+      let name = meta && (meta.nombre || meta.name);
+      if (!name || /^pol-\d+$/i.test(String(name))) name = 'Polígono ' + (i + 1);
+      return { nombre: String(name), vertices: vv.map((v) => ({ n: Math.max(1, Math.round(v.nLocal || v.n) || 1), x: v.x, y: v.y })) };
+    }).filter((g) => g.vertices.length >= 3);
+  }
+  const vertices = [];
+  const poligonos = [];
+  let seqV = 0;
+  rawGroups.forEach((g) => {
+    const geomP = polygonFromAuthVertices(g.vertices, zonaUtm);
+    if (!geomP) return;
+    const idx = poligonos.length + 1;
+    const local = g.vertices.map((v, vi) => ({ n: Math.max(1, Math.round(num(v.n)) || vi + 1), x: v.x, y: v.y }));
+    const name = String(g.nombre || '').trim() || ('Polígono ' + idx);
+    poligonos.push({
+      id: 'pol-' + idx,
+      nombre: name,
+      nVertices: local.length,
+      superficieHa: round(authVertexAreaHa(local, zonaUtm), 4)
+    });
+    local.forEach((v) => {
+      seqV++;
+      vertices.push({ n: seqV, nLocal: v.n, x: v.x, y: v.y, poligono: idx });
+    });
+  });
+  const geometria = authGeometryFromVertices(vertices, zonaUtm) || validGeometry(a.geometria);
   const resolutivoId = String(a.resolutivoId || '');
   const especiesAnualidad = anualidades.length
     ? authEspecieNames({ anualidades })
@@ -2519,7 +2687,8 @@ function normalizeAutorizacion(a) {
     creado: a.creado || nowISO(),
     actualizado: nowISO(),
     anualidades,
-    vertices
+    vertices,
+    poligonos
   };
 }
 
@@ -2619,7 +2788,7 @@ function polygonFromAuthVertices(vertices, zone) {
     .filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y) && (v.x || v.y));
   if (list.length < 3) return null;
   list.sort((a, b) => a.n - b.n);
-  /* Si ya vienen en grados (|x| ≤ 180 y |y| ≤ 90) se respetan; si no, son
+  /* Si ya vienen en grados (|x| = 180 y |y| = 90) se respetan; si no, son
      metros UTM y se convierten a WGS84. */
   const grados = list.every((v) => Math.abs(v.x) <= 180 && Math.abs(v.y) <= 90);
   const ring = list.map((v) => {
@@ -2631,29 +2800,112 @@ function polygonFromAuthVertices(vertices, zone) {
   return validGeometry({ type: 'Polygon', coordinates: [ring] });
 }
 
-function authGeometry(a) {
-  if (!a) return null;
-  return polygonFromAuthVertices(a.vertices, a.zonaUtm) || validGeometry(a.geometria);
-}
-
-/* Superficie calculada sobre los pares UTM originales (shoelace), para que
-   coincida con la superficie oficial del oficio sin el error de la
-   aproximación geodésica usada para los rodales dibujados en grados. */
-function authAreaHa(a) {
-  if (!a) return 0;
-  const list = (a.vertices || [])
+/* Superficie por poligono sobre los pares UTM originales (shoelace), sin el
+   error de la aproximacion geodesica usada para los rodales en grados. */
+function authVertexAreaHa(list, zone) {
+  const vv = (Array.isArray(list) ? list : [])
     .map((v) => ({ x: num(v && v.x), y: num(v && v.y) }))
     .filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y));
-  const grados = list.length >= 3 && list.every((v) => Math.abs(v.x) <= 180 && Math.abs(v.y) <= 90);
-  if (list.length >= 3 && !grados) {
-    let s = 0;
-    for (let i = 0; i < list.length; i++) {
-      const p1 = list[i], p2 = list[(i + 1) % list.length];
-      s += p1.x * p2.y - p2.x * p1.y;
+  const grados = vv.length >= 3 && vv.every((v) => Math.abs(v.x) <= 180 && Math.abs(v.y) <= 90);
+  if (vv.length >= 3 && !grados) {
+    let acc = 0;
+    for (let i = 0; i < vv.length; i++) {
+      const p1 = vv[i], p2 = vv[(i + 1) % vv.length];
+      acc += p1.x * p2.y - p2.x * p1.y;
     }
-    const ha = Math.abs(s) / 2 / 10000;
+    const ha = Math.abs(acc) / 2 / 10000;
     if (ha > 0) return ha;
   }
+  return areaHa(polygonFromAuthVertices(vv, zone));
+}
+
+/* Lista normalizada de poligonos de una autorizacion. Acepta tanto el formato
+   con poligonos anidados (salida del lector) como los vertices planos con el
+   indice `poligono` y la metadata en `a.poligonos`. */
+function authPolygons(a) {
+  if (!a) return [];
+  const zone = Math.max(1, Math.min(60, Math.round(num(a.zonaUtm)) || 13));
+  const rawMeta = Array.isArray(a.poligonos) ? a.poligonos : [];
+  const nested = rawMeta.filter((p) => p && Array.isArray(p.vertices) && p.vertices.length);
+  let groups = [];
+  if (nested.length) {
+    groups = nested.map((p, i) => ({
+      nombre: String(p.nombre || p.name || ('Polígono ' + (i + 1))),
+      vertices: p.vertices
+    }));
+  } else {
+    const by = new Map();
+    (Array.isArray(a.vertices) ? a.vertices : []).forEach((v) => {
+      const idx = Math.max(1, Math.round(num(v && v.poligono)) || 1);
+      if (!by.has(idx)) by.set(idx, []);
+      by.get(idx).push(v);
+    });
+    const keys = Array.from(by.keys()).sort((x, y) => x - y);
+    groups = keys.map((key, i) => {
+      const meta = rawMeta[key - 1] || rawMeta[i] || {};
+      let name = meta && (meta.nombre || meta.name);
+      if (!name || /^pol-\d+$/i.test(String(name))) name = 'Polígono ' + (i + 1);
+      return { nombre: String(name), vertices: by.get(key) };
+    });
+  }
+  return groups.map((g, i) => {
+    const meta = rawMeta[i] || {};
+    const list = (Array.isArray(g.vertices) ? g.vertices : []).map((v, vi) => ({
+      n: Math.max(1, Math.round(num(v && (v.nLocal || v.n))) || vi + 1),
+      x: num(v && v.x),
+      y: num(v && v.y)
+    })).filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y) && (v.x || v.y));
+    if (list.length < 3) return null;
+    list.sort((x, y) => x.n - y.n);
+    const geom = polygonFromAuthVertices(list, zone);
+    if (!geom) return null;
+    let name = String(g.nombre || meta.nombre || meta.name || '').trim();
+    if (!name || /^pol-\d+$/i.test(name)) name = 'Polígono ' + (i + 1);
+    return {
+      id: String(meta.id || ('pol-' + (i + 1))),
+      nombre: name,
+      vertices: list,
+      nVertices: list.length,
+      geometria: geom,
+      superficieHa: authVertexAreaHa(list, zone)
+    };
+  }).filter(Boolean);
+}
+
+function authGeometryFromVertices(vertices, zone) {
+  const list = (Array.isArray(vertices) ? vertices : []).map((v) => ({
+    nLocal: Math.max(0, Math.round(num(v && (v.nLocal || v.n)))),
+    x: num(v && v.x),
+    y: num(v && v.y),
+    poligono: Math.max(1, Math.round(num(v && v.poligono)) || 1)
+  })).filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y) && (v.x || v.y));
+  const by = new Map();
+  list.forEach((v) => {
+    if (!by.has(v.poligono)) by.set(v.poligono, []);
+    by.get(v.poligono).push(v);
+  });
+  const geoms = Array.from(by.keys()).sort((x, y) => x - y).map((key) => {
+    const vv = by.get(key).slice().sort((a, b) => a.nLocal - b.nLocal);
+    return polygonFromAuthVertices(vv, zone);
+  }).filter(Boolean);
+  return geoms.length ? combineGeometries(geoms) : null;
+}
+
+function authGeometry(a) {
+  if (!a) return null;
+  const polys = authPolygons(a);
+  if (polys.length) {
+    const geom = combineGeometries(polys.map((p) => p.geometria));
+    if (geom) return geom;
+  }
+  return validGeometry(a.geometria);
+}
+
+/* Superficie total de la autorizacion: suma la de cada poligono. */
+function authAreaHa(a) {
+  if (!a) return 0;
+  const polys = authPolygons(a);
+  if (polys.length) return sum(polys, (p) => p.superficieHa || 0);
   return areaHa(authGeometry(a));
 }
 
@@ -4209,6 +4461,7 @@ function authForm(a) {
     origen: a.origen || 'manual',
     fechaCarga: a.fechaCarga || '',
     vertices: a.vertices || [],
+    poligonos: a.poligonos || [],
     predioId: authFormCtx && authFormCtx.predioId ? authFormCtx.predioId : '',
     createPredio: !!(authFormCtx && authFormCtx.createPredio)
   };
@@ -4283,6 +4536,11 @@ function authForm(a) {
         field('zonaUtm', 'Zona UTM', a.zonaUtm || 13, 'type="number" min="1" max="60" inputmode="numeric"') +
       '</div>' +
       '<p class="hint-text">Los vértices del oficio se interpretan como UTM (metros) en la zona indicada y se convierten a WGS84 para el mapa y el KML.</p>' +
+      (authPolygons(a).length
+        ? '<div class="form-sub">Polígonos del oficio</div>' +
+          authPolygonListHTML(authPolygons(a), { id: 'auth-poligonos-edit' }) +
+          '<p class="hint-text">Si el oficio trae varios polígonos separados, cada uno se conserva y se liga al mismo predio; se exportan como polígonos independientes en el KML.</p>'
+        : '') +
 
       '<div class="form-sub">Especies y normas</div>' +
       '<label class="field"><span>Especies (separadas por coma)</span><textarea name="especies" rows="2">' + esc((a.especies || []).join(', ')) + '</textarea></label>' +
@@ -4442,7 +4700,7 @@ function authSQL(a) {
   out += '     predio, municipio, estado, titular, datum, turno, ciclo_corta, sistema_silvicola, metodo, vigencia,\n';
   out += '     superficie_total_ha, superficie_forestal_ha, superficie_aprovechar_ha, superficie_intervenir_ha,\n';
   out += '     volumen_total_m3, responsable, registro_forestal, martillo, monograma, codigo_identificacion,\n';
-  out += '     especies, normas, areas_proteccion, tipo_aprovechamiento, tipo_modificacion, tipo_documento,\n';
+  out += '     especies, normas, areas_proteccion, poligonos, tipo_aprovechamiento, tipo_modificacion, tipo_documento,\n';
   out += '     autorizacion_original, fecha_solicitud, fecha_dictamen, fecha_autorizacion_original,\n';
   out += '     causas_modificacion, motivo_modificacion, metodo_sistema_manejo, superficie_proteccion_ha,\n';
   out += '     proteccion_descripcion, superficie_acordonamientos_ha, superficie_reforestacion_ha,\n';
@@ -4456,7 +4714,7 @@ function authSQL(a) {
   out += '    ' + sqlNum(a.superficieTotalHa) + ', ' + sqlNum(a.superficieForestalHa) + ', ' + sqlNum(a.superficieAprovecharHa) + ', ' + sqlNum(a.superficieIntervenirHa) + ',\n';
   out += '    ' + sqlNum(a.volumenTotalM3) + ', ' + sqlText(a.responsable) + ', ' + sqlText(a.registroForestal) + ', ' + sqlText(a.martillo) + ',\n';
   out += '    ' + sqlText(a.monograma) + ', ' + sqlText(a.codigoIdentificacion) + ', ' + sqlJson(a.especies || []) + ', ' + sqlJson(a.normas || []) + ',\n';
-  out += '    ' + sqlJson(a.areasProteccion || {}) + ', ' + sqlText(a.tipoAprovechamiento || '') + ', ' + sqlText(a.tipoModificacion || '') + ', ' + sqlText(a.tipoDocumento || '') + ',\n';
+  out += '    ' + sqlJson(a.areasProteccion || {}) + ', ' + sqlJson(a.poligonos || []) + ', ' + sqlText(a.tipoAprovechamiento || '') + ', ' + sqlText(a.tipoModificacion || '') + ', ' + sqlText(a.tipoDocumento || '') + ',\n';
   out += '    ' + sqlText(a.autorizacionOriginal || '') + ', ' + (a.fechaSolicitud ? sqlText(a.fechaSolicitud) + '::date' : 'null') + ', ' + (a.fechaDictamen ? sqlText(a.fechaDictamen) + '::date' : 'null') + ', ' + (a.fechaAutorizacionOriginal ? sqlText(a.fechaAutorizacionOriginal) + '::date' : 'null') + ',\n';
   out += '    ' + sqlText(a.causasModificacion || '') + ', ' + sqlText(a.motivoModificacion || '') + ', ' + sqlText(a.metodoSistemaManejo || '') + ', ' + sqlNum(a.superficieProteccionHa) + ',\n';
   out += '    ' + sqlText(a.proteccionDescripcion || '') + ', ' + sqlNum(a.superficieAcordonamientosHa) + ', ' + sqlNum(a.superficieReforestacionHa) + ',\n';
@@ -4474,7 +4732,7 @@ function authSQL(a) {
   out += '    volumen_total_m3 = excluded.volumen_total_m3, responsable = excluded.responsable,\n';
   out += '    registro_forestal = excluded.registro_forestal, martillo = excluded.martillo, monograma = excluded.monograma,\n';
   out += '    codigo_identificacion = excluded.codigo_identificacion, especies = excluded.especies, normas = excluded.normas,\n';
-  out += '    areas_proteccion = excluded.areas_proteccion, tipo_aprovechamiento = excluded.tipo_aprovechamiento,\n';
+  out += '    areas_proteccion = excluded.areas_proteccion, poligonos = excluded.poligonos, tipo_aprovechamiento = excluded.tipo_aprovechamiento,\n';
   out += '    tipo_modificacion = excluded.tipo_modificacion, tipo_documento = excluded.tipo_documento,\n';
   out += '    autorizacion_original = excluded.autorizacion_original, fecha_solicitud = excluded.fecha_solicitud,\n';
   out += '    fecha_dictamen = excluded.fecha_dictamen, fecha_autorizacion_original = excluded.fecha_autorizacion_original,\n';
@@ -4500,8 +4758,8 @@ function authSQL(a) {
   out += "   where user_id = v_user and workspace = 'principal' and autorizacion_id = v_auth;\n";
   if ((a.vertices || []).length) {
     out += '  insert into public.rodal_autorizacion_vertices\n';
-    out += '    (user_id, workspace, autorizacion_id, n, x, y)\n  values\n';
-    out += (a.vertices || []).map((v) => '    (v_user, \'principal\', v_auth, ' + sqlNum(v.n) + ', ' + sqlNum(v.x) + ', ' + sqlNum(v.y) + ')').join(',\n') + ';\n\n';
+    out += '    (user_id, workspace, autorizacion_id, n, x, y, poligono)\n  values\n';
+    out += (a.vertices || []).map((v) => '    (v_user, \'principal\', v_auth, ' + sqlNum(v.n) + ', ' + sqlNum(v.x) + ', ' + sqlNum(v.y) + ', ' + sqlNum(v.poligono || 1) + ')').join(',\n') + ';\n\n';
   }
   out += '  raise notice \'Autorización % cargada para el predio %\', v_auth, v_predio;\n';
   out += 'end $$;\n\n';
@@ -8220,22 +8478,26 @@ function predioAuthCard(p, auth, reportYear, authY) {
    predio, inmediatamente después de la tarjeta de autorización. */
 function predioAuthPolygonTraceHTML(p, auth) {
   if (!auth) return '';
+  const polys = authPolygons(auth);
   const geom = authGeometry(auth);
   const geoHa = geom ? authAreaHa(auth) : 0;
-  const kvRow = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v || '—') + '</b></div>';
+  const multi = polys.length > 1;
+  const kvRow = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v || '-') + '</b></div>';
   const origen = auth.origen === 'qr' ? 'QR del oficio'
     : auth.origen === 'pdf' ? 'PDF del oficio'
     : auth.origen === 'texto' ? 'Texto pegado' : 'Captura manual';
-  return '<div class="section-head" style="margin-top:18px"><h2>Polígono autorizado</h2>' +
-      '<span class="hint">' + (geom ? 'UTM ' + esc(auth.zonaUtm || 13) + 'N → WGS84' : 'sin vértices') + '</span></div>' +
+  return '<div class="section-head" style="margin-top:18px"><h2>' + (multi ? 'Polígonos autorizados' : 'Polígono autorizado') + '</h2>' +
+      '<span class="hint">' + (geom ? 'UTM ' + esc(auth.zonaUtm || 13) + 'N → WGS84' + (multi ? ' · ' + polys.length + ' polígonos' : '') : 'sin vértices') + '</span></div>' +
     (geom
       ? '<section class="card" id="predio-poligono-autorizado">' +
           '<div class="auth-kv-grid">' +
-            kvRow('Superficie del polígono', fmt(geoHa, 2) + ' ha') +
+            kvRow(multi ? 'Superficie de los polígonos' : 'Superficie del polígono', fmt(geoHa, 2) + ' ha') +
             kvRow('Superficie oficial', auth.superficieTotalHa ? fmt(auth.superficieTotalHa, 2) + ' ha' : '—') +
+            kvRow('Polígonos', String(polys.length || 1)) +
             kvRow('Vértices', String((auth.vertices || []).length)) +
             kvRow('Datum / zona', (auth.datum || 'WGS84') + ' · UTM ' + (auth.zonaUtm || 13) + 'N') +
           '</div>' +
+          authPolygonListHTML(polys, { id: 'predio-poligonos-autorizados' }) +
           '<div class="row-actions" style="margin-top:10px">' +
             '<button class="btn primary" data-action="auth-map" data-id="' + auth.id + '">' + ICON.map + ' Ver en el mapa</button>' +
             '<button class="btn" data-action="auth-kml" data-id="' + auth.id + '">' + ICON.down + ' Descargar KML</button>' +
@@ -8433,6 +8695,8 @@ function viewAutorizacion(a) {
   const now = new Date().getFullYear();
   const kvRow = (k, v) => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v || '—') + '</b></div>';
   const areas = a.areasProteccion || {};
+  const polygons = authPolygons(a);
+  const multiPoly = polygons.length > 1;
   const geom = authGeometry(a);
   const geoHa = geom ? authAreaHa(a) : 0;
   const areaRows = [
@@ -8598,16 +8862,18 @@ function viewAutorizacion(a) {
         '<section class="card"><div class="auth-kv-grid">' + areaRows + '</div></section>'
       : '') +
 
-    '<div class="section-head" style="margin-top:18px"><h2>Polígono autorizado</h2>' +
-      '<span class="hint">' + (geom ? 'UTM ' + esc(a.zonaUtm || 13) + 'N → WGS84' : 'sin vértices') + '</span></div>' +
+    '<div class="section-head" style="margin-top:18px"><h2>' + (multiPoly ? 'Polígonos autorizados' : 'Polígono autorizado') + '</h2>' +
+      '<span class="hint">' + (geom ? 'UTM ' + esc(a.zonaUtm || 13) + 'N → WGS84' + (multiPoly ? ' · ' + polygons.length + ' polígonos' : '') : 'sin vértices') + '</span></div>' +
     (geom
-      ? '<section class="card">' +
+      ? '<section class="card" id="auth-poligonos-card">' +
           '<div class="auth-kv-grid">' +
-            kvRow('Superficie del polígono', fmt(geoHa, 2) + ' ha') +
+            kvRow(multiPoly ? 'Superficie de los polígonos' : 'Superficie del polígono', fmt(geoHa, 2) + ' ha') +
             kvRow('Superficie oficial', a.superficieTotalHa ? fmt(a.superficieTotalHa, 2) + ' ha' : '—') +
+            kvRow('Polígonos', String(polygons.length || 1)) +
             kvRow('Vértices', String((a.vertices || []).length)) +
             kvRow('Datum / zona', (a.datum || 'WGS84') + ' · UTM ' + esc(a.zonaUtm || 13) + 'N') +
           '</div>' +
+          authPolygonListHTML(polygons, { id: 'auth-poligonos-list' }) +
           '<div class="row-actions" style="margin-top:10px">' +
             '<button class="btn primary" data-action="auth-map" data-id="' + a.id + '">' + ICON.map + ' Ver en el mapa</button>' +
             '<button class="btn" data-action="auth-kml" data-id="' + a.id + '">' + ICON.down + ' Descargar KML</button>' +
@@ -11528,7 +11794,7 @@ function ajustesGeneralHTML() {
   const tiles = [
     { tab: 'marqueo', ico: ICON.calc, title: 'Marqueo', desc: 'Categorías, alturas y coeficiente mórfico', meta: db.config.diametros.length + ' Ø · ' + db.config.alturas.length + ' alturas' },
     { tab: 'datos', ico: ICON.down, title: 'Datos y mapas', desc: 'Respaldos JSON/CSV y mapas sin conexión', meta: visiblePredios().length + ' predios · mapas offline' },
-    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.50' }
+    { tab: 'app', ico: ICON.info, title: 'App', desc: 'Versión, instalación, sesión y créditos', meta: 'Versión 3.51' }
   ];
   if (admin) tiles.splice(2, 0, { tab: 'nube', ico: ICON.layers, title: 'Nube', desc: 'Supabase, sincronización y espacios (solo administrador)', meta: cloudTxt });
   return '<section class="card settings-hero">' +
@@ -11630,7 +11896,7 @@ function ajustesAppHTML() {
       '<div class="kv"><span>Almacenamiento</span><strong id="storage-mode">' + esc(storageModeLabel()) + '</strong></div>' +
       '<div class="kv"><span>GPS</span><strong>' + (window.isSecureContext ? 'Disponible' : 'Requiere HTTPS') + '</strong></div>' +
       '<div class="kv"><span>Acceso</span><strong>' + esc((localCurrentUser() && localCurrentUser().usuario) || getAccess().usuario) + (cloudSignedIn() ? ' · Supabase' : ' · local') + '</strong></div>' +
-      '<div class="kv"><span>Versión</span><strong>3.50</strong></div>' +
+      '<div class="kv"><span>Versión</span><strong>3.51</strong></div>' +
       '<div class="kv"><span>Formato de datos</span><strong>v5</strong></div>' +
       '<div id="install-wrap" style="margin-top:12px"></div>' +
       '<button type="button" class="btn danger block" style="margin-top:12px" data-action="logout-local">Cerrar sesión</button>' +
@@ -12473,9 +12739,21 @@ function newPredioSheet() {
   );
 }
 
-function limiteFuenteLabel(src) {
+function authPolygonListHTML(polys, opts) {
+  const list = Array.isArray(polys) ? polys : [];
+  if (!list.length) return '';
+  const cls = opts && opts.cls ? opts.cls : 'auth-poly-list';
+  return '<div class="' + cls + '"' + (opts && opts.id ? ' id="' + esc(opts.id) + '"' : '') + '>' +
+    list.map((p, i) => '<div class="auth-poly-item">' +
+      '<span class="auth-poly-name">' + esc(p.nombre || ('Polígono ' + (i + 1))) + '</span>' +
+      '<span class="auth-poly-meta">' + fmt(p.nVertices, 0) + ' vértices · ' + fmt(p.superficieHa, 2) + ' ha</span>' +
+    '</div>').join('') +
+  '</div>';
+}
+
+function limiteFuenteLabel(src, count) {
   const s = String(src || '');
-  if (s === 'oficio') return 'Polígono del oficio SEMARNAT';
+  if (s === 'oficio') return count > 1 ? 'Polígonos del oficio SEMARNAT' : 'Polígono del oficio SEMARNAT';
   if (s === 'archivo') return 'Archivo KML/SHP/GeoJSON importado';
   if (s === 'manual') return 'Vértices capturados';
   if (s === 'demo') return 'Límite de ejemplo';
@@ -12538,21 +12816,42 @@ function predioLimitStatusHTML() {
   }
   let nVert = 0;
   let area = areaHa(geom);
+  const geomPolys = geom.type === 'MultiPolygon' ? geom.coordinates.length : 1;
+  let nPolys = geomPolys;
   if (ctx.limiteFuente === 'oficio') {
     const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
     nVert = sum(polys, (poly) => Math.max(0, ((poly && poly[0]) || []).length - 1));
     const authHa = ctx.originalAuth ? authAreaHa(ctx.originalAuth) : 0;
     if (authHa > 0) area = authHa;
+    const authPolys = ctx.originalAuth ? authPolygons(ctx.originalAuth) : [];
+    if (authPolys.length) nPolys = authPolys.length;
   }
   return '<div class="limit-status" id="predio-limit-status">' +
     '<b>Límite definido · ' + fmt(area, 2) + ' ha</b>' +
-    '<span>' + esc(limiteFuenteLabel(ctx.limiteFuente)) + (nVert ? ' · ' + nVert + ' vértices' : '') + (ctx.limiteNombre ? ' · ' + esc(ctx.limiteNombre) : '') + '</span>' +
+    '<span>' + esc(limiteFuenteLabel(ctx.limiteFuente, nPolys)) +
+      (nPolys > 1 ? ' · ' + nPolys + ' polígonos' : '') +
+      (nVert ? ' · ' + nVert + ' vértices' : '') +
+      (ctx.limiteNombre ? ' · ' + esc(ctx.limiteNombre) : '') + '</span>' +
+  '</div>';
+}
+
+function predioPolygonPreviewHTML(a) {
+  const polys = authPolygons(a);
+  if (!polys.length) return '';
+  const total = sum(polys, (p) => p.superficieHa || 0);
+  return '<div class="poly-box" id="predio-poligonos-box">' +
+    '<div class="poly-box-head"><b>' + (polys.length > 1 ? polys.length + ' polígonos identificados' : 'Polígono identificado') + '</b>' +
+      '<span>' + fmt(total, 2) + ' ha en total</span></div>' +
+    authPolygonListHTML(polys, { id: 'predio-poligonos-lista', cls: 'auth-poly-list' }) +
+    '<p class="hint-text" style="margin:6px 0 0">Cada polígono queda ligado a este mismo predio y se exporta por separado en el KML.</p>' +
   '</div>';
 }
 
 function updateLimitStatusUI() {
   const box = $('#predio-limit-box');
   if (box) box.innerHTML = predioLimitStatusHTML();
+  const pbox = $('#predio-poligonos-box');
+  if (pbox) pbox.outerHTML = predioPolygonPreviewHTML(predioFormCtx && predioFormCtx.originalAuth) || '<div id="predio-poligonos-box"></div>';
   const btn = $('#predio-limit-clear');
   if (btn) btn.hidden = !(predioFormCtx && predioFormCtx.geometria && !predioFormCtx.quitarLimite);
 }
@@ -12696,6 +12995,7 @@ function predioForm(p, opts) {
 
       '<div class="form-sub">Límite del predio</div>' +
       '<div id="predio-limit-box">' + predioLimitStatusHTML() + '</div>' +
+      predioPolygonPreviewHTML(a) +
       '<label class="file-drop compact">' +
         '<input type="file" id="predio-limit-file" accept=".kml,.kmz,.zip,.geojson,.json,.shp,.shx,.dbf,.prj" multiple>' +
         '<span class="file-ico">' + ICON.upload + '</span>' +
@@ -14125,35 +14425,55 @@ function highlightRodal(id) {
 function renderAuthLayer() {
   if (!mapState || !route.authId) return;
   const a = autorizacionById(route.authId);
+  if (!a) return;
+  const polys = authPolygons(a);
   const geom = authGeometry(a);
   if (!geom) return;
-  const layer = L.geoJSON(geom, {
-    style: () => ({ color: '#0e7490', weight: 3, dashArray: '7 5', fillColor: '#0e7490', fillOpacity: 0.14 }),
-    bubblingMouseEvents: false
+  const totalHa = authAreaHa(a);
+  const palette = ['#0e7490', '#b45309', '#6d28d9', '#047857', '#be123c', '#1d4ed8', '#a21caf', '#4d7c0f'];
+  const items = polys.length
+    ? polys.map((p) => ({ nombre: p.nombre, geometria: p.geometria, ha: p.superficieHa, vertices: p.vertices || [] }))
+    : [{
+        nombre: 'Polígono autorizado',
+        geometria: geom,
+        ha: totalHa,
+        vertices: (a.vertices || []).map((v, i) => ({ n: v.n || i + 1, nLocal: v.nLocal || v.n || i + 1, x: v.x, y: v.y }))
+      }];
+  const group = L.featureGroup();
+  items.forEach((poly, i) => {
+    const color = palette[i % palette.length];
+    const lyr = L.geoJSON(poly.geometria, {
+      style: () => ({ color: color, weight: 3, dashArray: '7 5', fillColor: color, fillOpacity: 0.14 }),
+      bubblingMouseEvents: false
+    });
+    lyr.bindTooltip((items.length > 1 ? poly.nombre + ' · ' : 'Polígono autorizado · ') + fmt(poly.ha, 2) + ' ha', { sticky: true, direction: 'top' });
+    lyr.bindPopup(
+      '<div class="map-pop"><div class="pop-kicker">SEMARNAT · polígono autorizado</div>' +
+      '<h3>' + esc(a.predio || 'Predio') + '</h3>' +
+      (items.length > 1 ? '<div class="pop-row"><span>Polígono</span><b>' + esc(poly.nombre) + '</b></div>' : '') +
+      '<div class="pop-row"><span>Superficie del polígono</span><b>' + fmt(poly.ha, 2) + ' ha</b></div>' +
+      (items.length > 1 ? '<div class="pop-row"><span>Superficie total</span><b>' + fmt(totalHa, 2) + ' ha</b></div>' : '') +
+      '<div class="pop-row"><span>Oficio</span><b>' + esc(a.oficio || a.resolutivoId || '-') + '</b></div>' +
+      '<div class="pop-row"><span>Vértices</span><b>' + poly.vertices.length + '</b></div>' +
+      '<button class="btn primary small block" style="margin-top:10px" data-action="auth-kml" data-id="' + a.id + '">' + ICON.down + ' Descargar KML</button>' +
+      '</div>',
+      { maxWidth: 300, minWidth: 230 }
+    );
+    group.addLayer(lyr);
+    for (const v of poly.vertices) {
+      const ll = /UTM/i.test(a.datum || '') || Math.abs(num(v.x)) > 1000
+        ? utmToLatLng(v.x, v.y, a.zonaUtm || 13, false)
+        : { lng: num(v.x), lat: num(v.y) };
+      if (!ll) continue;
+      const marker = L.circleMarker([ll.lat, ll.lng], {
+        radius: 5, color: '#7a5f22', weight: 2, fillColor: '#e9d8a6', fillOpacity: 0.95
+      });
+      marker.bindTooltip((items.length > 1 ? poly.nombre + ' · ' : '') + 'Vértice ' + (v.nLocal || v.n), { direction: 'top' });
+      group.addLayer(marker);
+    }
   });
-  const ha = authAreaHa(a);
-  layer.bindTooltip('Polígono autorizado · ' + fmt(ha, 2) + ' ha', { sticky: true, direction: 'top' });
-  layer.bindPopup(
-    '<div class="map-pop"><div class="pop-kicker">SEMARNAT · polígono autorizado</div>' +
-    '<h3>' + esc(a.predio || 'Predio') + '</h3>' +
-    '<div class="pop-row"><span>Superficie del polígono</span><b>' + fmt(ha, 2) + ' ha</b></div>' +
-    '<div class="pop-row"><span>Oficio</span><b>' + esc(a.oficio || a.resolutivoId || '—') + '</b></div>' +
-    '<div class="pop-row"><span>Vértices</span><b>' + (a.vertices || []).length + '</b></div>' +
-    '<button class="btn primary small block" style="margin-top:10px" data-action="auth-kml" data-id="' + a.id + '">' + ICON.down + ' Descargar KML</button>' +
-    '</div>',
-    { maxWidth: 300, minWidth: 230 }
-  );
-  layer.addTo(mapState.map);
-  mapState.authLayer = layer;
-  for (const v of a.vertices || []) {
-    const ll = /UTM/i.test(a.datum || '') || Math.abs(num(v.x)) > 1000
-      ? utmToLatLng(v.x, v.y, a.zonaUtm || 13, false)
-      : { lng: num(v.x), lat: num(v.y) };
-    if (!ll) continue;
-    L.circleMarker([ll.lat, ll.lng], {
-      radius: 5, color: '#7a5f22', weight: 2, fillColor: '#e9d8a6', fillOpacity: 0.95
-    }).bindTooltip('Vértice ' + v.n, { direction: 'top' }).addTo(mapState.map);
-  }
+  group.addTo(mapState.map);
+  mapState.authLayer = group;
 }
 
 /* Límite del predio: se dibuja como trazo continuo azul, distinto del
@@ -17651,31 +17971,45 @@ function mapLayersSheet() {
 }
 
 function authKmlText(a) {
+  const polys = authPolygons(a);
   const geom = authGeometry(a);
   if (!geom) return '';
-  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  const totalHa = authAreaHa(a);
+  const items = polys.length
+    ? polys.map((p) => ({ nombre: p.nombre, ring: p.geometria.coordinates[0], ha: p.superficieHa, vertices: p.nVertices }))
+    : (geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates).map((poly, i) => ({
+        nombre: '',
+        ring: poly[0],
+        ha: 0,
+        vertices: Math.max(0, (poly[0] || []).length - 1)
+      }));
   const coords = (ring) => ring.map((p) => round(p[0], 8) + ',' + round(p[1], 8) + ',0').join(' ');
   const name = a.predio || a.resolutivoId || 'Polígono autorizado';
   const desc = [
     a.oficio ? 'Oficio: ' + a.oficio : '',
     a.bitacora ? 'Bitácora: ' + a.bitacora : '',
     a.vigencia ? 'Vigencia: ' + a.vigencia : '',
-    'Superficie del polígono: ' + fmt(authAreaHa(a), 2) + ' ha',
-    'Superficie oficial: ' + (a.superficieTotalHa ? fmt(a.superficieTotalHa, 2) + ' ha' : '—'),
+    'Superficie del polígono: ' + fmt(totalHa, 2) + ' ha',
+    items.length > 1 ? 'Polígonos: ' + items.length : '',
+    'Superficie oficial: ' + (a.superficieTotalHa ? fmt(a.superficieTotalHa, 2) + ' ha' : '-'),
     'Vértices: ' + (a.vertices || []).length,
     'Origen: ' + (a.datum || 'WGS84') + ' · UTM ' + (a.zonaUtm || 13) + 'N convertido a WGS84'
   ].filter(Boolean).join(' · ');
-  const placemarks = polys.map((poly, i) =>
-    '<Placemark><name>' + esc(name) + (polys.length > 1 ? ' ' + (i + 1) : '') + '</name>' +
-    '<description>' + esc(desc) + '</description>' +
-    '<Style><LineStyle><color>ff8a5a00</color><width>2</width></LineStyle>' +
-    '<PolyStyle><color>248a5a00</color></PolyStyle></Style>' +
-    '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + coords(poly[0]) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>' +
-    '</Placemark>'
-  ).join('');
+  const placemarks = items.map((item, i) => {
+    const pname = item.nombre || (name + (items.length > 1 ? ' ' + (i + 1) : ''));
+    const pdesc = items.length > 1
+      ? desc + ' · ' + pname + ': ' + fmt(item.ha || 0, 2) + ' ha, ' + item.vertices + ' vértices'
+      : desc;
+    return '<Placemark><name>' + esc(pname) + '</name>' +
+      '<description>' + esc(pdesc) + '</description>' +
+      '<Style><LineStyle><color>ff8a5a00</color><width>2</width></LineStyle>' +
+      '<PolyStyle><color>248a5a00</color></PolyStyle></Style>' +
+      '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + coords(item.ring) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>' +
+      '</Placemark>';
+  }).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
-    '<name>' + esc(name) + ' · polígono autorizado</name>' +
+    '<name>' + esc(name) + ' · ' + (items.length > 1 ? items.length + ' polígonos autorizados' : 'polígono autorizado') + '</name>' +
     '<description>' + esc(desc) + '</description>' + placemarks +
     '</Document></kml>';
 }
@@ -17685,7 +18019,8 @@ function exportAuthKml(a) {
   const kml = authKmlText(a);
   if (!kml) { toast('La autorización no tiene vértices suficientes para el KML'); return; }
   download('poligono_' + slug(a.predio || a.resolutivoId || 'semarnat') + '.kml', kml, 'application/vnd.google-earth.kml+xml');
-  toast('KML del polígono descargado');
+  const np = authPolygons(a).length;
+  toast(np > 1 ? 'KML de los ' + np + ' polígonos descargado' : 'KML del polígono descargado');
 }
 
 function exportGeoJSON(rodalId, predioId) {
@@ -19895,7 +20230,8 @@ function onSubmit(e) {
         folio: (baseRec && baseRec.folio) || (orig && orig.folio) || '',
         areasProteccion: hasAreas(orig && orig.areasProteccion) ? orig.areasProteccion
           : ((baseRec && baseRec.areasProteccion) || (orig && orig.areasProteccion) || {}),
-        vertices: (orig && orig.vertices && orig.vertices.length ? orig.vertices : (baseRec && baseRec.vertices) || [])
+        vertices: (orig && orig.vertices && orig.vertices.length ? orig.vertices : (baseRec && baseRec.vertices) || []),
+        poligonos: ((orig && orig.poligonos && orig.poligonos.length) ? orig.poligonos : (baseRec && baseRec.poligonos) || [])
       };
       if (baseRec) { payload.id = baseRec.id; payload.creado = baseRec.creado; }
       else if (orig) { payload.id = orig.id; payload.creado = orig.creado; }
@@ -20137,7 +20473,8 @@ function onSubmit(e) {
       origen: ctx.origen || 'manual',
       texto: ctx.texto || '',
       anualidades: years,
-      vertices: ctx.vertices || (original && original.vertices) || []
+      vertices: ctx.vertices || (original && original.vertices) || [],
+      poligonos: (ctx.poligonos && ctx.poligonos.length) ? ctx.poligonos : ((original && original.poligonos) || [])
     };
     if (!payload.predio) { toast('Escribe el nombre del predio'); return; }
     const rec = normalizeAutorizacion({

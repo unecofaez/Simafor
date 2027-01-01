@@ -370,6 +370,7 @@ create table if not exists public.rodal_autorizaciones (
   especies                   jsonb       not null default '[]'::jsonb,
   normas                     jsonb       not null default '[]'::jsonb,
   areas_proteccion           jsonb       not null default '{}'::jsonb,
+  poligonos                  jsonb       not null default '[]'::jsonb,
   tipo_aprovechamiento       text,
   tipo_modificacion          text,
   tipo_documento             text,
@@ -415,6 +416,7 @@ alter table public.rodal_autorizaciones add column if not exists densidad_refore
 alter table public.rodal_autorizaciones add column if not exists reforestacion_detalle text;
 alter table public.rodal_autorizaciones add column if not exists reforestacion_programa jsonb not null default '[]'::jsonb;
 alter table public.rodal_autorizaciones add column if not exists condicionantes text;
+alter table public.rodal_autorizaciones add column if not exists poligonos jsonb not null default '[]'::jsonb;
 
 create table if not exists public.rodal_autorizacion_anualidades (
   user_id          uuid    not null default auth.uid() references auth.users (id) on delete cascade,
@@ -447,9 +449,11 @@ create table if not exists public.rodal_autorizacion_vertices (
   n                integer not null,
   x                numeric,
   y                numeric,
+  poligono         integer not null default 1,
   updated_at       timestamptz not null default now(),
   primary key (user_id, workspace, autorizacion_id, n)
 );
+alter table public.rodal_autorizacion_vertices add column if not exists poligono integer not null default 1;
 
 create index if not exists rodal_rodales_predio_idx
   on public.rodal_rodales (user_id, workspace, predio_id);
@@ -2268,7 +2272,7 @@ begin
      sistema_silvicola, metodo, vigencia, superficie_total_ha, superficie_forestal_ha,
      superficie_aprovechar_ha, superficie_intervenir_ha, volumen_total_m3, responsable,
      registro_forestal, martillo, monograma, codigo_identificacion, especies, normas,
-     areas_proteccion, tipo_aprovechamiento, tipo_modificacion, tipo_documento,
+     areas_proteccion, poligonos, tipo_aprovechamiento, tipo_modificacion, tipo_documento,
      autorizacion_original, fecha_solicitud, fecha_dictamen, fecha_autorizacion_original,
      causas_modificacion, motivo_modificacion, metodo_sistema_manejo,
      superficie_proteccion_ha, proteccion_descripcion, superficie_acordonamientos_ha,
@@ -2309,6 +2313,7 @@ begin
     case when jsonb_typeof(a -> 'especies') = 'array' then a -> 'especies' else '[]'::jsonb end,
     case when jsonb_typeof(a -> 'normas') = 'array' then a -> 'normas' else '[]'::jsonb end,
     case when jsonb_typeof(a -> 'areasProteccion') = 'object' then a -> 'areasProteccion' else '{}'::jsonb end,
+    case when jsonb_typeof(a -> 'poligonos') = 'array' then a -> 'poligonos' else '[]'::jsonb end,
     nullif(a ->> 'tipoAprovechamiento', ''),
     nullif(a ->> 'tipoModificacion', ''),
     nullif(a ->> 'tipoDocumento', ''),
@@ -2347,6 +2352,7 @@ begin
     registro_forestal = excluded.registro_forestal, martillo = excluded.martillo,
     monograma = excluded.monograma, codigo_identificacion = excluded.codigo_identificacion,
     especies = excluded.especies, normas = excluded.normas, areas_proteccion = excluded.areas_proteccion,
+    poligonos = excluded.poligonos,
     tipo_aprovechamiento = excluded.tipo_aprovechamiento,
     tipo_modificacion = excluded.tipo_modificacion,
     tipo_documento = excluded.tipo_documento,
@@ -2396,18 +2402,19 @@ begin
   get diagnostics v_aut_anios = row_count;
 
   insert into public.rodal_autorizacion_vertices
-    (user_id, workspace, autorizacion_id, n, x, y, updated_at)
+    (user_id, workspace, autorizacion_id, n, x, y, poligono, updated_at)
   select
     v_owner, v_ws,
     coalesce(nullif(a ->> 'id', ''), md5(a::text)),
     coalesce(nullif(v ->> 'n', '')::integer, 0),
     nullif(v ->> 'x', '')::numeric,
     nullif(v ->> 'y', '')::numeric,
+    greatest(1, coalesce(nullif(v ->> 'poligono', '')::integer, 1)),
     v_now
   from jsonb_array_elements(coalesce(v_final -> 'autorizaciones', '[]'::jsonb)) a
   cross join lateral jsonb_array_elements(coalesce(a -> 'vertices', '[]'::jsonb)) v
   on conflict (user_id, workspace, autorizacion_id, n) do update set
-    x = excluded.x, y = excluded.y, updated_at = excluded.updated_at;
+    x = excluded.x, y = excluded.y, poligono = excluded.poligono, updated_at = excluded.updated_at;
   get diagnostics v_aut_verts = row_count;
 
   -- 5.4.7b Registros GPS de campo -------------------------------------------
@@ -2761,6 +2768,8 @@ select
   coalesce(sum(y.volumen_m3), 0)      as volumen_anualidades_m3,
   (select count(*) from public.rodal_autorizacion_vertices v
      where v.user_id = a.user_id and v.workspace = a.workspace and v.autorizacion_id = a.id) as vertices,
+  (select count(distinct v.poligono) from public.rodal_autorizacion_vertices v
+     where v.user_id = a.user_id and v.workspace = a.workspace and v.autorizacion_id = a.id) as poligonos,
   a.predio_id,
   a.updated_at
 from public.rodal_autorizaciones a

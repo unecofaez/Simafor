@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v98` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.50` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v99` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.51` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,14 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-X. Importar un predio con varios polígonos separados (v3.51)
+
+1. **Actualizar Supabase.** Ejecuta `supabase/schema.sql` v3.51: agrega `poligonos` a `rodal_autorizaciones`, `poligono` a `rodal_autorizacion_vertices`, actualiza `rodal_sync`, la vista y `authSQL`. La app funciona en local sin hacerlo.
+2. **Cargar el oficio.** En **Predios → Agregar predio → Desde oficio SEMARNAT** usa **PDF**, **Texto** o **QR**. Si el bloque de vértices UTM trae varios polígonos separados, la app los detecta por encabezado (`Polígono 1`, `Polígono 2`, `Polígono A`, `Vértices del Polígono 2`), por reinicio de la numeración a 1 o por vértice de cierre repetido seguido de más vértices. Revisa la sección **Límite del predio**: debe decir `Polígonos del oficio SEMARNAT · N polígonos · M vértices` y mostrar la lista con nombre, vértices y superficie de cada uno.
+3. **Guardar.** El predio se guarda con un límite `MultiPolygon` (un anillo por polígono) ligado al mismo predio; la autorización conserva `poligonos` con nombre, vértices y superficie, y los vértices con `poligono` y `nLocal`.
+4. **Revisar.** La ficha del predio y la vista **Autorización** muestran `Polígonos autorizados` con el desglose; **Ver en el mapa** dibuja cada polígono con color propio y etiqueta `Polígono 2 · Vértice 3`; **Descargar KML** genera un `Placemark` por polígono; **SQL** incluye `poligonos` y `poligono`.
+5. **Validación:** `predio-multipoligono-test.mjs` (nueva), `permiso-modificacion-test.mjs` y `oficio-regresion-test.mjs` en verde; `schema-test.mjs` y el SQL de dos polígonos validados en PGlite. `app.js?v=3.51`, `styles.css?v=3.51`, `geoportal.js?v=3.51`, `guia-ambiental-arte.js?v=3.51`, `biodiversidad-esquemas.js?v=3.51`; caché `controlforestal-v99`.
 
 ## 10-W. Importar permiso de modificación al programa de manejo (v3.50)
 

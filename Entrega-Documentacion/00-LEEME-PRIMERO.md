@@ -2,7 +2,7 @@
 
 **Fecha de la entrega:** 30 de diciembre de 2026  
 **Carpeta de trabajo:** `1AppMarqueo/`  
-**Aplicación:** `forestal-pwa/` (versión 3.50 · formato de datos v5 · caché `controlforestal-v98`)  
+**Aplicación:** `forestal-pwa/` (versión 3.51 · formato de datos v5 · caché `controlforestal-v99`)  
 **Carácter:** herramienta independiente de apoyo. **No es un formato oficial de la SEMARNAT ni SiMarFor.**
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | `PASO-A-PASO-IMPLEMENTACION.md` | Implementación completa: local, GitHub Pages, Supabase, autorización, importación, validación, campo e informes |
 | `MEMORIA-GESTION.md` | Memoria técnica y de gestión del flujo, modelo de datos, reglas y verificación |
-| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 31 diapositivas para capacitación (v3.50) |
+| `GUIA-DE-USO-Control-Forestal-MX.pptx` | Guía visual de 32 diapositivas para capacitación (v3.51) |
 | `GUIA-DE-USO-Control-Forestal-MX.pdf` | La misma guía en PDF, para abrir sin PowerPoint |
 | `INFORME-MRV-SEMARNAT.md` | Estructura y criterios del informe MRV |
 | `DESPLIEGUE-GITHUB-SUPABASE.md` | Publicación en GitHub Pages y configuración de Supabase |
@@ -42,7 +42,7 @@
 > La fuente de estos documentos está en la carpeta raíz del proyecto. Esta carpeta es una
 > copia fechada para entregar o archivar.
 
-> **Novedades de la versión 3.50:** la importación **QR → PDF** reconoce el **permiso de modificación al programa de manejo** (formato SEMARNAT 2024): portada, oficio y autorización original, fechas de solicitud/dictamen, tipo de aprovechamiento y modificación, método o sistema de manejo, 65 anualidades sin guiones, 191 vértices UTM de varias páginas, especies, protección, acordonamientos, reforestación por año y condicionantes; agrega campos nuevos a ficha, vista y SQL (`schema.sql` actualizado). Los datos que el formato no contiene quedan vacíos y el formato anterior se conserva. Detalle en `MODULO-PERMISO-MODIFICACION.md`.
+> **Novedades de la versión 3.51:** la importación de oficios reconoce **varios polígonos separados dentro de un mismo predio** (encabezados `Polígono 1`, `Polígono A`, reinicio de numeración o vértice de cierre repetido). Cada polígono conserva su nombre, vértices y superficie, se agrupa en un `MultiPolygon` ligado al mismo predio, se lista en la ficha y la vista, se dibuja con color propio en el mapa y se exporta como `Placemark` independiente en el KML. `supabase/schema.sql` agrega `poligonos` a `rodal_autorizaciones` y `poligono` a `rodal_autorizacion_vertices` (actualizar `rodal_sync`, vista y `authSQL`). Detalle en `MODULO-PERMISO-MODIFICACION.md`.\n>\n> **Novedades de la versión 3.50:** la importación **QR → PDF** reconoce el **permiso de modificación al programa de manejo** (formato SEMARNAT 2024): portada, oficio y autorización original, fechas de solicitud/dictamen, tipo de aprovechamiento y modificación, método o sistema de manejo, 65 anualidades sin guiones, 191 vértices UTM de varias páginas, especies, protección, acordonamientos, reforestación por año y condicionantes; agrega campos nuevos a ficha, vista y SQL (`schema.sql` actualizado). Los datos que el formato no contiene quedan vacíos y el formato anterior se conserva. Detalle en `MODULO-PERMISO-MODIFICACION.md`.
 >
 > **Novedades de la versión 3.49:** **18 esquemas SVG propios** hacen más ilustrativas la **Guía** y **Biodiversidad**: 11 en Guía ambiental (restauración, agua y pastoreo) y 7 en Biodiversidad (registro, identificador guiado, ficha, UTM, pisos altitudinales, categorías NOM-059 y MER). Cada figura tiene **Ampliar** en hoja con desplazamiento horizontal; todo es offline. Se conservan las 10 figuras originales de la Guía y las 26 ilustraciones de especies. Detalle en `MODULO-GUIA-AMBIENTAL.md` y `MODULO-BIODIVERSIDAD.md`.
 >
@@ -392,7 +392,7 @@
 9. **MODULO-NOM-059.md** - NOM-059-SEMARNAT-2026: norma amigable, Lista de 2,759 taxa, ficha NOM, match territorial GBIF, fichas regionales y cruce con la Guía.
 10. **MODULO-MANEJO-FORESTAL.md** - manejo forestal del rodal (método y tratamiento), catálogo y guía de campo.
 11. **MODULO-SIBIFOR.md** - parámetros biométricos por UMAFOR (desde Guía): campos, fórmulas, validaciones, selección en Marqueo, modelos 1005 y límites.
-12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.50).
+12. **PROCEDIMIENTO-INCORPORACION-CUADROS-NOM.md** - propuesta para incorporar los Cuadros 3 y 6 de la NOM (no implementada en la versión 3.51).
 
 ---
 
