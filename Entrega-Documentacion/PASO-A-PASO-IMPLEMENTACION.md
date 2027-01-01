@@ -99,8 +99,8 @@ http://127.0.0.1:8123
 - [ ] El menú **Predios** muestra los predios de ejemplo.
 - [ ] En **Ajustes** se ven los grupos de especie (Pino, Otras coníf., Hojosas).
 - [ ] La consola del navegador no muestra errores.
-- [ ] El service worker queda registrado y la caché `controlforestal-v102` aparece en DevTools → Application → Cache Storage.
-- [ ] **Ajustes → Aplicación** muestra la versión `3.54` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
+- [ ] El service worker queda registrado y la caché `controlforestal-v103` aparece en DevTools → Application → Cache Storage.
+- [ ] **Ajustes → Aplicación** muestra la versión `3.55` y el modo de almacenamiento (`Local del dispositivo` o `Respaldo ampliado (IndexedDB)`).
 - [ ] La barra principal tiene seis accesos: **Predios, Marqueo, Mapa, Biodiversidad, Guía, Ajustes**; **Marqueo** abre predio, anualidad, rodales autorizados y ruta GPS; **Biodiversidad** abre la sub-pestaña **Registros** con 3 registros de ejemplo, riqueza, Shannon, Pielou, filtros y listado agrupado por predio y rodal, y muestra las sub-pestañas **Guía**, **Territorio** y **NOM-059**.
 - [ ] **Biodiversidad → NOM-059** muestra la norma 2026 amigable (2,759 taxa, 4 categorías, 362 referencias), la Lista explorable, la ficha NOM de una especie (p. ej. Oso negro) y el match territorial de Chihuahua, Durango y Sinaloa.
 - [ ] **Guía → SiBiFor** abre el módulo (la barra marca Guía; Ajustes ya no tiene la tarjeta) con 19 tarjetas iniciales: 3 ejemplos del manual (UMAFOR 0801, demostrativos) y 16 modelos regionales Vf/Vta de la UMAFOR 1005, los chips de Chihuahua, Durango y Sinaloa (Todos 19, Chihuahua 3, Durango 16, Sinaloa 0), la advertencia del CD-ROM anexo no incluido y el botón **+** para editores.
@@ -986,6 +986,15 @@ internet en campo:
    `schema-acceso-test.mjs`, `login-test.mjs`, `roles-panel-test.mjs`,
    `usuarios-admin-test.mjs`, `ajustes-panel-test.mjs` y `cloud-sync-test.mjs` en verde.
    Detalle en [`MODULO-USUARIOS.md`](MODULO-USUARIOS.md).
+
+## 10-AB. Asignar predios a un usuario desde el panel (v3.55)
+
+1. **Abre el panel.** **Ajustes → General → Panel de control de usuarios** (solo administrador/root).
+2. **Localiza al usuario y pulsa Predios.** En cada fila de usuario no administrador aparece el botón **Predios**; se abre la hoja con las casillas de los predios. Marca los que podrá ver y sincronizar y pulsa **Guardar predios**. En la nube se guarda directo con `rodal_miembro_actualizar` (`p_predios`, `p_todos=false`); en modo local se actualiza el espejo local.
+3. **Si el usuario es Administrador o root** ve todos los predios por diseño y no muestra el botón **Predios**; la hoja de edición muestra las casillas deshabilitadas y el aviso correspondiente. Para asignarle predios concretos cambia primero su rol a **Responsable Técnico** o **Auxiliar**.
+4. **Cuentas locales pendientes.** Si la persona aparece en **Cuentas locales pendientes** solo tiene Migrar/Eliminar; primero **Migrar a Supabase** y después asigna predios.
+5. **También se puede asignar** desde **Editar usuario**, desde **Ajustes → Nube → Equipo → Predios** y desde **Predio → Acceso de usuarios → Asignar usuarios**. Los predios creados por el propio usuario aparecen como **Creador** y ya tienen acceso permanente.
+6. **Validación:** `panel-predios-hector-v355-test.mjs` (nueva), `control-usuarios-local-test.mjs`, `control-usuarios-cloud-test.mjs`, `roles-panel-test.mjs`, `ajustes-panel-test.mjs`, `net-test.mjs` y `sibifor-test.mjs` en verde. `app.js?v=3.55`; caché `controlforestal-v103`; sin cambios SQL.
 
 ## 10-AA. Cargar criterios de conservación y protección y aviso en marqueo (v3.54)
 

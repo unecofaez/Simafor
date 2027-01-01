@@ -28,7 +28,7 @@ GitHub Pages sirve la carpeta `forestal-pwa` mediante
 Documentos de apoyo:
 
 - **[MEMORIA-GESTION.md](../MEMORIA-GESTION.md)** — memoria técnica y de gestión del flujo.
-- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.54, 35 diapositivas).
+- **[GUIA-DE-USO-Control-Forestal-MX.pptx](../GUIA-DE-USO-Control-Forestal-MX.pptx)** — guía de uso paso a paso en PowerPoint (v3.55, 35 diapositivas).
 - **[PASO-A-PASO-IMPLEMENTACION.md](../PASO-A-PASO-IMPLEMENTACION.md)** — implementación de cero a campo.
 - **[MODULO-MANEJO-FORESTAL.md](../MODULO-MANEJO-FORESTAL.md)** — manejo forestal del rodal: método de manejo, tratamiento silvícola, catálogo, guía de campo y sincronización.
 - **[MODULO-BIODIVERSIDAD.md](../MODULO-BIODIVERSIDAD.md)** — módulo Biodiversidad: fauna e indicios por rodal, riqueza, Shannon/Pielou, filtros, CSV, guía de 26 especies, identificador guiado, territorio (DMS/UTM, pisos, regiones y cuencas) y límites.
@@ -455,6 +455,8 @@ coeficiente y se avisa en pantalla. Al cambiar de modo se recalculan las marcas 
 (`recalcPredioVolumes(p, true)`). Los roles Admin/Responsable Técnico pueden cambiar el
 modo; Auxiliar de campo lo ve en solo lectura. El esquema agrega `rodal_predios.umafor`,
 `umafor_nombre`, `vol_modo` y `rodal_marcas.especie`.
+
+**Panel de usuarios: botón directo Predios (v3.55).** Cada fila de usuario no administrador del panel (nube y local) muestra **Predios** para marcar sus predios sin editar el resto de la cuenta; en nube guarda con `rodal_miembro_actualizar` (`p_predios`, `p_todos=false`). Un Administrador o root ve todos los predios por diseño: no muestra el botón y la hoja de edición indica que primero debe cambiarse el rol a Responsable Técnico o Auxiliar para asignar predios concretos.
 
 **Criterios de conservación y protección (v3.54).** Después de **Validar rodales** se cargan dos KML/KMZ independientes por predio (**Atributos de Alto Valor de Conservación** y **Franjas de protección**). La app lee polígonos, líneas y puntos y al abrir el **marqueo** avisa **Aplicar criterios de Conservación y Protección** cuando un criterio está dentro del rodal o a ≤ 50 m (buffer), con tipo, nombre y distancia. Los criterios viajan en `p.criterios` (local y snapshot), sin cambios de esquema. Detalle en `../MODULO-CRITERIOS-CONSERVACION.md`.
 

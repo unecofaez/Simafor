@@ -57,6 +57,16 @@ La regla cambió para eliminar el acceso global por defecto:
 - **Sincronización de campo:** `rodal_sync` acepta predios nuevos de `tecnico` y `campo`; en el caso de `campo` conserva los predios existentes, actualiza rodales solo de los asignados, incorpora completos los creados por él y conserva autorizaciones/gps ajenos.
 - **Interfaz:** la ficha del predio muestra **Acceso de usuarios** con la lista de usuarios con acceso y el botón **Asignar usuarios**; las filas de usuario muestran “Sin predios asignados · solo los que cree” y los creadores con etiqueta **Creador**.
 
+### 2.0.1 Botón directo Predios en el panel de usuarios (v3.55)
+
+- Cada fila de usuario **no administrador** del **Panel de control de usuarios** (modo nube y modo local) muestra el botón **Predios**, que abre una hoja con las casillas de predios asignados sin tener que editar el resto del usuario. En la nube guarda directo con `rodal_miembro_actualizar` (`p_predios`, `p_todos=false`); en modo local usa `FOREST_USERS.update`. También se conserva la asignación desde **Editar usuario**, **Ajustes → Nube → Equipo → Predios** y **Predio → Acceso de usuarios → Asignar usuarios**.
+- **Si no se puede asignar a una persona, revisa:**
+  1. **Es Administrador o root:** por diseño ve **todos los predios** y no aparece el botón **Predios**; la hoja de edición muestra las casillas deshabilitadas y el aviso “ve todos los predios”. Para asignarle predios concretos cambia primero su rol a **Responsable Técnico** o **Auxiliar**. No existe la casilla “Todos los predios” para no administradores.
+  2. **Es una cuenta local pendiente:** aparece en **Cuentas locales pendientes** (solo Migrar/Eliminar); primero **Migrar a Supabase** y después asigna predios.
+  3. **No aparecen predios en la hoja:** el administrador debe tener los predios cargados/sincronizados en el dispositivo; los predios creados por el propio usuario aparecen bloqueados con la etiqueta **Creador** porque ya tiene acceso permanente.
+  4. **Falla al guardar en la nube:** revisa conexión y que `supabase/schema.sql` v3.52 (función `rodal_miembro_actualizar` con `p_predios`) esté ejecutado; para la edición completa desde el panel la Edge Function `admin-usuario` debe estar redesplegada.
+- **Validación:** `panel-predios-hector-v355-test.mjs` (nueva, Edge/Playwright): botón directo **Predios** en Héctor Responsable Técnico en nube (marca p1 y p2 y envía `p_predios` con `p_todos=false`), aviso claro al editar un Administrador, botón directo en Héctor Auxiliar local (guarda lp2 con `prediosTodos=false` y la fila muestra solo lp2) y usuario Administrador sin botón Predios. `control-usuarios-local-test.mjs`, `control-usuarios-cloud-test.mjs`, `roles-panel-test.mjs`, `ajustes-panel-test.mjs` y `sibifor-test.mjs` en verde. `app.js?v=3.55`, `styles.css?v=3.55`, caché `controlforestal-v103`.
+
 ### 2.1 Controles de sincronización y auditoría (v3.39)
 
 - **Quién puede sincronizar:** el administrador siempre. Un Responsable Técnico o Auxiliar de campo solo si tiene predios asignados (`rodal_miembro_predios`) o predios creados por él mismo (`rodal_predios.creado_por`). Si no tiene ninguno, `rodal_sync` rechaza con `SIN_PERMISO` antes de modificar datos o incrementar la revisión.
